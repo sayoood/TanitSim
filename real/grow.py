@@ -73,9 +73,11 @@ def distance(im,V,X,raw,keep,zg,ld,pl,real,fd):
     d2=np.exp(np.log(d2)*(1-road)+np.log(np.maximum(zg,.1))*road); d2=np.where(keep&(raw['alpha']>.9)&~real,r,d2); rest=float(np.median(np.abs(np.log(r[ok]/d1[ok])))) if ok.any() else None; return d2.astype(np.float32),dict(factor=round(float(1/A_),3),shift=round(float(B_),4),known_differs=None if rest is None else round(rest,3),anchors=[round(float(a1.mean()),2),round(float(a2.mean()),2)])
 def around(im,have):
     """fills everything outside have with the colours around it, near ones first"""
-    a=have.astype(np.float32); got=have.copy(); out=im.copy(); s4=lambda q: cv2.resize(q,(w//4,h//4),interpolation=cv2.INTER_AREA)
-    for s in (4,12,36,110): b=cv2.resize(cv2.GaussianBlur(s4(a),(0,0),s/4),(w,h)); q=~got&(b>.04); out[q]=(cv2.resize(cv2.GaussianBlur(s4(im*a[...,None]),(0,0),s/4),(w,h))/np.maximum(b,1e-3)[...,None])[q]; got|=q
-    return out
+    a=have.astype(np.float32); f=None; s4=lambda q: cv2.resize(q,(w//4,h//4),interpolation=cv2.INTER_AREA)
+    if have.mean()<.002: return im
+    for s in (330,110,36,12,5):
+        b=cv2.GaussianBlur(s4(a),(0,0),s/4); q=cv2.GaussianBlur(s4(im*a[...,None]),(0,0),s/4)/np.maximum(b,1e-6)[...,None]; k=np.clip(b/.3,0,1)[...,None]; f=q if f is None else f*(1-k)+q*k
+    return np.where(have[...,None],im,cv2.resize(f,(w,h)))
 def scraps(m,kn,V):
     """pieces of earlier views that hang in the air: they touch neither the ground nor the border of the picture"""
     m=cv2.morphologyEx((m|(kn>.3)).astype(np.uint8),cv2.MORPH_CLOSE,np.ones((5,5))); n,lab,stat,_=cv2.connectedComponentsWithStats(m,connectivity=8); hor=K[1,2]+FX*math.tan(math.asin(np.clip(V[2,2],-1,1))); out=np.zeros((h,w),bool)
@@ -110,7 +112,9 @@ for n,v in enumerate(views):
     q=(kn>.6)&(fd>0)&(np.abs(rd_/np.maximum(fd,.1)-1)<.06)&(raw['alpha']>.9)
     if q.sum()>2500:
         a_,b_=cv2.GaussianBlur(im.astype(np.float32),(0,0),4),cv2.GaussianBlur(fim.astype(np.float32),(0,0),4); r_=np.clip(np.log(np.maximum(a_,8)/np.maximum(b_,8)),-.5,.5); all_=np.median(r_[q],0); m_=q.astype(np.float32); b_=cv2.resize(cv2.GaussianBlur(cv2.resize(m_,(w//4,h//4),interpolation=cv2.INTER_AREA),(0,0),12),(w,h)); l_=cv2.resize(cv2.GaussianBlur(cv2.resize(r_*m_[...,None],(w//4,h//4),interpolation=cv2.INTER_AREA),(0,0),12),(w,h))/np.maximum(b_,1e-4)[...,None]; k_=np.clip(b_/.25,0,1)[...,None]; fim=np.clip(fim*np.exp(l_*k_+all_*(1-k_)),0,255).astype(np.float32)
-    real=(fd>0)&(ftr>.09)&((kn<.72)|(kn<.88)&(ftr>.25)&~low)&~(mine&((ftr<.45)|(rd_<fd*.85))); real=cv2.morphologyEx(cv2.morphologyEx(real.astype(np.uint8),cv2.MORPH_CLOSE,np.ones((9,9))),cv2.MORPH_OPEN,np.ones((21,21)))>0; mine&=~real
+    fine=lambda a: (lambda y: cv2.GaussianBlur(np.abs(y-cv2.GaussianBlur(y,(0,0),1.3)),(0,0),9))(np.clip(a,0,255).astype(np.float32).mean(2))
+    dull=cv2.morphologyEx(((fine(im)<.7*fine(fim))&(fd>0)&(ftr>.22)).astype(np.uint8),cv2.MORPH_CLOSE,np.ones((61,61)))>0  # the film shows clearly more detail than the points: a wall can count as known and still be blurry
+    real=(fd>0)&(ftr>.09)&((kn<.72)|dull)&~(mine&((ftr<.45)|(rd_<fd*.85))); real=cv2.morphologyEx(cv2.morphologyEx(real.astype(np.uint8),cv2.MORPH_CLOSE,np.ones((9,9))),cv2.MORPH_OPEN,np.ones((21,21)))>0; mine&=~real
     kn=np.where(real,np.minimum(kn,.6),kn)
     # small gaps between filmed parts are closed with what lies around them
     gap=(cv2.morphologyEx(real.astype(np.uint8),cv2.MORPH_CLOSE,np.ones((33,33)))>0)&~(real&(fd>0))&(kn<.72)&~mine; have_=(real&(fd>0)).astype(np.float32)
@@ -119,9 +123,9 @@ for n,v in enumerate(views):
     # ground of earlier views and the ground around filmed ground: one kind with it, so that no borders show in the road
     own_=low&~real&(kn<.72)&(ko>.5); im=np.where((own_)[...,None],raw['im'].astype(np.float32),im)
     # painted in the exposure of the film; unknown parts start from the colours around them, not from the sky behind
-    lg,lo_=film.light(X); im=im*lg+lo_; solid=(real&low&(np.abs(fd/np.maximum(zg,.1)-1)<.12))|own_|(kn>=.72)&low; near_=lambda m,s_: cv2.resize(cv2.GaussianBlur(cv2.resize(m.astype(np.float32),(w//4,h//4),interpolation=cv2.INTER_AREA),(0,0),s_/4),(w,h)); gr_=low&(kn<.72)&~real&(own_|(near_(solid,36)>.05)); im=np.where(low[...,None],around(im,solid),around(im,(kn>.3)&~low|mine|real&~low))
+    lg,lo_=film.light(X); im=im*lg+lo_; solid=(real&low&(np.abs(fd/np.maximum(zg,.1)-1)<.12))|own_|(kn>=.72)&low; rl=cv2.GaussianBlur(im.astype(np.float32).mean(2),(0,0),3); rs_=solid&(pl==1); dark=cv2.dilate(cv2.morphologyEx((rs_&(rl<.8*np.median(rl[rs_]))).astype(np.uint8),cv2.MORPH_OPEN,np.ones((25,25))),np.ones((21,21)))>0 if rs_.sum()>4000 else solid&False; solid&=~dark; real&=~(dark&low); own_&=~dark; kn=np.where(dark&low,0,kn); near_=lambda m,s_: cv2.resize(cv2.GaussianBlur(cv2.resize(m.astype(np.float32),(w//4,h//4),interpolation=cv2.INTER_AREA),(0,0),s_/4),(w,h)); gr_=low&(kn<.72)&~real&(own_|(near_(solid,110)>.008)&(pl==1)|(near_(solid,36)>.05)); im=np.where(low[...,None],around(im,solid),around(im,(kn>.3)&~low|mine|real&~low)); rn=np.random.RandomState(n+7); im=im+((rn.normal(0,3.,(h,w))+cv2.resize(rn.normal(0,2.,(h//6+1,w//6+1)),(w,h)))*gr_*~own_)[...,None]  # grain of asphalt
     fd=np.where(gr_,zg,fd); real=real|gr_; im=np.clip(im,0,255).astype(np.uint8); cv2.imwrite(N+'-film.jpg',cv2.cvtColor(im,cv2.COLOR_RGB2BGR),[1,90])
-    guide=np.array(TONE,np.float32)[pl]; guide=np.where(kerb[...,None],np.float32([176,174,168]),guide); guide+=np.random.RandomState(n).normal(0,3,guide.shape[:2])[...,None]*(pl>0)[...,None]; p,keep,soft,own,part=painter.fill(im,kn,'grow-'+c,None if (real|mine|(kn>.72)).mean()>.72 else ref,o['seed'],steps=6,first=1,free=4,guide=guide,plan=pl,late=mine,real=np.where(real,np.where((pl>0)&(np.abs(fd/np.maximum(zg,.1)-1)<.12),o['floor'],o['wait']),0)); torch.cuda.empty_cache(); tb=time.time(); up=lambda a: cv2.resize(a.astype(np.float32),(w,h),interpolation=cv2.INTER_LINEAR)
+    guide=np.array(TONE,np.float32)[pl]; guide=np.where(kerb[...,None],np.float32([176,174,168]),guide); guide+=np.random.RandomState(n).normal(0,3,guide.shape[:2])[...,None]*(pl>0)[...,None]; p,keep,soft,own,part=painter.fill(im,kn,'grow-'+c,None if (real|mine|(kn>.72)).mean()>.72 else ref,o['seed'],steps=6,first=1,free=4,guide=guide,plan=pl,late=mine,real=np.where(real,np.where((pl>0)&(np.abs(fd/np.maximum(zg,.1)-1)<.12)&~gr_,o['floor'],o['wait']),0)); torch.cuda.empty_cache(); tb=time.time(); up=lambda a: cv2.resize(a.astype(np.float32),(w,h),interpolation=cv2.INTER_LINEAR)
     # the painter likes bright pictures: one gain per colour for everything but the sky, measured on the parts from the film
     hs,up_=houses.find(p); p=p.astype(np.float32); pp=up(part)>.95; big=lambda a: cv2.GaussianBlur(a,(0,0),8)
     if pp.mean()>.04: a_,b_=big(im.astype(np.float32))[pp],big(p)[pp]; gn=np.clip([np.median(a_[:,q]/np.maximum(b_[:,q],12)) for q in range(3)],.6,1.25); p=p*(1+(gn-1)*(1-cv2.GaussianBlur(up_.astype(np.float32),(0,0),3))[...,None])

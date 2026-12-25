@@ -53,7 +53,7 @@ class Film:
         for q in np.unique(lab):
             if q:
                 y,x=np.nonzero(lab==q)
-                if len(y)>40: h=int(y.max()-y.min()); a=int(max(4,.35*h)); m[max(0,int(y.max()-.2*h)):y.max()+a,max(0,x.min()-a):x.max()+a]=1
+                if len(y)>40: h=int(y.max()-y.min()); a=int(max(4,.17*h)); m[max(0,int(y.max()-.15*h)):y.max()+a,max(0,x.min()-a//3):x.max()+a//3]=1
         return cv2.dilate(m,np.ones((31,31)))
     def rays(self,h,w): y,x=torch.meshgrid(torch.arange(h)+.5,torch.arange(w)+.5,indexing='ij'); return torch.stack([(x*W/w-W/2)/self.f,(y*H/h-H/2)/self.f,torch.ones_like(x)],-1)
     def normal(self,d):
