@@ -115,7 +115,7 @@ void main(){float q=dot(at,at);float a=tint.a*exp(-.5*q);if(a<.0035)discard;vec3
  /** The same points for the plate: filmed colour, distance and road user. */
  const twin=()=>{const m=material.clone();m.uniforms=U;m.defines={PLATE:1};m.name='real-plate';m.depthTest=false;const q=new T.Mesh(geometry,m);q.frustumCulled=false;q.onBeforeRender=(r,s,cam)=>{const v=sizeOf();U.view.value.copy(v);U.focal.value.set(cam.projectionMatrix.elements[0]*v.x/2,cam.projectionMatrix.elements[5]*v.y/2);cam.getWorldPosition(U.eye.value);m.uniformsNeedUpdate=true};return q}
  // ---- order
- const worker=new Worker(new URL('./real-sort.js',import.meta.url),{type:'module'});worker.postMessage({points,objects:object});let busy=false,spare=null,waiting=[],last=new T.Vector3(1e9,0,0),ready=0,moved=true,keyNow=null,exact=0
+ const worker=new Worker(new URL('./real-sort.js',import.meta.url),{type:'module'});const limits=aim?{aim,range}:null;worker.postMessage({points,objects:object,limits});let busy=false,spare=null,waiting=[],last=new T.Vector3(1e9,0,0),ready=0,moved=true,keyNow=null,exact=0
  worker.onmessage=({data:m})=>{busy=false;if(exact){spare=m.out;for(const w of waiting.splice(0))w();return}const old=order.array;order.array=m.out;order.needsUpdate=true;geometry.instanceCount=m.live;spare=old;ready++;for(const w of waiting.splice(0))w()}
  const inv=new T.Matrix4
  function sort(eye,force=false){
@@ -125,7 +125,7 @@ void main(){float q=dot(at,at);float a=tint.a*exp(-.5*q);if(a<.0035)discard;vec3
  }
  const settle=eye=>new Promise(done=>{const go=()=>{last.set(1e9,0,0);sort(eye,true);waiting.push(done)};busy?waiting.push(go):go()})
  /** Order for this eye at once, for pictures that are kept (sensors, films). */
- function sortExact(eye){inv.copy(mesh.matrixWorld).invert();v3.copy(eye).applyMatrix4(inv);if(!moved&&ready&&v3.distanceToSquared(last)<1e-6)return;keyNow??=new Uint16Array(n);last.copy(v3);moved=false;geometry.instanceCount=sortNow(points,object,n,v3.toArray(),flat,order.array,keyNow);order.needsUpdate=true;ready++}
+ function sortExact(eye){inv.copy(mesh.matrixWorld).invert();v3.copy(eye).applyMatrix4(inv);if(!moved&&ready&&v3.distanceToSquared(last)<1e-6)return;keyNow??=new Uint16Array(n);last.copy(v3);moved=false;geometry.instanceCount=sortNow(points,object,n,v3.toArray(),flat,order.array,keyNow,null,-1e9,limits);order.needsUpdate=true;ready++}
  /** Paint of an object: colour 0-1 and strength, or null for the filmed paint. */
  function paint(i,c,k=1){const q=i*20+12,v=c?[...c,k]:[0,0,0,0];if(v.some((x,a)=>pose[q+a]!==x)){pose.set(v,q);texP.needsUpdate=true}}
  /** The learned light number of a road user (0 is the mean of the film). */

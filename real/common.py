@@ -1,5 +1,5 @@
 """Paths and helpers of the real-drive pipeline. Working data stays outside the project (REAL_WORK), only results are copied to public/real."""
-import os, json, numpy as np
+import os, json, math, numpy as np
 WORK=os.environ.get('REAL_WORK','C:/Users/Admin/AppData/Local/Temp/claude/s/977782174111/scratchpad/rd')+'/'
 CLIPS={'city':dict(start=74,length=46,step=3),'village':dict(start=80,length=38,step=3)}
 W,H=1920,1080
@@ -45,3 +45,15 @@ def front(X,V,K,w,h):
     """1 for points that the page draws in this view, 0 for the others (same rule as in src/real-splats.js). Without it a point beside the lens, a few centimetres
     in front of its plane, is smeared over the whole picture: the drawing library treats every point as if it were small and near the middle."""
     p=X.detach()@V[:3,:3].T+V[:3,3]; z=p[:,2]; d=z.clamp(min=.12); return ((z>.12)&((p[:,0]/d*K[0,0]+K[0,2]-w/2).abs()<1.35*w/2)&((p[:,1]/d*K[1,1]+K[1,2]-h/2).abs()<1.35*h/2)).float()
+VW,VH,VF=1248,704,850.  # size and focal length of the painted views beyond the film
+def imagined(v,g):
+    """camera of a painted view (entry of views.json) on the measured ground g: axes right, down, forward as rows, and its place; same rule as in grow.py"""
+    import cv2
+    a,p=math.radians(v['yaw']),math.radians(v.get('pitch',-4)); f=np.array([math.cos(a)*math.cos(p),math.sin(a)*math.cos(p),math.sin(p)]); r=np.array([math.sin(a),-math.cos(a),0]); H_=g['height']; st=float(g['step'])
+    def gz(x,y): i=np.clip((x-g['x0'])/st,0,H_.shape[1]-1.001); j=np.clip((y-g['y0'])/st,0,H_.shape[0]-1.001); return float(cv2.remap(H_.astype(np.float32),np.float32([[i]]),np.float32([[j]]),cv2.INTER_LINEAR)[0,0])
+    return np.stack([r,np.cross(f,r),f]),np.array([v['x'],v['y'],v['z'] if v.get('z') is not None else gz(v['x'],v['y'])+v.get('up',float(g['camera']))])
+def spread(vs,k):
+    """k painted views, as far from each other as possible in place and direction"""
+    q=np.array([[v['x'],v['y'],14*math.cos(math.radians(v['yaw'])),14*math.sin(math.radians(v['yaw']))] for v in vs]); o=[0]; d=np.linalg.norm(q-q[0],axis=1)
+    while len(o)<min(k,len(vs)): i=int(d.argmax()); o.append(i); d=np.minimum(d,np.linalg.norm(q-q[i],axis=1))
+    return [vs[i] for i in sorted(o)]

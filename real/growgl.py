@@ -65,11 +65,22 @@ def known(V,K,w,h,d,a):
         if k['film']: best[ok]=torch.maximum(best[ok],sc); many[ok]+=(sc>.4).float()
         else: own[ok]=torch.maximum(own[ok],sc)
     # size of the points in the picture
-    si=torch.exp(P['scales']).sort(1).values[:,1:].prod(1).sqrt()/(P['means']-X).norm(dim=1).clamp(min=.3)*K[0,0]; sz,al=draw(P,V,K,w,h,'RGB',colour=si.clamp(max=60)[:,None]); sz=(sz[...,0]/al.clamp(min=.05))[q//2::q,q//2::q].reshape(-1); best=torch.maximum(best*(.45+.55*(many/5).clamp(max=1)*(1-.5*ease(6.,16.,sz)))*(many/2).clamp(max=1),own)
-    t=F.interpolate(best.reshape(1,1,*dd.shape),(h,w),mode='bilinear')[0,0]; _,dr=sky(V,K,w,h); up=F.grid_sample(SEEN,torch.stack([torch.atan2(dr[...,0],dr[...,1])/math.pi,-torch.asin(dr[...,2].clamp(-1,1))/(math.pi/2)],-1)[None],align_corners=False)[0,0]; up=torch.maximum((up>.5).float(),(dr[...,2]>math.sin(rad(28))).float()); return t*a+up*(1-a)*(a<.5)
+    si=torch.exp(P['scales']).sort(1).values[:,1:].prod(1).sqrt()/(P['means']-X).norm(dim=1).clamp(min=.3)*K[0,0]; sz,al=draw(P,V,K,w,h,'RGB',colour=si.clamp(max=60)[:,None]); sz=(sz[...,0]/al.clamp(min=.05))[q//2::q,q//2::q].reshape(-1); best=best*(.45+.55*(many/5).clamp(max=1)*(1-.5*ease(6.,16.,sz)))*(many/2).clamp(max=1)
+    t,to=[F.interpolate(b.reshape(1,1,*dd.shape),(h,w),mode='bilinear')[0,0] for b in (best,own)]; _,dr=sky(V,K,w,h); up=F.grid_sample(SEEN,torch.stack([torch.atan2(dr[...,0],dr[...,1])/math.pi,-torch.asin(dr[...,2].clamp(-1,1))/(math.pi/2)],-1)[None],align_corners=False)[0,0]; up=(up>.5).float()
+    # a direction in which the film saw sky is sky from here only if somebody really looked through the air on this way: beside the filmed street an unseen house may stand there
+    s=((up[q//2::q,q//2::q]>.5)&(a[q//2::q,q//2::q]<.5)).reshape(-1).nonzero()[:,0]
+    if len(s):
+        e=dr[q//2::q,q//2::q].reshape(-1,3)[s]; clear=torch.ones(len(s),dtype=torch.bool,device=dev); near_=[k for i,k in enumerate(CAM) if (not k['film'] or i%2==0) and float((place(k['V'])-X).norm())<120]
+        for t in (5.,9.,15.,24.,38.,60.):
+            seen=torch.zeros(len(s),dtype=torch.bool,device=dev); M=X+e*t
+            for k in near_:
+                x=M@k['V'][:3,:3].T+k['V'][:3,3]; zc=x[:,2]; px=(x[:,0]/zc.clamp(min=.1)*k['K'][0,0]+k['K'][0,2])/k['w']; py=(x[:,1]/zc.clamp(min=.1)*k['K'][1,1]+k['K'][1,2])/(H if k['film'] else k['h']); ok=(zc>.6)&(px>0)&(px<1)&(py>0)&(py<.9); m=k['D']; H1,W1=m.shape; seen|=ok&(zc<m[(py*H1).long().clamp(0,H1-1),(px*W1).long().clamp(0,W1-1)]*.95)
+            clear&=seen
+        z_=torch.zeros(dd.numel(),device=dev); z_[s]=clear.float(); up=up*(F.interpolate(z_.reshape(1,1,*dd.shape),(h,w),mode='bilinear')[0,0]>.5)
+    return t*a,to*a+up*(1-a)*(a<.5)  # known from the film; known from an imagined view, or sky
 @torch.no_grad()
 def view(q,out):
-    V,K,w,h=cam(q); r,a=draw(P,V,K,w,h); bg=sky(V,K,w,h)[0]; im=r[...,:3]+(1-a[...,None])*bg; k=known(V,K,w,h,r[...,3],a); np.savez(out,sky=(bg.clamp(0,1)*255).byte().cpu().numpy(),im=(im.clamp(0,1)*255).byte().cpu().numpy(),depth=r[...,3].half().cpu().numpy(),alpha=a.half().cpu().numpy(),known=(k*255).byte().cpu().numpy()); say(known=round(float((k>.5).float().mean()),3))
+    V,K,w,h=cam(q); r,a=draw(P,V,K,w,h); bg=sky(V,K,w,h)[0]; im=r[...,:3]+(1-a[...,None])*bg; k,ko=known(V,K,w,h,r[...,3],a); np.savez(out,own=(ko*255).byte().cpu().numpy(),sky=(bg.clamp(0,1)*255).byte().cpu().numpy(),im=(im.clamp(0,1)*255).byte().cpu().numpy(),depth=r[...,3].half().cpu().numpy(),alpha=a.half().cpu().numpy(),known=(k*255).byte().cpu().numpy()); say(known=round(float((k>.5).float().mean()),3),own=round(float((ko>.5).float().mean()),3))
 def add(q,file):
     """q: camera; file: im (joined picture), depth, hole, sky. Hides what stands in the way, then adds the new parts as flat points on their surfaces"""
     global P,L,low,loose

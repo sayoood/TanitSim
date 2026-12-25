@@ -6,6 +6,7 @@ import sys, os, json, time, math, subprocess, types, numpy as np, torch, cv2
 from PIL import Image
 from common import *
 from paint import Painter
+from houses import Houses
 c,world,out,folder=sys.argv[1:5]; o=dict(views=10**6,every=6,steps=240,last=3000,seed=3,far=70.,part=0)
 for a in sys.argv[5:]: k,v=a.split('='); o[k]=type(o[k])(float(v))
 D=WORK+c+'/'; Q=D+folder+'/'; w,h,FX=1248,704,850.; K=np.array([[FX,0,w/2],[0,FX,h*.44],[0,0,1.]]); z=np.load(D+'scene.npz'); g=np.load(D+'ground.npz'); keys,C,R=z['keys'],z['C'],z['R']; views=json.load(open(Q+'views.json'))[:o['part'] or o['views']]; Hg=g['height']; st=float(g['step']); dev='cuda'
@@ -22,7 +23,7 @@ lane=(distance_transform_edt(m)*st).astype(np.float32)
 # ground plan: 1 road, 2 pavement, 3 front garden. The painter gets it as a sketch in flat colours, so that it does not invent roads where there are none
 from scipy.ndimage import binary_closing, binary_opening
 road=binary_closing(np.pad(lane<1.9,20),iterations=int(1.4/st))[20:-20,20:-20]; far=distance_transform_edt(~road)*st; flat=binary_opening(g['mask'],iterations=int(.8/st))&~road; edge=cv2.GaussianBlur((far-distance_transform_edt(road)*st).astype(np.float32),(0,0),3.); side_=cv2.GaussianBlur(np.where(flat,np.minimum(far,1.4),far).astype(np.float32),(0,0),2.)  # metres from the edge of the road; to the end of the pavement
-TONE=dict(village=[(128,128,128),(74,75,78),(150,149,147),(138,145,122)],city=[(128,128,128),(78,79,82),(150,146,142),(116,118,84)])[c]
+TONE=dict(village=[(128,128,128),(74,75,78),(142,140,135),(134,141,118)],city=[(128,128,128),(78,79,82),(146,144,139),(112,116,82)])[c]; ROAD=dict(village=(95,95,95),city=(114,119,122))[c]  # sketch; colour of the filmed road (median over the film)
 smooth=lambda A,x,y: cv2.remap(A,((x-g['x0'])/st-.5).astype(np.float32),((y-g['y0'])/st-.5).astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
 uu,vv=np.meshgrid(np.arange(w)+.5,np.arange(h)+.5); ray0=np.stack([(uu-K[0,2])/FX,(vv-K[1,2])/FX,np.ones_like(uu)],-1)
 def ground(V,X):
@@ -84,19 +85,23 @@ for n,v in enumerate(views):
         if since%30==0: gl.ask(do='fit',steps=400,ids=list(range(max(0,len(done)-40),len(done))))
         continue
     if os.path.exists(N+'-skip'): continue
-    t1=time.time(); a=gl.ask(do='view',cam=cam,out=tmp); raw=dict(np.load(tmp)); im=raw['im']; kn=raw['known'].astype(np.float32)/255; cv2.imwrite(N+'-known.png',raw['known']); cv2.imwrite(N+'-raw.jpg',cv2.cvtColor(im,cv2.COLOR_RGB2BGR),[1,90])
-    if (kn>.6).mean()>.985: open(N+'-skip','w').close(); print(v['name'],'known already',flush=True); continue
-    if painter is None: painter=Painter()
-    e=np.linalg.norm(C-X,axis=1); ok=np.flatnonzero((e>o['far'])&(e<o['far']*2.2)); i=int(ok[(n*37)%len(ok)]) if len(ok) else int(np.argmax(e)); ref=Image.open(f'{D}u/{keys[i]:05d}.jpg').crop((0,0,1920,800)).resize((1152,480),Image.LANCZOS); ta=time.time(); zg,ld,pl=ground(V,X); guide=np.array(TONE,np.float32)[pl]; guide+=np.random.RandomState(n).normal(0,3,guide.shape[:2])[...,None]*(pl>0)[...,None]; p,keep,soft=painter.fill(im,kn,'grow-'+c,ref,o['seed'],steps=6,first=1,free=4,guide=guide,plan=pl); torch.cuda.empty_cache(); tb=time.time(); up=lambda a: cv2.resize(a.astype(np.float32),(w,h),interpolation=cv2.INTER_LINEAR)
-    # rough parts got new detail; their colours over some decimetres stay those of the film
-    sf=up(soft); b=cv2.GaussianBlur(sf,(0,0),18); q=cv2.GaussianBlur((im.astype(np.float32)-p)*sf[...,None],(0,0),18)/np.maximum(b,1e-3)[...,None]; p=np.clip(p+np.clip(q,-70,70)*cv2.GaussianBlur(sf,(0,0),4)[...,None],0,255)
+    t1=time.time(); a=gl.ask(do='view',cam=cam,out=tmp); raw=dict(np.load(tmp)); im=raw['im']; kn=raw['known'].astype(np.float32)/255; ko=raw['own'].astype(np.float32)/255; cv2.imwrite(N+'-known.png',np.maximum(raw['known'],raw['own']//2)); cv2.imwrite(N+'-raw.jpg',cv2.cvtColor(im,cv2.COLOR_RGB2BGR),[1,90])
+    if (np.maximum(kn,ko)>.6).mean()>.985: open(N+'-skip','w').close(); print(v['name'],'known already',flush=True); continue
+    if painter is None: painter=Painter(); houses=Houses()
+    e=np.linalg.norm(C-X,axis=1); ok=np.flatnonzero((e>o['far'])&(e<o['far']*2.2)); i=int(ok[(n*37)%len(ok)]) if len(ok) else int(np.argmax(e)); ref=Image.open(f'{D}u/{keys[i]:05d}.jpg').crop((0,0,1920,800)).resize((1152,480),Image.LANCZOS); ta=time.time(); zg,ld,pl=ground(V,X); rd_=raw['depth'].astype(np.float32); low=(pl>0)&(pl<3)&~((rd_<zg*.72)&(raw['alpha']>.6)); firm=cv2.morphologyEx(((kn>=.72)|~low).astype(np.uint8),cv2.MORPH_OPEN,np.ones((56,56)))>0; mine=(ko>.45)&(ko>kn)&(cv2.morphologyEx(((ko>.45)|(kn>.3)).astype(np.uint8),cv2.MORPH_OPEN,np.ones((40,40)))>0);  # torn scraps of an earlier view are no help
+    kn=np.where(low&~(firm&(kn>=.72)),np.minimum(kn,.2),kn)  # ground that the film saw badly, or only in small islands, is painted anew: its colour is wrong as well
+    guide=np.array(TONE,np.float32)[pl]; guide+=np.random.RandomState(n).normal(0,3,guide.shape[:2])[...,None]*(pl>0)[...,None]; p,keep,soft,own=painter.fill(im,kn,'grow-'+c,ref,o['seed'],steps=6,first=1,free=4,guide=guide,plan=pl,late=mine); torch.cuda.empty_cache(); tb=time.time(); up=lambda a: cv2.resize(a.astype(np.float32),(w,h),interpolation=cv2.INTER_LINEAR)
+    # painted asphalt gets the brightness of the filmed asphalt
+    m1=low&(pl==1)&(up(keep|own)<.05); fr=np.clip(np.array(ROAD)/np.maximum(np.median(p[m1],0),1),.7,1.3) if m1.sum()>3000 else np.ones(3); p=np.clip(p*(1+(fr-1)*cv2.GaussianBlur(m1.astype(np.float32),(0,0),3)[...,None]),0,255)
+    # rough parts got new detail; where these agree with the film in the large, they get its colours (a big difference means that the film was smeared there)
+    sf=up(soft); b=cv2.GaussianBlur(sf,(0,0),12); q=cv2.GaussianBlur((im.astype(np.float32)-p)*sf[...,None],(0,0),12)/np.maximum(b,1e-3)[...,None]; p=np.clip(p+q*np.exp(-(np.abs(q).max(2)/40)**2)[...,None]*cv2.GaussianBlur(sf,(0,0),4)[...,None],0,255)
     # join: known parts keep their own pixels, the rest is pulled to them in brightness and colour
     k=np.clip((cv2.GaussianBlur(up(keep),(0,0),4)-.5)*2.5,0,1); e=im.astype(np.float32)-p; wt=(up(keep)>.95).astype(np.float32); fld=np.zeros_like(e); have=np.zeros((h,w),np.float32)
     for s in (16,60,200): b=cv2.GaussianBlur(cv2.resize(wt,(w//4,h//4),interpolation=cv2.INTER_AREA),(0,0),s/4); q=cv2.GaussianBlur(cv2.resize(np.clip(e,-40,40)*wt[...,None],(w//4,h//4),interpolation=cv2.INTER_AREA),(0,0),s/4)/np.maximum(b,1e-5)[...,None]; kk=cv2.resize(np.clip(b/.2,0,1),(w,h))*(1-have); fld+=cv2.resize(q,(w,h))*kk[...,None]; have+=kk
-    j=np.clip(k[...,None]*im+(1-k[...,None])*(p+fld),0,255).astype(np.uint8); Image.fromarray(j).save(N+'-join.png'); hole=(k<.5); kp=k>.9; d,info=distance(j,V,X,raw,kp,zg,ld,pl); sk=skyof(j,V,raw,kn)&((d>14)|(raw['alpha']<.12)&(kn>.6)); np.savez(f,im=j,depth=d.astype(np.float16),hole=hole.astype(np.uint8),sky=sk.astype(np.uint8)); t2=time.time(); b=gl.ask(do='add',cam=cam,file=f); done.append(n); since+=1; print(v['name'],'known',round(float(keep.mean()),2),'rough',round(float(soft.mean()),2),info,{q:b[q] for q in ('new','hidden_side','hidden_near','kept','points')},'seconds: draw',round(ta-t1,1),'paint',round(tb-ta,1),'distance',round(t2-tb,1),'add',round(time.time()-t2,1),'peak',round(torch.cuda.max_memory_reserved()/1e9,1),'GB',flush=True); torch.cuda.reset_peak_memory_stats()
+    j=np.clip(k[...,None]*im+(1-k[...,None])*(p+fld),0,255).astype(np.uint8); Image.fromarray(j).save(N+'-join.png'); k2=np.clip((cv2.GaussianBlur(up(keep|own),(0,0),4)-.5)*2.5,0,1); hole=(k2<.5); kp=(k2>.9)&((k>.9)|(raw['alpha']>.9)); d,info=distance(j,V,X,raw,kp,zg,ld,pl); hs,nh=houses.find(j); sk=skyof(j,V,raw,np.maximum(kn,ko))&~hs&((d>14)|(raw['alpha']<.12)&(ko>.6)); np.savez(f,im=j,depth=d.astype(np.float16),hole=hole.astype(np.uint8),sky=sk.astype(np.uint8)); t2=time.time(); b=gl.ask(do='add',cam=cam,file=f); done.append(n); since+=1; print(v['name'],'known',round(float(keep.mean()),2),'rough',round(float(soft.mean()),2),'own',round(float(own.mean()),2),info,{q:b[q] for q in ('new','hidden_side','hidden_near','kept','points')},'seconds: draw',round(ta-t1,1),'paint',round(tb-ta,1),'distance',round(t2-tb,1),'add',round(time.time()-t2,1),'peak',round(torch.cuda.max_memory_reserved()/1e9,1),'GB',flush=True); torch.cuda.reset_peak_memory_stats()
     if since%o['every']==0: print('  ',gl.ask(do='fit',steps=o['steps'],ids=list(range(max(0,len(done)-2*o['every']),len(done)))),round((time.time()-t0)/60,1),'min',flush=True)
 del painter; torch.cuda.empty_cache()
-if o['part'] and o['part']<len(json.load(open(Q+'views.json'))): gl.p.stdin.write('{"do":"end"}\n'); gl.p.stdin.flush(); open(f"{Q}part-{o['part']}",'w').close(); print('part ready',round((time.time()-t0)/60,1),'min'); sys.exit()
+if o['part'] and o['part']<len(json.load(open(Q+'views.json'))): print(gl.ask(do='film'),gl.ask(do='save',out=out+'-part'),flush=True); gl.p.stdin.write('{"do":"end"}\n'); gl.p.stdin.flush(); open(f"{Q}part-{o['part']}",'w').close(); print('part ready',round((time.time()-t0)/60,1),'min'); sys.exit()
 if os.path.exists(tmp): os.remove(tmp)
 if o['last']: print(gl.ask(do='fit',steps=o['last'],film=.3),flush=True)
 print(gl.ask(do='film'),flush=True); print(gl.ask(do='save',out=out),flush=True)
