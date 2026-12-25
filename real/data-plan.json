@@ -1,0 +1,127 @@
+{
+ "cameras": [
+  {
+   "name": "front_main",
+   "fov": 60,
+   "right": 0,
+   "up": 1.42,
+   "forward": 0.55,
+   "yaw": 0,
+   "pitch": -2
+  },
+  {
+   "name": "front_tele",
+   "fov": 28,
+   "right": 0.06,
+   "up": 1.42,
+   "forward": 0.55,
+   "yaw": 0,
+   "pitch": -1
+  },
+  {
+   "name": "front_wide",
+   "fov": 120,
+   "right": -0.06,
+   "up": 1.42,
+   "forward": 0.55,
+   "yaw": 0,
+   "pitch": -4
+  },
+  {
+   "name": "left_front",
+   "fov": 100,
+   "right": -0.98,
+   "up": 1.02,
+   "forward": 0.85,
+   "yaw": -55,
+   "pitch": -3
+  },
+  {
+   "name": "right_front",
+   "fov": 100,
+   "right": 0.98,
+   "up": 1.02,
+   "forward": 0.85,
+   "yaw": 55,
+   "pitch": -3
+  },
+  {
+   "name": "left_back",
+   "fov": 90,
+   "right": -0.98,
+   "up": 0.98,
+   "forward": 0.75,
+   "yaw": -140,
+   "pitch": -3
+  },
+  {
+   "name": "right_back",
+   "fov": 90,
+   "right": 0.98,
+   "up": 0.98,
+   "forward": 0.75,
+   "yaw": 140,
+   "pitch": -3
+  },
+  {
+   "name": "rear",
+   "fov": 100,
+   "right": 0,
+   "up": 1.05,
+   "forward": -2.3,
+   "yaw": 180,
+   "pitch": -6
+  }
+ ],
+ "scenarios": [
+  {
+   "name": "original",
+   "step": 0.5
+  },
+  {
+   "name": "shift_1m",
+   "shift": 1,
+   "step": 1
+  },
+  {
+   "name": "night",
+   "look": "night",
+   "step": 1
+  },
+  {
+   "name": "rain",
+   "look": "rain",
+   "step": 1
+  },
+  {
+   "name": "snow",
+   "look": "snow",
+   "step": 1
+  },
+  {
+   "name": "evening",
+   "look": "evening",
+   "step": 1
+  },
+  {
+   "name": "varied_1",
+   "seed": 1,
+   "step": 1
+  },
+  {
+   "name": "varied_2",
+   "seed": 2,
+   "step": 1
+  },
+  {
+   "name": "varied_3",
+   "seed": 3,
+   "step": 1
+  },
+  {
+   "name": "varied_4",
+   "seed": 4,
+   "step": 1
+  }
+ ]
+}

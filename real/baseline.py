@@ -1,16 +1,25 @@
 """Comparison methods for the paper, trained on exactly the same pictures, camera places and masks as our worlds: standard 3D Gaussian Splatting
 (gsplat, default densification) and 3DGS-MCMC, both with the published standard settings (30,000 steps, colour harmonics of degree 3) and with a learned
 brightness per picture. Every 16th picture is left out, as in the evaluation worlds (train.py ... test=16).
-python baseline.py <clip> <default|mcmc> <name> [steps=30000] [cap=1600000]  ->  <work>/<clip>/<name>/world.pt, report.json (same format as train.py)"""
+python baseline.py <clip> <default|mcmc> <name> [steps=30000] [cap=1600000] [pose=<our world>]  ->  <work>/<clip>/<name>/world.pt, report.json (same format as train.py)"""
 import sys, os, json, time, math, random, numpy as np, torch, cv2, torch.nn.functional as F
 from concurrent.futures import ThreadPoolExecutor
 from gsplat import rasterization, DefaultStrategy, MCMCStrategy
 from scipy.spatial import cKDTree
 from common import *
 c,kind,name=sys.argv[1:4]; o=dict(steps=30000,cap=1600000,test=16,most=3500000)
-for a in sys.argv[4:]: k,v=a.split('='); o[k]=int(float(v))
+places=''
+for a in sys.argv[4:]:
+    k,v=a.split('=')
+    if k=='pose': places=v
+    else: o[k]=int(float(v))
 random.seed(1); np.random.seed(1); torch.manual_seed(1); dev='cuda'; D=WORK+c+'/'; out=D+name+'/'; os.makedirs(out,exist_ok=True); z=np.load(D+'scene.npz'); keys=z['keys']; n=len(keys); N=o['steps']; hood=cv2.imread(D+'uhood.png',0)>0
 K=torch.tensor(z['K'],dtype=torch.float32,device=dev); V=torch.eye(4,device=dev).repeat(n,1,1); V[:,:3,:3]=torch.tensor(z['R'],dtype=torch.float32,device=dev); V[:,:3,3]=torch.tensor(z['t'],dtype=torch.float32,device=dev)
+# the camera places that our training refined (without the pictures left out) are given to the comparison methods as well, so that only the drawing differs
+pose=torch.zeros(n,6)
+if places:
+    pose=torch.load(D+places+'/world.pt',map_location='cpu',weights_only=False)['pose'].clone(); th=pose[:,:3]; a=th.norm(dim=1).clamp(min=1e-12); q=th/a[:,None]; O=torch.zeros(n); Kx=torch.stack([O,-q[:,2],q[:,1],q[:,2],O,-q[:,0],-q[:,1],q[:,0],O],1).view(n,3,3); Q=(torch.eye(3)+torch.sin(a)[:,None,None]*Kx+(1-torch.cos(a))[:,None,None]*Kx@Kx).to(dev)
+    V[:,:3,3]=(Q@V[:,:3,3:])[...,0]+pose[:,3:].to(dev)*20; V[:,:3,:3]=Q@V[:,:3,:3]
 PARK=[q['id'] for q in json.load(open(D+'objects.json')) if q['still'] and q['kind']!='person']+REVIEW[c]['parked']
 def load(i):
     # the same mask as in train.py: moving road users with their soft shadow, and the bonnet
@@ -57,4 +66,4 @@ for s in range(start+1,N+1):
         if len(S['means'])>o['most']: st.refine_stop_iter=min(st.refine_stop_iter,s) # memory of the card
         st.step_post_backward(S,op,state,s,info,packed=False)
     if s%2500==0 or s==N: print(s,'loss',round(loss.item(),4),'points',len(S['means']),'left out',exam(),'dB',round(before+time.time()-t0),'s',round(torch.cuda.max_memory_allocated()/2**30,2),'GB',flush=True); torch.save(dict(S={k:v.detach() for k,v in S.items()},op={k:v.state_dict() for k,v in op.items()},look=look.detach(),lop=lop.state_dict(),state=state,step=s,seconds=before+time.time()-t0),part)
-torch.save(dict(splats={k:v.detach().cpu() for k,v in S.items()},sky=torch.zeros(1,3,8,16),look=look.detach().cpu(),pose=torch.zeros(n,6),glassT=torch.full((1,1,4,4),-30.),glassV=torch.full((1,3,4,4),-30.)),out+'world.pt'); json.dump(dict(options=o,kind=kind,clip=c,points=len(S['means']),seconds=round(before+time.time()-t0),left_out=len(test)),open(out+'report.json','w')); os.remove(part)
+torch.save(dict(splats={k:v.detach().cpu() for k,v in S.items()},sky=torch.zeros(1,3,8,16),look=look.detach().cpu(),pose=pose,glassT=torch.full((1,1,4,4),-30.),glassV=torch.full((1,3,4,4),-30.)),out+'world.pt'); json.dump(dict(options=o,places=places,kind=kind,clip=c,points=len(S['means']),seconds=round(before+time.time()-t0),left_out=len(test)),open(out+'report.json','w')); os.remove(part)

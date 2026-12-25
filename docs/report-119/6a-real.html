@@ -50,5 +50,19 @@ $$ C(p)=\hat C(p)+\frac{\sum_k w_k\,v_k(X)\,D_k(\pi_k(X))}{\sum_k w_k\,v_k(X)} $
 {{fig:real-looks|The same moment in different weather and light.}}
 <h2>Analysis works as in every other place</h2>
 <p>The reconstructed street has lanes, crossings, traffic lights and a solid surface. So the pilot, the recording, the lidar, the ground truth and the collision check work there too. The pilot was tested with people who step out and with objects on the lane.</p>
+<h2>Virtual camera data: from one phone to eight cameras</h2>
+<p>The street now also serves as a source of training and test data. A virtual car with eight cameras drives the filmed way: three to the front (28°, 60° and 120°), two to the sides, two backwards to the side and one to the rear. This works for the original drive and for changed drives. Each picture comes with exact labels: distance of every pixel, road user of every pixel, road, 2D and 3D boxes, camera place and lens.</p>
+<p>One film camera cannot have seen everything. So every picture gets a measured quality, and not only a good look:</p>
+<ul>
+<li><b>Film support</b>: the share of the picture that the film really saw from a similar side. The rest is seen from a new side, or invented.</li>
+<li><b>Detector gap</b>: a detector that had no part in finding the road users looks for the labelled road users, in the real film and in the virtual pictures. The difference is what a perception system would feel.</li>
+<li><b>Box fit</b>: how well the boxes of this detector lie on our labels. This tests the labels.</li>
+<li><b>Cameras agree</b>: the same place seen by two cameras at the same moment must have the same colour and the same distance.</li>
+<li><b>Steady</b>: the same place must keep its colour from one picture to the next.</li>
+<li><b>Sharpness</b>: energy of the fine structure, compared with the real film.</li>
+</ul>
+{{fig:real-cameras|One moment of the drive in all eight virtual cameras, with distance and boxes.}}
+{{table:realData}}
+<p>Every picture then gets one of three marks: use, check, or do not use. A picture with little film support is marked, however good it looks.</p>
 <div class="box"><p><b>What to keep in mind.</b> Parts outside the film are invented. The fine structure comes from the film itself, so the replay is a mix of a 3D model and real pictures, and not a pure 3D model. Glass and mirrors of filmed cars show the original street. A filmed car that turns a lot shows sides which the film saw only for a short time or never. The street is not a survey: it is right to a few centimetres near the filmed way, and less exact far away.</p></div>
 </section>
