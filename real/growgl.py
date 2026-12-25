@@ -48,8 +48,8 @@ for m,i in zip(vis,SEE): m=m.to(dev); u=place(FV[i])-P['means'][m]; u=u/u.norm(d
 del vis; idle=near>=1e3
 gh=torch.tensor(g['height'],dtype=torch.float32,device=dev)[None,None]
 def gz(x,y): return F.grid_sample(gh,torch.stack([(x-float(g['x0']))/float(g['step'])/(gh.shape[3]-1)*2-1,(y-float(g['y0']))/float(g['step'])/(gh.shape[2]-1)*2-1],-1)[None,None],align_corners=True,padding_mode='border')[0,0,0]
-# limits now in use (open at first), and the bounds below which they may never go
-L=dict(dir=Dn,cone=torch.where(idle,torch.zeros_like(wide),torch.full_like(wide,3.2)),near=torch.zeros(n0,device=dev)); low=dict(cone=wide+rad(6),near=near*.75)
+# limits now in use, and the bounds below which they may never go. More than 37 degrees beside every film picture that saw it, a filmed point counts as unknown (see known) and is only a smear: it lay like a grey veil over the new parts
+L=dict(dir=Dn,cone=torch.where(idle,torch.zeros_like(wide),torch.where(wide+rad(37)>3.05,torch.full_like(wide,3.2),wide+rad(37))),near=torch.zeros(n0,device=dev)); low=dict(cone=wide+rad(6),near=near*.75)
 flat=((P['means'][:,2]-gz(P['means'][:,0],P['means'][:,1])).abs()<.12); say(ready=True,points=n0,never_seen=int(idle.sum()),widest=round(math.degrees(float(wide[~idle].median())),1),seconds=round(time.time()-t0),memory=round(torch.cuda.max_memory_allocated()/1e9,2))
 VIEWS=[]; loose=torch.zeros(n0,dtype=torch.bool,device=dev)  # filmed points that stand in the way and may not be hidden: the fit may change them, watched by the film
 def cam(q): return torch.tensor(q['V'],dtype=torch.float32,device=dev),torch.tensor(q['K'],dtype=torch.float32,device=dev),q['w'],q['h']
@@ -57,7 +57,8 @@ def cam(q): return torch.tensor(q['V'],dtype=torch.float32,device=dev),torch.ten
 def known(V,K,w,h,d,a):
     """0 to 1: was this spot of the picture seen from a similar side and not from much farther away, with nothing in between; by several pictures of the film, or by
     one imagined view; coarse points count as rough"""
-    q=4; r=ray(K,w,h)[q//2::q,q//2::q]; dd=d[q//2::q,q//2::q]; X=place(V); M=((r/r[...,2:]*dd[...,None])@V[:3,:3]+X).reshape(-1,3); u=M-X; dv=u.norm(dim=1); u=u/dv[:,None]; best=torch.zeros(len(M),device=dev); many=torch.zeros(len(M),device=dev); own=torch.zeros(len(M),device=dev)
+    q=4; d=torch.where(d>.05,d,torch.full_like(d,1e4)); r=ray(K,w,h)[q//2::q,q//2::q]; dd=d[q//2::q,q//2::q];  # no point, no distance
+    X=place(V); M=((r/r[...,2:]*dd[...,None])@V[:3,:3]+X).reshape(-1,3); u=M-X; dv=u.norm(dim=1); u=u/dv[:,None]; best=torch.zeros(len(M),device=dev); many=torch.zeros(len(M),device=dev); own=torch.zeros(len(M),device=dev)
     for k in CAM:
         x=M@k['V'][:3,:3].T+k['V'][:3,3]; zc=x[:,2]; px=(x[:,0]/zc.clamp(min=.1)*k['K'][0,0]+k['K'][0,2])/k['w']; py=(x[:,1]/zc.clamp(min=.1)*k['K'][1,1]+k['K'][1,2])/k['h']; ok=(zc>.8)&(px>.01)&(px<.99)&(py>.01)&(py<.99)
         if ok.sum()<20: continue
@@ -71,8 +72,8 @@ def known(V,K,w,h,d,a):
     s=((up[q//2::q,q//2::q]>.5)&(a[q//2::q,q//2::q]<.5)).reshape(-1).nonzero()[:,0]
     if len(s):
         e=dr[q//2::q,q//2::q].reshape(-1,3)[s]; clear=torch.ones(len(s),dtype=torch.bool,device=dev); near_=[k for i,k in enumerate(CAM) if (not k['film'] or i%2==0) and float((place(k['V'])-X).norm())<120]
-        for t in (5.,9.,15.,24.,38.,60.):
-            seen=torch.zeros(len(s),dtype=torch.bool,device=dev); M=X+e*t
+        for far_ in (5.,9.,15.,24.,38.,60.):
+            seen=torch.zeros(len(s),dtype=torch.bool,device=dev); M=X+e*far_
             for k in near_:
                 x=M@k['V'][:3,:3].T+k['V'][:3,3]; zc=x[:,2]; px=(x[:,0]/zc.clamp(min=.1)*k['K'][0,0]+k['K'][0,2])/k['w']; py=(x[:,1]/zc.clamp(min=.1)*k['K'][1,1]+k['K'][1,2])/(H if k['film'] else k['h']); ok=(zc>.6)&(px>0)&(px<1)&(py>0)&(py<.9); m=k['D']; H1,W1=m.shape; seen|=ok&(zc<m[(py*H1).long().clamp(0,H1-1),(px*W1).long().clamp(0,W1-1)]*.95)
             clear&=seen
@@ -80,7 +81,7 @@ def known(V,K,w,h,d,a):
     return t*a,to*a+up*(1-a)*(a<.5)  # known from the film; known from an imagined view, or sky
 @torch.no_grad()
 def view(q,out):
-    V,K,w,h=cam(q); r,a=draw(P,V,K,w,h); bg=sky(V,K,w,h)[0]; im=r[...,:3]+(1-a[...,None])*bg; k,ko=known(V,K,w,h,r[...,3],a); np.savez(out,own=(ko*255).byte().cpu().numpy(),sky=(bg.clamp(0,1)*255).byte().cpu().numpy(),im=(im.clamp(0,1)*255).byte().cpu().numpy(),depth=r[...,3].half().cpu().numpy(),alpha=a.half().cpu().numpy(),known=(k*255).byte().cpu().numpy()); say(known=round(float((k>.5).float().mean()),3),own=round(float((ko>.5).float().mean()),3))
+    V,K,w,h=cam(q); r,a=draw(P,V,K,w,h); bg=sky(V,K,w,h)[0]; im=r[...,:3]+(1-a[...,None])*bg; k,ko=known(V,K,w,h,r[...,3],a); assert max(float(k.max()),float(ko.max()))<=1.001,f'known must lie between 0 and 1: {float(k.max())} {float(ko.max())}, empty {int(torch.isnan(k).sum())} {int(torch.isnan(ko).sum())}, cover {float(a.max())}'; k,ko=k.clamp(0,1),ko.clamp(0,1); np.savez(out,own=(ko*255).byte().cpu().numpy(),sky=(bg.clamp(0,1)*255).byte().cpu().numpy(),im=(im.clamp(0,1)*255).byte().cpu().numpy(),depth=r[...,3].half().cpu().numpy(),alpha=a.half().cpu().numpy(),known=(k*255).byte().cpu().numpy()); say(known=round(float((k>.5).float().mean()),3),own=round(float((ko>.5).float().mean()),3))
 def add(q,file):
     """q: camera; file: im (joined picture), depth, hole, sky. Hides what stands in the way, then adds the new parts as flat points on their surfaces"""
     global P,L,low,loose
@@ -102,7 +103,7 @@ def add(q,file):
         ref=torch.where(Nn[:,2:].abs()<.9,torch.tensor([0,0,1.],device=dev).expand(n,3),torch.tensor([1.,0,0],device=dev).expand(n,3)); t1=torch.cross(ref,Nn,dim=1); t1=t1/t1.norm(dim=1,keepdim=True).clamp(min=1e-9); t2=torch.cross(Nn,t1,dim=1); A=torch.stack([t1,t2,Nn],2); edge=edge|~torch.isfinite(A).all(2).all(1)|(Nn.norm(dim=1)<.5)|(torch.linalg.det(torch.nan_to_num(A))<.5); A[edge]=torch.eye(3,device=dev)
         vv=vd.reshape(-1,3)[m]; s1,s2=[torch.minimum(foot/(1-(vv*q).sum(1)**2).clamp(min=.0015).sqrt(),(foot*4).clamp(min=1.2)) for q in (t1,t2)]; s3=foot*.12; Sc=torch.stack([torch.where(edge,foot,s1),torch.where(edge,foot,s2),torch.where(edge,foot,s3)],1)
         from scipy.spatial.transform import Rotation; Q=Rotation.from_matrix(A.double().cpu().numpy()).as_quat(); Q=torch.tensor(np.c_[Q[:,3],Q[:,:3]],dtype=torch.float32,device=dev); col=F.avg_pool2d(im.permute(2,0,1)[None],3,1,1)[0].permute(1,2,0).reshape(-1,3)[m]
-        P={a:torch.cat([P[a].detach(),b]) for a,b in dict(means=p,quats=Q,scales=torch.log(Sc),opacities=torch.full((n,),2.2,device=dev),sh0=(col-.5)/.28209479).items()}
+        P={a:torch.cat([P[a].detach(),b]) for a,b in dict(means=p,quats=Q,scales=torch.log(Sc),opacities=torch.full((n,),3.5,device=dev),sh0=(col-.5)/.28209479).items()}
         L={a:torch.cat([L[a],b]) for a,b in dict(dir=me,cone=torch.where(clash,less*.6,torch.full((n,),3.2,device=dev)),near=torch.zeros(n,device=dev)).items()}; low={a:torch.cat([low[a],b]) for a,b in dict(cone=torch.full((n,),rad(14),device=dev),near=(p-X).norm(dim=1)*.6).items()}
         dd=d.clone(); dd[sk]=1e4; CAM.append(dict(V=V,K=K,w=w,h=h,D=F.interpolate(dd[None,None],(h//8,w//8),mode='nearest')[0,0],film=False)); VIEWS.append(dict(V=V,K=K,w=w,h=h,im=f['im'],d=f['depth'],sky=f['sky'],hole=f['hole']))
     say(new=n,hidden_side=int(side.sum()),hidden_near=int(close.sum()),kept=kept,points=len(P['means']),memory=round(torch.cuda.max_memory_allocated()/1e9,2))

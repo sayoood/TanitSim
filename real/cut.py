@@ -1,7 +1,7 @@
 """Cuts parked vehicles out of the trained still world, so that each can be removed, moved, painted or replaced like every other road user.
 A point belongs to a vehicle when it lies near its box and falls into its outline in most pictures. Below each vehicle a piece of clean road is made from the
 ground around it; the browser shows it only when the vehicle is gone.
-python cut.py <clip> <world>  ->  <work>/<clip>/<world>/parked.pt {owner per point, ids, boxes, patches}, parked.jpg"""
+python cut.py <clip> <world>  ->  <work>/<clip>/<world>/parked.pt {owner per point, ids, boxes, patches}"""
 import sys, json, math, numpy as np, torch, cv2
 from scipy.spatial import cKDTree
 from common import *
