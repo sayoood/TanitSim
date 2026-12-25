@@ -33,7 +33,18 @@ struct Trainer {
   void setup() { int nb = (envs / W + parts - 1) / parts; envs = nb * parts * W; w.resize(parts); E.resize(parts); mem.resize(parts); pool = new Pool(threads); size_t need = Work::need(nb, T, h1, h2, c1, c2); bytes = need * parts;
     pool->run(parts, [&](int i) { mem[i] = (uint8_t *)_mm_malloc(need, 64); memset(mem[i], 0, need); E[i] = new (_mm_malloc(sizeof(look::Env), 64)) look::Env; E[i]->init(); E[i]->head = head; E[i]->only = only; E[i]->onlyRule = rule; E[i]->onlySky = sky; mount(*E[i]); w[i].init(E[i], mem[i], nb, T, h1, h2, c1, c2, seed * 1000 + i); w[i].pick = pick; });
     int n = Work::params(h1, h2, c1, c2); if ((int)p.size() != n) { p.resize(n); learn::initParams<look::Env>(p.data(), h1, h2, c1, c2, logf(std0), seed); } am.resize(2 * n); ad.init(am.data(), n, NA); if (om.empty()) om.assign(NC, 0), ov.assign(NC, 1); }
-  void stats(bool upd) { if (upd) { double n = 0; std::vector<double> s(NC, 0), q(NC, 0); for (auto &x : w) { n += x.on; for (int i = 0; i < NC; i++) s[i] += x.os[i], q[i] += x.os2[i]; x.clearObs(); } double cap = on > 4e6 ? 4e6 : on, tot = cap + n; for (int i = 0; i < NC; i++) { double m = s[i] / n, v = q[i] / n - m * m, d = m - om[i]; ov[i] = (ov[i] * cap + v * n + d * d * cap * n / tot) / tot; om[i] += d * n / tot; } on = tot; } for (auto &x : w) for (int i = 0; i < NC; i++) x.ob_m[i] = (float)om[i], x.ob_s[i] = (float)(1 / sqrt(ov[i] + 1e-4)); }
+  // still: the scales of the inputs stay those of the brain it began with. What the robot is told about its vehicle always keeps its scale: with one single vehicle these numbers never change, and a running scale would blow them up a hundred times
+  bool still = false; std::vector<float> tp, tm, ts; int th1 = 0, th2 = 0;
+  void teach(const char *f, float a) { Trainer q; q.load(f); tp = q.p; th1 = q.h1; th2 = q.h2; tm.resize(NC); ts.resize(NC); for (int i = 0; i < NC; i++) tm[i] = (float)q.om[i], ts[i] = (float)(1 / sqrt(q.ov[i] + 1e-4)); for (int i = 0; i < parts; i++) w[i].tt[0] = {th1, th2, tp.data(), tm.data(), ts.data()}, w[i].nt = 1;
+#ifdef HALL5
+    for (auto *e : E) e->anchor = a;
+#endif
+  }
+  void stats(bool upd) { if (upd && still) { for (auto &x : w) x.clearObs(); return; } if (upd) { double n = 0; std::vector<double> s(NC, 0), q(NC, 0); for (auto &x : w) { n += x.on; for (int i = 0; i < NC; i++) s[i] += x.os[i], q[i] += x.os2[i]; x.clearObs(); } double cap = on > 4e6 ? 4e6 : on, tot = cap + n; for (int i = 0; i < NC; i++) {
+#ifdef HALL5
+        if (i >= NO - look::ND && i < NO) { om[i] = 0; ov[i] = 1; continue; }
+#endif
+        double m = s[i] / n, v = q[i] / n - m * m, d = m - om[i]; ov[i] = (ov[i] * cap + v * n + d * d * cap * n / tot) / tot; om[i] += d * n / tot; } on = tot; } for (auto &x : w) for (int i = 0; i < NC; i++) x.ob_m[i] = (float)om[i], x.ob_s[i] = (float)(1 / sqrt(ov[i] + 1e-4)); }
   void collect(double *s) { double t = now(); pool->run(parts, [&](int i) { memset(w[i].st, 0, sizeof w[i].st); w[i].collect(p.data(), gamma); }); tc += now() - t; for (int k = 0; k < NS + 4; k++) for (auto &x : w) s[k] += x.st[k]; steps += (double)envs * T; }
   double learnStep(double &vl) { double t = now(); pool->run(parts, [&](int i) { w[i].gae(gamma, lam); }); double a = 0, b = 0, n = (double)envs * T; for (auto &x : w) a += x.as, b += x.as2; float m = a / n, sd = 1 / sqrt(b / n - (a / n) * (a / n) + 1e-8); int np = p.size(); learn::Hyper h{.2f, 1.f, ent, gamma, lam, 0, learn::PPO, entPick}; double kls = 0, c = 0; vl = 0;
     for (int e = 0; e < epochs; e++) { pool->run(parts, [&](int i) { w[i].shuffle(); }); for (int q = 0; q < mb; q++) { pool->run(parts, [&](int i) { w[i].gradient(p.data(), q, mb, m, sd, h, (float)(n / mb)); }); pool->run(parts, [&](int i) { int lo = (int64_t)np * i / parts, hi = (int64_t)np * (i + 1) / parts; float *g = w[0].grad; for (int k = 1; k < parts; k++) { const float *o = w[k].grad; for (int j = lo; j < hi; j++) g[j] += o[j]; } });
@@ -60,6 +71,9 @@ static void drive(const look::Tables &tb, look::World &w, const float *a, float 
 int main(int c, char **v) {
   if (c < 3) { printf("tanitlook train|eval file [key=value]\n"); return 1; } std::map<std::string, std::string> a; for (int i = 3; i < c; i++) { std::string s = v[i]; size_t k = s.find('='); if (k != std::string::npos) a[s.substr(0, k)] = s.substr(k + 1); } auto g = [&](const char *k, double d) { return a.count(k) ? atof(a[k].c_str()) : d; }; auto hd = [&] { return !a.count("head") ? -1 : a["head"] == "fixed" ? look::FIXED : a["head"] == "scan" ? look::SCAN : a["head"] == "knows" ? look::KNOWS : a["head"] == "school" ? look::SCHOOL : look::FREE; };
   Trainer t; fullSpeed(); std::string mode = v[1]; t.threads = g("threads", 8); t.seed = g("seed", 1);
+#ifdef HALL5
+  look::ASIDE = (float)g("aside", look::ASIDE); look::SHARPEST = (float)g("sharp", look::SHARPEST);      // how much finer the detector sees the mirrors of a truck; 1: as in the car of hall 4
+#endif
   static look::Env E; memset(&E, 0, sizeof E); E.only = E.onlyRule = E.onlySky = -1; E.init(); std::mutex mu;
 #ifdef HALL5
   VEH = g("veh", 0); int vlo = g("vlo", a.count("veh") ? VEH : 0), vhi = g("vhi", a.count("veh") ? VEH : look::FAMILY - 1); auto fleet_ = [&](int lo, int hi, float edge) { for (auto *e : t.E) e->vlo = lo, e->vhi = hi, e->edge = edge; }; E.vlo = VLO = vlo; E.vhi = VHI = g("morph", 0) > 0 ? vlo : vhi;
@@ -94,7 +108,15 @@ int main(int c, char **v) {
   if (mode == "room") { const int N = g("n", 60); static double q[look::NAVS][3][13][3]; Pool P(t.threads); P.run(256, [&](int b) { for (int n = 0; n < N; n++) { static thread_local look::World w; memset(&w, 0, sizeof w); w.r.s = 4242u + 7919u * (b * 64 + n); w.knows = 3; mount(w); w.reset(E.tb, only, -1, sky); if (w.free_()) continue; const float t0 = w.r.r(0, 14); int e = 0; float A[NA] = {-1.5f}, o[NO]; for (; !e && w.t < t0;) drive(E.tb, w, A, 0, e); if (e || w.go || !w.ask() || w.rule == look::RED) continue; w.own(E.tb, o); const float *T = o + look::NP + look::RS * look::RF; float T3[3] = {T[0], T[1], T[2]}; A[0] = 1.5f; for (; !e;) drive(E.tb, w, A, 0, e); std::lock_guard<std::mutex> l(mu); for (int i = 0; i < 3; i++) { float m = 9; for (int j = 0; j < 3; j++) if (j != i) m = fminf(m, T3[j]); if (m < .8f) continue; int k = (int)fminf(12, fmaxf(0, (T3[i] + 1) * 4)); q[w.nav][i][k][0]++; q[w.nav][i][k][1] += w.why == 0; q[w.nav][i][k][2] += w.why == 2; } } });
     for (int k = 0; k < look::NAVS; k++) for (int i = 0; i < 3; i++) { double n = 0; for (int j = 0; j < 12; j++) n += q[k][i][j][0]; if (n < 20) continue; printf("%-8s %-6s", NAV[k], i == 0 ? "left" : i == 1 ? "right" : "ahead"); for (int j = 0; j < 13; j++) printf(" %5.2f:%3.0f%%(%.0f)", j / 4. - 1, 100 * q[k][i][j][1] / fmax(1, q[k][i][j][0]), q[k][i][j][0]); printf("\n"); } return 0; }
   // compares the gradient with small steps in single parameters
-  if (mode == "check") { t.envs = 176; t.T = 32; t.setup(); t.stats(false); double s[NS + 4] = {}; t.collect(s); auto &x = t.w[0]; x.gae(.99f, .95f); x.shuffle(); int n = x.nb * x.T * W; learn::Hyper h{.2f, 0.f, 0.f, .99f, .95f, 0, learn::PPO, 0.f}; std::vector<float> q = t.p; uint32_t rs = t.seed * 77 + 5; auto r = [&] { rs ^= rs << 13; rs ^= rs >> 17; rs ^= rs << 5; return (rs >> 8) / 16777216.f; }; for (int i = 0; i < x.np; i++) q[i] += .02f * (r() - .5f);
+  if (mode == "check") { t.envs = 176; t.T = 32;
+#ifdef HALL5
+    if (a.count("resume")) t.load(a["resume"].c_str());
+#endif
+    t.setup(); t.stats(false);
+#ifdef HALL5
+    if (g("anchor", 0) > 0) t.teach(a["resume"].c_str(), (float)g("anchor", 0));
+#endif
+    double s[NS + 4] = {}; t.collect(s); auto &x = t.w[0]; x.gae(.99f, .95f); x.shuffle(); int n = x.nb * x.T * W; learn::Hyper h{.2f, 0.f, 0.f, .99f, .95f, 0, learn::PPO, 0.f}; std::vector<float> q = t.p; uint32_t rs = t.seed * 77 + 5; auto r = [&] { rs ^= rs << 13; rs ^= rs >> 17; rs ^= rs << 5; return (rs >> 8) / 16777216.f; }; for (int i = 0; i < x.np; i++) q[i] += .02f * (r() - .5f);
     auto loss = [&] { x.gradient(q.data(), 0, 1, 0, 1, h, (float)n); return x.pl; }; loss(); std::vector<float> G(x.grad, x.grad + x.nparam); int last = x.np - NA; for (int k = 0; k < 14; k++) { int i = k < 7 ? last + k : (int)(r() * x.np); float o = q[i], d = .01f; q[i] = o + d; double a_ = loss(); q[i] = o - d; double b_ = loss(); q[i] = o; printf("%s %6d: gradient %+.6f  small step %+.6f\n", k < 7 ? "offset of action" : "parameter       ", k < 7 ? k : i, G[i], (a_ - b_) / (2 * d)); } return 0; }
   look::ERRORS = g("errors", 1);
   if (mode == "eval") { t.load(v[2]); if (hd() >= 0) t.head = hd(); t.envs = g("envs", 4096); t.T = 1; t.seed = g("seed", 999); t.only = only; t.rule = g("rule", -1); t.sky = sky; for (int i = (int)t.p.size() - NA; i < (int)t.p.size(); i++) t.p[i] = -9; t.setup();
@@ -126,6 +148,7 @@ int main(int c, char **v) {
   if (a.count("restd")) for (int i = 0; i < 2; i++) t.p[t.p.size() - NA + i] = logf(g("restd", .3));      // the brain of the car has almost stopped trying things out; a new vehicle needs it again
   // hold: during the first millions of decisions only the critic learns. It comes from the car and judges a new vehicle wrongly at first; a driver who listens to it unlearns
   // The frontier: the vehicle that is trained most now. It moves on when "pass" of the last tries with it were right, at the latest when "late" of the training has gone evenly. The other tries are spread over all vehicles behind it, so nothing is forgotten
+  t.still = g("still", a.count("resume") ? 1 : 0) > 0; if (g("anchor", 0) > 0) t.teach(a.count("teach") ? a["teach"].c_str() : a["resume"].c_str(), (float)g("anchor", 0));      // anchor: weight of the distance to the brain of the car, see learn.h
   const bool morph = g("morph", 0) > 0; const double pass = g("pass", .82), late = g("late", .6), edge = g("edge", .5); int front = morph ? vlo : vhi; double vt[look::VEHICLES] = {}, vr[look::VEHICLES] = {}, since = 0; const double hold = g("hold", 0) * 1e6; if (morph) fleet_(vlo, vlo, 0); else fleet_(vlo, vhi, vhi > vlo ? edge : 0);
 #endif
   const double ease = g("ease", 0), fine0 = g("fine0", 3), fine1 = g("fine", 4);      // fine: price of a mistake; it grows, so that the drivers first dare something and then learn to be careful

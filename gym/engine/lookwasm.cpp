@@ -74,7 +74,7 @@ API int tl_cab(const uint8_t *model, const uint8_t *plans) { if (ncab == 16) ret
 // the robots of group k change into another vehicle (0 car .. 16 road train, then the strangers) and the driver place that belongs to it, and begin again
 API void tl_vehicle(int k, int veh) {
   if (veh < 0 || veh >= look::VEHICLES) return; float lam = look::fleet().v[veh].lam; if (lam < 0) lam = veh == look::VAN ? .3f : veh == look::BUS ? .8f : 1.f; seat[k] = (int)(lam * (ncab - 1) + .5f); drives[k] = veh; Body *b = cabs[seat[k]]; b->veh = (int)(16.f * seat[k] / (ncab > 1 ? ncab - 1 : 1) + .5f); b->init(b->blob);
-  for (int l = 0; l < W; l++) { Mind &m = M[k * W + l]; m.w.which = veh; begin(m, m.only, m.rule, m.sky); m.scene++; m.fade = 0; for (float &a : m.a) a = 0; for (float &q : m.tally) q = 0; } targets(k); b->reset(SB[k], (vi)-1, false); SB[k].dT = (vf)1e9f; }
+  for (int l = 0; l < W; l++) { Mind &m = M[k * W + l]; m.w.which = veh; m.w.hand = 0; begin(m, m.only, m.rule, m.sky); m.scene++; m.fade = 0; for (float &a : m.a) a = 0; for (float &q : m.tally) q = 0; } targets(k); b->reset(SB[k], (vi)-1, false); SB[k].dT = (vf)1e9f; }
 #endif
 API float *tg_show_params() { return SP; }
 API float *tg_show_mean() { return sm; }

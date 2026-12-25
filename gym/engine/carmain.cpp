@@ -24,7 +24,8 @@ static void load(const uint8_t *b) { const int32_t *h = (const int32_t *)b; cons
 #endif
   tb.make(); M.resize(8192); }
 #ifdef HALL5
-static void drives(look::World &w, const car::Env &E) { w.which = E.veh; } static void cabOf(car::Env &E, int veh) { E.veh = veh; }
+static float mix = 0;      // share of the drives in which another vehicle of the family answers to this wheel and these pedals: a tractor without its trailer has the cab of the road train, but it asks for much quicker hands
+static void drives(look::World &w, const car::Env &E) { w.which = mix > 0 && w.r.p(mix) ? (int)(w.r.u() * (look::FAMILY - .01f)) : E.veh; } static void cabOf(car::Env &E, int veh) { E.veh = veh; }
 #else
 static void drives(look::World &, const car::Env &) {} static void cabOf(car::Env &, int) {}
 #endif
@@ -54,7 +55,8 @@ struct Cab { std::vector<uint8_t> model, pl; car::Plans P; std::vector<float> ke
 struct Trainer {
   std::vector<Cab> cabs; std::vector<int> seat;                                 // seat: number of the cab of each group
   void place(int i, int k) { seat[i] = k; Cab &c = cabs[k]; E[i]->P = c.P; live::cabOf(*E[i], (int)(16.f * k / (cabs.size() - 1) + .5f)); E[i]->init(c.model.data()); }
-  void move(int i, int k) { if (seat[i] == k) return; place(i, k); for (int q = 0; q < w[i].nb; q++) w[i].B[q].id = 0, E[i]->reset(w[i].B[q], (vi)-1, false); }      // these robots begin again in another cab
+  bool stagger = false; Rng when; void scatter(int i) { for (int q = 0; q < w[i].nb; q++) w[i].B[q].t = when.uni() * (G.horizon * .98f); }      // the drives do not all begin, and later all end, at the same moment
+  void move(int i, int k) { if (seat[i] == k) return; place(i, k); for (int q = 0; q < w[i].nb; q++) w[i].B[q].id = 0, E[i]->reset(w[i].B[q], (vi)-1, false); if (stagger) scatter(i); }      // these robots begin again in another cab
   void readCabs(const std::string &dir, int n) { cabs.resize(n); for (int k = 0; k < n; k++) { const std::string d = dir + "/cab-" + std::to_string(k) + "/"; Cab &c = cabs[k]; c.model = file((d + "car.bin").c_str()); c.pl = file((d + "plans.bin").c_str()); c.P.load(c.pl.data()); c.key.resize((size_t)c.P.n * c.P.len * car::NK); car::Env::prepare(c.model.data(), c.P, c.key.data()); } }
   enum { NC = car::Env::NC, NO = car::Env::NO, NA = car::Env::NA, NS = car::Env::NS };
   std::vector<uint8_t> model, pl, dr; car::Drives D; car::Plans P; std::vector<float> key; int envs = 4096, T = 24, epochs = 2, mb = 8, threads = 8, parts = 0, h1 = 256, h2 = 192, c1 = 256, c2 = 192, seed = 1, mode = 0, only = 0; float lr = 5e-4f, std0 = .5f, kl = .015f, ent = .001f, gamma = .985f, lam = .95f, bc = 0; int algo = learn::PPO, origin = -1; car::Weights G = car::STD;
@@ -115,7 +117,12 @@ int main(int c, char **v) {
 #endif
   // roll: another program learns (gym/tools/dream.py), this one only moves the robots. On "go" it reads the parameters from <out>.p, does "steps" steps with every robot and writes inputs, actions, reward and falls to <out>.d
   if (mode == "roll") { t.setup(); t.stats(false); t.save(v[4], true); setvbuf(stdout, nullptr, _IONBF, 0); std::string pf = std::string(v[4]) + ".p", df = std::string(v[4]) + ".d"; printf("ready %d %d %d %d %d %d %d %d\n", t.parts, t.w[0].nb, t.T, W, (int)Trainer::NC, (int)NA, (int)t.p.size(), (int)Trainer::NO); char line[64]; while (fgets(line, 64, stdin) && line[0] == 'g') { FILE *f = fopen(pf.c_str(), "rb"); if (!f || fread(t.p.data(), 4, t.p.size(), f) != t.p.size()) return 2; fclose(f); double s[NS + 4] = {}; t.collect(s); f = fopen(df.c_str(), "wb"); const size_t n = (size_t)t.w[0].nb * t.T; for (auto &x : t.w) { fwrite(x.obs, sizeof(vf), n * Trainer::NC, f); fwrite(x.actn, sizeof(vf), n * NA, f); fwrite(x.adv, sizeof(vf), n, f); fwrite(x.ret, sizeof(vf), n, f); fwrite(x.cut, sizeof(vi), n, f); } fclose(f); printf("ok"); for (double q : s) printf(" %g", q); printf("\n"); } return 0; }
-  t.setup(); t.stats(false); int iters = g("iters", 1000), every = g("print", 20), snap = g("snap", 0); double budget = g("seconds", 1e9); FILE *lf = logp.empty() ? nullptr : fopen(logp.c_str(), "w"); printf("%d robots, %d threads, %d steps, policy %d-%d-%d-%d, critic %d-%d-%d-1, %d parameters, %.0f MB\n", t.envs, t.threads, t.T, Trainer::NO, t.h1, t.h2, NA, Trainer::NC, t.c1, t.c2, (int)t.p.size(), t.bytes / 1048576.); fflush(stdout);
+  t.setup(); t.stats(false);
+  if (g("stagger", 0)) { t.stagger = true; t.when.seed(t.seed * 131 + 7); for (int i = 0; i < t.parts; i++) t.scatter(i); }
+#ifdef HALL5
+  live::mix = g("mix", 0);
+#endif
+  int iters = g("iters", 1000), every = g("print", 20), snap = g("snap", 0); double budget = g("seconds", 1e9); FILE *lf = logp.empty() ? nullptr : fopen(logp.c_str(), "w"); printf("%d robots, %d threads, %d steps, policy %d-%d-%d-%d, critic %d-%d-%d-1, %d parameters, %.0f MB\n", t.envs, t.threads, t.T, Trainer::NO, t.h1, t.h2, NA, Trainer::NC, t.c1, t.c2, (int)t.p.size(), t.bytes / 1048576.); fflush(stdout);
   const float kl0 = t.kl, stdend = g("stdend", 0);      // stdend: exploration noise at the end, lowered in the last quarter of the training. The finished policy acts without noise
   // morph=1: the training begins in the car. When the robots in the newest cab steer well enough ("pass" degrees, "sure" of the tries finished), or at the latest after an even share of "late" of the training, half of the groups move on to the next cab; the others stay spread over all cabs behind it
   const bool morph = g("morph", 0) > 0 && t.cabs.size(); int front = morph ? 0 : (int)g("cab", 0); double fs[4] = {}, since = 0; const double pass = g("pass", 5), sure = g("sure", .97), late = g("late", .5); const int last = (int)t.cabs.size() - 1; auto spread = [&] { for (int i = 0; i < t.parts; i++) t.move(i, i % 2 ? front : (i / 2) % (front + 1)); };
