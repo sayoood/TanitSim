@@ -90,7 +90,7 @@ def add(q,file):
     with torch.no_grad():
         bad=(wa>.05)&(wh/wa.clamp(min=1e-6)>.5); _,an,di=allowed(X,P['means'],L); side=bad&(an-rad(6)>low['cone']); L['cone'][side]=torch.minimum(L['cone'][side],an[side]-rad(6)); close=bad&~side&(di*1.25<low['near']); L['near'][close]=torch.maximum(L['near'][close],di[close]*1.25); stay=bad&~side&~close; kept=int(stay.sum()); loose|=stay[:n0]
         # new points: fine where the picture has detail, coarse on plain walls and on the road
-        grey=im.mean(2)[None,None]; hi=(F.max_pool2d(grey,7,1,3)+F.max_pool2d(-grey,7,1,3))[0,0]; yy,xx=torch.meshgrid(torch.arange(h,device=dev),torch.arange(w,device=dev),indexing='ij'); fine=hi>.10; pick=((yy%3==1)&(xx%3==1)&fine)|((yy%6==1)&(xx%6==1)&~fine); step=torch.where(fine,3.,6.)
+        grey=im.mean(2)[None,None]; hi=(F.max_pool2d(grey,7,1,3)+F.max_pool2d(-grey,7,1,3))[0,0]; yy,xx=torch.meshgrid(torch.arange(h,device=dev),torch.arange(w,device=dev),indexing='ij'); fine=hi>.12; pick=((yy%4==1)&(xx%4==1)&fine)|((yy%10==4)&(xx%10==4)&~fine); step=torch.where(fine,4.,10.)  # the last bit of detail comes from the pictures themselves (real/extra.py)
         R=ray(K,w,h); R=R/R[...,2:]; M=(R*d[...,None])@V[:3,:3]+X; k=2; gx=torch.zeros_like(M); gy=torch.zeros_like(M); gx[:,k:-k]=M[:,2*k:]-M[:,:-2*k]; gy[k:-k]=M[2*k:]-M[:-2*k]; N=torch.cross(gx,gy,dim=-1); N=N/N.norm(dim=-1,keepdim=True).clamp(min=1e-9); vd=(M-X); vd=vd/vd.norm(dim=-1,keepdim=True); cs=(N*vd).sum(-1).abs()
         jump=torch.maximum((gx[...]*V[2,:3]).sum(-1).abs(),(gy*V[2,:3]).sum(-1).abs())/d.clamp(min=.1)>.12; pick&=hole&~sk&(d>.6)&(d<160); m=pick.reshape(-1).nonzero()[:,0]; p=M.reshape(-1,3)[m]; dm=d.reshape(-1)[m]; st=step.reshape(-1)[m]
         # rule 2: never in front of what the film saw; and in front of what an earlier imagined view saw only from another side
@@ -127,10 +127,10 @@ def fit(ids,steps,film=.25,rate=1.):
         loss=loss+.002*torch.sigmoid(T['opacities'][nl:]).mean()+.02*torch.exp(T['scales']).mean()+.02*(T['means']-start).abs().mean(); loss.backward(); op.step(); op.zero_grad(set_to_none=True)
         with torch.no_grad(): T['scales'].clamp_(max=math.log(1.5))
     with torch.no_grad():
-        P={k:fixed[k].index_copy(0,J,T[k].detach()) for k in T}; kk=torch.sigmoid(P['opacities'])>.03; kk[:n0]=True; P={k:v[kk] for k,v in P.items()}; L={k:v[kk] for k,v in L.items()}; low={k:v[kk] for k,v in low.items()}
+        P={k:fixed[k].index_copy(0,J,T[k].detach()) for k in T}; kk=(torch.sigmoid(P['opacities'])>.04)&(L['cone']>rad(22)); kk[:n0]=True; P={k:v[kk] for k,v in P.items()}; L={k:v[kk] for k,v in L.items()}; low={k:v[kk] for k,v in low.items()}
     say(fit=steps,first=round(float(np.mean(tot[:10] or [0])),4),last=round(float(np.mean(tot[-10:] or [0])),4),points=len(P['means']),seconds=round(time.time()-t0,1),memory=round(torch.cuda.max_memory_allocated()/1e9,2))
 def save(out):
-    import os; os.makedirs(D+out,exist_ok=True); n=len(P['means'])-n0; q=dict(W0); q['splats']={**{k:v.detach().cpu() for k,v in P.items()},'shN':torch.cat([sh1.cpu(),torch.zeros(n,3,3)])}; q['limit']={k:v.detach().cpu() for k,v in L.items()}; q['filmed']=n0; torch.save(q,D+out+'/world.pt'); say(saved=n0+n,imagined=n)
+    import os; os.makedirs(D+out,exist_ok=True); n=len(P['means'])-n0; kk=(L['cone']>0).cpu(); m0=int(kk[:n0].sum()); q=dict(W0); q['splats']={k:v[kk].clone() for k,v in {**{k:v.detach().cpu() for k,v in P.items()},'shN':torch.cat([sh1.cpu(),torch.zeros(n,3,3)])}.items()}; q['limit']={k:v.detach().cpu()[kk].clone() for k,v in L.items()}; q['filmed']=m0; torch.save(q,D+out+'/world.pt'); say(saved=int(kk.sum()),imagined=n,never_seen_dropped=n0-m0)
 @torch.no_grad()
 def film(step=16):
     """how much the imagined points change the filmed way: picture with them against picture without them"""
