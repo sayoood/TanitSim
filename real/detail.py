@@ -4,10 +4,11 @@ skip=n leaves out every n-th picture (for tests)"""
 import sys, os, json, struct, zlib, numpy as np, cv2
 from concurrent.futures import ThreadPoolExecutor
 from common import *
+from dots import undot
 c,folder=sys.argv[1:3]; o=dict(quality=82,skip=0)
 for a in sys.argv[3:]: k,v=a.split('='); o[k]=v if k=='extra' else int(v)
 D=WORK+c+'/'; OUT='G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/'; S=json.load(open(OUT+'scene.json')); film=json.load(open(OUT+'film.json')); z=np.load(D+'scene.npz'); keys=z['keys']; num={int(k):int(v['n']) for k,v in json.load(open(D+'numbers.json')).items()} if os.path.exists(D+'numbers.json') else {}; path=S['camera']['path']; park=set(REVIEW.get(c,{}).get('parked',[]))
-glass=cv2.imread(OUT+'glass.jpg')[...,::-1]/255.; dark=cv2.imread(OUT+'glass-dark.jpg')[...,::-1][...,:1]/255.; up=lambda a: cv2.resize(a.astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR).reshape(H,W,-1); glass,dark=up(glass),1-up(dark)*.25
+dots=np.load(D+'dots.npy',mmap_mode='r'); glass=cv2.imread(OUT+'glass.jpg')[...,::-1]/255.; dark=cv2.imread(OUT+'glass-dark.jpg')[...,::-1][...,:1]/255.; up=lambda a: cv2.resize(a.astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR).reshape(H,W,-1); glass,dark=up(glass),1-up(dark)*.25
 hood=cv2.imread(D+'uhood.png',0)>0; hood=cv2.dilate(hood.astype(np.uint8),np.ones((9,9)))>0; h=int(np.flatnonzero(hood.mean(1)<.97).max())+1; h=min(H,(h+4)//5*5); mh=h//5
 # rim of the bonnet: the lowest usable row at 33 places from left to right
 free=np.array([(np.flatnonzero(~hood[:,x]).max()+1 if (~hood[:,x]).sum()>200 else h) for x in range(W)]); rim=[int(min(h,free[max(0,int(k*W/32)-40):int(k*W/32)+40].min()-6)) for k in range(33)]
@@ -15,7 +16,7 @@ look=np.array(film['look']).T; ft=np.array(film['t'])
 def one(i):
     f=f'{folder}/{i:04d}.png'
     if not os.path.exists(f) or o['skip'] and i%o['skip']==o['skip']//2: return None
-    base=cv2.imread(f)[...,::-1].astype(np.float32)/255; I=cv2.imread(f'{D}u/{keys[i]:05d}.jpg')[...,::-1].astype(np.float32)/255; g=np.array([np.interp(path['t'][i],ft,r) for r in look],np.float32); I=((I-glass)/dark-g[3:])/np.exp(g[:3]); r=np.clip(I-base,-.5,.5)
+    base=cv2.imread(f)[...,::-1].astype(np.float32)/255; I=undot(cv2.imread(f'{D}u/{keys[i]:05d}.jpg')[...,::-1].astype(np.float32),dots[i])/255; g=np.array([np.interp(path['t'][i],ft,r) for r in look],np.float32); I=((I-glass)/dark-g[3:])/np.exp(g[:3]); r=np.clip(I-base,-.5,.5)
     # a picture point counts when film and page show the same road user there; next to moving things and in their shadow the still street does not count
     lab=label(c,keys[i]); film_id=np.zeros_like(lab); mv=np.zeros(lab.shape,np.uint8)
     for q in np.unique(lab):

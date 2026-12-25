@@ -6,11 +6,12 @@ python film.py <clip> <world> <folder> <out.jpg> <view names>    shows some view
 import sys, os, json, math, time, numpy as np, torch, cv2, torch.nn.functional as F
 from collections import OrderedDict
 from common import *
+from dots import undot
 CORNER=[(0,560),(215,575),(500,880),(500,1080),(0,1080)]  # lower left corner of both films: the brightest reflection of the dashboard, with a hard edge
 class Film:
     def __init__(self,c,world,dev='cuda',keep=90):
         D=WORK+c+'/'; z=np.load(D+'scene.npz'); q=torch.load(D+world+'/world.pt',map_location='cpu',weights_only=False); self.c,self.D,self.dev,self.keep=c,D,dev,keep; self.keys=z['keys']; self.R=torch.tensor(z['R'],dtype=torch.float32); self.t=torch.tensor(z['t'],dtype=torch.float32); self.C=z['C']; self.f=float(z['K'][0,0]); self.look=q['look'].float(); g=lambda a: F.interpolate(torch.sigmoid(a),(H,W),mode='bilinear')[0]
-        self.T=1-g(q['glassT'].float()-4); self.G=g(q['glassV'].float()); self.hood=cv2.dilate((cv2.imread(D+'uhood.png',0)>0).astype(np.uint8),np.ones((9,9))); cv2.fillPoly(self.hood,[np.array(CORNER,np.int32)],1); self.store=OrderedDict(); self.still=torch.zeros(3,H,W); self.still=self.fixed(D+world+'/glass.npy')
+        self.T=1-g(q['glassT'].float()-4); self.G=g(q['glassV'].float()); self.hood=cv2.dilate((cv2.imread(D+'uhood.png',0)>0).astype(np.uint8),np.ones((9,9))); cv2.fillPoly(self.hood,[np.array(CORNER,np.int32)],1); self.store=OrderedDict(); self.dots=np.load(D+'dots.npy',mmap_mode='r'); self.still=torch.zeros(3,H,W); self.still=self.fixed(D+world+'/glass.npy')
     def fixed(self,file):
         """edges of the reflection that stand still in the picture while the street moves: the middle value of all edges over the whole drive, put together to a picture again"""
         if not os.path.exists(file):
@@ -35,7 +36,7 @@ class Film:
         for _ in range(15): w_=1/(1+((b-k*a)/.0012)**2); k=float((w_*a*b).sum()/max((w_*a*a).sum(),1e-9))
         return min(max(k,0.),2.5)
     def clean(self,i):
-        im=torch.from_numpy(cv2.cvtColor(cv2.imread(f'{self.D}u/{int(self.keys[i]):05d}.jpg'),cv2.COLOR_BGR2RGB)).permute(2,0,1).float()/255; im=((im-self.G)/self.T.clamp(min=.35)-self.look[i,3:,None,None])/torch.exp(self.look[i,:3,None,None]); return (im-self.still*self.strength(im,i) if float(self.still.abs().max()) else im).clamp(0,1)
+        im=torch.from_numpy(undot(cv2.cvtColor(cv2.imread(f'{self.D}u/{int(self.keys[i]):05d}.jpg'),cv2.COLOR_BGR2RGB).astype(np.float32),self.dots[i])).permute(2,0,1)/255; im=((im-self.G)/self.T.clamp(min=.35)-self.look[i,3:,None,None])/torch.exp(self.look[i,:3,None,None]); return (im-self.still*self.strength(im,i) if float(self.still.abs().max()) else im).clamp(0,1)
     def load(self,i):
         """one film picture without reflection and exposure (3,H,W), its distances (1,h,w), and what may be used (1,h,w)"""
         if i in self.store: self.store.move_to_end(i); return self.store[i]
