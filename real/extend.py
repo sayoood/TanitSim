@@ -19,7 +19,7 @@ if step in('views','fuse'):
     def raydir(Kq,ww,hh): y,x=torch.meshgrid(torch.arange(hh,device=dev)+.5,torch.arange(ww,device=dev)+.5,indexing='ij'); r=torch.stack([(x-Kq[0,2])/Kq[0,0],(y-Kq[1,2])/Kq[1,1],torch.ones_like(x)],-1); return r/r.norm(dim=-1,keepdim=True)
     ray=raydir(Kt,w,h)
     def skyof(V,r=None): d=(ray if r is None else r)@V[:3,:3]; return F.grid_sample(sky,torch.stack([torch.atan2(d[...,0],d[...,1])/math.pi,-torch.asin(d[...,2].clamp(-1,1))/(math.pi/2)],-1)[None],align_corners=False,padding_mode='border')[0].permute(1,2,0)
-    def draw(S,V,Kq=None,ww=w,hh=h,mode='RGB+ED'): r,a,i=rasterization(S['means'],S['quats'],torch.exp(S['scales']),torch.sigmoid(S['opacities']),torch.cat([S['sh0'][:,None],S['shN']],1),V[None],(Kt if Kq is None else Kq)[None],ww,hh,sh_degree=shd,packed=False,near_plane=.2,far_plane=1e4,render_mode=mode,rasterize_mode='antialiased'); return r[0],a[0],i
+    def draw(S,V,Kq=None,ww=w,hh=h,mode='RGB+ED'): r,a,i=rasterization(S['means'],S['quats'],torch.exp(S['scales']),torch.sigmoid(S['opacities'])*front(S['means'],V,Kt if Kq is None else Kq,ww,hh),torch.cat([S['sh0'][:,None],S['shN']],1),V[None],(Kt if Kq is None else Kq)[None],ww,hh,sh_degree=shd,packed=False,near_plane=.2,far_plane=1e4,render_mode=mode,rasterize_mode='antialiased'); return r[0],a[0],i
 if step=='views':
     # what is known: a pixel counts as filmed when a picture of the drive saw the same point from a similar side and not from much farther away
     Cn=torch.tensor(C,dtype=torch.float32,device=dev); Rn=torch.tensor(R,dtype=torch.float32,device=dev); fr=float(z['K'][0,0]); known=W0.get('known')

@@ -6,9 +6,9 @@ from gsplat import rasterization
 from common import *
 c,world=sys.argv[1:3]; o=dict(cell=.15,faces=260000,wide=32.,high=13.)
 for a in sys.argv[3:]: k,v=a.split('='); o[k]=type(o[k])(float(v))
-D=WORK+c+'/'; OUT='G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/'; dev='cuda'; g=np.load(D+'ground.npz'); z=np.load(D+'scene.npz'); s={k:v.to(dev) for k,v in torch.load(D+world+'/world.pt',map_location='cpu',weights_only=False)['splats'].items()}
+D=WORK+c+'/'; OUT='G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/'; dev='cuda'; g=np.load(D+'ground.npz'); z=np.load(D+'scene.npz'); Wd=torch.load(D+world+'/world.pt',map_location='cpu',weights_only=False); s={k:v.to(dev) for k,v in Wd['splats'].items()}; lim={k:v.to(dev) for k,v in Wd['limit'].items()} if Wd.get('limit') else None
 # parked vehicles that are objects of their own (cut.py) are bodies, not part of the street
-if os.path.exists(D+world+'/parked.pt'): own=torch.load(D+world+'/parked.pt',map_location=dev,weights_only=False)['owner'][:len(s['means'])]>0; s={k:v[~torch.cat([own,own.new_zeros(len(v)-len(own))])] for k,v in s.items()}
+if os.path.exists(D+world+'/parked.pt'): own=torch.load(D+world+'/parked.pt',map_location=dev,weights_only=False)['owner'][:len(s['means'])]>0; own=torch.cat([own,own.new_zeros(len(s['means'])-len(own))]); s={k:v[~own] for k,v in s.items()}; lim={k:v[~own] for k,v in lim.items()} if lim else None
 Hg=torch.tensor(g['height'],dtype=torch.float32,device=dev)[None,None]; gx,gy,gs=float(g['x0']),float(g['y0']),float(g['step']); up=float(g['camera'])
 def gz(x,y): q=torch.stack([(x-gx)/gs/(Hg.shape[3]-1)*2-1,(y-gy)/gs/(Hg.shape[2]-1)*2-1],-1); return F.grid_sample(Hg,q.reshape(1,1,-1,2),align_corners=True,padding_mode='border').reshape(x.shape)
 # ---- viewpoints: the film, and every lane in four directions
@@ -18,7 +18,7 @@ w,h=640,480; fx=360.; K=torch.tensor([[fx,0,w/2],[0,fx,h*.5],[0,0,1.]],device=de
 @torch.no_grad()
 def shoot(x,y,a,t):
     a=a+math.radians(t); p=math.radians(3.); f=np.array([math.cos(a)*math.cos(p),math.sin(a)*math.cos(p),math.sin(p)]); r=np.array([math.sin(a),-math.cos(a),0]); V=np.eye(4); V[:3,:3]=np.stack([r,np.cross(f,r),f]); zz=float(gz(torch.tensor([x],device=dev,dtype=torch.float32),torch.tensor([y],device=dev,dtype=torch.float32)))+up; V[:3,3]=-V[:3,:3]@np.array([x,y,zz]); V=torch.tensor(V,dtype=torch.float32,device=dev)
-    q,al,_=rasterization(s['means'],s['quats'],sc,op,sh0,V[None],K[None],w,h,sh_degree=0,packed=False,near_plane=.3,far_plane=200,render_mode='RGB+ED'); q,al=q[0],al[0,...,0]; d=q[...,3]
+    q,al,_=rasterization(s['means'],s['quats'],sc,op*limit(s['means'],V,lim),sh0,V[None],K[None],w,h,sh_degree=0,packed=False,near_plane=.3,far_plane=200,render_mode='RGB+ED'); q,al=q[0],al[0,...,0]; d=q[...,3]
     # edges between near and far are no surface
     dx=F.max_pool2d(d[None,None],3,1,1)[0,0]+F.max_pool2d(-d[None,None],3,1,1)[0,0]; d=torch.where((al>.92)&(dx<.06*d+.12)&(d<55),d,torch.zeros_like(d)); return V,d,q[...,:3].clamp(0,1)
 t0=time.time(); xy=np.array([p[:2] for p in P]); tile=24.; cells=sorted({(int(math.floor(a/tile)),int(math.floor(b/tile))) for x,y in xy for a in np.arange(x-o['wide'],x+o['wide']+.1,tile/2) for b in np.arange(y-o['wide'],y+o['wide']+.1,tile/2)}); S=o['cell']; n=int(round(tile/S)); nz=int(o['high']/S); tr=4*S; print(len(P),'viewpoints',len(cells),'tiles',flush=True)

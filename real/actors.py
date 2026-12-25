@@ -74,6 +74,7 @@ def lift(i,flip=False,only=None):
 def draw(i,V,flip=False,with_still=True):
     X,q,sc,oa,col,s=lift(i,flip); k=(shd+1)**2-1; A=[X,q,sc,oa,torch.cat([col[:,None],col.new_zeros(len(col),k,3)],1)]
     if with_still: A=[torch.cat([b,a]) for a,b in zip(A,(still['means'],still['quats'],torch.exp(still['scales']),torch.sigmoid(still['opacities']),torch.cat([still['sh0'][:,None],still['shN']],1)))]
+    A[3]=A[3]*front(A[0],V,K0,w,h)
     r,a,info=rasterization(*A,V[None],K0[None],w,h,sh_degree=shd,packed=False,near_plane=.2,far_plane=1e4,render_mode='RGB',rasterize_mode='antialiased'); return r[0],a[0],info,s
 def picture(rgb,a,V,i): im=rgb+(1-a)*skyof(V).clamp(0,1.2); im=im*torch.exp(look[i,:3])+look[i,3:]; return im*(1-GT_)+GV_
 g1=torch.tensor([math.exp(-(x-5)**2/4.5) for x in range(11)],device=dev); g1=g1/g1.sum()

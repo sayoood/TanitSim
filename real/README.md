@@ -20,7 +20,7 @@ Set `WORK` in `common.py` to the working folder. `<clip>` is `village` or `city`
 | 7 | `scene.py`, `net.mjs` + `street-<clip>.mjs` | G, node | files for TaniWorld, lanes and crossings |
 | 8 | `train.py` | G | the still street as 3D Gaussians |
 | 9 | `actors.py` | G | the moving road users as 3D Gaussians |
-| 10 | `plan.py`, `extend.py`, `reground.py` | G, T | the street beyond the film, painted by a picture model and joined with the film |
+| 10 | `plan.py`, `grow.py` (starts `growgl.py`) | T + G | the street beyond the film, view by view: known parts stay, a picture model fills the rest after the ground plan, new parts become points with a side. `extend.py` is the older way (whole views in one go), kept for comparison |
 | 11 | `cut.py` | T | parked cars become objects of their own, with clean road below |
 | 12 | `styles.py` | T, G | sun, evening, night, rain, snow, autumn |
 | 13 | `shell.py`, `solids.py` | G, T | solid street for LiDAR and collisions |

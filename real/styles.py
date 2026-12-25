@@ -26,7 +26,7 @@ if cmd=='paint':
 if cmd=='learn':
     from gsplat import rasterization
     import lpips
-    world,actors=sys.argv[3:5]; dev='cuda'; Wd=torch.load(D+world+'/world.pt',map_location=dev,weights_only=False); s=Wd['splats']; sky0=Wd['sky']; A=torch.load(D+actors+'/actors.pt',map_location=dev,weights_only=False) if actors!='-' else None; LP=lpips.LPIPS(net='vgg',verbose=False).to(dev)
+    world,actors=sys.argv[3:5]; dev='cuda'; Wd=torch.load(D+world+'/world.pt',map_location=dev,weights_only=False); s=Wd['splats']; lim=Wd.get('limit'); sky0=Wd['sky']; A=torch.load(D+actors+'/actors.pt',map_location=dev,weights_only=False) if actors!='-' else None; LP=lpips.LPIPS(net='vgg',verbose=False).to(dev)
     K=torch.tensor(z['K'],dtype=torch.float32,device=dev).clone(); fx=w/W; fy=h/CUT; K[0]*=fx; K[1]*=fy; R=torch.tensor(z['R'],dtype=torch.float32,device=dev); t=torch.tensor(z['t'],dtype=torch.float32,device=dev); pose=Wd['pose']
     def rod(v): a=v.norm()+1e-12; k=v/a; Kx=torch.stack([torch.stack([v.new_zeros(()),-k[2],k[1]]),torch.stack([k[2],v.new_zeros(()),-k[0]]),torch.stack([-k[1],k[0],v.new_zeros(())])]); return torch.eye(3,device=dev)+torch.sin(a)*Kx+(1-torch.cos(a))*Kx@Kx
     def view(i): r=rod(pose[i,:3]); V=torch.eye(4,device=dev); V[:3,:3]=r@R[i]; V[:3,3]=r@t[i]+pose[i,3:]*20; return V
@@ -48,8 +48,9 @@ if cmd=='learn':
         col=torch.nn.Parameter(torch.logit(start(base))); c0=col.detach().clone(); acol=torch.nn.Parameter(torch.logit(start(ab))) if A is not None else None; sk=torch.nn.Parameter((torch.cat([sky0[0].permute(1,2,0).clamp(0,1).reshape(-1,3),torch.ones(512*2048,1,device=dev)],1)@M_).clamp(.01,.99).reshape(512,2048,3).permute(2,0,1)[None].clone()); lk=torch.nn.Parameter(torch.zeros(n,6,device=dev))
         op=torch.optim.Adam([{'params':[col]+([acol] if A is not None else []),'lr':2.5e-2},{'params':[sk],'lr':6e-3},{'params':[lk],'lr':2e-3}],eps=1e-15); order=[]; t0=time.time(); N=1500
         def render(i):
-            V=view(i); G=list(geo); cc=torch.sigmoid(col)
+            V=view(i); G=list(geo); G[3]=G[3]*limit(G[0],V,lim); cc=torch.sigmoid(col)
             if A is not None: X,q,sel=users(i); G=[torch.cat([a,b]) for a,b in zip(G,(X,q,torch.exp(a_['scales'][sel]),torch.sigmoid(a_['opacities'][sel])))]; cc=torch.cat([cc,torch.sigmoid(acol)[sel]])
+            G[3]=G[3]*front(G[0],V,K,w,h)
             r,a,_=rasterization(*G,cc,V[None],K[None],w,h,packed=False,near_plane=.2,far_plane=1e4,rasterize_mode='antialiased'); return (r[0]+(1-a[0])*skyof(sk,V).clamp(0,1))*torch.exp(lk[i,:3])+lk[i,3:]
         for it in range(1,N+1):
             if not order: order=tr[:]; random.shuffle(order)

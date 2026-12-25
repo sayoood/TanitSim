@@ -35,3 +35,13 @@ def label(c,k):
     for q,p in r['same'].items():
         if q<len(t): t[q]=p
     return t[a]
+def limit(X,V,L):
+    """0 to 1: how much of a point is drawn from this camera, after its limits (dir, cone, near; written by growgl.py, same rule in src/real-splats.js).
+    cone: widest angle between the direction to the camera and dir; near: smallest distance. Points without limits: cone above 3.1, near 0."""
+    import torch
+    if L is None: return 1.
+    e=-V[:3,:3].T@V[:3,3]-X.detach(); d=e.norm(dim=1); a=torch.acos(((e/d[:,None].clamp(min=1e-6))*L['dir']).sum(1).clamp(-1,1)); f=lambda a,b,x: (lambda t: t*t*(3-2*t))(((x-a)/(b-a)).clamp(0,1)); q=.0698; return (1-f(L['cone']-q,L['cone']+q,a)*(L['cone']<3.1))*torch.where(L['near']>0,f(.85,1.1,d/L['near'].clamp(min=1e-3)),torch.ones_like(d))
+def front(X,V,K,w,h):
+    """1 for points that the page draws in this view, 0 for the others (same rule as in src/real-splats.js). Without it a point beside the lens, a few centimetres
+    in front of its plane, is smeared over the whole picture: the drawing library treats every point as if it were small and near the middle."""
+    p=X.detach()@V[:3,:3].T+V[:3,3]; z=p[:,2]; d=z.clamp(min=.12); return ((z>.12)&((p[:,0]/d*K[0,0]+K[0,2]-w/2).abs()<1.35*w/2)&((p[:,1]/d*K[1,1]+K[1,2]-h/2).abs()<1.35*h/2)).float()

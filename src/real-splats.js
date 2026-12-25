@@ -14,18 +14,18 @@ export function parseWorld(buf){
  const d=new DataView(buf);if(d.getUint32(0,true)!==0x31525354)throw Error('Not a real world file')
  const l=d.getUint32(4,true),head=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,8,l)));let at=8+l;at+=(4-at%4)%4
  const get=(C,n)=>{const a=new C(buf,at,n);at+=a.byteLength;at+=(4-at%4)%4;return a},n=head.count,m=ceil(n/256)
- const box=get(Float32Array,m*6),pos=get(Uint16Array,n*3),size=get(Uint8Array,n*3),turn=get(Uint32Array,n),colour=get(Uint8Array,n*4),kind=get(Uint8Array,n),object=head.objects?get(Uint8Array,n):new Uint8Array(n),sh=head.sh?get(Int8Array,n*9):null
+ const box=get(Float32Array,m*6),pos=get(Uint16Array,n*3),size=get(Uint8Array,n*3),turn=get(Uint32Array,n),colour=get(Uint8Array,n*4),kind=get(Uint8Array,n),object=head.objects?get(Uint8Array,n):new Uint8Array(n),sh=head.sh?get(Int8Array,n*9):null,aim=head.limits?get(Int8Array,n*3):null,range=head.limits?get(Uint8Array,n*2):null
  const styles={};for(const s of head.styles??[])styles[s]=get(Uint8Array,n*4)
  const points=new Float32Array(n*3)
  for(let i=0;i<n;i++){const b=(i>>8)*6;for(let a=0;a<3;a++)points[i*3+a]=box[b+a]+(box[b+a+3]-box[b+a])*pos[i*3+a]/65535}
- return {head,n,points,size,turn,colour,kind,object,sh,styles}
+ return {head,n,points,size,turn,colour,kind,object,sh,aim,range,styles}
 }
 const texture=(data,w,h,format,type,inner)=>{const t=new T.DataTexture(data,w,h,format,type);t.internalFormat=inner;t.minFilter=t.magFilter=T.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t}
 export function realSplats(world,renderer){
- const {n,points,size,turn,colour,kind,object,sh}=world,rows=ceil(n/WIDE),A=new Uint32Array(WIDE*rows*4),B=new Uint32Array(WIDE*rows*2),f=new Float32Array(A.buffer),c8=new Uint8Array(A.buffer)
+ const {n,points,size,turn,colour,kind,object,sh,aim,range}=world,rows=ceil(n/WIDE),A=new Uint32Array(WIDE*rows*4),B=new Uint32Array(WIDE*rows*2),f=new Float32Array(A.buffer),c8=new Uint8Array(A.buffer)
  for(let i=0;i<n;i++){f[i*4]=points[i*3];f[i*4+1]=points[i*3+1];f[i*4+2]=points[i*3+2];for(let a=0;a<4;a++)c8[i*16+12+a]=colour[i*4+a];B[i*2]=turn[i];B[i*2+1]=size[i*3]|size[i*3+1]<<8|size[i*3+2]<<16}
- // shine (first order), kind and object number
- const C=new Uint32Array(WIDE*rows*4);{const b=new Int8Array(C.buffer),u=new Uint8Array(C.buffer);for(let i=0;i<n;i++){if(sh)for(let a=0;a<9;a++)b[i*16+a]=sh[i*9+a];u[i*16+9]=kind[i];u[i*16+10]=object[i]}}
+ // shine (first order), kind and object number; limits of a point: direction, widest angle and smallest distance from which it is drawn
+ const C=new Uint32Array(WIDE*rows*4);{const b=new Int8Array(C.buffer),u=new Uint8Array(C.buffer);for(let i=0;i<n;i++){if(sh)for(let a=0;a<9;a++)b[i*16+a]=sh[i*9+a];u[i*16+9]=kind[i];u[i*16+10]=object[i];if(aim&&object[i]===0){u[i*16+11]=range[i*2+1];b[i*16+12]=aim[i*3];b[i*16+13]=aim[i*3+1];b[i*16+14]=aim[i*3+2];u[i*16+15]=range[i*2]}}}
  const texA=texture(A,WIDE,rows,T.RGBAIntegerFormat,T.UnsignedIntType,'RGBA32UI'),texB=texture(B,WIDE,rows,T.RGIntegerFormat,T.UnsignedIntType,'RG32UI'),texC=texture(C,WIDE,rows,T.RGBAIntegerFormat,T.UnsignedIntType,'RGBA32UI')
  const pose=new Float32Array(256*5*4),texP=texture(pose,5,256,T.RGBAFormat,T.FloatType,'RGBA32F'),flat=new Float32Array(256*12).fill(-1e7);
  const blank=texture(new Uint8Array(4),1,1,T.RGBAFormat,T.UnsignedByteType,'RGBA8'),looks=new Map()
@@ -62,6 +62,9 @@ void main(){
   mat3 Q=transpose(mat3(p0.xyz,p1.xyz,p2.xyz));p=Q*p+vec3(p0.w,p1.w,p2.w);R=Q*R;paint=texelFetch(texP,ivec2(3,obj),0);}
  vec4 world=modelMatrix*vec4(p,1.);vec4 c=viewMatrix*world;float d=-c.z;if(d<.12)return;
  vec4 clip=projectionMatrix*c;float edge=1.35*clip.w;if(abs(clip.x)>edge||abs(clip.y)>edge)return;
+ // a filmed point can be wrong seen from a side the film never saw, and an imagined one seen from where another picture took over (real/growgl.py)
+ if(obj==0&&((e.w>>24u)>0u||(e.z>>24u)>0u)){vec3 to=transpose(M)*(eye-world.xyz);float far=length(to);if((e.w>>24u)>0u){float cone=(float(e.w>>24u)-1.)/254.*3.14159265;vec3 aim=vec3(BY(e.w,0),BY(e.w,8),BY(e.w,16));col.a*=1.-smoothstep(cone-.0698,cone+.0698,acos(clamp(dot(to,aim)/max(far*length(aim),1e-6),-1.,1.)));}
+  if((e.z>>24u)>0u)col.a*=smoothstep(.85,1.1,far/(.25*exp2((float(e.z>>24u)-1.)/24.)));if(col.a<.004)return;}
  mat3 L=mat3(viewMatrix)*M*R;mat3 LS=mat3(L[0]*S.x,L[1]*S.y,L[2]*S.z);mat3 cov=LS*transpose(LS);
  // projection of the ellipsoid (first order)
  float iz=1./d;vec3 j0=vec3(focal.x*iz,0.,focal.x*c.x*iz*iz),j1=vec3(0.,focal.y*iz,focal.y*c.y*iz*iz);vec3 k0=cov*j0,k1=cov*j1;

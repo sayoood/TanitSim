@@ -8,7 +8,7 @@ Places and brightness of a test picture are interpolated from its neighbours; no
 import sys, os, json, math, numpy as np, torch, cv2, torch.nn.functional as F, lpips
 from gsplat import rasterization
 from common import *
-c,ours,*rest=sys.argv[1:]; o=dict(q.split('=') for q in rest); parts=o.pop('part','left,between').split(','); out=o.pop('out',WORK+c+'/bench.json'); worlds={'ours':ours,**o}; dev='cuda'; D=WORK+c+'/'; z=np.load(D+'scene.npz'); keys=z['keys']; n=len(keys); C=z['C']; test=[i for i in range(n) if i%16==4 and i+1<n]; PARK=np.array(REVIEW[c]['parked']+[q['id'] for q in json.load(open(D+'objects.json')) if q['still'] and q['kind']!='person'])
+c,ours,*rest=sys.argv[1:]; o=dict(q.split('=') for q in rest); parts=o.pop('part','left,between').split(','); out=o.pop('out',WORK+c+'/bench.json'); PLAIN=o.pop('plain','0')=='1'; worlds={'ours':ours,**o}; dev='cuda'; D=WORK+c+'/'; z=np.load(D+'scene.npz'); keys=z['keys']; n=len(keys); C=z['C']; test=[i for i in range(n) if i%16==4 and i+1<n]; PARK=np.array(REVIEW[c]['parked']+[q['id'] for q in json.load(open(D+'objects.json')) if q['still'] and q['kind']!='person'])
 K=torch.tensor(z['K'],dtype=torch.float32,device=dev); hood=torch.tensor(cv2.imread(D+'uhood.png',0)>0,device=dev); LP=lpips.LPIPS(net='alex',verbose=False).to(dev); yy,xx=torch.meshgrid(torch.arange(H,device=dev)+.5,torch.arange(W,device=dev)+.5,indexing='ij'); ray=torch.stack([(xx-K[0,2])/K[0,0],(yy-K[1,2])/K[1,1],torch.ones_like(xx)],-1); ray=ray/ray.norm(dim=-1,keepdim=True)
 g1=torch.exp(-(torch.arange(11,device=dev)-5.)**2/4.5); g1=g1/g1.sum(); blur=lambda x: F.conv2d(F.conv2d(x,g1.view(1,1,1,11).expand(3,1,1,11),padding=(0,5),groups=3),g1.view(1,1,11,1).expand(3,1,11,1),padding=(5,0),groups=3)
 def ssim(a,b): ma,mb=blur(a),blur(b); return ((2*ma*mb+1e-4)*(2*(blur(a*b)-ma*mb)+9e-4)/((ma*ma+mb*mb+1e-4)*(blur(a*a)-ma*ma+blur(b*b)-mb*mb+9e-4)))
@@ -18,12 +18,13 @@ def free(i,k=(15,11)): l=label(c,keys[i]); l[np.isin(l,PARK)]=0; return ~hood&~t
 def rod(v): a=v.norm()+1e-12; q=v/a; Z=v.new_zeros(()); Kx=torch.stack([torch.stack([Z,-q[2],q[1]]),torch.stack([q[2],Z,-q[0]]),torch.stack([-q[1],q[0],Z])]); return torch.eye(3,device=dev)+torch.sin(a)*Kx+(1-torch.cos(a))*Kx@Kx
 class World:
     def __init__(s,name):
-        q=torch.load(D+name+'/world.pt',map_location=dev,weights_only=False); s.s=q['splats']; s.sky=q['sky']; s.look=q['look'].clone(); s.pose=q['pose'].clone(); s.deg=int(round(math.sqrt(s.s['shN'].shape[1]+1)))-1; s.T=F.interpolate(torch.sigmoid(q['glassT']-4),(H,W),mode='bilinear')[0].permute(1,2,0); s.G=F.interpolate(torch.sigmoid(q['glassV']),(H,W),mode='bilinear')[0].permute(1,2,0); s.cache={}
+        q=torch.load(D+name+'/world.pt',map_location=dev,weights_only=False); s.s=q['splats']; s.lim={k:v.to(dev) for k,v in q['limit'].items()} if q.get('limit') else None; s.rule=name not in ('gs','mcmc') and not PLAIN; s.sky=q['sky']; s.look=q['look'].clone(); s.pose=q['pose'].clone(); s.deg=int(round(math.sqrt(s.s['shN'].shape[1]+1)))-1; s.T=F.interpolate(torch.sigmoid(q['glassT']-4),(H,W),mode='bilinear')[0].permute(1,2,0); s.G=F.interpolate(torch.sigmoid(q['glassV']),(H,W),mode='bilinear')[0].permute(1,2,0); s.cache={}
         for i in test: s.look[i]=(s.look[i-1]+s.look[i+1])/2; s.pose[i]=(s.pose[i-1]+s.pose[i+1])/2
     def cam(s,R,t,p): r=rod(p[:3]); V=torch.eye(4,device=dev); V[:3,:3]=r@torch.tensor(R,dtype=torch.float32,device=dev); V[:3,3]=r@torch.tensor(t,dtype=torch.float32,device=dev)+p[3:]*20; return V
     def view(s,i): return s.cam(z['R'][i],z['t'][i],s.pose[i])
-    def draw(s,V):
-        q=s.s; r,a,_=rasterization(q['means'],q['quats'],torch.exp(q['scales']),torch.sigmoid(q['opacities']),torch.cat([q['sh0'][:,None],q['shN']],1),V[None],K[None],W,H,sh_degree=s.deg,packed=False,near_plane=.2,far_plane=1e4,render_mode='RGB+ED',rasterize_mode='antialiased'); d=ray@V[:3,:3]; sky=F.grid_sample(s.sky,torch.stack([torch.atan2(d[...,0],d[...,1])/math.pi,-torch.asin(d[...,2].clamp(-1,1))/(math.pi/2)],-1)[None],align_corners=False,padding_mode='border')[0].permute(1,2,0); return r[0][...,:3]+(1-a[0])*sky.clamp(0,1.2),r[0][...,3],a[0][...,0]
+    def draw(s,V,rule=None):
+        # 3DGS and 3DGS-MCMC are judged with the drawing they were trained with; beside the filmed way all get our rule for near points, otherwise they are grey there
+        q=s.s; oa=torch.sigmoid(q['opacities']); oa=oa*front(q['means'],V,K,W,H) if (s.rule if rule is None else rule) else oa; oa=oa*limit(q['means'],V,s.lim); r,a,_=rasterization(q['means'],q['quats'],torch.exp(q['scales']),oa,torch.cat([q['sh0'][:,None],q['shN']],1),V[None],K[None],W,H,sh_degree=s.deg,packed=False,near_plane=.2,far_plane=1e4,render_mode='RGB+ED',rasterize_mode='antialiased'); d=ray@V[:3,:3]; sky=F.grid_sample(s.sky,torch.stack([torch.atan2(d[...,0],d[...,1])/math.pi,-torch.asin(d[...,2].clamp(-1,1))/(math.pi/2)],-1)[None],align_corners=False,padding_mode='border')[0].permute(1,2,0); return r[0][...,:3]+(1-a[0])*sky.clamp(0,1.2),r[0][...,3],a[0][...,0]
     def seen(s,im,lk): return ((im*torch.exp(lk[:3])+lk[3:])*(1-s.T)+s.G).clamp(0,1)
     def neutral(s,im,lk): return ((im-s.G)/(1-s.T)-lk[3:])/torch.exp(lk[:3])
     def source(s,k,plain=False):
@@ -77,7 +78,7 @@ def main():
                         os.makedirs(f'{D}side/{name}-{m*sg}',exist_ok=True); os.makedirs(f'{D}side/{name}-fine-{m*sg}',exist_ok=True)
                         for i in range(6,n-2,max(1,n//110)):
                             if i in test: continue
-                            V=A.view(i).clone(); V[0,3]-=m*sg; im,d,al=A.draw(V); ks=[k for k in (i,i+1,i-2,i-5,i-9) if k>=0 and k not in test]; q,t=A.carry(V,d,ks)
+                            V=A.view(i).clone(); V[0,3]-=m*sg; im,d,al=A.draw(V,True); ks=[k for k in (i,i+1,i-2,i-5,i-9) if k>=0 and k not in test]; q,t=A.carry(V,d,ks)
                             for nm,p in ((name,im),(name+'-fine',im+q*t)): cv2.imwrite(f'{D}side/{nm}-{m*sg}/{keys[i]:05d}.jpg',cv2.cvtColor((A.seen(p,A.look[i])*255).byte().cpu().numpy(),cv2.COLOR_RGB2BGR),[1,96])
                             for k in list(A.cache):
                                 if k[0]<i-12: del A.cache[k]

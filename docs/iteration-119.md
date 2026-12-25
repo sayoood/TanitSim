@@ -20,7 +20,7 @@ Build 0.119. For the other agent: this page says what is new, how it works, what
 | Private data | `private.py` | plates and faces unreadable, before anything is learned |
 | Distances, road, road users | `depth.py`, `tune.py`, `ground.py`, `settle.py`, `motion.py`, `objects.py` | measured street and movements |
 | Street and road users | `train.py`, `actors.py` | 3D Gaussians |
-| Beyond the film | `plan.py`, `extend.py`, `reground.py` | invented places, joined with the filmed ones |
+| Beyond the film | `plan.py`, `grow.py` + `growgl.py` | invented places, view by view, joined with the filmed ones |
 | Changeable | `cut.py`, `styles.py`, `shell.py`, `solids.py`, `net.mjs` | clean road below parked cars, looks, solid surface, lanes |
 | Page | `pack.py`, `scene.py`, `extra.py`, `plates.mjs`, `detail.py` | files in `public/real/<clip>/` |
 | Proof | `bench.py`, `baseline.py`, `side.py`, `measure.py`, `facts.py` | all numbers of paper and report |
@@ -33,6 +33,13 @@ In the page: `src/real-world.js` (replay, taking over, changes), `src/real-view.
 - **Distance must count until the last training step.** Otherwise the points slide in depth. The picture still looks right from the filmed place, but fences become wavy one metre beside it.
 - **Measure the camera places again during the training.** A few millimetres and hundredths of a degree make the difference between soft and sharp.
 - **More points did not bring back brick and asphalt.** Splitting the picture into points and missing part did.
+- **Points beside the lens smear over the whole picture.** The usual drawing method treats every point as small and near the middle of the picture. A point 20 cm in front of the lens plane and 20 m to the side then covers everything with grey. On the filmed way the training hides this, but a view turned by 40° was full of fog. All programs now leave out points whose centre lies far outside the picture, as the page does.
+- **A picture model must not choose the camera.** Our first extension (`extend.py`) let the model repaint whole views, with a film picture as the pattern. It turned views to the side back into a road that runs straight ahead. 133 such pictures contradicted each other, and the street became speckled and full of ghosts. Now (`grow.py`) known pixels are held in every painting step, so the view cannot move.
+- **Tell the model where the road is.** Without a plan it paints a new road in every direction. A sketch in flat colours from the lane graph (road, pavement, garden) solves this. Hold it only in the first of six steps: two of four steps are too many, then the ground stays flat like the sketch.
+- **Do not average two views that disagree.** Each point now has a side: a direction, an angle and a smallest distance from which it is drawn (5 bytes in `world.tsr`). A filmed point is only hidden where the film never was. So the filmed way does not change, whatever is invented around it.
+- **View by view, not all at once.** Each new view already shows what the earlier ones added.
+- **Who is covered is farther away.** A pickup behind a white car was placed in front of it, because only a part of its outline was visible. The fit of all road users now knows this order, and a hidden edge still says "at least up to here".
+- **Watch the first and the last pictures of a road user.** An oncoming car is cut by the picture border when it passes. The old fit had no rule for smooth motion there and threw the car 10 m back in the last picture. The hardest jump was 1881 m/s² in the village and 6019 m/s² in the city; it is now 16 and 18 m/s².
 - **The camera is the best ruler for the road.** Its height over the road is constant. Distances from a network are wrong on dark, wet road.
 - **Thin road points let the view pass.** The distance read from them is up to 40 % too large. The measured road surface must decide there.
 - **The edge of the bonnet is not straight.** A straight cut left a step in the colour of the road. The fade now follows the real edge.

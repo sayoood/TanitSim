@@ -1,0 +1,105 @@
+"""Extends a filmed street by imagination, view by view. Every new view is first drawn from the world as it is by then, so it already shows what earlier views added;
+the picture model only fills what is still unknown there and never moves the camera; the new parts get their distance and become points of the world.
+python grow.py <clip> <world in> <world out> <folder> [part=n] [every=6] [steps=240] [last=3000]    part: stop after the first n places, so that others can use the card
+<work>/<clip>/<folder>/views.json: camera places from plan.py. Drawing, hiding and fitting happen in growgl.py. Interrupted runs go on after the last finished view."""
+import sys, os, json, time, math, subprocess, types, numpy as np, torch, cv2
+from PIL import Image
+from common import *
+from paint import Painter
+c,world,out,folder=sys.argv[1:5]; o=dict(views=10**6,every=6,steps=240,last=3000,seed=3,far=70.,part=0)
+for a in sys.argv[5:]: k,v=a.split('='); o[k]=type(o[k])(float(v))
+D=WORK+c+'/'; Q=D+folder+'/'; w,h,FX=1248,704,850.; K=np.array([[FX,0,w/2],[0,FX,h*.44],[0,0,1.]]); z=np.load(D+'scene.npz'); g=np.load(D+'ground.npz'); keys,C,R=z['keys'],z['C'],z['R']; views=json.load(open(Q+'views.json'))[:o['part'] or o['views']]; Hg=g['height']; st=float(g['step']); dev='cuda'
+def gz(x,y): i=np.clip((np.asarray(x)-g['x0'])/st,0,Hg.shape[1]-1.001).astype(np.float32); j=np.clip((np.asarray(y)-g['y0'])/st,0,Hg.shape[0]-1.001).astype(np.float32); return cv2.remap(Hg.astype(np.float32),np.atleast_2d(i),np.atleast_2d(j),cv2.INTER_LINEAR).reshape(np.shape(x))
+def camera(v):
+    a,p=math.radians(v['yaw']),math.radians(v.get('pitch',-4)); f=np.array([math.cos(a)*math.cos(p),math.sin(a)*math.cos(p),math.sin(p)]); r=np.array([math.sin(a),-math.cos(a),0]); d=np.cross(f,r); M=np.stack([r,d,f]); X=np.array([v['x'],v['y'],v['z'] if v.get('z') is not None else float(gz(v['x'],v['y']))+v.get('up',float(g['camera']))]); V=np.eye(4); V[:3,:3]=M; V[:3,3]=-M@X; return V,X
+cams=[camera(v) for v in views]
+# distance to the middle of the nearest lane, for the height of the road
+from scipy.ndimage import distance_transform_edt
+L=[C[:,:2]]+[np.array(l['p'])[:,:2] for l in json.load(open(D+'lanes.json'))]; m=np.ones(Hg.shape,bool)
+for p in L:
+    s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(p,axis=0),axis=1))]; t=np.arange(0,s[-1],.2); m[np.clip(((np.interp(t,s,p[:,1])-g['y0'])/st).astype(int),0,Hg.shape[0]-1),np.clip(((np.interp(t,s,p[:,0])-g['x0'])/st).astype(int),0,Hg.shape[1]-1)]=False
+lane=(distance_transform_edt(m)*st).astype(np.float32)
+# ground plan: 1 road, 2 pavement, 3 front garden. The painter gets it as a sketch in flat colours, so that it does not invent roads where there are none
+from scipy.ndimage import binary_closing, binary_opening
+road=binary_closing(np.pad(lane<1.9,20),iterations=int(1.4/st))[20:-20,20:-20]; far=distance_transform_edt(~road)*st; flat=binary_opening(g['mask'],iterations=int(.8/st))&~road; edge=cv2.GaussianBlur((far-distance_transform_edt(road)*st).astype(np.float32),(0,0),3.); side_=cv2.GaussianBlur(np.where(flat,np.minimum(far,1.4),far).astype(np.float32),(0,0),2.)  # metres from the edge of the road; to the end of the pavement
+TONE=dict(village=[(128,128,128),(74,75,78),(150,149,147),(138,145,122)],city=[(128,128,128),(78,79,82),(150,146,142),(116,118,84)])[c]
+smooth=lambda A,x,y: cv2.remap(A,((x-g['x0'])/st-.5).astype(np.float32),((y-g['y0'])/st-.5).astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
+uu,vv=np.meshgrid(np.arange(w)+.5,np.arange(h)+.5); ray0=np.stack([(uu-K[0,2])/FX,(vv-K[1,2])/FX,np.ones_like(uu)],-1)
+def ground(V,X):
+    """distance along the view axis to the measured ground, how far from a lane that spot is, and what lies there after the ground plan"""
+    d=ray0@V[:3,:3]; zz=np.full((h,w),1e4,np.float32); low=d[...,2]<-.01; t=np.where(low,(X[2]-gz(X[0],X[1]))/np.maximum(-d[...,2],.01),200.)
+    for _ in range(6): x,y=X[0]+d[...,0]*t,X[1]+d[...,1]*t; t=np.where(low,np.clip(.5*t+.5*(X[2]-gz(x,y))/np.maximum(-d[...,2],.01),.5,200),t)
+    zz[low]=t[low]; x,y=X[0]+d[...,0]*t,X[1]+d[...,1]*t; ij=np.clip(((y-g['y0'])/st).astype(int),0,Hg.shape[0]-1),np.clip(((x-g['x0'])/st).astype(int),0,Hg.shape[1]-1); return zz,np.where(low&(t<90),lane[ij],99.),np.where(low&(t<60),np.select([smooth(edge,x,y)<0,smooth(side_,x,y)<1.9,smooth(side_,x,y)<6.],[1,2,3],0),0)
+class Server:
+    def __init__(self):
+        self.p=subprocess.Popen(['F:/tmp/tanitsim/gsenv/Scripts/python.exe','-W','ignore','growgl.py',c,world],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf8',errors='replace'); print('drawing',self.read(),flush=True)
+    def read(self):
+        for l in self.p.stdout:
+            if l.startswith('@'):
+                a=json.loads(l[1:])
+                if 'error' in a: raise RuntimeError(a['error'])
+                return a
+            print('  ',l.rstrip()[:300],flush=True)
+        raise RuntimeError('the drawing program ended')
+    def ask(self,**q): self.p.stdin.write(json.dumps(q)+'\n'); self.p.stdin.flush(); return self.read()
+sys.modules['depth_anything_3.utils.export']=types.SimpleNamespace(export=None)
+from depth_anything_3.api import DepthAnything3
+DEPTH=os.environ.get('REAL_DEPTH','F:/tmp/tanitsim/hf/hub'); import logging; logging.disable(logging.INFO)
+net=DepthAnything3.from_pretrained('depth-anything/DA3-LARGE-1.1',cache_dir=DEPTH).eval(); gl=Server(); painter=None; done=[]; tmp=Q+'tmp.npz'
+def near(V,X,Cs,Fs,k): 
+    if not len(Cs): return []
+    e=np.linalg.norm(np.array(Cs)-X,axis=1)+18*(1-(np.array(Fs)@V[2,:3])); return [int(i) for i in np.argsort(e)[:k] if e[i]<45]
+def distance(im,V,X,raw,keep,zg,ld,pl):
+    """distances of the new picture: together with its neighbours, then fitted to the known parts and to the measured road"""
+    files,E,Ks=[im],[V],[K]
+    for i in near(V,X,C,R[:,2],2): f=cv2.cvtColor(cv2.imread(f'{D}u/{keys[i]:05d}.jpg'),cv2.COLOR_BGR2RGB)[:960]; s=w/W; f=cv2.resize(f,(w,int(960*s))); f=cv2.copyMakeBorder(f,0,h-f.shape[0],0,0,cv2.BORDER_REPLICATE); e=np.eye(4); e[:3,:3]=R[i]; e[:3,3]=z['t'][i]; k2=z['K'].copy(); k2[:2]*=s; files.append(f); E.append(e); Ks.append(k2)
+    for i in near(V,X,[cams[j][1] for j in done],[cams[j][0][2,:3] for j in done],3): files.append(np.asarray(Image.open(Q+views[done[i]]['name']+'-join.png'))); E.append(cams[done[i]][0]); Ks.append(K)
+    net.to(dev)
+    with torch.inference_mode(): q=net.inference([Image.fromarray(f) for f in files],extrinsics=np.array(E,np.float32),intrinsics=np.array(Ks,np.float32),process_res=756)
+    net.to('cpu'); torch.cuda.empty_cache(); d=cv2.resize(np.asarray(q.depth[0],np.float32),(w,h),interpolation=cv2.INTER_NEAREST); r=raw['depth'].astype(np.float32); 
+    ok=keep&(raw['alpha']>.95)&(r>1.2)&(r<90); G=(pl==1)&(zg<30)&~keep;
+    # inverse distance: factor and shift from the known parts and the measured road, without outliers
+    sel=np.flatnonzero((ok|G).ravel()); A_,B_=1.,0.
+    if len(sel)>800:
+        sel=sel[::max(1,len(sel)//40000)]; tr=np.where(ok,r,zg).ravel()[sel]; di=d.ravel()[sel]; pw=np.where(ok.ravel()[sel],2.,1.); A_=float(np.median(di/tr)); 
+        for it in range(12): e=tr*(A_/di+B_)-1; wt=pw/(1+(e/.08)**2); u1,u2=tr/di,tr; M=np.array([[np.sum(wt*u1*u1),np.sum(wt*u1*u2)],[np.sum(wt*u1*u2),np.sum(wt*u2*u2)+1e-3*wt.sum()*900]]); A_,B_=np.linalg.solve(M,[np.sum(wt*u1),np.sum(wt*u2)])
+        if A_<=0: A_,B_=float(np.median(di/tr)),0.
+    d1=1/np.clip(A_/np.maximum(d,.05)+B_,1/250,2.); y=np.log(np.maximum(r,.1)/d1); yg=np.log(np.maximum(zg,.1)/d1)
+    a1=ok&(np.abs(y)<.6); a2=G&(np.abs(yg)<.35); e=np.where(a1,y,np.where(a2,yg,0)).astype(np.float32); wt=np.where(a1,1,np.where(a2,.7,0)).astype(np.float32); f=np.zeros((h,w),np.float32); have=np.zeros((h,w),np.float32); sm=lambda a,s: cv2.resize(cv2.GaussianBlur(cv2.resize(a,(w//4,h//4),interpolation=cv2.INTER_AREA),(0,0),s/4),(w,h))
+    for s in (10,30,90): n=sm(wt,s); q_=sm(e*wt,s)/np.maximum(n,1e-6); k=np.clip(n/.15,0,1)*(1-have); f+=q_*k; have+=k
+    d2=d1*np.exp(f); up=(X[2]+(ray0@V[:3,:3])[...,2]*d2)-(X[2]+(ray0@V[:3,:3])[...,2]*zg); road=np.clip((3.4-ld)/1.,0,1)*np.clip((.4-np.abs(up))/.2,0,1)*(zg<60); d2=np.exp(np.log(d2)*(1-road)+np.log(np.maximum(zg,.1))*road); d2=np.where(keep&(raw['alpha']>.9),r,d2); rest=float(np.median(np.abs(np.log(r[ok]/d1[ok])))) if ok.any() else None; return d2.astype(np.float32),dict(factor=round(float(1/A_),3),shift=round(float(B_),4),known_differs=None if rest is None else round(rest,3),anchors=[round(float(a1.mean()),2),round(float(a2.mean()),2)])
+def skyof(im,V,raw,kn):
+    """sky of the finished picture: calm, pale, like the sky of the world, above the horizon, and connected to sky that is known or to the upper edge (a white wall reaches below the horizon)"""
+    q=cv2.GaussianBlur(im,(0,0),1.5).astype(np.float32); e=np.maximum(np.abs(cv2.Sobel(q,cv2.CV_32F,1,0,ksize=3)).max(2),np.abs(cv2.Sobel(q,cv2.CV_32F,0,1,ksize=3)).max(2))/4; y,x=np.mgrid[0:h,0:w]; hor=K[1,2]+FX*math.tan(math.asin(np.clip(V[2,2],-1,1))); back=cv2.GaussianBlur(raw['sky'].astype(np.float32),(0,0),5); calm=(e<3.2)&(q.max(2)-q.min(2)<62)&(q.mean(2)>112)&(y<hor+6); n,lab,stat,_=cv2.connectedComponentsWithStats(calm.astype(np.uint8),connectivity=4); own=(raw['alpha']<.12)&(kn>.6); size=np.bincount(lab.ravel(),minlength=n); hit=np.bincount(lab[own],minlength=n); top=np.bincount(lab[:3].ravel(),minlength=n); low=np.bincount(lab[int(hor)-14:].ravel(),minlength=n); dif=np.bincount(lab.ravel(),weights=np.abs(q-back).mean(2).ravel(),minlength=n)/np.maximum(size,1); good=((hit>.15*size)|(top>40))&(low<.15*size)&(dif<60); good[0]=False; good&=size>60; s=good[lab]
+    # a pale wall below a roof can touch the sky at one spot: nothing thicker than a branch may stand above a piece of sky
+    run=np.zeros(w,np.int32); block=np.zeros(w,bool)
+    for i in range(h): run=np.where(s[i],0,run+1); block|=run>28; block&=i>28; s[i]&=~block
+    s[max(0,int(hor)-8):]=False; s=cv2.morphologyEx(s.astype(np.uint8),cv2.MORPH_CLOSE,np.ones((3,3)))>0; return s|(own&(e<6))
+np.savez(D+'ground.npz',**{**dict(g),'mask2':(edge<0)|(side_<1.9)&~g['mask']})  # road and pavement outside the film, for scene.py and pack.py
+t0=time.time(); since=0
+for n,v in enumerate(views):
+    V,X=cams[n]; N=Q+v['name']; cam=dict(V=V.tolist(),K=K.tolist(),w=w,h=h); f=N+'-new.npz'
+    if os.path.exists(f):
+        done.append(n); gl.ask(do='add',cam=cam,file=f); since+=1
+        if since%30==0: gl.ask(do='fit',steps=400,ids=list(range(max(0,len(done)-40),len(done))))
+        continue
+    if os.path.exists(N+'-skip'): continue
+    t1=time.time(); a=gl.ask(do='view',cam=cam,out=tmp); raw=dict(np.load(tmp)); im=raw['im']; kn=raw['known'].astype(np.float32)/255; cv2.imwrite(N+'-known.png',raw['known']); cv2.imwrite(N+'-raw.jpg',cv2.cvtColor(im,cv2.COLOR_RGB2BGR),[1,90])
+    if (kn>.6).mean()>.985: open(N+'-skip','w').close(); print(v['name'],'known already',flush=True); continue
+    if painter is None: painter=Painter()
+    e=np.linalg.norm(C-X,axis=1); ok=np.flatnonzero((e>o['far'])&(e<o['far']*2.2)); i=int(ok[(n*37)%len(ok)]) if len(ok) else int(np.argmax(e)); ref=Image.open(f'{D}u/{keys[i]:05d}.jpg').crop((0,0,1920,800)).resize((1152,480),Image.LANCZOS); ta=time.time(); zg,ld,pl=ground(V,X); guide=np.array(TONE,np.float32)[pl]; guide+=np.random.RandomState(n).normal(0,3,guide.shape[:2])[...,None]*(pl>0)[...,None]; p,keep,soft=painter.fill(im,kn,'grow-'+c,ref,o['seed'],steps=6,first=1,free=4,guide=guide,plan=pl); torch.cuda.empty_cache(); tb=time.time(); up=lambda a: cv2.resize(a.astype(np.float32),(w,h),interpolation=cv2.INTER_LINEAR)
+    # rough parts got new detail; their colours over some decimetres stay those of the film
+    sf=up(soft); b=cv2.GaussianBlur(sf,(0,0),18); q=cv2.GaussianBlur((im.astype(np.float32)-p)*sf[...,None],(0,0),18)/np.maximum(b,1e-3)[...,None]; p=np.clip(p+np.clip(q,-70,70)*cv2.GaussianBlur(sf,(0,0),4)[...,None],0,255)
+    # join: known parts keep their own pixels, the rest is pulled to them in brightness and colour
+    k=np.clip((cv2.GaussianBlur(up(keep),(0,0),4)-.5)*2.5,0,1); e=im.astype(np.float32)-p; wt=(up(keep)>.95).astype(np.float32); fld=np.zeros_like(e); have=np.zeros((h,w),np.float32)
+    for s in (16,60,200): b=cv2.GaussianBlur(cv2.resize(wt,(w//4,h//4),interpolation=cv2.INTER_AREA),(0,0),s/4); q=cv2.GaussianBlur(cv2.resize(np.clip(e,-40,40)*wt[...,None],(w//4,h//4),interpolation=cv2.INTER_AREA),(0,0),s/4)/np.maximum(b,1e-5)[...,None]; kk=cv2.resize(np.clip(b/.2,0,1),(w,h))*(1-have); fld+=cv2.resize(q,(w,h))*kk[...,None]; have+=kk
+    j=np.clip(k[...,None]*im+(1-k[...,None])*(p+fld),0,255).astype(np.uint8); Image.fromarray(j).save(N+'-join.png'); hole=(k<.5); kp=k>.9; d,info=distance(j,V,X,raw,kp,zg,ld,pl); sk=skyof(j,V,raw,kn)&((d>14)|(raw['alpha']<.12)&(kn>.6)); np.savez(f,im=j,depth=d.astype(np.float16),hole=hole.astype(np.uint8),sky=sk.astype(np.uint8)); t2=time.time(); b=gl.ask(do='add',cam=cam,file=f); done.append(n); since+=1; print(v['name'],'known',round(float(keep.mean()),2),'rough',round(float(soft.mean()),2),info,{q:b[q] for q in ('new','hidden_side','hidden_near','kept','points')},'seconds: draw',round(ta-t1,1),'paint',round(tb-ta,1),'distance',round(t2-tb,1),'add',round(time.time()-t2,1),'peak',round(torch.cuda.max_memory_reserved()/1e9,1),'GB',flush=True); torch.cuda.reset_peak_memory_stats()
+    if since%o['every']==0: print('  ',gl.ask(do='fit',steps=o['steps'],ids=list(range(max(0,len(done)-2*o['every']),len(done)))),round((time.time()-t0)/60,1),'min',flush=True)
+del painter; torch.cuda.empty_cache()
+if o['part'] and o['part']<len(json.load(open(Q+'views.json'))): gl.p.stdin.write('{"do":"end"}\n'); gl.p.stdin.flush(); open(f"{Q}part-{o['part']}",'w').close(); print('part ready',round((time.time()-t0)/60,1),'min'); sys.exit()
+if os.path.exists(tmp): os.remove(tmp)
+if o['last']: print(gl.ask(do='fit',steps=o['last'],film=.3),flush=True)
+print(gl.ask(do='film'),flush=True); print(gl.ask(do='save',out=out),flush=True)
+for n in done:
+    gl.ask(do='view',cam=dict(V=cams[n][0].tolist(),K=K.tolist(),w=w,h=h),out=tmp); cv2.imwrite(Q+views[n]['name']+'-end.jpg',cv2.cvtColor(np.load(tmp)['im'],cv2.COLOR_RGB2BGR),[1,90])
+os.remove(tmp); gl.p.stdin.write('{"do":"end"}\n'); gl.p.stdin.flush(); print('ready',round((time.time()-t0)/60,1),'min')

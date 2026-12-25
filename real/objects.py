@@ -1,11 +1,11 @@
 """Vehicles and people in metres: size, path and direction of every tracked road user, all fitted together on the graphics card.
 Measured are the edges of the outline boxes (an edge cut by the picture border or the bonnet does not count) and the distance from the depth pictures.
 Known are the road surface, usual sizes, and physics: limited acceleration, and a moving vehicle drives where it points. Parked or moving is decided by which
-of the two explains the pictures better.   python objects.py <clip>  ->  <work>/<clip>/objects.json, objects.jpg"""
+of the two explains the pictures better.   python objects.py <clip> [cuda|cpu] [name=objects]  ->  <work>/<clip>/<name>.json, <name>.jpg"""
 import sys, json, math, time, numpy as np, torch, cv2, torch.nn.functional as F
 from concurrent.futures import ThreadPoolExecutor
 from common import *
-c=sys.argv[1]; D=WORK+c+'/'; z=np.load(D+'scene.npz'); g=np.load(D+'ground.npz'); K=[int(k) for k in z['keys']]; n=len(K); T=json.load(open(D+'tracks.json')); R,t,C,Km,tk=z['R'],z['t'],z['C'],z['K'],z['time']; f=Km[0,0]; Hg=g['height']; S=float(g['step']); ho=cv2.imread(D+'uhood.png',0)>0; top=500+np.argmax(ho[500:],0); dev='cuda' if len(sys.argv)<3 else sys.argv[2]
+c=sys.argv[1]; D=WORK+c+'/'; z=np.load(D+'scene.npz'); g=np.load(D+'ground.npz'); K=[int(k) for k in z['keys']]; n=len(K); T=json.load(open(D+'tracks.json')); R,t,C,Km,tk=z['R'],z['t'],z['C'],z['K'],z['time']; f=Km[0,0]; Hg=g['height']; S=float(g['step']); ho=cv2.imread(D+'uhood.png',0)>0; top=500+np.argmax(ho[500:],0); dev='cuda' if len(sys.argv)<3 else sys.argv[2]; NAME=sys.argv[3] if len(sys.argv)>3 else 'objects'
 SIZE=dict(car=(4.4,1.82,1.5),van=(5.1,1.98,2.0),truck=(7.5,2.45,3.1),bus=(11.5,2.55,3.1),bike=(1.75,.6,1.65),motorbike=(2.1,.75,1.5),person=(.5,.55,1.72)); TIGHT=dict(car=(.08,.05,.07),van=(.09,.05,.12),truck=(.3,.06,.18),bus=(.15,.03,.05),bike=(.08,.15,.08),motorbike=(.08,.15,.1),person=(.2,.15,.06))
 def gz(x,y): i=np.clip((np.asarray(x)-g['x0'])/S,0,Hg.shape[1]-1.001); j=np.clip((np.asarray(y)-g['y0'])/S,0,Hg.shape[0]-1.001); a,b=np.floor(i).astype(int),np.floor(j).astype(int); u,v=i-a,j-b; return Hg[b,a]*(1-u)*(1-v)+Hg[b,a+1]*u*(1-v)+Hg[b+1,a]*(1-u)*v+Hg[b+1,a+1]*u*v
 # how well the height of the ground is known: 3 cm on the measured road, less and less beyond it (there the usual size of a road user decides its distance)
@@ -20,14 +20,17 @@ def look(i):
         m=(lab==q).astype(np.uint8); _,_,st,_=cv2.connectedComponentsWithStats(m); big=st[1:,4].max(); keep=[s for s in st[1:] if s[4]>.12*big]; x0=min(s[0] for s in keep); y0=min(s[1] for s in keep); x1=max(s[0]+s[2] for s in keep); y1=max(s[1]+s[3] for s in keep); a=int(m.sum())
         if a<60: continue
         # an edge that touches another outline may be hidden behind it
-        def hid(ys,xs): p=lab[np.clip(ys,0,H-1),np.clip(xs,0,W-1)]; return ((p>0)&(p!=q)).mean()>.3
-        yy=np.arange(y0+(y1-y0)//5,y1-(y1-y0)//6+1); xx=np.arange(x0,x1); e=[x0>4 and not hid(yy,np.full(len(yy),x0-5)),y0>4,x1<W-5 and not hid(yy,np.full(len(yy),x1+4)),y1<top[min(max((x0+x1)//2,0),W-1)]-3 and y1<H-3 and not hid(np.full(len(xx),y1+4),xx)]; ds=d[m[::2,::2][:H//2,:W//2]>0]; r.append((int(q),[x0,y0,x1,y1],e,a,float(np.median(ds)) if len(ds) else 0.))
+        by=[]
+        def hid(ys,xs):
+            p=lab[np.clip(ys,0,H-1),np.clip(xs,0,W-1)]; o=(p>0)&(p!=q); by.extend(p[o].tolist() if o.sum()>=4 else []); return o.mean()>.3
+        yy=np.arange(y0+(y1-y0)//5,y1-(y1-y0)//6+1); xx=np.arange(x0,x1); e=[x0>4 and not hid(yy,np.full(len(yy),x0-5)),y0>4,x1<W-5 and not hid(yy,np.full(len(yy),x1+4)),y1<top[min(max((x0+x1)//2,0),W-1)]-3 and y1<H-3 and not hid(np.full(len(xx),y1+4),xx)]; ds=d[m[::2,::2][:H//2,:W//2]>0]; r.append((int(q),[x0,y0,x1,y1],e,a,float(np.median(ds)) if len(ds) else 0.,sorted(set(by))))
     return r
 with ThreadPoolExecutor(12) as ex: L=list(ex.map(look,range(n)))
-ids=sorted({r[0] for q in L for r in q}); ids=[q for q in ids if q not in FIXED[c] and q not in REVIEW[c].get('skip',[]) and T.get(str(q),{}).get('kind') and sum(r[0]==q for l in L for r in l)>=4]; B=len(ids); pos={q:j for j,q in enumerate(ids)}; Y=np.zeros((B,n,4)); E=np.zeros((B,n,4),bool); A=np.zeros((B,n)); Dm=np.zeros((B,n))
+ids=sorted({r[0] for q in L for r in q}); ids=[q for q in ids if q not in FIXED[c] and q not in REVIEW[c].get('skip',[]) and T.get(str(q),{}).get('kind') and sum(r[0]==q for l in L for r in l)>=4]; B=len(ids); pos={q:j for j,q in enumerate(ids)}; Y=np.zeros((B,n,4)); E=np.zeros((B,n,4),bool); A=np.zeros((B,n)); Dm=np.zeros((B,n)); COVER=[]
 for i,l in enumerate(L):
-    for q,b,e,a,d in l:
-        if q in pos: j=pos[q]; Y[j,i]=b; E[j,i]=e; A[j,i]=a; Dm[j,i]=d
+    low={q[0]:q[1][3] for q in l}
+    for q,b,e,a,d,by in l:
+        if q in pos: j=pos[q]; Y[j,i]=b; E[j,i]=e; A[j,i]=a; Dm[j,i]=d; COVER+=[(pos[h],j,i) for h in by if h in pos and low[h]>b[3]+2] # the one that stands lower in the picture is nearer
 on=A>0; RV=REVIEW[c]; kind=[RV['kind'].get(q,T[str(q)]['kind']) for q in ids]; SZ=[RV['size'].get(q) for q in ids]; print(B,'road users',flush=True)
 # ---- first guess of the distance in every picture: foot point on the road, height, depth picture, each with its own accuracy
 hc=float(g['camera']); P0=np.zeros((B,n,2)); s0=np.full((B,n),1e6); PM=P0.copy(); sM=s0.copy()  # PM, sM: without the depth pictures, which believe that everything stands still
@@ -63,6 +66,12 @@ for j in range(B):
     a,b,x=smooth(PM[j],sM[j]); e=np.linalg.norm(x-PM[j,a:b],axis=1)/sM[j,a:b]; q=sM[j].copy(); q[a:b]=np.where(e>3.5,1e6,q[a:b]);
     if (q<1e5).sum()>=3: a2,b2,x2=smooth(PM[j],q); full=np.zeros((n,2)); full[a:b]=x; full[a2:b2]=x2; x=full[a:b]
     XY[j,a:b]=x; span[j,a:b]=True; XY[j,:a]=x[0]; XY[j,b:]=x[-1]
+    # pictures before and after, in which only a part is visible: the movement goes on, and the rule for smooth movement counts there too
+    k=np.flatnonzero(on[j]); m=min(6,b-a-1)
+    if m>0:
+        va,vb=(x[m]-x[0])/(tk[a+m]-tk[a]),(x[-1]-x[-1-m])/(tk[b-1]-tk[b-1-m])
+        for i in range(k[0],a): XY[j,i]=x[0]+va*(tk[i]-tk[a]); span[j,i]=True
+        for i in range(b,k[-1]+1): XY[j,i]=x[-1]+vb*(tk[i]-tk[b-1]); span[j,i]=True
 # ---- joint fit; hypotheses: 0-3 parked with four start directions, 4 moving
 to=lambda a: torch.tensor(np.asarray(a),dtype=torch.float32,device=dev); HY=5; Rt,tt_=to(R),to(t); Yt=to(Y); Et=to(E&on[...,None]); size0=to([[*(s or SIZE[k])] for k,s in zip(kind,SZ)]); tol=to([[*(((.06,.02,.02) if kind[j]=='truck' else (.015,.015,.02)) if SZ[j] else TIGHT[kind[j]])] for j in range(B)]); Ct=to(C); sp=torch.tensor(span,device=dev); dt=to(np.diff(tk)); hgt=torch.tensor(Hg,device=dev)[None,None]; unk=torch.tensor(UN,device=dev)[None,None]; pers=torch.tensor([k=='person' for k in kind],device=dev); D_=to(Dm); hpx=(Yt[...,3]-Yt[...,1]).clamp(min=6); wpx=(Yt[...,2]-Yt[...,0]).clamp(min=6)
 sig=torch.stack([wpx*.025+1.5,hpx*.03+1.5,wpx*.025+1.5,hpx*.02+1.5],-1)
@@ -79,8 +88,14 @@ VMt,VSt=to(VM),to(VS)
 def cost(XY_,Ya,ls,parts=False,still=True,up=None):
     """per road user: misfit of the box edges and of the distance"""
     Sz=torch.exp(ls); q=sg*Sz[:,None]; ca,sa=torch.cos(Ya),torch.sin(Ya); X=XY_[...,None,0]+ca[...,None]*q[:,None,:,0]-sa[...,None]*q[:,None,:,1]; Y2=XY_[...,None,1]+sa[...,None]*q[:,None,:,0]+ca[...,None]*q[:,None,:,1]; Z=(zof(XY_)+(0 if up is None else up))[...,None]+q[:,None,:,2]; pc=torch.einsum('nij,bnkj->bnki',Rt,torch.stack([X,Y2,Z],-1))+tt_[None,:,None]; dz=pc[...,2].clamp(min=.4); u=pc[...,0]/dz*f+W/2; v=pc[...,1]/dz*f+H/2
-    pr=torch.stack([u.min(2)[0],v.min(2)[0],u.max(2)[0],v.max(2)[0]],-1); e=(pr-Yt)/sig*Et; behind=(pc[...,2].min(2)[0]<.4).float(); r=torch.log1p(e**2/4)*4; r=r.sum(-1)*(1-behind)
+    pr=torch.stack([u.min(2)[0],v.min(2)[0],u.max(2)[0],v.max(2)[0]],-1); e=(pr-Yt)/sig; over=(e*SIDE).clamp(min=0)*(Ot&(Et==0)); e=e*Et; behind=(pc[...,2].min(2)[0]<.4).float(); r=torch.log1p(e**2/4)*4+torch.log1p(over**2/4)*2; r=r.sum(-1)*(1-behind)
     front=dz.min(2)[0]*.6+dz.mean(2)*.4; ed=(front-D_)/(.13*D_+.5)*(D_>1).float()*sp.float(); r=r+(.3*torch.log1p(ed**2/4)*4 if still else 0); return (r,e) if parts else r.sum(1)
+SIDE=to([1.,1.,-1.,-1.]); Ot=torch.tensor(on,device=dev)[...,None] # an edge that is cut or hidden still says: the road user reaches at least so far
+cv=torch.tensor(np.array(sorted(set(COVER)),int).reshape(-1,3),device=dev); print(len(cv),'times one road user covers another',flush=True)
+def order(X,ls):
+    """who covers another is nearer to the camera"""
+    if not len(cv): return torch.zeros(B,device=dev)
+    a,b,i=cv.T; far=lambda j: Rt[i,2,0]*X[j,i,0]+Rt[i,2,1]*X[j,i,1]; L_=torch.exp(ls); need=1.+.35*(L_[a,0]+L_[b,0]); e=(far(a)+need-far(b)).clamp(min=0); return torch.zeros(B,device=dev).index_add(0,b,torch.log1p(e**2/2)*2+.05*e**2)
 pairs=[(a,b) for a in range(B) for b in range(a) if ids[a] not in RV['parked'] and ids[b] not in RV['parked'] and (span[a]&span[b]).any()]; pa=torch.tensor([p[0] for p in pairs],device=dev); pb=torch.tensor([p[1] for p in pairs],device=dev)
 def apart(X,ls):
     d=((X[pa]-X[pb])**2).sum(-1).add(1e-4).sqrt(); need=(torch.exp(ls[pa,0])+torch.exp(ls[pb,0]))[:,None]*.5+1.5; both=(sp[pa]&sp[pb]).float(); ax=(X[pa,1:]-X[pa,:-1]); u=ax/(ax.norm(dim=-1,keepdim=True)+1e-4); q=X[pa]-X[pb]; side=(q[:,:-1,0]*u[...,1]-q[:,:-1,1]*u[...,0]).abs(); side=torch.cat([side,side[:,-1:]],1); e=((need-d).clamp(min=0)*(side<2.2)*both)**2; e=e.sum(1)*2; return torch.zeros(B,device=dev).index_add(0,pa,e)
@@ -91,7 +106,7 @@ def run(still,yaw0,steps):
     for s in range(steps):
         X=xy.expand(B,n,2) if still else xy; Q=ya.expand(B,n) if still else ya; J=cost(X,Q,ls,still=still,up=up.expand(B,n))+(((ls-torch.log(size0))/tol)**2).sum(1)+((up.expand(B,n)/zof(X.detach(),unk))**2*sp).sum(1)/sp.sum(1).clamp(min=1)*3+(0 if still else ((((up[:,1:]-up[:,:-1])/dt)/.25)**2*w2).sum(1)*.3)
         if not still:
-            ve=(X[:,1:]-X[:,:-1])/dt[:,None]+1e-4; ac=(ve[:,1:]-ve[:,:-1])/((dt[1:]+dt[:-1])/2)[:,None]; J=J+((torch.log1p((ac/1.6)**2)*.5+.06*(ac/1.6)**2).sum(-1)*w3).sum(1); J=J+apart(X,ls); v=(ve**2).sum(-1).sqrt(); vm=(X[:,2:]-X[:,:-2])/(dt[1:]+dt[:-1])[:,None]; J=J+.3*(torch.log1p(((vm-VMt[:,:-2])/VSt[:,:-2,None]/2)**2).sum(-1)*w3).sum(1); hd=torch.atan2(ve[...,1],ve[...,0]); mid=(Q[:,1:]+Q[:,:-1])/2; al=torch.sigmoid((v.detach()-1.2)*3)*w2*(~pers[:,None]).float(); J=J+(al*(1-torch.cos(hd-mid))*60).sum(1)+((((Q[:,1:]-Q[:,:-1])/dt)/.25)**2*w2).sum(1)*.05
+            ve=(X[:,1:]-X[:,:-1])/dt[:,None]+1e-4; ac=(ve[:,1:]-ve[:,:-1])/((dt[1:]+dt[:-1])/2)[:,None]; J=J+((torch.log1p((ac/1.6)**2)*.5+.06*(ac/1.6)**2).sum(-1)*w3).sum(1); J=J+apart(X,ls)+order(X,ls); v=(ve**2).sum(-1).sqrt(); vm=(X[:,2:]-X[:,:-2])/(dt[1:]+dt[:-1])[:,None]; J=J+.3*(torch.log1p(((vm-VMt[:,:-2])/VSt[:,:-2,None]/2)**2).sum(-1)*w3).sum(1); hd=torch.atan2(ve[...,1],ve[...,0]); mid=(Q[:,1:]+Q[:,:-1])/2; al=torch.sigmoid((v.detach()-1.2)*3)*w2*(~pers[:,None]).float(); J=J+(al*(1-torch.cos(hd-mid))*60).sum(1)+((((Q[:,1:]-Q[:,:-1])/dt)/.25)**2*w2).sum(1)*.05
         op.zero_grad(); J.sum().backward(); op.step()
         if s==int(steps*.6):
             for q in op.param_groups: q['lr']*=.25
@@ -119,5 +134,5 @@ for j,q in enumerate(ids):
         zt=np.load(D+'top.npz') if j==0 else zt; px=lambda p: (int((p[0]-zt['x0'])/.05),int((p[1]-zt['y0'])/.05)); col=(0,200,255) if still else (80,255,80)
         for i in (k[:1] if still else k[::10]): a=r[2][j,i]; p=r[1][j,i]; cv2.polylines(vis,[np.array([px(p+np.array([math.cos(a)*x-math.sin(a)*y,math.sin(a)*x+math.cos(a)*y])) for x,y in((Sz[0]/2,Sz[1]/2),(Sz[0]/2,-Sz[1]/2),(-Sz[0]/2,-Sz[1]/2),(-Sz[0]/2,Sz[1]/2))])],True,col,4)
         cv2.putText(vis,str(q),px(r[1][j,k[0]]),0,1.6,(255,255,255),4,bottomLeftOrigin=True)
-json.dump(out,open(D+'objects.json','w')); print(len(out),'objects',sum(o['still'] for o in out),'parked')
-if vis is not None: cv2.imwrite(D+'objects.jpg',cv2.resize(vis[::-1],None,fx=.4,fy=.4,interpolation=cv2.INTER_AREA),[1,90])
+json.dump(out,open(D+NAME+'.json','w')); print(len(out),'objects',sum(o['still'] for o in out),'parked')
+if vis is not None: cv2.imwrite(D+NAME+'.jpg',cv2.resize(vis[::-1],None,fx=.4,fy=.4,interpolation=cv2.INTER_AREA),[1,90])

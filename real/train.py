@@ -135,7 +135,7 @@ def skyof(V):
 def draw(V,mode='RGB+ED',deg=None,KK=None,vel=None):
     X=splats['means']
     if vel is not None and o['rows']: p=X.detach()@V[:3,:3].T+V[:3,3]; row=(p[:,1]/p[:,2].clamp(min=.2)*K0[1,1]/h).clamp(-.5,.5)*(p[:,2]>.2); X=X-(rows*row)[:,None]*vel
-    r,a,info=rasterization(X,splats['quats'],torch.exp(splats['scales']),torch.sigmoid(splats['opacities']),torch.cat([splats['sh0'][:,None],splats['shN']],1),V[None],(K0 if KK is None else KK)[None],w,h,sh_degree=int(o['sh']) if deg is None else deg,packed=False,near_plane=.2,far_plane=1e4,render_mode=mode,rasterize_mode='antialiased',absgrad=bool(o['need'])); return r[0],a[0],info
+    r,a,info=rasterization(X,splats['quats'],torch.exp(splats['scales']),torch.sigmoid(splats['opacities'])*front(X,V,K0 if KK is None else KK,w,h),torch.cat([splats['sh0'][:,None],splats['shN']],1),V[None],(K0 if KK is None else KK)[None],w,h,sh_degree=int(o['sh']) if deg is None else deg,packed=False,near_plane=.2,far_plane=1e4,render_mode=mode,rasterize_mode='antialiased',absgrad=bool(o['need'])); return r[0],a[0],info
 def picture(rgb,a,V,i,lk=None):
     im=rgb+(1-a)*skyof(V).clamp(0,1.2)
     if lk is None: lk=look[i]
