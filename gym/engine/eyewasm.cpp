@@ -1,0 +1,19 @@
+// The detector of hall 4 for the browser (and Node). One instance in its own web worker, so the picture of the hall never waits for it.
+#include "vec.h"
+#include "eyenet.h"
+#define API extern "C" __attribute__((visibility("default")))
+extern "C" { extern uint8_t __heap_base;
+void *memset(void *d, int c, size_t n) { uint8_t *p = (uint8_t *)d; for (size_t i = 0; i < n; i++) p[i] = (uint8_t)c; return d; }
+void *memcpy(void *d, const void *s, size_t n) { uint8_t *a = (uint8_t *)d; const uint8_t *b = (const uint8_t *)s; for (size_t i = 0; i < n; i++) a[i] = b[i]; return d; } }
+static uintptr_t top = 0; static void *take(size_t n) { if (!top) top = ((uintptr_t)&__heap_base + 63) & ~(uintptr_t)63; uintptr_t p = top; top = (p + n + 63) & ~(uintptr_t)63; size_t have = __builtin_wasm_memory_size(0) * 65536; if (top > have && __builtin_wasm_memory_grow(0, (top - have + 65535) / 65536) == (size_t)-1) return nullptr; return (void *)p; }
+using namespace eye; static Net N; static float *P, *img, *old_, *grid, know[4], out[MOST * DET]; static uint8_t *rgba, *grey; static Map last;
+API int te_init(int a, int b, int c, int d, int e) { int k[5] = {a, b, c, d, e}; for (int i = 0; i < 5; i++) N.c[i] = k[i]; size_t n = Net::weights(k); P = (float *)take(4 * n); N.w0 = P; N.cap = Net::need(k); N.mem = (float *)take(4 * N.cap); N.line = (float *)take(4 * 64 * 1024); img = (float *)take(4 * 3 * PW * PH); old_ = (float *)take(4 * 2 * SW * SH); grid = (float *)take(4 * 2 * 2 * 33 * 21); rgba = (uint8_t *)take(4 * PW * PH); grey = (uint8_t *)take(2 * SW * SH); return (int)n; }
+API float *te_params() { return P; } API uint8_t *te_picture() { return rgba; } API uint8_t *te_old() { return grey; } API float *te_grid() { return grid; } API float *te_know() { return know; } API float *te_out() { return out; } API float *te_map() { return last.p; } API float *te_warped() { return old_; }
+// small grey copy of the picture in te_picture, for the next pictures. flip: the first row is the lowest one (as WebGL reads it)
+API void te_small(uint8_t *d, int flip) { for (int y = 0; y < SH; y++) for (int x = 0; x < SW; x++) { const uint8_t *a = rgba + 4 * ((flip ? PH - 1 - 2 * y : 2 * y) * PW + 2 * x), *b = rgba + 4 * ((flip ? PH - 2 - 2 * y : 2 * y + 1) * PW + 2 * x); d[y * SW + x] = (uint8_t)((77 * (a[0] + a[4] + b[0] + b[4]) + 150 * (a[1] + a[5] + b[1] + b[5]) + 29 * (a[2] + a[6] + b[2] + b[6])) >> 10); } }
+// te_grid: for every 8th pixel of the small picture the place in the older picture (pixels), 33 x 21 points for each of the two
+API int te_run(int flip, float least) {
+  for (int y = 0; y < PH; y++) { const uint8_t *s = rgba + 4 * PW * (flip ? PH - 1 - y : y); float *r = img + y * PW, *g = r + PW * PH, *b = g + PW * PH; for (int x = 0; x < PW; x++) r[x] = s[4 * x] * (2 / 255.f) - .9f, g[x] = s[4 * x + 1] * (2 / 255.f) - .9f, b[x] = s[4 * x + 2] * (2 / 255.f) - .9f; }
+  for (int k = 0; k < 2; k++) { const uint8_t *s = grey + k * SW * SH; const float *G = grid + k * 2 * 33 * 21; float *o = old_ + k * SW * SH; auto px = [&](int x, int y) { return x < 0 || y < 0 || x >= SW || y >= SH ? 0.f : (float)s[y * SW + x]; };
+    for (int y = 0; y < SH; y++) { int j = y >> 3; float v = (y & 7) * .125f; for (int x = 0; x < SW; x++) { int i = x >> 3; float u = (x & 7) * .125f; const float *a = G + 2 * (j * 33 + i), *b = a + 66; float X = (a[0] + (a[2] - a[0]) * u) * (1 - v) + (b[0] + (b[2] - b[0]) * u) * v, Y = (a[1] + (a[3] - a[1]) * u) * (1 - v) + (b[1] + (b[3] - b[1]) * u) * v; float r = 0; if (X > -1 && Y > -1 && X < SW && Y < SH) { int xi = (int)(X + 1) - 1, yi = (int)(Y + 1) - 1; float fx = X - xi, fy = Y - yi; r = (px(xi, yi) * (1 - fx) + px(xi + 1, yi) * fx) * (1 - fy) + (px(xi, yi + 1) * (1 - fx) + px(xi + 1, yi + 1) * fx) * fy; } o[y * SW + x] = r * (2 / 255.f) - .9f; } } }
+  last = N.run(img, old_, know); return Net::found(last, out, least); }

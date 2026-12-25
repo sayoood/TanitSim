@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Restart at Orchard Circle · TaniWorld</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--dim:#a6bbc5;--line:#263a44;--a:#6af0d2;--b:#ffbd83;font:16px/1.48 'Segoe UI',sans-serif;color:#f5fbff;background:#091117;font-variant-numeric:tabular-nums}
+body{max-width:1580px;width:94%;margin:auto}
+header,footer,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding:16px 0}
+header strong{display:flex;align-items:center;gap:10px;font-size:21px}
+header img{width:34px}
+a{color:var(--a);text-decoration:none}
+a:hover{text-decoration:underline}
+h1{font-size:clamp(28px,3vw,48px);font-weight:600;letter-spacing:-.04em;margin:19px 0 0}
+h2{font-size:21px;font-weight:600;margin:0}
+p,footer,small{color:var(--dim)}
+p{margin:3px 0 19px}
+main{display:grid;grid-template-columns:1.55fr minmax(410px,1fr);gap:22px;align-items:start}
+section{min-width:0}
+video,article{display:block;width:100%;border-radius:11px;background:#101c23;border:1px solid var(--line)}
+article{padding:18px 22px}
+video{aspect-ratio:16/9}
+button{font:inherit;font-weight:600;color:#d6e5ec;background:#14242b;border-radius:6px;border:1px solid #37515a;padding:6px 12px;cursor:pointer}
+button[aria-pressed=true],button:hover{color:var(--a);border-color:#4acbab;background:#173631}
+nav{gap:7px}
+svg{display:block;width:100%;margin:12px 0 5px}
+input{width:100%;accent-color:var(--a);cursor:pointer;margin:8px 0 14px}
+dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
+dt{color:var(--dim);font-size:14px}
+dd{font-size:clamp(17px,1.43vw,25px);font-weight:550;margin:0}
+footer{padding:20px 0;margin-top:24px;border-top:1px solid var(--line)}
+.note{margin:14px 0 0;font-size:15px}
+.entry{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.entry a{display:block;font-weight:600}
+.entry b{font-weight:600;white-space:nowrap}
+.entry small{display:block}
+#intervention{color:var(--b);font-weight:600}
+#clock{font-weight:600;color:var(--a)}
+#gain{color:var(--b)}
+@media(max-width:980px){main{grid-template-columns:1fr}article{padding:13px 15px}}
+@media(max-width:520px){header nav{width:100%}header nav a{font-size:14px}.entry{font-size:14px}button{font-size:14px;padding:7px 9px}h2{font-size:18px}dt{font-size:13px}}
+</style>
+<header><strong><img src="../public/mark.svg" alt="">TaniWorld</strong><nav><a href="roundabout-study.html">Original 13 runs ↗</a><a href="showcase.html">Presentation ↗</a></nav></header>
+<h1>Restart at Orchard Circle</h1>
+<p>Route steering kept the Q4 on course. Only the sustained throttle assist carried it through the third exit to Mill Road.</p>
+<main>
+<section>
+<video id="film" controls muted playsinline preload="auto" src="../evidence/Orchard-Assisted-106.mp4#t=0.1" aria-label="Day and night tests with route steering and sustained throttle assistance"></video>
+<p class="note">The film shows the sustained assist in both lighting conditions. The simulator supplied steering and the exit cue. REFe controlled braking and requested the base throttle. Amber shows the increase in throttle, measured in percentage points.</p>
+<p class="note">The car crossed the destination while moving. The last camera frame stays on screen when a run ends. Playback follows simulation time. All 720 model calls took longer than 100 ms on the RTX 4060.</p>
+</section>
+<article>
+<div class="row"><h2>Speed after handoff</h2><nav aria-label="Lighting"><button id="day" aria-pressed="true">Day</button><button id="night" aria-pressed="false">Night</button></nav></div>
+<svg id="chart" viewBox="0 0 480 212" role="img" aria-label="Speed in kilometres per hour against seconds since handoff for the three driving tests"></svg>
+<div class="row"><span id="clock"></span><small id="intervention"></small></div>
+<input type="range" id="sample" min="0" step="1" aria-label="Sustained assist decision">
+<div class="row"><button id="first">First assist</button><button id="last">Destination</button></div>
+<dl><div><dt>REFe throttle</dt><dd id="base"></dd></div><div><dt>Applied</dt><dd id="applied"></dd></div><div><dt>Added</dt><dd id="gain"></dd></div></dl>
+<div id="legend"></div>
+<p class="note">Select a trace name for its log. Lines end when the test ends. The lower traces overlap while the car is stationary.</p>
+</article>
+</main>
+<footer><span>REFe C1 · Four cameras · Mixed precision · Assisted simulation</span><a href="iteration-106.md">Technical report ↗</a></footer>
+<script src="restart-data.js"></script>
+<script>
+const $=q=>document.querySelector(q),film=$('#film'),bar=$('#sample')
+const labels=['Sustained assist','Single 100 ms request','No added throttle']
+const colors=['#68edd1','#ffb772','#90bffc']
+let data
+const x=t=>42+426*t/65, y=v=>172-v*5.9
+function chart(){
+ let svg=''
+ for(let i=0;i<=25;i+=5)svg+='<path d="M42 '+y(i)+'H468" stroke="#30414b"/><text x="32" y="'+(y(i)+5)+'" text-anchor="end">'+i+'</text>'
+ for(let t=0;t<=60;t+=10)svg+='<text x="'+x(t)+'" y="194" text-anchor="middle">'+t+'</text>'
+ svg+='<text x="42" y="14">km/h</text><text x="458" y="194">s</text>'
+ for(const i of [2,1,0]){
+  const d=data[i]
+  const pts=d.speed.map((v,j)=>x(d.elapsed[j])+','+y(v)).join(' ')
+  svg+='<polyline points="'+pts+'" fill="none" stroke="'+colors[i]+'" stroke-width="2.6" '+(i===1?'stroke-dasharray="6 4"':'')+'/>'
+ }
+ svg+='<g id="cursor"><path d="M0 22V172" stroke="white" opacity=".8"/><circle r="5" fill="#6af0d2" stroke="white"/></g>'
+ $('#chart').innerHTML='<g font-size="15" fill="#bfd0da">'+svg+'</g>'
+ $('#legend').innerHTML=data.map((d,i)=>{
+  const result=d.end==='reached'?'Crossed in '+d.elapsed.at(-1).toFixed(2)+' s':d.remaining.toFixed(1)+' m short'
+  const note=d.changes.length?d.changes.length+' assisted '+(d.changes.length===1?'decision':'decisions'):'REFe controls speed'
+  return '<div class="entry"><div><a style="color:'+colors[i]+'" href="../evidence/'+d.source+'.json">'+labels[i]+' ↗</a><small>'+note+'</small></div><b>'+result+'</b></div>'
+ }).join('')
+}
+function show(index){
+ const d=data[0],j=Math.min(d.count,index),end=j===d.count
+ bar.value=j
+ const t=d.elapsed[j]
+ $('#clock').textContent=t.toFixed(2)+' s   ·   '+d.speed[j].toFixed(1)+' km/h'
+ $('#intervention').textContent=end?'Gate crossed':d.changes.includes(j)?'Throttle assist active':''
+ $('#cursor').setAttribute('transform','translate('+x(t)+' 0)')
+ $('#cursor circle').setAttribute('cy',y(d.speed[j]))
+ const display=v=>end?'—':(100*v).toFixed(1)+'%'
+ $('#base').textContent=display(d.requested[j])
+ $('#applied').textContent=display(d.applied[j])
+ $('#gain').textContent=end?'—':((d.applied[j]-d.requested[j])*100).toFixed(1)+' pp'
+}
+function follow(){show(Math.floor(film.currentTime*10+1e-5))}
+function choose(light){
+ data=restartStudy[light]
+ for(const mode of ['day','night'])$('#'+mode).setAttribute('aria-pressed',mode===light)
+ bar.max=data[0].count
+ chart()
+ follow()
+}
+function seek(j){film.pause();film.currentTime=j/10+.025;show(j)}
+$('#first').onclick=()=>seek(data[0].changes[0])
+$('#last').onclick=()=>seek(data[0].count)
+bar.oninput=()=>seek(+bar.value)
+$('#day').onclick=()=>choose('day')
+$('#night').onclick=()=>choose('night')
+choose('day')
+film.onseeked=film.ontimeupdate=follow
+if(film.requestVideoFrameCallback){
+ const step=(_,m)=>{if(!film.paused&&!film.seeking)show(Math.round(m.mediaTime*10));film.requestVideoFrameCallback(step)}
+ film.requestVideoFrameCallback(step)
+}
+</script>
+</html>

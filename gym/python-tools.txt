@@ -1,0 +1,25 @@
+# Python 3.12.10
+embreex==4.4.0.post1
+filelock==4.6.1
+fsspec==2026.9.0
+glfw==2.11.1
+Jinja2==3.1.6
+MarkupSafe==3.0.3
+mpmath==1.3.0
+mujoco-core==4.2.0
+mujoco-studio-wasm==4.2.0
+mujoco-studio==4.2.0
+mujoco==4.2.0
+networkx==3.7
+numpy==2.5.5
+pillow==13.0.0
+PyOpenGL==4.0.0
+scipy==1.18.1
+setuptools==78.1.0
+sympy==1.14.0
+torch==2.14.1+cu126
+trimesh==5.2.6
+typing_extensions==4.16.0
+websockets==17.4
+ziglang==0.17.1
+# Node: meshoptimizer@1.3.0 (gym/model/traffic_fine.py), playwright-core@1.56.1 (films, pictures, report), temml (formulas of the report)

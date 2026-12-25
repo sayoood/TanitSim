@@ -1,0 +1,129 @@
+[
+ {
+  "name": "off",
+  "note": "No camera look at all. fullWell 0 means: no noise, no blur, no vignette, no fringe, no quantising.",
+  "width": 1920, "height": 1080, "hfovDeg": 60, "model": "brown", "k1": 0, "k2": 0, "k3": 0,
+  "fullWell": 0, "readNoise": 0, "prnu": 0, "exposureGainDb": {"day": 0, "night": 0}, "bits": 0,
+  "vignette": 1, "caPx": 0, "blurPx": 0, "sharpen": 0,
+  "source": {
+   "all": {"type": "derived", "link": "none: switch-off values"}
+  }
+ },
+ {
+  "name": "clean reference",
+  "note": "Ideal pinhole, light shot noise only so that 8 bit images are not banded. For tests and labels.",
+  "width": 1920, "height": 1080, "hfovDeg": 60, "model": "brown", "k1": 0, "k2": 0, "k3": 0,
+  "fullWell": 0, "readNoise": 0, "prnu": 0, "exposureGainDb": {"day": 0, "night": 0}, "bits": 8,
+  "vignette": 1, "caPx": 0, "blurPx": 0, "sharpen": 0,
+  "source": {
+   "all": {"type": "derived", "link": "none: ideal values"}
+  }
+ },
+ {
+  "name": "front camera 5 MP IMX490",
+  "note": "Only preset whose sensor numbers are measured (EMVA 1288 of a Lucid Triton with the same sensor). Lens values are estimates.",
+  "width": 2880, "height": 1860, "hfovDeg": 60, "model": "brown", "k1": -0.05, "k2": 0.0, "k3": 0.0,
+  "fullWell": 120000, "readNoise": 0.54, "prnu": 0.005, "exposureGainDb": {"day": 0, "night": 12}, "bits": 12,
+  "vignette": 0.75, "caPx": 0.5, "blurPx": 0.6, "sharpen": 0.3,
+  "fx": 2494.0,
+  "source": {
+   "width/height": {"type": "published", "link": "https://thinklucid.com/product/triton-5-mp-imx490/"},
+   "fullWell": {"type": "published", "link": "https://thinklucid.com/product/triton-5-mp-imx490/", "note": "EMVA 1288 saturation capacity 120000 e-, HDR combined mode"},
+   "readNoise": {"type": "published", "link": "https://thinklucid.com/product/triton-5-mp-imx490/", "note": "EMVA 1288 temporal dark noise 0.54 e-"},
+   "bits": {"type": "published", "link": "https://thinklucid.com/product/triton-5-mp-imx490/", "note": "12 bit ADC, 24 bit combined"},
+   "hfovDeg": {"type": "estimate", "link": "none: typical mid-range front lens"},
+   "k1": {"type": "estimate", "link": "none"}, "k2": {"type": "estimate", "link": "none"}, "k3": {"type": "estimate", "link": "none"},
+   "prnu": {"type": "estimate", "link": "none: typical CMOS value 0.3 to 1 percent"},
+   "exposureGainDb": {"type": "estimate", "link": "none"},
+   "vignette": {"type": "estimate", "link": "https://corp.dxomark.com/wp-content/uploads/2024/03/DXOMARK_Report_Sample_robotics_stereovision_rgb.pdf", "note": "anchor: 26 percent max attenuation in a sample report of another camera"},
+   "caPx": {"type": "derived", "link": "image-ppubs.uspto.gov patent 11112583", "note": "1.6 um / 3.0 um pixel = 0.53 px"},
+   "blurPx": {"type": "estimate", "link": "none"}, "sharpen": {"type": "estimate", "link": "none"},
+   "fx": {"type": "derived", "formula": "fx = (width/2) / tan(hfov/2)"}
+  }
+ },
+ {
+  "name": "front camera 8 MP HDR",
+  "note": "Class of IMX728, AR0820, OX08B40 (2.1 um pixel, 3840x2160, 12 bit). Electron numbers are estimates, no datasheet number found.",
+  "width": 3840, "height": 2160, "hfovDeg": 60, "model": "brown", "k1": -0.04, "k2": 0.0, "k3": 0.0,
+  "fullWell": 30000, "readNoise": 2.0, "prnu": 0.006, "exposureGainDb": {"day": 0, "night": 18}, "bits": 12,
+  "vignette": 0.75, "caPx": 0.76, "blurPx": 0.7, "sharpen": 0.35,
+  "fx": 3325.0,
+  "source": {
+   "width/height": {"type": "published", "link": "https://ovt.com/wp-content/uploads/2024/07/OX08B40-PB-v1.1-WEB.pdf", "note": "3840x2160 stated in search summaries of the product brief; PDF itself could not be read"},
+   "bits": {"type": "published", "link": "https://ti.com/document-viewer/lit/html/TIDUF05/GUID-5CAE2B19-086D-4352-AEC3-F7F9B6C51279", "note": "AR0820: 12 bit ADC, RAW12 to RAW24 HDR output"},
+   "fullWell": {"type": "estimate", "link": "none", "note": "scaled from IMX490 by pixel area (2.1/3.0)^2 = 0.49 of a single-exposure well; not a datasheet value"},
+   "readNoise": {"type": "estimate", "link": "none"},
+   "hfovDeg": {"type": "estimate", "link": "none"},
+   "k1": {"type": "estimate", "link": "none"}, "k2": {"type": "estimate", "link": "none"}, "k3": {"type": "estimate", "link": "none"},
+   "prnu": {"type": "estimate", "link": "none"}, "exposureGainDb": {"type": "estimate", "link": "none"},
+   "vignette": {"type": "estimate", "link": "https://corp.dxomark.com/wp-content/uploads/2024/03/DXOMARK_Report_Sample_robotics_stereovision_rgb.pdf"},
+   "caPx": {"type": "derived", "link": "image-ppubs.uspto.gov patent 11112583", "note": "1.6 um / 2.1 um pixel = 0.76 px"},
+   "blurPx": {"type": "estimate", "link": "none"}, "sharpen": {"type": "estimate", "link": "none"},
+   "fx": {"type": "derived", "formula": "fx = (width/2) / tan(hfov/2)"}
+  }
+ },
+ {
+  "name": "front camera 2 MP",
+  "note": "Class of AR0233 and IMX390 (3.0 um pixel). fullWell derived from the 95 dB single-exposure figure with an estimated read noise.",
+  "width": 1920, "height": 1080, "hfovDeg": 100, "model": "brown", "k1": -0.22, "k2": 0.05, "k3": 0.0,
+  "fullWell": 84000, "readNoise": 1.5, "prnu": 0.006, "exposureGainDb": {"day": 0, "night": 18}, "bits": 12,
+  "vignette": 0.6, "caPx": 0.53, "blurPx": 0.8, "sharpen": 0.4,
+  "fx": 805.5,
+  "source": {
+   "width/height": {"type": "published", "link": "https://www.onsemi.com/products/sensors/image-sensors/ar0233at", "note": "AR0233 active 2048x1280, 1080p60 mode"},
+   "fullWell": {"type": "derived", "formula": "fullWell = readNoise * 10^(95/20) = 1.5 * 56234", "link": "https://www.onsemi.com/products/sensors/image-sensors/ar0233at", "note": "95 dB single exposure is published; readNoise is an estimate"},
+   "readNoise": {"type": "estimate", "link": "none"},
+   "hfovDeg": {"type": "estimate", "link": "none"},
+   "k1": {"type": "estimate", "link": "none"}, "k2": {"type": "estimate", "link": "none"}, "k3": {"type": "estimate", "link": "none"},
+   "prnu": {"type": "estimate", "link": "none"}, "exposureGainDb": {"type": "estimate", "link": "none"},
+   "bits": {"type": "estimate", "link": "none", "note": "12 bit assumed, as for the 8 MP parts"},
+   "vignette": {"type": "estimate", "link": "https://corp.dxomark.com/wp-content/uploads/2024/03/DXOMARK_Report_Sample_robotics_stereovision_rgb.pdf"},
+   "caPx": {"type": "derived", "link": "image-ppubs.uspto.gov patent 11112583", "note": "1.6 um / 3.0 um pixel = 0.53 px"},
+   "blurPx": {"type": "estimate", "link": "none"}, "sharpen": {"type": "estimate", "link": "none"},
+   "fx": {"type": "derived", "formula": "fx = (width/2) / tan(hfov/2)"}
+  }
+ },
+ {
+  "name": "surround fisheye",
+  "note": "One of four 190 degree park cameras. Model fisheye (Kannala-Brandt): r = fx*(theta + k1 theta^3 + k2 theta^5 + k3 theta^7 + k4 theta^9). k = 0 is an ideal equidistant lens; real WoodScape coefficients were not found.",
+  "width": 1280, "height": 960, "hfovDeg": 190, "model": "fisheye", "k1": 0, "k2": 0, "k3": 0, "k4": 0,
+  "fullWell": 40000, "readNoise": 2.5, "prnu": 0.008, "exposureGainDb": {"day": 0, "night": 18}, "bits": 10,
+  "vignette": 0.45, "caPx": 1.0, "blurPx": 1.0, "sharpen": 0.2,
+  "fx": 385.9,
+  "source": {
+   "model": {"type": "published", "link": "https://ar5iv.arxiv.org/html/1905.01489", "note": "WoodScape uses a 4th order polynomial angle to radius model"},
+   "k1..k4": {"type": "estimate", "link": "none", "note": "0 = equidistant, ideal"},
+   "hfovDeg": {"type": "estimate", "link": "none", "note": "typical 190 degree class; WoodScape figure not confirmed"},
+   "width/height": {"type": "estimate", "link": "none"},
+   "fx": {"type": "derived", "formula": "fx = (width/2) / (hfov/2 in rad) = 640 / 1.658"},
+   "fullWell": {"type": "estimate", "link": "none"}, "readNoise": {"type": "estimate", "link": "none"},
+   "prnu": {"type": "estimate", "link": "none"}, "exposureGainDb": {"type": "estimate", "link": "none"}, "bits": {"type": "estimate", "link": "none"},
+   "vignette": {"type": "estimate", "link": "image-ppubs.uspto.gov patent 11112583", "note": "RI above 42 percent at max FOV in one wide lens example"},
+   "caPx": {"type": "estimate", "link": "none"}, "blurPx": {"type": "estimate", "link": "none"}, "sharpen": {"type": "estimate", "link": "none"}
+  }
+ },
+ {
+  "name": "dash cam",
+  "note": "Cheap small-pixel sensor, strong barrel lens, hard sharpening and 8 bit output. Everything here is an estimate.",
+  "width": 1920, "height": 1080, "hfovDeg": 110, "model": "brown", "k1": -0.25, "k2": 0.08, "k3": 0.0,
+  "fullWell": 9000, "readNoise": 3.5, "prnu": 0.012, "exposureGainDb": {"day": 0, "night": 24}, "bits": 8,
+  "vignette": 0.5, "caPx": 1.2, "blurPx": 1.1, "sharpen": 0.6,
+  "fx": 672.2,
+  "source": {
+   "all": {"type": "estimate", "link": "none: no public numbers found for consumer dash cams"},
+   "fx": {"type": "derived", "formula": "fx = (width/2) / tan(hfov/2)"}
+  }
+ },
+ {
+  "name": "robot eye 512x320",
+  "note": "Eye of the training robot. Set hfovDeg to the real rig value of the hall; 90 is a placeholder.",
+  "width": 512, "height": 320, "hfovDeg": 90, "model": "brown", "k1": -0.08, "k2": 0.0, "k3": 0.0,
+  "fullWell": 12000, "readNoise": 3.0, "prnu": 0.01, "exposureGainDb": {"day": 0, "night": 18}, "bits": 8,
+  "vignette": 0.65, "caPx": 0.4, "blurPx": 0.6, "sharpen": 0.2,
+  "fx": 256.0,
+  "source": {
+   "all": {"type": "estimate", "link": "none: design choice, small cheap sensor class"},
+   "fx": {"type": "derived", "formula": "fx = (width/2) / tan(hfov/2)"}
+  }
+ }
+]

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Third exit · TaniWorld</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--muted:#a6bbc5;--line:#293942;--a:#6af0d2;--b:#ffbd83;font:16px/1.5 'Segoe UI',sans-serif;color:#f5fbff;background:#091117;font-variant-numeric:tabular-nums}
+body{max-width:1512px;width:94%;margin:auto}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding:19px 0}
+header strong{display:flex;align-items:center;gap:10px;font-size:21px}
+header img{width:34px}
+a{color:var(--a);text-decoration:none}
+a:hover{text-decoration:underline}
+h1{font-size:clamp(28px,3vw,48px);font-weight:600;letter-spacing:-.04em;margin:19px 0 0}
+h2{font-size:22px;font-weight:550;margin:0}
+p,footer,small{color:var(--muted)}
+p{margin:2px 0 22px}
+main{display:grid;grid-template-columns:1.55fr minmax(390px,1fr);gap:22px;align-items:start}
+section{min-width:0}
+video,article{display:block;width:100%;border-radius:11px;background:#101c23;border:1px solid var(--line)}
+article{padding:18px 22px}
+video{aspect-ratio:16/9}
+.controls{margin:15px 0}
+select{font:inherit;font-weight:600;color:var(--a);background:#14242b;border-radius:6px;border:1px solid #37515a;padding:7px;max-width:100%}
+#status{color:var(--b);font-weight:600}
+svg{display:block;width:100%;margin:12px 0 8px}
+input{width:100%;accent-color:var(--a);cursor:pointer}
+dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:12px 0}
+dt{color:var(--muted);font-size:14px}
+dd{font-size:clamp(17px,1.43vw,25px);font-weight:550;margin:0}
+footer{padding:20px 0;margin-top:24px;border-top:1px solid var(--line)}
+.note{margin:16px 0 0;font-size:15px}
+@media(max-width:980px){main{grid-template-columns:1fr}dl{gap:9px}article{padding:12px 16px}}
+@media(max-width:540px){dl{grid-template-columns:repeat(2,1fr)}}
+</style>
+<header><strong><img src="../public/mark.svg" alt="">TaniWorld</strong><a href="restart-study.html">Compare restart tests ↗</a><a href="orchard-compare.html">Camera comparison ↗</a></header>
+<h1>Orchard Circle · Third exit</h1>
+<p>REFe took over at tick 1110, already on the circle. The Q4 was travelling at 22.9 km/h, with 134 metres to go.</p>
+<main>
+<section>
+<video id="film" controls muted playsinline preload="auto" src="../evidence/Orchard-REFe-105.mp4#t=0.1" aria-label="Standard and route-assisted REFe runs in daylight and at night"></video>
+<p class="note">The film compares the standard controller with route-assisted candidate selection. Both use four cameras and TensorRT. The front views play at simulation speed. After each run ends, its last image stays on screen.</p>
+<p class="note">Use the separate trace viewer to inspect any test. The amber mark follows the Q4 from the handoff. The dashed line shows the planned lane through the exit. The local map covers only the junction.</p>
+</section>
+<article>
+<div class="row"><h2>Drive trace</h2><span id="status"></span></div>
+<div class="row controls"><select aria-label="Choose a test" id="cases"></select><a id="raw">Log ↗</a></div>
+<svg id="map" viewBox="0 0 480 242" role="img" aria-label="Local plan view showing the route and actual path"></svg>
+<div class="row"><small id="clock"></small><small id="cmd"></small></div>
+<input type="range" id="sample" min="0" aria-label="Time after handoff">
+<dl id="readout"></dl>
+<small id="scope"></small>
+</article>
+</main>
+<footer><span>REFe C1 · Q4 e-tron · Mixed precision · 60 Hz simulation</span><a href="showcase.html">Presentation player ↗</a></footer>
+<script src="roundabout-data.js"></script>
+<script>
+const $=q=>document.querySelector(q),list=$('#cases'),bar=$('#sample')
+const {centre,cases}=circleStudy
+for(const [i,t] of cases.entries())list.add(new Option(t.label+' · '+t.light,i))
+const screen=([x,z])=>[440+(x+3.94)*10,43+(z+562.06)*10]
+function draw(){
+ const t=cases[list.selectedIndex],r=t.rows[+bar.value],j=+bar.value
+ $('#clock').textContent=((r.tick-1110)/60).toFixed(2)+' s   /   '+t.seconds.toFixed(2)+' s'
+ $('#cmd').textContent='Tick '+r.tick+'  ·  '+(r.cmd==='end'?'Final state':'Command '+r.cmd)
+ const points=t.rows.slice(0,j+1).map(p=>screen([p.x,p.z]))
+ let grid=''
+ for(let i=0;i<500;i+=50)grid+='<path d="M'+i+' 0V242M0 '+i+'H480"/>'
+ const [x,y]=points.at(-1),start=screen([t.rows[0].x,t.rows[0].z])
+ const point=(x,y,c)=>'<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>'
+ $('#map').innerHTML='<g stroke="#20323c">'+grid+'</g><g fill="none" stroke-linecap="round"><polyline stroke="#627985" stroke-opacity=".23" stroke-width="33" points="'+centre.map(screen).join(' ')+'"/><polyline stroke="#b3c9cf" stroke-dasharray="7 6" stroke-width="2" points="'+centre.map(screen).join(' ')+'"/><polyline stroke="#6af0d2" stroke-width="4" points="'+points.join(' ')+'"/></g>'+point(...start,'white')+point(x,y,'#ffbd83')+'<g font-size="15" fill="#c0d0d5"><text x="365" y="23">Handoff</text><text x="15" y="158">← Mill Road</text><path d="M16 222H66" stroke="white" stroke-width="2"/><text x="78" y="227">5 m</text></g>'
+ const metrics=[['Speed',(r.v*3.6).toFixed(1)+' km/h'],['Path offset',r.error.toFixed(2)+' m'],['To goal',r.remaining.toFixed(1)+' m'],['Steering',r.steer.toFixed(2)]]
+ $('#readout').innerHTML=metrics.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')
+}
+function change(){
+ const t=cases[list.selectedIndex]
+ bar.max=t.rows.length-1;bar.value=bar.max
+ $('#status').textContent=t.outcome
+ $('#raw').href='../evidence/drive105-stage-'+t.name+'.json'
+ $('#scope').textContent=t.count+' decisions. '+(t.name.includes('lateral')||t.name.includes('branch')?'The route supplied steering. REFe controlled throttle and brake.':t.name.includes('route')?'The lane path helped select a model trajectory.':t.name.includes('heading')?'Predicted headings contributed to steering.':t.name.includes('cue')?'The command changed to right within 20 m of the exit.':'REFe supplied the trajectory. The standard tracker operated the controls.')
+ draw()
+}
+list.selectedIndex=1;list.onchange=change;bar.oninput=draw;change()
+</script>
+</html>

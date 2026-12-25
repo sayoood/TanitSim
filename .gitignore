@@ -1,0 +1,51 @@
+Keys.txt
+keys.txt
+.env*
+model/
+node_modules/
+__pycache__/
+*.pyc
+*.pt
+*.safetensors
+evidence/*.zip
+evidence/*.mp4
+evidence/*.jpg
+*.log
+local*.cmd
+
+
+# Not for a public repository. Reasons and checksums: docs/repository.md. Copy them into a clone with tools/clone-setup.mjs
+MUJOCO_LOG.TXT
+*.onnx
+*.ckpt
+evidence/*
+!evidence/wheel-fit69.json
+!evidence/rl96-ramp.json
+!evidence/rl101-ramp.json
+!evidence/plates66.json
+!evidence/fit68.json
+!evidence/gym113/
+!evidence/gym117/
+!evidence/gym118/
+# films and pictures of real drives, and everything made from them
+public/real/
+real/street-*.mjs
+real/streets.json
+docs/report-119/pictures/
+# unpublished paper, the owner decides when it becomes public
+docs/paper-119/
+# derived from own driving footage, rights not confirmed
+public/streetRough.png
+# car model without a licence on record, and files that contain it
+public/q4-body.glb
+public/look-rig.glb
+public/look-rig-shadow.png
+public/gym-rig.glb
+public/gym-rig-shadow.png
+# private program of the owner
+tools/c1_model.py
+# internal market study
+docs/competitors112.html
+tools/competitors112.py
+reports/TaniWorld competitor analysis.md
+research_notes/

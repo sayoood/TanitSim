@@ -1,0 +1,144 @@
+{
+ "seed": 777,
+ "threads": 6,
+ "robots": 1056,
+ "memory": 163,
+ "log": "train/hall.log",
+ "start": 17.4,
+ "steps": 827000000,
+ "stages": {
+  "beginner": 60,
+  "half": 120
+ },
+ "models": [
+  {
+   "file": "look-policy.bin",
+   "main": true,
+   "name": "Looks where it matters",
+   "note": "The brain of this hall. 830 million decisions in three steps: safe driving, then shorter looks, then eyes that make the same lasting mistakes as the real detector.",
+   "head": "Free, learned",
+   "algorithm": "PPO",
+   "time": "114 minutes",
+   "shown": "trained"
+  },
+  {
+   "file": "look-policy-half.bin",
+   "name": "After 2 minutes",
+   "note": "The same training after 2 minutes. It drives, but its eyes are off the road most of the time.",
+   "head": "Free, learned",
+   "algorithm": "PPO",
+   "time": "2 minutes",
+   "shown": "half"
+  },
+  {
+   "file": "look-policy-beginner.bin",
+   "name": "After 1 minute",
+   "note": "The same training at the very beginning.",
+   "head": "Free, learned",
+   "algorithm": "PPO",
+   "time": "1 minute",
+   "shown": "beginner"
+  },
+  {
+   "file": "look-policy-long.bin",
+   "name": "Safe, but long looks",
+   "note": "The hall's brain after its first step. As safe, but one look takes nearly twice as long.",
+   "head": "Free, learned",
+   "algorithm": "PPO",
+   "time": "36 minutes"
+  },
+  {
+   "file": "look-policy-fixed.bin",
+   "name": "Only the road ahead",
+   "note": "The head never moves. Only the edge of the cabin mirror tells something about the road behind.",
+   "head": "Fixed",
+   "algorithm": "PPO",
+   "time": "9 minutes"
+  },
+  {
+   "file": "look-policy-scan.bin",
+   "name": "Always the same round",
+   "note": "Road, left mirror, left window, road, cabin mirror, right mirror, right window, 0.6 seconds each.",
+   "head": "Always the same round",
+   "algorithm": "PPO",
+   "time": "9 minutes"
+  },
+  {
+   "file": "look-policy-school.bin",
+   "name": "Taught like in a driving school",
+   "note": "A person wrote down where to look in each situation. The robot learned only when to go.",
+   "head": "Written rules",
+   "algorithm": "PPO",
+   "time": "53 minutes"
+  },
+  {
+   "file": "look-policy-knows.bin",
+   "name": "Told about everybody",
+   "note": "Not a fair driver: it knows all road users, also behind houses. It shows what perfect knowledge would bring.",
+   "head": "Does not look",
+   "algorithm": "PPO",
+   "time": "9 minutes"
+  }
+ ],
+ "compare": [
+  {
+   "name": "Told about everybody",
+   "note": "upper limit, not a fair driver",
+   "files": [
+    "train/Eknows.json"
+   ],
+   "limit": true
+  },
+  {
+   "name": "Learned where to look",
+   "note": "three steps, see the learning curve (this hall)",
+   "files": [
+    "train/M3.json"
+   ],
+   "main": true
+  },
+  {
+   "name": "Learned, before the third step",
+   "note": "never met eyes with lasting mistakes",
+   "files": [
+    "train/L8.json"
+   ]
+  },
+  {
+   "name": "Learned, long looks allowed",
+   "note": "after its first step",
+   "files": [
+    "train/L4.json"
+   ]
+  },
+  {
+   "name": "Driving school",
+   "note": "a person wrote down where to look",
+   "files": [
+    "train/Nschool.json"
+   ]
+  },
+  {
+   "name": "Always the same round",
+   "note": "six places, 0.6 s each",
+   "files": [
+    "train/Nscan.json"
+   ]
+  },
+  {
+   "name": "Eyes only on the road",
+   "note": "the head never moves",
+   "files": [
+    "train/Nfixed.json"
+   ]
+  }
+ ],
+ "controls": [],
+ "detector": "detector.json",
+ "marks": [
+  [
+   3870,
+   "eyes with real mistakes"
+  ]
+ ]
+}

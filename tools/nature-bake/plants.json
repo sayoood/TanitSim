@@ -1,0 +1,543 @@
+[
+ {
+  "kind": "shrub",
+  "glb": "nat-shrubs.glb",
+  "variants": [
+   "shrub_02_a",
+   "shrub_02_c"
+  ],
+  "alpha": true,
+  "wind": 0.5,
+  "leaf": true,
+  "fade": [
+   26,
+   34,
+   110,
+   140
+  ],
+  "cap": [
+   260,
+   700
+  ],
+  "dims": [
+   [
+    1.56,
+    1.29,
+    1.71
+   ],
+   [
+    2.18,
+    1.47,
+    1.17
+   ]
+  ],
+  "scale": [
+   0.6,
+   1.3
+  ],
+  "solid": {
+   "r": 0.3,
+   "h": 1.0,
+   "min": 1.0
+  }
+ },
+ {
+  "kind": "lowshrub",
+  "glb": "nat-shrubs.glb",
+  "variants": [
+   "shrub_04"
+  ],
+  "alpha": true,
+  "wind": 0.8,
+  "leaf": true,
+  "fade": [
+   20,
+   28,
+   90,
+   115
+  ],
+  "cap": [
+   300,
+   800
+  ],
+  "dims": [
+   [
+    0.58,
+    0.15,
+    0.22
+   ]
+  ],
+  "scale": [
+   1.2,
+   2.6
+  ]
+ },
+ {
+  "kind": "fern",
+  "glb": "nat-shrubs.glb",
+  "variants": [
+   "fern_02_b",
+   "fern_02_c"
+  ],
+  "alpha": true,
+  "wind": 1.0,
+  "leaf": true,
+  "fade": [
+   20,
+   28,
+   85,
+   110
+  ],
+  "cap": [
+   400,
+   1000
+  ],
+  "dims": [
+   [
+    0.99,
+    0.89,
+    0.43
+   ],
+   [
+    0.87,
+    0.77,
+    0.35
+   ]
+  ],
+  "scale": [
+   0.8,
+   1.7
+  ]
+ },
+ {
+  "kind": "grass",
+  "glb": "nat-shrubs.glb",
+  "variants": [
+   "grass_medium_01_large_b",
+   "grass_medium_01_mid_b"
+  ],
+  "alpha": true,
+  "wind": 1.6,
+  "leaf": true,
+  "fade": [
+   14,
+   22,
+   70,
+   90
+  ],
+  "cap": [
+   700,
+   1800
+  ],
+  "dims": [
+   [
+    0.28,
+    0.28,
+    0.17
+   ],
+   [
+    0.19,
+    0.2,
+    0.18
+   ]
+  ],
+  "scale": [
+   2.2,
+   4.2
+  ]
+ },
+ {
+  "kind": "tuft",
+  "glb": "nat-shrubs.glb",
+  "variants": [
+   "grass_medium_02_d",
+   "grass_medium_02_e"
+  ],
+  "alpha": true,
+  "wind": 1.6,
+  "leaf": true,
+  "fade": [
+   14,
+   22,
+   70,
+   90
+  ],
+  "cap": [
+   600,
+   1500
+  ],
+  "dims": [
+   [
+    0.32,
+    0.36,
+    0.26
+   ],
+   [
+    0.36,
+    0.43,
+    0.4
+   ]
+  ],
+  "scale": [
+   1.6,
+   3.0
+  ]
+ },
+ {
+  "kind": "weed",
+  "glb": "nat-shrubs.glb",
+  "variants": [
+   "weed_plant_02_a"
+  ],
+  "alpha": true,
+  "wind": 1.2,
+  "leaf": true,
+  "fade": [
+   12,
+   18,
+   55,
+   70
+  ],
+  "cap": [
+   400,
+   900
+  ],
+  "dims": [
+   [
+    0.22,
+    0.29,
+    0.07
+   ]
+  ],
+  "scale": [
+   1.6,
+   3.2
+  ]
+ },
+ {
+  "kind": "nettle",
+  "glb": "nat-shrubs.glb",
+  "variants": [
+   "nettle_plant_tall_a"
+  ],
+  "alpha": true,
+  "wind": 1.2,
+  "leaf": true,
+  "fade": [
+   12,
+   18,
+   55,
+   70
+  ],
+  "cap": [
+   300,
+   700
+  ],
+  "dims": [
+   [
+    0.1,
+    0.09,
+    0.22
+   ]
+  ],
+  "scale": [
+   2.4,
+   4.4
+  ]
+ },
+ {
+  "kind": "dandelion",
+  "glb": "nat-shrubs.glb",
+  "variants": [
+   "dandelion_01_c"
+  ],
+  "alpha": true,
+  "wind": 1.2,
+  "leaf": false,
+  "fade": [
+   10,
+   16,
+   45,
+   60
+  ],
+  "cap": [
+   300,
+   600
+  ],
+  "dims": [
+   [
+    0.17,
+    0.17,
+    0.1
+   ]
+  ],
+  "scale": [
+   1.2,
+   2.2
+  ]
+ },
+ {
+  "kind": "mossrock",
+  "glb": "nat-rocks.glb",
+  "variants": [
+   "rock_moss_set_01_rock03",
+   "rock_moss_set_01_rock01"
+  ],
+  "alpha": false,
+  "wind": 0,
+  "fade": [
+   60,
+   80,
+   260,
+   320
+  ],
+  "cap": [
+   160,
+   500
+  ],
+  "dims": [
+   [
+    2.11,
+    2.08,
+    1.1
+   ],
+   [
+    2.24,
+    3.37,
+    1.47
+   ]
+  ],
+  "scale": [
+   0.22,
+   0.55
+  ],
+  "solid": {
+   "r": 0.42,
+   "h": 0.75,
+   "min": 0.5
+  },
+  "tint": [
+   0.74,
+   0.78,
+   0.74
+  ]
+ },
+ {
+  "kind": "mossstone",
+  "glb": "nat-rocks.glb",
+  "variants": [
+   "rock_moss_set_02_rock08",
+   "rock_moss_set_02_rock12"
+  ],
+  "alpha": false,
+  "wind": 0,
+  "fade": [
+   45,
+   60,
+   200,
+   250
+  ],
+  "cap": [
+   200,
+   600
+  ],
+  "dims": [
+   [
+    1.21,
+    0.98,
+    0.53
+   ],
+   [
+    1.58,
+    1.44,
+    0.74
+   ]
+  ],
+  "scale": [
+   0.4,
+   1.0
+  ],
+  "solid": {
+   "r": 0.4,
+   "h": 0.6,
+   "min": 0.7
+  },
+  "tint": [
+   0.74,
+   0.78,
+   0.74
+  ]
+ },
+ {
+  "kind": "boulder",
+  "glb": "nat-rocks.glb",
+  "variants": [
+   "boulder_01"
+  ],
+  "alpha": false,
+  "wind": 0,
+  "fade": [
+   60,
+   80,
+   280,
+   340
+  ],
+  "cap": [
+   140,
+   400
+  ],
+  "dims": [
+   [
+    1.27,
+    1.83,
+    1.0
+   ]
+  ],
+  "scale": [
+   0.45,
+   1.3
+  ],
+  "solid": {
+   "r": 0.4,
+   "h": 0.8,
+   "min": 0.45
+  }
+ },
+ {
+  "kind": "pebble",
+  "glb": "nat-rocks.glb",
+  "variants": [
+   "stone_01"
+  ],
+  "alpha": false,
+  "wind": 0,
+  "fade": [
+   12,
+   18,
+   50,
+   65
+  ],
+  "cap": [
+   300,
+   800
+  ],
+  "dims": [
+   [
+    0.15,
+    0.09,
+    0.07
+   ]
+  ],
+  "scale": [
+   1.2,
+   3.0
+  ]
+ },
+ {
+  "kind": "stump",
+  "glb": "nat-rocks.glb",
+  "variants": [
+   "tree_stump_01"
+  ],
+  "alpha": false,
+  "wind": 0,
+  "fade": [
+   45,
+   60,
+   200,
+   250
+  ],
+  "cap": [
+   100,
+   300
+  ],
+  "dims": [
+   [
+    1.43,
+    1.59,
+    0.57
+   ]
+  ],
+  "scale": [
+   0.45,
+   0.85
+  ],
+  "solid": {
+   "r": 0.4,
+   "h": 0.45,
+   "min": 0.3
+  }
+ },
+ {
+  "kind": "log",
+  "glb": "nat-rocks.glb",
+  "variants": [
+   "dead_tree_trunk"
+  ],
+  "alpha": false,
+  "wind": 0,
+  "fade": [
+   45,
+   60,
+   200,
+   250
+  ],
+  "cap": [
+   100,
+   300
+  ],
+  "dims": [
+   [
+    3.05,
+    0.28,
+    0.29
+   ]
+  ],
+  "scale": [
+   0.7,
+   1.4
+  ],
+  "solid": {
+   "w": 0.3,
+   "lengthAxis": true,
+   "h": 0.3,
+   "min": 0.2
+  }
+ },
+ {
+  "kind": "branches",
+  "glb": "nat-rocks.glb",
+  "variants": [
+   "dry_branches_medium_01_a",
+   "dry_branches_medium_01_b"
+  ],
+  "alpha": false,
+  "wind": 0,
+  "fade": [
+   30,
+   40,
+   120,
+   160
+  ],
+  "cap": [
+   200,
+   500
+  ],
+  "dims": [
+   [
+    0.32,
+    1.3,
+    0.34
+   ],
+   [
+    0.15,
+    1.04,
+    0.14
+   ]
+  ],
+  "scale": [
+   1.0,
+   2.2
+  ]
+ }
+]

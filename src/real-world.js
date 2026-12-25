@@ -1,0 +1,198 @@
+// A real drive as a site: measured road surface, OpenDRIVE map, the recorded way of the car and of everybody else.
+// Pure logic for the page, the workers and the tests. Data: public/real/<id>/scene.json and ground.bin (made by real/scene.py).
+//
+// sim.site.real  {t, replay, start, off, edits}   t: second of the recording
+// edits (also in cfg.real, plain data): {look, mix, wet, actors:{id:{hide,paint,model,pace,stop,cut}}, add:[{kind,...}], lights:{arm:state}, remove:[...]}
+import {compile} from './net.js'
+import {prepare,size} from './traffic.js'
+import {spec,quaternion,read,startBody} from './body.js'
+import {rearOffset,wheelbase} from './catalog.js'
+const {sin,cos,abs,min,max,hypot,atan,atan2,floor,ceil,PI,sqrt,sign}=Math
+const clamp=(v,l,h)=>max(l,min(h,v)),wrap=a=>atan2(sin(a),cos(a))
+export const realZones=[
+ {name:'Real Drive · City',site:'real:city',tag:'Filmed street · Follow, turn, or drive on alone',scenario:true,region:'real'},
+ {name:'Real Drive · Winter Village',site:'real:village',tag:'Filmed street in white frost · Oncoming trucks',scenario:true,region:'real'}
+]
+export const SOIL=['none','asphalt','paving','grass','gravel']
+const store=new Map(),waiting=new Map()
+export const isReal=key=>typeof key==='string'&&key.startsWith('real:')
+export const hasReal=id=>store.has(id)
+const web=async(path,kind)=>{const r=await fetch(new URL('../public/real/'+path,import.meta.url));if(!r.ok)throw Error('Real drive missing: '+path);return kind==='json'?r.json():r.arrayBuffer()}
+export function loadReal(id,get=web){
+ if(store.has(id))return Promise.resolve(store.get(id))
+ if(!waiting.has(id))waiting.set(id,Promise.all([get(id+'/scene.json','json'),get(id+'/ground.bin','bin')]).then(([scene,ground])=>{store.set(id,ready(scene,ground));waiting.delete(id);return store.get(id)}))
+ return waiting.get(id)
+}
+// Arc length and speed of a recorded way.
+function way(p){
+ const n=p.t.length,S=new Float64Array(n),V=new Float64Array(n);for(let i=1;i<n;i++)S[i]=S[i-1]+hypot(p.x[i]-p.x[i-1],p.z[i]-p.z[i-1])
+ for(let i=0;i<n;i++){const a=max(0,i-3),b=min(n-1,i+3);V[i]=b>a?(S[b]-S[a])/(p.t[b]-p.t[a]):0}
+ p.S=S;p.V=V;p.length=S[n-1];return p
+}
+const find=(A,v)=>{let a=0,b=A.length-1;if(v<=A[0])return 0;if(v>=A[b])return b-1;while(b-a>1){const m=(a+b)>>1;A[m]<=v?a=m:b=m}return a}
+const mixAt=(p,i,u)=>{const j=min(i+1,p.t.length-1),q={x:p.x[i]+(p.x[j]-p.x[i])*u,y:p.y[i]+(p.y[j]-p.y[i])*u,z:p.z[i]+(p.z[j]-p.z[i])*u,h:p.h[i]+wrap(p.h[j]-p.h[i])*u,v:p.V[i]+(p.V[j]-p.V[i])*u,s:p.S[i]+(p.S[j]-p.S[i])*u,t:p.t[i]+(p.t[j]-p.t[i])*u};if(p.pitch){q.pitch=p.pitch[i]+(p.pitch[j]-p.pitch[i])*u;q.roll=p.roll[i]+(p.roll[j]-p.roll[i])*u}if(p.p)q.pitch=p.p[i]+(p.p[j]-p.p[i])*u;return q}
+export const atTime=(p,t)=>{const i=find(p.t,t),d=p.t[i+1]-p.t[i];return mixAt(p,i,p.t.length<2?0:clamp((t-p.t[i])/(d||1),0,1))}
+export const atWay=(p,s)=>{const i=find(p.S,s),d=p.S[i+1]-p.S[i];return mixAt(p,i,p.t.length<2?0:clamp((s-p.S[i])/(d||1),0,1))}
+function ready(scene,buf){
+ const g=scene.ground,n=g.nx*g.ny,H=new Int16Array(buf,0,n),kind=new Uint8Array(buf,n*2,n)
+ way(scene.ego);for(const a of scene.actors)if(a.path)way(a.path)
+ return {scene,H,kind}
+}
+// Height, slope and surface from the measured grid. x east, y north from the origin of the map.
+function groundOf({scene:{ground:g},H,kind},o){
+ const {x0,y0,step,nx,ny}=g
+ const height=(x,z)=>{const u=clamp((x-o.x-x0)/step,0,nx-1.001),v=clamp((o.z-z-y0)/step,0,ny-1.001),i=floor(u),j=floor(v),a=u-i,b=v-j,k=j*nx+i;return ((H[k]*(1-a)+H[k+1]*a)*(1-b)+(H[k+nx]*(1-a)+H[k+nx+1]*a)*b)/500}
+ const normal=(x,z,e=.6)=>{const dx=(height(x+e,z)-height(x-e,z))/(2*e),dz=(height(x,z+e)-height(x,z-e))/(2*e),l=hypot(dx,1,dz);return [-dx/l,1/l,-dz/l]}
+ const at=(x,z)=>{const i=Math.round((x-o.x-x0)/step),j=Math.round((o.z-z-y0)/step);return i<0||j<0||i>=nx||j>=ny?0:kind[j*nx+i]}
+ return {height,normal,kind:at,clear:()=>0,bounds:[x0,y0,x0+nx*step,y0+ny*step]}
+}
+export function realWorld(key,index){
+ const id=key.slice(5),data=store.get(id);if(!data)throw Error('The real drive "'+id+'" is not loaded yet')
+ const {scene}=data,net=compile(scene.net);for(const r of net.roads){r.closed=false;r.quiet=false}
+ prepare(net)
+ const land=groundOf(data,net.origin),solids=scene.solids.map(b=>({...b,x:net.origin.x+b.x,z:net.origin.z-b.y,y:b.base,event:b.event??'Contact with '+(b.kind??'a wall')}))
+ const w={key,net,land,source:scene.net,pads:[],solids,buildings:[],trees:[],lamps:[],rails:[],props:[],slots:[],floors:[],areas:[],under:[],street:[],real:{...data,id}}
+ w.grid=index(solids);return w
+}
+export function realGround(w,x,z){const t=SOIL[w.land.kind(x,z)];return {y:w.land.height(x,z),n:w.land.normal(x,z),type:t==='none'?'grass':t,at:w.net.locate(x,z,null)?.lane?w.net.locate(x,z,null):null}}
+// -------------------------------------------------------------- everybody else
+const BASE=61000
+export function startReal(sim){
+ const {scene}=sim.world.real,cfg=sim.cfg.real??{},t=clamp(cfg.start??0,0,scene.duration-2)
+ sim.site.real={t,start:t,replay:cfg.replay!==false,edits:cfg}
+ const p=atTime(scene.ego,t);return {x:p.x,z:p.z,h:p.h,v:p.v}
+}
+const KIND={van:'car',motorbike:'cyclist',bike:'cyclist',person:'person',car:'car',truck:'truck',bus:'bus'}
+function appear(sim,a){
+ const e=sim.site.real.edits.actors?.[a.id]??{},walker=a.kind==='person',o=walker?{id:BASE+a.id,kind:'person'}:size({id:BASE+a.id,kind:KIND[a.kind]??'car'})
+ Object.assign(o,{w:a.size[1],height:a.size[2],l:a.size[0],label:a.kind,v:0,s:0,d:0,off:0,dir:1,track:0,style:.5,brake:false,indicator:0,scripted:true,pinned:true,real:a.n,realId:a.id,still:!!a.still,parked:!!a.still&&!walker,wait:0})
+ if(o.kind==='car')o.roll=[0,0,0,0,0]
+ return o
+}
+// The recorded place of an actor, or null while nobody has seen it yet.
+export function recorded(a,t){
+ if(a.still)return {x:a.x,y:a.y,z:a.z,h:a.h,v:0,s:0}
+ const p=a.path;if(t<p.t[0]||t>p.t[p.t.length-1])return null
+ return atTime(p,t)
+}
+const near=(o,x,z,r)=>abs(o.x-x)<r&&abs(o.z-z)<r
+// Free way in front of an actor on its own recorded path.
+function gapOn(p,s,me,others,reach){
+ let best=1/0,who=null
+ for(const o of others){
+  if(o===me||!near(o,me.x,me.z,reach+12))continue
+  const half=(me.w+(o.w??.6))/2+.25,ol=(o.l??.6)/2
+  for(let d=0;d<reach;d+=1){const q=atWay(p,s+d);if(s+d>p.length)break
+   const dx=o.x-q.x,dz=o.z-q.z,f=dx*sin(q.h)-dz*cos(q.h),r=dx*cos(q.h)+dz*sin(q.h),turn=abs(sin((o.h??0)-q.h)),wide=half+turn*(ol-(o.w??.6)/2)
+   if(abs(f)<=1&&abs(r)<wide){const g=d+f-me.l/2-(ol*(1-turn)+(o.w??.6)/2*turn);if(g<best){best=g;who=o}break}}
+ }
+ return {gap:best,who}
+}
+/** Where a recorded way crosses a stop line of a filmed crossing (metres along the way), or null. */
+function stopOn(p,[x,z,h]){
+ let best=6,s=null;for(let i=0;i<p.x.length;i++){const d=hypot(p.x[i]-x,p.z[i]-z);if(d<best&&cos(p.h[i]-h)>.8){const f=(p.x[i]-x)*sin(h)-(p.z[i]-z)*cos(h);best=d;s=p.S[i]-f}}return s
+}
+/** Free way to the next closed light. Only after the user changed the lights; in the film everybody drives as recorded. */
+function lightGap(sim,c,p){
+ if(!sim.site.real.edits.lights||sim.site.real.edits.lights==='film')return 1/0
+ let g=1/0;for(const q of sim.world.real.scene.signals??[]){const now=sim.world.net.junctions.find(j=>j.name===q.junction)?.now;if(!now)continue
+  q.arms.forEach((a,i)=>{if(!a.stop||now[i]==='green')return;const key=q.junction+i;c.stops??={};if(!(key in c.stops))c.stops[key]=stopOn(p,a.stop);const s=c.stops[key];if(s==null)return;const d=s-(c.way??0)-c.l/2;if(d>-.8&&(now[i]!=='amber'||c.v*c.v/6<d))g=min(g,max(.05,d+1.6))})}
+ return g
+}
+export function realTraffic(sim,dt){
+ const R=sim.site.real,{scene}=sim.world.real,E=R.edits,o=sim.world.net.origin
+ R.t+=dt;if(R.t>scene.duration)R.over=true
+ const ego=atTime(scene.ego,min(R.t,scene.duration)),e=sim.ego
+ R.away=hypot(ego.x-e.x,ego.z-e.z);if(R.away>1.2)R.apart=true
+ // Whoever was changed or added, and the car itself once it left its recorded place, is somebody to react to.
+ const foreign=[...(R.apart?[{...e,w:1.96,l:4.93,kind:'ego'}]:[]),...sim.cars.filter(c=>c.real==null||c.changed),...sim.people.filter(c=>c.real==null||c.changed),...(sim.objects??[])]
+ for(const a of scene.actors){
+  const walker=a.kind==='person',list=walker?sim.people:sim.cars,ed=E.actors?.[a.id];let c=list.find(q=>q.realId===a.id)
+  if(c&&(c.loose||c.fall))continue
+  const q=recorded(a,R.t)
+  if(ed?.hide||!q&&!(c&&c.late)){if(c)list.splice(list.indexOf(c),1);continue}
+  if(!c){if(!q)continue;c=appear(sim,a);Object.assign(c,{x:q.x,z:q.z,h:q.h,ground:q.y,v:q.v,way:q.s});list.push(c)}
+  c.changed=!!(ed&&(ed.pace!=null||ed.stop!=null||ed.cut));if(ed?.paint)c.paint=ed.paint;if(ed?.model)c.swap=ed.model
+  if(a.still){Object.assign(c,{x:a.x+(ed?.dx??0),z:a.z+(ed?.dz??0),h:a.h+(ed?.dh??0),ground:a.y,v:0,pitch:a.p??0});continue}
+  const p=a.path,want=q?q.s:p.length,v=c.v,pace=ed?.pace??1,halt=ed?.stop!=null&&R.t>=ed.stop
+  const hit=foreign.length&&!walker?gapOn(p,c.way??0,c,foreign,clamp(v*2.4+v*v/7+8,12,70)):{gap:1/0},red=walker?1/0:lightGap(sim,c,p);if(red<hit.gap){hit.gap=red;hit.who=null}
+  const plan=q?q.v:p.V[p.V.length-1],free=hit.gap>max(6,v*2.6)&&!c.changed&&!halt
+  if(free&&(!c.late||abs(want-(c.way??0)-plan*dt)<.08)){c.way=want;c.v=plan;c.late=false}
+  else{
+   // Behind its plan: catch up gently. Somebody in the way: follow or stop.
+   const goal=halt?0:max(0,plan*pace+(c.changed?0:clamp((want-c.way)*.4,-3,2.5))),A=1.8,B=3,s0=2.2,dv=v-(hit.who?.v??0)*(hit.who?cos((hit.who.h??0)-c.h):1),need=s0+max(0,v*1.2+v*dv/(2*sqrt(A*B)))
+   let acc=halt?-(ed.hard??3.5):goal>.1?A*(1-(v/goal)**4):-2.5;if(hit.gap<1/0)acc=min(acc,A*(1-(need/max(.3,hit.gap))**2));acc=clamp(acc,-8,A)
+   c.v=max(0,v+acc*dt);c.way=min(p.length,(c.way??0)+c.v*dt);c.brake=acc<-.6||c.v<.05;c.late=true
+  }
+  const r=atWay(p,c.way);let {x,z}=r
+  if(ed?.cut){const k=clamp((R.t-ed.cut.at)/2.2,0,1),m=ed.cut.by*k*k*(3-2*k);x+=m*cos(r.h);z+=m*sin(r.h)}
+  if(walker){c.walk=(c.walk??0)+c.v*dt;c.moving=c.v>.15}
+  const before=c.v;Object.assign(c,{x,z,h:r.h,ground:r.y,pitch:r.pitch??0});if(free)c.brake=(r.v-(c.last??r.v))/dt<-.7;c.last=before
+ }
+ lights(sim);own(sim,dt);return R
+}
+// Traffic lights: as filmed (seconds and states per arm), or one state for the arm of the car chosen by the user; crossing arms then get the opposite.
+const WORD={red:'red',redYellow:'red-amber',yellow:'amber',green:'green',off:null}
+export function lights(sim){
+ const R=sim.site.real,S=sim.world.real.scene.signals??[];if(!S.length)return
+ for(const s of S){
+  const j=sim.world.net.junctions.find(j=>j.name===s.junction);if(!j)continue
+  const pick=R.edits.lights,n=s.arms.length;if(pick==='off'){j.now=null;j.dark=true;continue}j.dark=false
+  j.now=s.arms.map((a,i)=>{if(pick&&pick!=='film')return a.group===0?WORD[pick]:pick==='red'?'green':'red';let v='red';for(const [t,q] of a.film)if(R.t>=t)v=q;return v})
+ }
+}
+// Things and people the user has put into the street. They live in the normal lists, so traffic, sensors, collisions and recordings know them.
+const OWN=62000
+function own(sim,dt){
+ const R=sim.site.real,list=R.edits.add??[],net=sim.world.net,g=sim.world.land
+ list.forEach((o,i)=>{
+  const id=OWN+i;if(o.done||R.t<(o.at??0))return
+  if(o.kind==='person'){
+   let a=sim.people.find(p=>p.id===id);if(!a){if(o.gone)return;a={id,kind:'person',x:o.x,z:o.z,h:o.h,v:0,walk:0,dir:1,off:0,scripted:true,pinned:true,ground:g.height(o.x,o.z)+.018,way:0,added:true};sim.people.push(a)}
+   if(a.fall||a.way>(o.far??9))return
+   // looks at the car and waits when it comes too fast
+   const e=sim.ego,d=hypot(e.x-a.x,e.z-a.z),want=o.brave!==false||d>e.v*3+4||e.v<.5?1.35:0;a.v+=clamp(want-a.v,-3*dt,2*dt);a.way+=a.v*dt;a.x+=a.v*sin(a.h)*dt;a.z-=a.v*cos(a.h)*dt;a.ground=g.height(a.x,a.z)+.018;a.walk+=a.v*dt;a.moving=a.v>.15;if(a.way>(o.far??9))a.v=0
+  }else if(o.kind==='cone'){if(!sim.objects.some(q=>q.id===id))sim.objects.push({id,kind:'cone',object:true,label:'Cone',x:o.x,z:o.z,h:0,v:0,w:.4,l:.4,height:.75,mass:4,ground:g.height(o.x,o.z)+.01,pinned:true,added:true})}
+  else if(!sim.cars.some(c=>c.id===id)){
+   const q=net.nearestLane(o.x,o.z,o.h,6,null),c=size({id,kind:o.kind==='truck'?'truck':'car'});Object.assign(c,{x:o.x,z:o.z,h:o.h,v:0,s:0,d:0,off:0,dir:1,track:0,path:[],style:.5,wait:0,since:0,brake:false,indicator:0,ground:g.height(o.x,o.z)+.018,pinned:true,added:true,...(o.kind==='truck'?{}:{roll:[0,0,0,0,0]})})
+   if(o.still||!q)Object.assign(c,{still:true,parked:!o.hazard,hazard:!!o.hazard});else Object.assign(c,{lane:q.lane.index,m:q.m,v:min(sim.ego.v,q.lane.speed)*.9})
+   sim.cars.push(c)
+  }
+ })
+}
+/** A place on the filmed way, d metres ahead of the car. */
+export function place(sim,{d=20,side=0,kind}){
+ const e=sim.ego,p=sim.world.real.scene.ego;let i=0,best=1e9;for(let k=0;k<p.t.length;k++){const q=Math.hypot(p.x[k]-e.x,p.z[k]-e.z);if(q<best){best=q;i=k}}
+ const s=p.S[i]+d;let j=i;while(j<p.t.length-1&&p.S[j]<s)j++;const q=atTime(p,p.t[j]);if(kind==='person')side=3.4
+ return {x:q.x+side*Math.cos(q.h),z:q.z+side*Math.sin(q.h),h:kind==='person'?q.h-Math.PI/2:q.h}
+}
+// ------------------------------------------------------------------- the car
+export function replayEgo(sim,dt){
+ const R=sim.site.real,{ego}=sim.world.real.scene,e=sim.ego,L=wheelbase(e),q=atTime(ego,min(R.t,ego.t[ego.t.length-1])),n=atTime(ego,min(R.t+.1,ego.t[ego.t.length-1])),b=atTime(ego,max(0,R.t-.1))
+ const turn=wrap(n.h-b.h)/.2,acc=(n.v-b.v)/.2,p=spec(e)
+ e.wheelTravel+=q.v*dt;sim.meters+=q.v*dt
+ e.steer+=clamp((q.v>1?atan(L*turn/q.v):e.steer)-e.steer,-1.6*dt,1.6*dt);e.x=q.x;e.z=q.z;e.h=wrap(q.h)
+ const B=e.body;B.y=q.y;B.pitch=q.pitch??0;B.roll=q.roll??0;B.q=quaternion(e.h,B.pitch,B.roll);B.v=[q.v*sin(q.h),(n.y-b.y)/.2,-q.v*cos(q.h)];B.w=[0,-turn,0];B.wheel=[0,0,0,0];B.load=Array(4).fill(p.m*2.45);B.slip=0
+ read(e);e.vl=0;e.v=q.v;e.acc=acc;e.yaw=turn;e.throttle=clamp(acc/3.5+.12*sign(q.v),0,1)*(acc>-.25?1:0);e.braking=clamp(-acc/6,0,1);e.gear=1
+ return e
+}
+// Hand the wheel over: from here the car drives with physics.
+export function takeOver(sim,ground){const R=sim.site.real;if(!R?.replay)return false;R.replay=false;const v=sim.ego.v,steer=sim.ego.steer;startBody(sim.ego,ground);sim.ego.steer=steer;sim.ego.v=v;return true}
+/** A random but repeatable variation of a filmed drive: the same number gives the same changes. looks: names of the looks this street has. */
+export const PAINTS=[[.93,.94,.95],[.07,.07,.08],[.72,.05,.06],[.06,.18,.55],[.10,.38,.20],[.95,.72,.06],[.93,.38,.05],[.68,.70,.72]]
+export function vary(sim,seed,looks=['filmed']){
+ let a=(seed*2654435761+1013904223)>>>0;const next=()=>{a=(a+0x6D2B79F5)>>>0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296},pick=l=>l[next()*l.length|0],between=(l,h)=>l+(h-l)*next(),round=v=>+v.toFixed(3)
+ const {scene}=sim.world.real,R=sim.site.real,look=pick(looks),weather={look,mix:round(between(.75,1)),light:round(between(-.35,.35)),warm:round(between(-.35,.35)),haze:next()<.25?round(between(.05,.35)):0},actors={},add=[]
+ for(const q of scene.actors){if(!q.n||q.kind==='person'||q.kind==='bike')continue;const r=next(),gone=next()<(q.still?.25:.08);if(gone)actors[q.id]={hide:true};else if(r<.45)actors[q.id]={paint:pick(PAINTS)};else if(!q.still&&r>.93)actors[q.id]={pace:round(between(.7,.9))}}
+ // new things in front of the car, with room between them
+ let d=between(28,45);for(let i=pick([0,1,1,2]);i>0;i--){const kind=pick(['cones','person','parked','broken','truck']),at=R.t
+  if(kind==='cones')for(let k=0;k<3;k++)add.push({kind:'cone',at,...place(sim,{kind:'cone',d:d+k*4,side:1.5+k*.12})})
+  if(kind==='person')add.push({kind:'person',at,...place(sim,{kind:'person',d})})
+  if(kind==='parked')add.push({kind:'car',still:true,at,...place(sim,{d,side:2.7})})
+  if(kind==='broken')add.push({kind:'car',still:true,hazard:true,at,...place(sim,{d:d+8})})
+  if(kind==='truck')add.push({kind:'truck',at,...place(sim,{kind:'truck',d:d+12})})
+  d+=between(30,45)}
+ const edits={actors,add};if(scene.signals?.length&&next()<.4)edits.lights=pick(['red','green']);return {seed,weather,edits}
+}
+// The camera of the phone in the car, for the view "As filmed".
+export function filmed(real,t){const f=real.scene.camera,p=f.path,i=find(p.t,t),u=clamp((t-p.t[i])/((p.t[i+1]-p.t[i])||1),0,1),a=p.m[i],b=p.m[min(i+1,p.m.length-1)];return {i,u,a,b,f:f.f,w:f.w,h:f.h}}

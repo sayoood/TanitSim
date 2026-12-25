@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stone Lane · TaniWorld</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f6;color:#122535;font:15px/1.45 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#10232d;color:#eef6fa}main,header>div{max-width:1340px;margin:auto;padding:0 32px}
+header>div,nav,section,.row,.keys{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header>div{height:60px}header b{font-size:20px;letter-spacing:-.7px}header i{display:inline-block;width:28px;height:21px;background:#60f2d2;clip-path:polygon(10% 0,100% 0,92% 23%,0 23%,10% 0,34% 30%,58% 30%,69% 100%,50% 100%,45% 57%,23% 100%,1% 100%,34% 30%)}
+header span{font-size:14px;color:#c5d3d9;border-left:1px solid #627885;padding-left:22px}
+header small{margin-left:auto;color:#75e8cc}main{padding-bottom:32px}
+nav{margin:22px 0 16px}h1{font-size:30px;letter-spacing:-.8px;line-height:1.15;margin:0 auto 0 0}
+select,button{font:600 15px "Segoe UI",sans-serif;padding:9px 16px;border:1px solid #c6d2d7;border-radius:7px;background:white;color:#183346;cursor:pointer;max-width:100%}
+button:disabled{opacity:.5;cursor:default}#play{background:#0b655b;color:white;min-width:88px}button:hover:enabled,select:hover{border-color:#00ab90}
+input{accent-color:#087766;flex:1;min-width:100px;cursor:pointer}
+section{background:white;border:1px solid #dfe5e7;padding:15px 20px;gap:12px 28px;border-radius:10px;margin-bottom:16px}
+section>div{flex:auto}small{display:block;color:#546a75;font-size:13px;font-weight:500}strong{font-size:21px;letter-spacing:-.5px}
+#scene{display:grid;grid-template-columns: minmax(0,2.4fr) minmax(0,1fr);gap:16px}
+article{border-radius:10px;overflow:hidden;background:#10232d;color:#eff4f4;min-width:0}img{display:block;width:100%;aspect-ratio:960/512}
+article .row{padding:10px 18px;font-size:14px;justify-content:space-between}article .row span{color:#8cede3}
+aside{background:white;border:1px solid #dfe5e7;padding:14px 18px;border-radius:10px;display:flex;flex-direction:column;gap:8px}
+.keys{font-size:13px;gap:10px}.keys b:before{display:inline-block;content:'';margin-right:5px;width:13px;height:3px;vertical-align:middle;background:currentColor}
+#plot{min-height:190px;height:0;flex:1;width:100%}#timer{font-weight:600;min-width:75px}
+footer{padding:14px 0 8px}#chart{display:block;width:100%;height:86px;cursor:pointer}
+#outcome{font-size:16px;margin:8px 0;font-weight:600}p{margin:5px 0;color:#526874;max-width:1050px}#note{font-size:14px}
+@media(max-width:850px){#scene{grid-template-columns:1fr}#plot{height:280px;flex:none}main,header>div{padding:0 14px}header small{display:none}section{gap:8px 16px;padding:12px}strong{font-size:18px}button,select{font-size:14px}h1{font-size:25px}aside{gap:6px}footer{gap:7px!important}}
+h2{font-size:21px;margin:26px 0 8px}table{border-collapse:collapse;width:100%;text-align:right;background:white}td,th{padding:10px 12px;border-bottom:1px solid #dfe5e7;white-space:nowrap}th{font-size:13px;font-weight:600;background:#e6ecef}td:first-child,th:first-child{text-align:left}td button{font-weight:600;background:none;border:0;padding:0;color:#155f87}td button:hover{text-decoration:underline}tr.active{background:#dff3eb}#table{overflow-x:auto;margin:14px 0 0}
+</style>
+<header><div><i></i><b>TaniWorld</b><span>Driving analysis</span><small>Audi Q4 e-tron &nbsp; / &nbsp; REFe C1 &nbsp; / &nbsp; TensorRT</small></div></header>
+<main><nav><h1>Stone Lane</h1><label for="test">Closed-loop test</label><select id="test"></select><button id="jump"></button></nav>
+<section id="stats"></section>
+<div id="scene"><article><img id="frame" alt="Original front camera image"><div class="row"><b id="meta"></b><span id="action"></span></div></article>
+<aside><b>Predicted paths</b><div class="keys"><b style="color:#2255b2">REFe winner</b><b id="chosen" style="color:#008e79">Selected</b><b id="guide" style="color:#b0620b">Map</b></div>
+<svg id="plot" viewBox="0 0 306 324" role="img" aria-label="Rear axle coordinates in metres"></svg><small id="selection"></small><small>Forward is up. Paths show the model’s predictions before any steering correction.</small></aside></div>
+<footer class="row"><button id="play">Play</button><input id="scrub" aria-label="Simulation time" type="range" min="0" value="0" step="1"><span id="timer"></span></footer>
+<b>Body clearance</b> &nbsp; <small style="display:inline">Distance to the nearer lane boundary at 10 Hz. Negative values show a breach.</small>
+<svg id="chart" viewBox="0 0 1200 90" preserveAspectRatio="none" aria-label="Clearance over time"></svg>
+<div id="outcome"></div><p id="note"></p>
+<h2>All drives</h2><p>Select a run to inspect its camera frames. Corrections count direct steering overrides. Reselections count changes to the winning trajectory. The jerk estimate uses consecutive lateral accelerations at 10 Hz.</p>
+<div id="table"><table><thead><tr><th>Controller</th><th>Seed</th><th>Distance</th><th>Min. clearance</th><th>Reselections</th><th>Corrections</th><th>p95 |jerk|</th><th>Result</th></tr></thead><tbody id="matrix"></tbody></table></div>
+</main>
+<script>
+const data=/*RESULTS*/
+const $=id=>document.getElementById(id)
+const test=$('test'),bar=$('scrub'),btn=$('play')
+const green='#007763',red='#b33825',blue='#2255b2'
+let run,task
+const gap=f=>Math.min(f.edge,f.divider)
+function draw(){
+ const snap=run.snaps[+bar.value],i=snap.i,f=run.frames[i],r=run.r
+ const corrected=Math.abs(f.steer-f.requested)>1e-7
+ $('frame').src='data:image/jpeg;base64,'+snap.jpeg
+ $('timer').textContent=(i/10).toFixed(1)+' s'
+ $('meta').textContent='CAM_F0   /   Tick '+f.tick+'   /   Seed '+run.seed
+ $('action').textContent=corrected?'Steering corrected':f.index!==f.top?'Path reselected':'Winner retained'
+ $('stats').innerHTML=[['Distance',f.m.toFixed(1)+' m'],['Speed',(f.v*3.6).toFixed(1)+' km/h'],['Clearance',gap(f).toFixed(2)+' m'],['Bridge time',Math.round(f.latency)+' ms'],['Path changes',r.changed+' / '+r.decisions],['Steering assists',r.assists+' / '+r.decisions]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('')
+
+ const x=left=>153-18*left,y=a=>299-18*a
+ const line=(path,c,w,dash='')=>'<polyline points="'+path.map(([a,b])=>x(b)+','+y(a)).join(' ')+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-dasharray="'+dash+'"/>'
+ $('guide').hidden=!snap.map
+ $('chosen').hidden=f.index===f.top
+ $('plot').innerHTML='<g font-size="12" fill="#637885">'+[0,4,8,12,16].map(k=>line([[k,6],[k,-6]],'#dce4ea',1)+'<text x="0" y="'+(y(k)+4)+'">'+k+' m</text>').join('')+[-6,-3,0,3,6].map(k=>line([[0,k],[16,k]],'#dce4ea',1)+'<text x="'+x(k)+'" y="319" text-anchor="middle">'+Math.abs(k)+(k===0?'':k>0?' L':' R')+'</text>').join('')+'</g>'+
+  (snap.map?line(snap.map,'#b0620b',3,'6,4'):'')+line([[0,0],...snap.top],blue,3)+(f.index!==f.top?line([[0,0],...snap.pick],green,3):'')+'<circle cx="153" cy="299" r="5" fill="#142738"/>'
+ $('selection').textContent='Winner #'+f.top+'   /   Selected #'+f.index+'   /   First 16 m'
+ const m=Math.min(-.14,r.minSideMargin-.05),cy=v=>86-82*(v-m)/(.55-m),cx=i=>1200*i/(run.frames.length-1)
+ $('chart').innerHTML='<rect width="1200" y="0" height="'+cy(0)+'" fill="#dbede7"/><rect width="1200" y="'+cy(0)+'" height="'+(90-cy(0))+'" fill="#f3e4df"/><polyline fill="none" stroke="#1b5263" stroke-width="2.5" points="'+run.frames.map((a,j)=>cx(j)+','+cy(gap(a))).join(' ')+'"/><path d="M'+cx(i)+' 0v90" stroke="#1c2a38" stroke-width="3"/>'
+}
+function stop(){clearTimeout(task);task=null;btn.textContent='Play'}
+function go(index){bar.value=index;draw()}
+function play(){
+ const k=+bar.value
+ if(k>=run.snaps.length-1)return stop()
+ btn.textContent='Pause'
+ task=setTimeout(()=>{go(k+1);play()},100*(run.snaps[k+1].i-run.snaps[k].i))
+}
+btn.onclick=()=>{if(task)return stop();if(+bar.value==+bar.max)go(0);play()}
+bar.oninput=()=>{stop();draw()}
+function nearest(i){
+ stop()
+ let best=0
+ run.snaps.forEach((s,j)=>{if(Math.abs(s.i-i)<Math.abs(run.snaps[best].i-i))best=j})
+ go(best)
+}
+$('chart').onclick=e=>nearest(e.offsetX/$('chart').getBoundingClientRect().width*(run.frames.length-1))
+function show(){
+ stop()
+ for(const [i,row] of Array.from($('matrix').rows).entries())row.classList.toggle('active',i===test.selectedIndex)
+ run=data[test.selectedIndex];bar.max=run.snaps.length-1
+ const r=run.r
+ $('outcome').textContent=(r.pass?'Passed':'Failed')+' the 100 m test    /    '+r.meters.toFixed(2)+' m    /    '+r.contacts+' contacts    /    '+r.minSideMargin.toFixed(3)+' m minimum clearance'
+ $('outcome').style.color=r.pass?green:red
+ $('jump').textContent=r.firstBreach!=null?'First breach':'Lowest sampled clearance'
+ $('jump').onclick=()=>nearest(r.firstBreach!=null?Math.ceil(r.firstBreach/6):run.frames.map(gap).indexOf(Math.min(...run.frames.map(gap))))
+ const mapped=run.snaps[0].map
+ $('note').textContent=(mapped?'This test used exact simulator localization and route geometry. ':'This test supplied only camera images, vehicle motion and discrete navigation. ')+
+  (run.experiment==='direct'?'':'Acceleration preview was enabled. ')+
+  'Camera samples every 0.5 s, plus the first recorded breach and the last prediction. Totals cover the whole run at 60 physics ticks per second. '+(r.contacts?'Contact occurred at '+(r.tick/60).toFixed(2)+' s, after the last camera sample.':'')
+ nearest(100)
+}
+for(const v of data)test.add(new Option(v.title,v.id))
+for(const [i,{title,r,seed,jerk}] of data.entries()){
+ const row=$('matrix').insertRow(),b=document.createElement('button')
+ b.textContent=title
+ b.onclick=()=>{test.selectedIndex=i;show();test.focus();test.scrollIntoView({block:'center'})}
+ row.insertCell().append(b)
+ for(const x of [seed,r.meters.toFixed(2)+' m',r.minSideMargin.toFixed(3)+' m',r.changed,r.assists,jerk.toFixed(2)+' m/s³',r.pass?'Passed':r.contacts?'Contact':'Failed'])row.insertCell().textContent=x
+ row.lastChild.style.color=r.pass?green:red
+}
+test.onchange=show
+show()
+</script>
+</html>

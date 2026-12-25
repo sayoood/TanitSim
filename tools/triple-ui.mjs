@@ -1,0 +1,81 @@
+// Verify precision selection in Replay with a known difficult alternative.
+import {launch} from './browser.mjs'
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {writeFile} from 'node:fs/promises'
+import assert from 'node:assert/strict'
+const errors=[],root=process.env.TANI_INSTALL||'.'
+const {page,close}=await launch(1600,970,'?test',async p=>p.on('pageerror',e=>errors.push(String(e))))
+const bridge=spawn(process.env.TANI_PYTHON||'python',['-B','tools/bridge.py','--policy','refe','--ui-port',new URL(page.url()).port],{cwd:root,env:{...process.env,TANI_REFE_MODE:'reference'},windowsHide:true,stdio:['ignore','pipe','inherit']})
+try{
+ await Promise.race([once(bridge.stdout,'data'),once(bridge,'exit').then(()=>{throw Error('Bridge exited')})])
+ const build=await page.evaluate(async()=>(await import('./src/build.js')).build)
+ const base=root+'/evidence/REFe-circle-calibrated-next'
+ await page.setInputFiles('#upload',[base+'.zip',base+'.commands.json'])
+ await page.waitForFunction(()=>lab.clip?.comparison?.size===176&&lab.clip?.channel==='CAM_F0'&&!lab.clip.loading)
+ await page.evaluate(async()=>{await lab.seek(lab.clip.rows.findIndex(r=>r.tick===1800));lab.render()})
+ await page.waitForFunction(()=>lab.clip.rows[lab.clip.image]?.tick===1800)
+ assert.equal(await page.inputValue('#choiceEngine'),'reference')
+ const identity=()=>page.evaluate(()=>lab.clip.comparison.get(1800).plans.map(p=>p.sha256))
+ const imported=await identity()
+ await page.selectOption('#choiceEngine','trt-fp16')
+ await page.click('#compare')
+ await page.waitForFunction(()=>lab.clip.pendingChoice==null)
+ const early=await page.locator('#precisionDelta').textContent()
+ assert.match(early,/3\/3 proposals match.*25\.1 mm/)
+ assert.deepEqual(await identity(),imported)
+ await page.evaluate(()=>lab.exitReplay())
+ await page.setInputFiles('#upload',root+'/evidence/REFe-circle-calibrated-curb-next.zip')
+ await page.waitForFunction(()=>lab.clip?.rows.some(r=>r.tick===1800)&&!lab.clip.loading)
+ await page.click('#inspect');await page.click('#alternates')
+ await page.evaluate(async()=>{await lab.seek(lab.clip.rows.findIndex(r=>r.tick===1800));lab.render()})
+ await page.waitForFunction(()=>lab.clip.rows[lab.clip.image]?.tick===1800)
+ assert.equal(await page.inputValue('#choiceEngine'),'reference')
+ await page.click('#compare')
+ await page.waitForFunction(()=>lab.clip.pendingChoice==null)
+ const archived=await identity()
+ const evaluate=async engine=>{
+  await page.selectOption('#choiceEngine',engine)
+  const t=Date.now()
+  await page.click('#compare')
+  await page.waitForFunction(()=>lab.clip.pendingChoice==null)
+  const status=await page.locator('#choiceStatus').textContent()
+  const delta=await page.locator('#precisionDelta').textContent()
+  console.log(engine,status,delta)
+  assert.ok(status.startsWith(engine==='reference'?'Native FP32':'TensorRT FP16'),status)
+  assert.match(delta,/2\/3 proposals match.*0\/3 exact controls.*Right/)
+  return {engine,status,delta,browserWallMs:Date.now()-t}
+ }
+ await page.selectOption('#choiceEngine','trt-fp16')
+ assert.ok(await page.locator('#choiceBody').isHidden())
+ assert.ok(await page.locator('#loadChoice').isDisabled())
+ const mixed=await evaluate('trt-fp16')
+ assert.deepEqual(await identity(),archived)
+ await page.screenshot({path:'evidence/command-engines-40.jpg',quality:94})
+ const native=await evaluate('reference')
+ assert.deepEqual(await identity(),archived)
+ const again=await evaluate('trt-fp16')
+ await page.click('#choicePrev')
+ await page.waitForFunction(()=>lab.clip.current.tick<1800)
+ assert.ok(await page.locator('#precisionDelta').isHidden())
+ assert.ok(await page.locator('#choiceBody').isHidden())
+ await page.click('#choiceNext')
+ await page.waitForFunction(()=>lab.clip.current.tick===1800)
+ assert.equal(await page.locator('#precisionDelta').textContent(),again.delta)
+ assert.equal(await page.evaluate(()=>lab.controller.engine),'auto')
+ // Inject one invalid response. A rejected rerun must label cached data.
+ await page.route('**/commands/trt-fp16',async route=>{
+  const result=await page.evaluate(()=>lab.clip.trtComparison.get(1800))
+  Object.assign(result.plans[0],{throttle:.99,brake:.95,steer:-.91})
+  await route.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':new URL(page.url()).origin},body:JSON.stringify(result)})
+ })
+ await page.click('#compare')
+ await page.waitForFunction(()=>lab.clip.pendingChoice==null)
+ const rejected=await page.locator('#choiceStatus').textContent()
+ assert.match(rejected,/Inconsistent comparison.*Earlier result shown/)
+ await page.selectOption('#choiceEngine','reference')
+ assert.doesNotMatch(await page.locator('#choiceStatus').textContent(),/Inconsistent/)
+ const details=await page.evaluate(()=>[lab.clip.comparison,lab.clip.trtComparison].map(table=>table.get(1800)))
+ assert.deepEqual(errors,[])
+ await writeFile('evidence/command-engines-40.json',JSON.stringify({build,early,mixed,native,again,rejected,details,errors},null,2))
+}finally{bridge.kill();await close()}

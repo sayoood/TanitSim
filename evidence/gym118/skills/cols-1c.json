@@ -1,0 +1,47 @@
+{
+ "policy": "cols-1c.bin",
+ "tries": 512,
+ "seed": 11,
+ "enter": [
+  98.0,
+  239.0,
+  244.0
+ ],
+ "leave": [
+  99.3,
+  266.0,
+  268.0
+ ],
+ "drive": [
+  100.0,
+  0.4,
+  1.3
+ ],
+ "plug": [
+  512.0,
+  0.2,
+  70.0
+ ],
+ "finish": [
+  512.0,
+  0.0,
+  23.0
+ ],
+ "mission": [
+  0.0,
+  0.0,
+  512.0
+ ],
+ "text": [
+  "whole chain 0.0 % (0 of 512 tries), falls or stops 25.2 %, parts done per try 2.93, time 150.3 s"
+ ],
+ "seconds": 89,
+ "short": {
+  "enter": 98.0,
+  "drive": 100.0,
+  "leave": 99.3,
+  "plug": 0.2,
+  "finish": 0.0,
+  "mission": 0.0
+ }
+}

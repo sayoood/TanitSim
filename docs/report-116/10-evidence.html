@@ -1,0 +1,25 @@
+<section id="evidence">
+<h1>Tests and comparisons</h1>
+<p class="lead">Every build runs the complete test suite. In build {{build}} it has {{tests.total}} tests: {{tests.pass}} passed, {{tests.skip}} skipped because they need extra programs, {{tests.fail}} failed.</p>
+<h2>Kinds of tests</h2>
+<ul>
+<li><b>Small parts</b>: geometry, tyres, signals, file formats, message layout.</li>
+<li><b>Hashes</b>: complete drives must end in exactly the known state. A new sensor must not change the drive.</li>
+<li><b>Round trips</b>: write a map or scenario, read it again, compare.</li>
+<li><b>Statistics</b>: noise of IMU and GPS has the strength that the data sheet promises.</li>
+<li><b>Long drives</b>: the route pilot drove 54.8 km in eight areas without a contact (0.111) and 76.2 km in dense traffic with three light contacts (0.112).</li>
+<li><b>Robots</b>: the shipped policies must do their task in the test, with the same engine file that the browser loads.</li>
+<li><b>Pictures</b>: 150 equal frames must stay equal; before and after pictures for every visible change.</li></ul>
+<h2>Comparison with independent references</h2>
+<table><thead><tr><th>Subject</th><th>Reference</th><th>Result</th></tr></thead><tbody>
+<tr><td>Road geometry</td><td>esmini 3.13</td><td>394 roads, 11,761 points, largest difference 23.4 mm</td></tr>
+<tr><td>Foreign maps</td><td>esmini, 42 files</td><td>40 below 25 mm. Exceptions: one file with old cubic roads (up to 9.4 m, other length rule) and one with 135 mm</td></tr>
+<tr><td>File formats</td><td>official schemas of ASAM</td><td>no errors in own files</td></tr>
+<tr><td>Test scenarios</td><td>esmini</td><td>first contact within 0.2 s in 22 of 57. In about as many cases esmini sees no contact. <b>Not a validation</b></td></tr>
+<tr><td>ROS 2 messages</td><td>official definitions</td><td>36 definitions, no difference</td></tr>
+<tr><td>IMU</td><td>double integration of the ideal signal</td><td>5.7 cm error after 1,874 m</td></tr>
+<tr><td>Camera depth</td><td>known boxes and planes</td><td>3.76 million points, 28 of them more than 5 cm outside their object</td></tr>
+<tr><td>Robot physics and policies</td><td>MuJoCo</td><td>see chapter 8</td></tr></tbody></table>
+<h2>What repeatable means here</h2>
+<p>The same build in the same JavaScript engine gives the same bits. Between Node and Chrome the last digit of sine, cosine and similar functions can differ, and after some minutes of dense traffic two drives can then differ too. The engine of the robots contains its own mathematical functions; a test checks that the same seed gives the same training.</p>
+</section>

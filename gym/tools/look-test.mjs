@@ -1,0 +1,13 @@
+// Whole system of hall 4 without a page: looking brain, traffic, and the full body physics that turns the wheel and presses the pedals.
+//   node gym/tools/look-test.mjs <look policy> [robots=64] [seconds=300] [head=0] [seed=1] [body=<policy of hands and feet>] [ideal=1: simple model of hands and feet] [errors=0: perfect detector]
+import fs from 'node:fs'
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+import * as C from '../../src/look-core.js'
+const R=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),a=Object.fromEntries(process.argv.slice(3).map(s=>s.split('='))),f=n=>{const b=fs.readFileSync(n);return b.buffer.slice(b.byteOffset,b.byteOffset+b.length)},p=C.readPolicy(f(process.argv[2])),body=C.readBody(f(a.body??R+'/public/look-body.bin'))
+const e=await C.engine(await WebAssembly.compile(f(R+'/public/look-engine.wasm')),{model:f(R+'/public/rig-model.bin'),plans:f(R+'/public/rig-plans.bin')}),blocks=Math.ceil((+a.robots||64)/4),n=blocks*4,nb=e.x.tg_show_init(e.model,e.plans,blocks,body.h1,body.h2,p.h1,p.h2,+a.seed||1)
+const set=(x,y,z,q,act)=>{const m=act(q);e.f32(x,m.length).set(m);e.f32(y,q.mean.length).set(q.mean);e.f32(z,q.scale.length).set(q.scale)};set(e.x.tg_show_params(),e.x.tg_show_mean(),e.x.tg_show_scale(),body,C.bodyActor);set(e.x.tl_show_params(),e.x.tl_show_mean(),e.x.tl_show_scale(),p,C.actor);e.x.tl_head(+a.head||0);if(a.ideal)e.x.tl_ideal(1);if(a.errors)e.x.tl_errors(+a.errors)
+const T=(+a.seconds||300)*50,nav=C.situations.map(()=>[0,0]),last=new Float32Array(n).fill(-1),why=Array(C.reasons?.length??8).fill(0),w=[];let es=0,eg=0,k=0,t0=performance.now(),moved=0
+for(let s=0;s<T;s++){e.x.tg_show_step(0);const I=e.f32(e.x.tg_info(),n*C.ROW);for(let i=0;i<n;i++){const r=I.subarray(i*C.ROW,(i+1)*C.ROW),v=C.view(r);if(last[i]>=0&&v.scene!==last[i]){nav[v.lastNav][0]++;if(v.last>0)nav[v.lastNav][1]++;else why[v.lastWhy]++}last[i]=v.scene;w[i]=v.why;if(s>100){es+=(v.wheel-v.wheelWanted)**2;eg+=Math.abs(v.gas-v.gasWanted)+Math.abs(v.brake-v.brakeWanted);k++}}}
+const sec=(performance.now()-t0)/1000;console.log(`${n} robots, ${T/50} s each, computed in ${sec.toFixed(1)} s = ${(n*T/50/sec).toFixed(0)} robots in real time on one thread`)
+nav.forEach(([q,g],i)=>console.log(C.short[i].padEnd(12),'tries',String(q).padStart(5),' right',(100*g/Math.max(1,q)).toFixed(1),'%'));console.log('mean of the situations',(nav.reduce((s,[q,g])=>s+g/Math.max(1,q),0)/nav.length*100).toFixed(1),'% | mistakes:',C.reasons.map((r,i)=>i?r+' '+why[i]:'never started '+why[0]).join(', '));console.log(`wheel error ${(Math.sqrt(es/k)*57.3).toFixed(2)} deg, pedal error ${(eg/k*50).toFixed(2)} %`)

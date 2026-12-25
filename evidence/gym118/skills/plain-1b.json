@@ -1,0 +1,47 @@
+{
+ "policy": "plain-1b.bin",
+ "tries": 512,
+ "seed": 11,
+ "enter": [
+  0.0,
+  0.0,
+  244.0
+ ],
+ "leave": [
+  0.0,
+  0.0,
+  268.0
+ ],
+ "drive": [
+  94.1,
+  5.7,
+  14.4
+ ],
+ "plug": [
+  512.0,
+  0.0,
+  5.0
+ ],
+ "finish": [
+  512.0,
+  0.0,
+  3.0
+ ],
+ "mission": [
+  0.0,
+  0.0,
+  512.0
+ ],
+ "text": [
+  "whole chain 0.0 % (0 of 512 tries), falls or stops 98.2 %, parts done per try 0.00, time 18.2 s"
+ ],
+ "seconds": 31,
+ "short": {
+  "enter": 0.0,
+  "drive": 94.1,
+  "leave": 0.0,
+  "plug": 0.0,
+  "finish": 0.0,
+  "mission": 0.0
+ }
+}

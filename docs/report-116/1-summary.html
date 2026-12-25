@@ -1,0 +1,26 @@
+<div class="cover"><img src="{{img:cover}}" alt=""><div><h1 class="plain">TanitSim</h1><p>Technical report on the browser driving simulator TaniWorld and the robot training halls TanitRLGym</p><small>Build {{build}}, December 2026</small></div></div>
+<!--contents-->
+<section id="summary">
+<h1>Summary</h1>
+<p class="lead">TanitSim is a driving simulator that starts from a folder, in a normal browser, on a normal PC. It shows streets like a photograph, moves cars with a rigid body and sprung tyres, records complete sensor data, speaks OpenDRIVE, OpenSCENARIO and ROS 2, and trains humanoid robots to use a car, all on one computer.</p>
+<div class="keys">
+<div><b>22 to 33 ×</b><span>real time in the towns without picture, on one processor core</span></div>
+<div><b>60 FPS</b><span>photographic picture in Full HD on the central boulevard, RTX 4060</span></div>
+<div><b>{{h2.enter}} %</b><span>of the robots get into the car without help, {{h2.leave}} % get out again, after {{h2.time}} of training</span></div>
+<div><b>{{tests.total}}</b><span>automatic tests, {{tests.pass}} passed, {{tests.skip}} skipped, {{tests.fail}} failed</span></div></div>
+<h2>What was built</h2>
+<ul>
+<li><b>Two worlds.</b> A loop of 4.9 km with boulevard, motorway, villages and country roads, and a second world on a real OpenDRIVE network with German, American and Chinese quarters, a ring motorway, a test city, a race track and an off-road park. Any own OpenDRIVE map can be loaded.</li>
+<li><b>Traffic and people</b> that follow rules: car following, signals, right of way, lane changes, cyclists, pedestrians, robots, and street events that are drawn from a seed.</li>
+<li><b>Sensors</b> with ground truth: up to 128 cameras with lens and exposure, five lidar models, IMU, GPS, depth, object identity and semantic pictures.</li>
+<li><b>Standards</b>: OpenDRIVE 1.9, OpenSCENARIO 1.4, ROS 2, MCAP, 58 scenarios after Euro NCAP and US NCAP protocols.</li>
+<li><b>Learning</b>: a driving environment with six algorithms, and four halls in which up to 240 visible Unitree G1 robots learn to steer, to press pedals, to open a car door, to sit down, to get out again, and to look at the right place while they drive.</li></ul>
+<h2>What is special about it</h2>
+<ol>
+<li><b>No installation and no build step.</b> The browser gets the source files as they are. A change in a file is visible after a reload.</li>
+<li><b>The same code everywhere.</b> The simulation runs without change in the page, in background threads, in Node for tests and behind ROS 2. A result from the test suite is a result of the product.</li>
+<li><b>Repeatable.</b> Every random number comes from a seed, every step has the same length, and no picture depends on earlier pictures. Speed work is accepted only when the state of the world stays the same to the last bit.</li>
+<li><b>A robot trainer that needs no graphics card.</b> An own multibody engine calculates eight robots with one instruction. {{h2.speed}} robot steps per second including learning run on eight threads of a desktop processor.</li>
+<li><b>Robots that look for a reason.</b> In hall 4 the brain knows only what its own eyes have seen. It learned from the driving task alone to look into the left mirror before a lane change to the left, and to both sides when it has to give way. No reward mentions looking.</li></ol>
+<div class="box"><p><b>What it does not prove.</b> There is no comparison of the vehicle dynamics with a real car, and no test which shows that a driving model trained with these pictures drives better on real roads. The robots have not been tested on real hardware. Chapter 12 lists all known limits.</p></div>
+</section>

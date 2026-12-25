@@ -1,0 +1,28 @@
+# Six camera comparisons and the signal hardware update
+
+In Navigator, select Route pilot for automatic simulator driving or synchronized REFe to test the external model. Each film shows two independent closed drives from the same start, destination and seed 42. The left images came from recorded REFe inputs. The right images come from re-running the simulator driver on the same renderer revision. The two vehicles can move at different speeds, so compare their clocks and the distances to the line.
+
+| Test and film | REFe C1 | Route pilot |
+| --- | --- | --- |
+| [Lead vehicle](../evidence/TaniWorld-case52-follow.mp4) | No qualifying interval, gap rose to 247 m | 18.97 s continuously matched, timed end |
+| [Right turn](../evidence/TaniWorld-case52-turn.mp4) | 153 right commands, crossed red at tick 608, went off route | Waited 8.48 s, crossed green, exited east and arrived |
+| [Unmarked road](../evidence/TaniWorld-case52-unmarked.mp4) | Vehicle contact after 8.55 m, crossed centre by 0.94 m | 203.49 m with 0.37 m minimum margin, timed end |
+| [Signal response](../evidence/TaniWorld-case52-signal.mp4) | Slowed to 0.105 m/s, crossed green, then vehicle contact | Stopped on red for 7.38 s, crossed green and arrived |
+| [Opposing bends](../evidence/TaniWorld-case52-bends.mp4) | Vehicle contact after 38.05 m before the circle | Third exit, peak yaw rate 25.88°/s, timed end |
+| [Roundabout](../evidence/TaniWorld-case52-circle.mp4) | Vehicle contact after 42.28 m before entry | First exit and arrival |
+
+All six Route pilot scenarios met their specific checks without contacts or emergency clamps. Three reached a stopped destination. The other three reached the specified time limit. REFe passed zero. The [checks](../tools/cases.mjs) require zero contacts and clamps and less than 1.85 m peak route error. Following uses simulated ground truth for vehicle 2, station gap less half-lengths, 1–3 s headway, speed at least 3 m/s, speed difference within 1.5 m/s, for ten consecutive seconds. The line check uses the frontmost corner of an oriented envelope, with a one-second dwell below 0.10 m/s within 8 m before the line on red for the signal test. Stone Lane uses four projected vehicle corners. Opposing bends use the third exit from Orchard and yaw exceeding 10°/s in both directions at speed above 2 m/s. These are engineering checks in TaniWorld, with one seed. They do not establish road safety.
+
+## Timing and provenance
+
+The four calibrated C1 cameras ran at 960 × 512 pixels. The simulation held its clock for predictions every six 60 Hz ticks. Each recording used the A6 Sportback, reference dynamics, FP16 TensorRT vision and the FP32 planner with CUDA graphs. All 1,096 replies took longer than 100 ms from dispatch. Per-trip medians were 183.2–186.3 ms and p95 was 187.3–195.5 ms. Including simulation and recording, the runs achieved 0.382–0.411× real time. Movies play at simulation speed. After each stream finishes the final available image is held while the precise event time and outcome remain visible. A frame can precede the event by up to one 10 Hz interval.
+
+Five recordings used build 0.51. The unmarked road used 0.52 before final rear bracket adjustments elsewhere. Each side starts on the same image. All 4,388 camera samples include one terminal observation beyond the 1,096 four-view requests. Independent review rechecked the hashes and 2,186 subsequent control states. [Extract and grade](../tools/cases.mjs), [render the baseline](../tools/case-pilot.mjs), then [encode and count frames](../tools/case-film.mjs). Run each with Node and --all. The [follow](../evidence/case-follow.json), [turn](../evidence/case-turn.json), [signal](../evidence/case-signal.json), [Stone Lane](../evidence/case-unmarked.json), [bends](../evidence/case-bends.json) and [roundabout](../evidence/case-circle.json) files list the original archives, checks, hash values and time series.
+
+## Scene controls
+
+**Weather & time** offers Graphite or Amber signal housings and painted or unmarked Stone Lane. [Signal](../evidence/model52-signal.jpg) · [Rear lugs](../evidence/model52-housing.jpg) · [Ice warning](../evidence/model52-ice.jpg) · [Zinc rails](../evidence/model52-ice-back.jpg) · [Speed limit](../evidence/model52-speed.jpg) · [Unmarked](../evidence/model52-stone.jpg) · [Painted](../evidence/model52-paint.jpg). The user’s highway and urban frames guided the shape. The hinged doors, rolled rims and clamps are modeled. The zinc grain was generated. [SAM 3 image masks](../evidence/reference-profiles.json) measured the silhouettes. SAM 3D weights have no role in these models.
+
+**Traffic & pedestrians → Ego tire grip** sets a whole-car friction circle. The [implementation](../src/grip.js) couples lateral and longitudinal acceleration through the selected coefficient and gravity, motivated by [Hsu’s discussion of combined tire forces](https://ddl.stanford.edu/sites/g/files/sbiybj25996/files/media/file/2009_thesis_hsu_estimation_control_of_lateral_tire_forces_0.pdf#page=57). Reference dynamics remain the default. Surface weather and grip are separately controlled. The approximation omits wheel slip, load transfer and tire temperature.
+
+All 200 regression tests passed. Installed Chrome verified 2,284 marking instances disabled and restored, the 0.45 coefficient and ten views with zero reported GL errors. The independent priority scores were 6.5/10 for realism and physics, 3/10 for REFe efficiency, 8/10 for configuration and 7/10 for the evidence. The legacy rubric gives 80/100 including prior endurance credit and 72.5/100 without it. Neither is a REFe driving success rate.

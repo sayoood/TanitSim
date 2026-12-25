@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stone Lane • TaniWorld</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:24px 28px;background:#0d141a;color:#ecf0f3;font:15px/1.45 'Segoe UI',sans-serif;max-width:1410px;font-variant-numeric:tabular-nums}
+header,.row,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+small,.small{font-size:13px;color:#a6bbc9}header{color:#61e0c3;border-bottom:1px solid #2a3840;padding-bottom:14px}
+h1{font-size:30px;font-weight:600;letter-spacing:-.7px;margin:17px 0}
+select,button{background:#1b2933;border:1px solid #374957;border-radius:6px;color:inherit;padding:9px 13px;font:inherit;cursor:pointer;max-width:100%}button:hover,select:hover{border-color:#5cd9bc}
+main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:22px}
+figure{margin:0;position:relative;overflow:hidden;border-radius:8px;aspect-ratio:960/512}
+#frame,#overlay{display:block;width:100%;height:100%;position:absolute;inset:0}
+#canvas{height:100%;transform-origin:0 0;position:relative}
+#stamp{position:absolute;left:14px;top:14px;border-radius:5px;padding:5px 10px;background:#091018d9;color:white;font:13px monospace}
+#legend{margin:12px 0}label{cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+input{accent-color:#64e0c1}input[type=range]{width:100%;margin:12px 0 15px;cursor:pointer}
+#play{background:#69e4c4;color:#071e1c;min-width:76px;font-weight:bold}
+h2{font-size:16px;margin:0 0 12px}.section{border-bottom:1px solid #30404c;padding:18px 0}.section:first-child{padding-top:0}
+.section .row{padding:4px 0;color:#a6bbc9}.section strong{color:#f3f5f7;font-size:16px;font-weight:550}
+#outcome{font-size:22px;font-weight:600;margin-bottom:8px}#msg{padding-top:8px}
+p{margin:12px 0}.mint{color:#6bebc7}.amber{color:#ffc579}
+footer{padding-top:12px;margin:15px 0;border-top:1px solid #30404c}
+@media(max-width:890px){main{grid-template-columns:minmax(0,1fr)}body{padding:14px}h1{margin-bottom:5px}#test{margin-bottom:12px;width:100%}header{gap:4px}.actions{gap:6px}.actions button{font-size:13px;padding:9px}}
+</style>
+<header><b>TaniWorld &nbsp; / &nbsp; Driving research</b><small>Q4 · C1 · TensorRT · mixed FP16 and FP32</small></header>
+<div class="row"><h1>Unmarked Stone Lane</h1><select id="test" aria-label="Drive"></select></div>
+<main><div>
+<figure><div id="canvas"><img alt="Recorded front camera" id="frame"><svg viewBox="0 0 960 512" id="overlay"></svg></div>
+<span id="stamp"></span></figure>
+<div id="legend" class="row">
+<label class="mint"><input type="checkbox" checked id="model">Camera estimate</label>
+<label class="amber"><input type="checkbox" checked id="truth">Map reference · offline</label>
+<label><input type="checkbox" id="zoom">Inspect edge ×3</label></div>
+<input id="scrub" type="range" min="0" value="0" aria-label="Recorded sample">
+<div class="actions"><button id="play">Play</button><button id="jump">Largest error</button><button id="end">Last frame</button><span id="meta" class="small"></span></div>
+<p class="small">CAM_F0 at 960 × 512. The viewer samples the 10 Hz recordings every half second and includes the largest measured error, first boundary breach where available and last decision. Time follows the simulation clock.</p>
+</div>
+<aside>
+<div class="section"><h2>Drive result</h2><div id="outcome"></div><div id="summary"></div></div>
+<div class="section"><h2>Selected frame</h2><div id="sample"></div><div id="msg" class="small"></div></div>
+<div class="section"><h2>Steering</h2><div id="steering"></div><p id="method" class="small"></p></div>
+</aside>
+</main>
+<footer class="small">The test requires 100 m in 30 simulated seconds with no contact, emergency traffic clamps or departure from the route or lane. Edge error is measured at 7.5 m ahead. The amber line interpolates three road coordinates after the drive. The controller received no map geometry. A pass here covers this short section only.</footer>
+<script>
+const runs=/*RUNS*/
+const $=id=>document.getElementById(id)
+const test=$('test'),bar=$('scrub'),play=$('play')
+const row=(k,v)=>'<div class="row"><span>'+k+'</span><strong>'+v+'</strong></div>'
+let drive,timer=null
+function line(p,col,dash){
+ if(!p)return ''
+ const [x,y]=p[12]
+ return '<polyline points="'+p.join(' ')+'" fill="none" stroke="'+col+'" stroke-width="2.6" stroke-dasharray="'+dash+'"/><circle cx="'+x+'" cy="'+y+'" r="4" fill="none" stroke="'+col+'" stroke-width="2"/>'
+}
+function render(){
+ const s=drive.samples[+bar.value],e=s.edge
+ $('frame').src='data:image/jpeg;base64,'+s.src
+ $('overlay').innerHTML=($('truth').checked?line(s.truth,'#ffb13a','none'):'')+($('model').checked?line(s.estimate,'#30fbe2','5 3'):'')
+ const [x,y]=s.truth[12]
+ $('canvas').style.transform=$('zoom').checked?'translate('+Math.max(-200,Math.min(0,50-300*x/960))+'%,'+Math.max(-200,Math.min(0,50-300*y/512))+'%) scale(3)':''
+ $('stamp').textContent='CAM_F0   /   '+(s.i/10).toFixed(1)+' s'
+ $('meta').textContent='Tick '+s.tick+'  ·  Seed '+drive.seed
+ $('sample').innerHTML=row('Speed',(s.v*3.6).toFixed(1)+' km/h')+row('Travel',s.m.toFixed(2)+' m')+row('Lane clearance',s.margin.toFixed(2)+' m')+
+  row('Right edge',e?e.offset.toFixed(2)+' m':'Unavailable')+row('Absolute error',e?(100*Math.abs(s.error)).toFixed(1)+' cm':'—')+row('Supporting slices',e?e.support+' / 25':'—')
+ const note=drive.assist?s.permitted?'Camera estimate accepted':'Camera estimate rejected':'Camera measured offline only'
+ $('msg').textContent=note
+ $('steering').innerHTML=row('C1 tracker',s.request.toFixed(3))+row('Applied',s.steer.toFixed(3))
+ $('method').textContent=(drive.method==='tracks3'?'Steering aims between tracks. The projected shoulder assumes 1.68 m from that point.':['tracks','tracks2'].includes(drive.method)?'The paired tracks imply a shoulder 1.50 m from their midpoint.':drive.assist?'Camera assistance may correct the steering request.':drive.key==='curve'?'Steering comes from a curve fitted to the winning trajectory.':'The C1 tracker sets the steering.')+' Positive turns right. All drives use the same acceleration preview and preserve C1 braking.'
+}
+function stop(){clearTimeout(timer);timer=null;play.textContent='Play'}
+function start(){
+ if(+bar.value>=+bar.max){stop();return}
+ timer=setTimeout(()=>{bar.value=+bar.value+1;render();start()},100*(drive.samples[+bar.value+1].i-drive.samples[+bar.value].i))
+}
+function go(i){stop();bar.value=i;render()}
+function load(){
+ drive=runs.find(s=>s.key===test.value)
+ const r=drive.r
+ bar.max=drive.samples.length-1
+ $('outcome').className=r.pass?'mint':'amber'
+ $('outcome').textContent=r.pass?'Passed':r.status==='impact'?'Vehicle contact at '+(r.tick/60).toFixed(2)+' s':'Below 100 m'
+ $('summary').innerHTML=row('Distance',r.meters.toFixed(2)+' m')+row('Minimum clearance',r.minSideMargin.toFixed(2)+' m')+
+ row('Steering corrections',r.assists+' / '+r.decisions)+row('Median request',r.request50.toFixed(1)+' ms')
+ go(0)
+}
+for(const d of runs)test.add(new Option(d.title,d.key))
+test.onchange=load;bar.oninput=()=>go(bar.value)
+for(const id of ['truth','model','zoom'])$(id).onchange=render
+$('jump').onclick=()=>go(drive.worst)
+$('end').onclick=()=>go(bar.max)
+play.onclick=()=>{if(timer)return stop();if(+bar.value>=+bar.max)go(0);play.textContent='Pause';start()}
+load()
+</script></html>

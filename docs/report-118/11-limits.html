@@ -1,0 +1,28 @@
+<section id="limits">
+<h1>Limits and next steps</h1>
+<p class="lead">A simulator is useful when its users know where it is wrong.</p>
+<h2>Known limits</h2>
+<table class="long"><thead><tr><th>Area</th><th>Limit</th></tr></thead><tbody>
+<tr><td>Vehicle dynamics</td><td>not compared with measurements of a real car. Tyre curve and air drag are own functions</td></tr>
+<tr><td>Picture</td><td>one shadow map, no path tracing, no temporal filter. People are weak at close range. Light is not calibrated in physical units</td></tr>
+<tr><td>Value for perception training</td><td>not tested with real footage. An object detector showed no gain from the new picture</td></tr>
+<tr><td>Lidar</td><td>no echoes over several surfaces, no crosstalk, some data sheet values assumed</td></tr>
+<tr><td>IMU and GPS</td><td>noise from data sheet headlines, no comparison with recordings. No vibration of the engine</td></tr>
+<tr><td>Radar</td><td>not included</td></tr>
+<tr><td>Scenarios</td><td>a part of OpenSCENARIO. Not simulated parts are listed after the import</td></tr>
+<tr><td>ROS 2</td><td>tested on Windows with one version. No camera and lidar without the page</td></tr>
+<tr><td>Robots</td><td>simulation only, known positions, one car, one seat, given order of the steps</td></tr>
+<tr><td>Eyes of the robots</td><td>the detector was trained and tested only with pictures of this simulator. During the training of the robots its measured errors stand for it. The neck follows the limits of the G1+ and is a servo, not part of the body physics</td></tr>
+<tr><td>Charging</td><td>no pins in the plug, 12 N to push it in, time lapse of the battery, one station, state of charge given as a number</td></tr>
+<tr><td>Camera presets</td><td>only the noise of one sensor is measured, the others are estimates after data sheets</td></tr>
+<tr><td>Generated material</td><td>textures and faces of build 0.112 come from an image model</td></tr>
+<tr><td>Licences</td><td>checked for own research and development. For three older items and the Audi Q4 model no licence is on record, so a sale or publication needs a check first</td></tr></tbody></table>
+<h2>What we would do next</h2>
+<ol>
+<li><b>Real footage test.</b> Train a small perception model with TanitSim pictures, test it on real, unseen driving pictures, and compare with real training data. This is the most important open question of the project.</li>
+<li><b>One real manoeuvre.</b> Compare a full braking, a double lane change and a slalom with measurements of a real car.</li>
+<li><b>Robots that see.</b> Copy the door and charging policy to a student that gets camera pictures instead of known positions, as the driver in hall 4 already does.</li>
+<li><b>Eyes for the real world.</b> Test the detector of hall 4 on real driving pictures, and train it with a mix of both.</li>
+<li><b>More cars for the robots.</b> Random seat heights, door sizes and handle places in the training, so that one policy fits many vehicles.</li>
+<li><b>Real robot.</b> Slow tests with a harness, starting with the grip and the pull at the handle.</li></ol>
+</section>

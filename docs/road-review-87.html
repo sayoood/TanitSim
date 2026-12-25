@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaniWorld · Road review 87</title>
+<style>
+*{box-sizing:border-box}body{background:#0e1519;color:#edf4f8;margin:0;font:15px/1.53 system-ui,sans-serif}
+main,header{width:min(1360px,94%);margin:auto}header,.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{height:74px;border-bottom:1px solid #29363e}header strong{font-size:21px;letter-spacing:-.7px}b,header i,a{color:#70edda}header i{font-style:normal;font-size:24px;padding-right:10px}
+main{padding-bottom:72px}h1{font-size:clamp(28px,3vw,48px);line-height:1.13;letter-spacing:-.045em;margin:28px 0 10px}p,small,header span{color:#a7bac5}p{margin:8px 0 20px;max-width:84ch}h2{font-size:25px;line-height:1.2;letter-spacing:-.5px;margin:26px 0 4px}a{text-underline-offset:4px}
+.grid{display:grid;grid-template-columns: minmax(0,1fr) 292px;gap:18px;margin-top:24px}
+video,.compare{width:100%;display:block;position:relative;overflow:hidden;border-radius:12px;background:#06090b}video{aspect-ratio:16/9}
+aside{display:flex;flex-direction:column;gap:7px}button,select{background:#182229;color:inherit;border:1px solid #28373f;border-radius:9px;font:inherit;padding:12px 15px;text-align:left;cursor:pointer}
+button{flex:auto;display:flex;flex-direction:column;justify-content:center;line-height:1.35}button:hover,select:hover{border-color:#95b9bf}
+button[aria-pressed=true]{background:#163730;border-color:#56debe;color:#91fae1}
+button small{display:block;font-size:13px;margin-top:3px}button[aria-pressed=true] small{color:#a0d4c8}
+.bar{margin-top:12px}#metrics{font-variant-numeric:tabular-nums}hr{border:0;border-top:1px solid #29363e;margin:32px 0}
+.compare img{display:block;width:100%}#after{position:absolute;inset:0;clip-path:inset(0 0 0 50%)}
+.compare span{position:absolute;top:15px;left:15px;padding:5px 11px;background:#081618dd;border-radius:6px;pointer-events:none}
+.compare span+span{left:auto;right:15px;color:#7affdd}
+#split{position:absolute;left:50%;top:0;bottom:0;width:2px;background:#7affdd;pointer-events:none}
+input{width:100%;accent-color:#7affdd;margin:14px 0;cursor:ew-resize}
+table{width:100%;max-width:830px;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:right;border-bottom:1px solid #2b373e;padding:10px}th:first-child,td:first-child{text-align:left}td:last-child{color:#7affdd}
+@media(max-width:850px){.grid{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1fr 1fr}button{padding:9px}header{font-size:12px}table{font-size:13px}}
+</style></head>
+<body><header><strong><i>◩</i>TaniWorld</strong><span>Road review &nbsp; / &nbsp; 0.87.1</span></header>
+<main><h1>Roadworks and unexpected events</h1>
+<p>Seven drives with the Q4 and the built-in Route pilot. The videos show selected intervals at 15 frames per simulated second. The pilot has access to simulator state. REFe did not drive these runs.</p>
+<div class="grid"><div>
+<video id="film" controls playsinline preload="auto"></video>
+<div class="bar"><strong id="metrics"></strong><a id="zip" download>Save replay ZIP ↓</a></div>
+<p id="caption" aria-live="polite"></p></div><aside aria-label="Select drive"></aside></div>
+<p>Open a ZIP from Replay to inspect the full drive. Each includes a 640 × 360 forward camera, depth and instance maps at 5 Hz, plus motion and event states at 20 Hz. Across 151 simulated seconds, the simulator logged zero ego contacts.</p>
+<hr>
+<h2>After the Q4 leaves</h2>
+<p>In a 230-second run, twelve vehicles used the narrow section one at a time. This fixed camera shows the van and hatchback between 99 and 127 seconds. The driver and simulation continue outside the frame.</p>
+<video id="later" style="max-width:920px" controls playsinline preload="metadata" src="../evidence/TaniWorld-road87-later.mp4"></video>
+<p><a href="../evidence/road87-later.json">Inspect entry and exit ticks</a></p>
+<hr><div class="bar"><h2>Same camera, two builds</h2><select id="pose" aria-label="Select comparison"></select></div>
+<p>Drag the slider to compare the same vehicle position and viewing angle. The survey removes ordinary moving traffic to expose the road surface.</p>
+<div class="compare"><img id="before" alt="Previous road geometry"><img id="after" alt="Updated road geometry"><span>0.86.1</span><span>0.87.0</span><div id="split"></div></div>
+<input type="range" min="0" max="100" value="50" aria-label="Reveal original road view">
+<hr><h2>Roadside stability</h2><p>We tracked five patches over 15 frames, advancing the camera 4 mm per frame with wind and simulation time frozen. The counts show brightness changes over 18 levels out of 255, across 172,312 sample pairs per patch. Fewer jumps indicate steadier rendering. Grass movement in the wind still needs a separate test.</p>
+<table><thead><tr><th>Patch</th><th>0.86.1</th><th>0.87.0</th></tr></thead><tbody>
+<tr><td>Village wall verge</td><td>483</td><td>208</td></tr><tr><td>Grass</td><td>504</td><td>185</td></tr>
+<tr><td>Merge edge</td><td>205</td><td>0</td></tr><tr><td>Open countryside</td><td>186</td><td>184</td></tr><tr><td>Driveway</td><td>0</td><td>0</td></tr>
+</tbody></table>
+<p>The open countryside changed little. The driveway test did not reproduce the reported flicker at this angle. <a href="../evidence/summary87.json">View recorded metrics</a></p></main>
+<script>
+const drives=[
+ ['works','East Works','Inspection patrols',21,'Watch the two-band cones, the excavator behind concrete barriers and three workers on separate inspection routes.'],
+ ['passage','Mill Narrows','Q4 yields',28,'The Q4 waits for the oncoming driver to pass and then steers into the shared space between the temporary barriers.'],
+ ['yield','Mill Narrows','Oncoming car yields',22,'The opposing vehicle stops for the Q4. Change priority in Traffic & pedestrians to reproduce the two orders.'],
+ ['play','School Crossing','Rolling ball and child',28,'A ball bounces across the road. A child follows, hesitates and returns to the curb. Watch the signal before the Q4 moves again.'],
+ ['march','Civic March','Crowd and placards',32,'Twelve marchers occupy the crossing. The Q4 waits through the red phase and continues when the crossing clears and the signal permits.'],
+ ['load','Loose Load','Cargo falling from a truck',10,'A roll slips off the vehicle roof, bounces and continues across the outer lane.'],
+ ['bridge','Viaduct Drop','Wheel falling from a bridge',10,'A wheel drops from the near side of the overpass. Follow it through its first bounce as the Q4 slows.']
+]
+
+const el=s=>document.querySelector(s),film=el('video')
+function showDrive(i){
+ const [id,name,detail,duration,caption]=drives[i]
+ film.pause();film.src='../evidence/TaniWorld-road87-'+id+'.mp4'
+ el('#metrics').textContent=name+'  ·  '+duration+' s recorded'
+ el('#zip').href='../evidence/road87-replay-'+id+'.zip'
+ el('#caption').textContent=caption
+ ;[...el('aside').children].forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)))
+}
+drives.forEach(([id,name,detail],i)=>{
+ const b=document.createElement('button'),small=document.createElement('small')
+ b.textContent=name;small.textContent=detail;b.append(small)
+ b.onclick=()=>{showDrive(i);film.play().catch(()=>{})}
+ el('aside').append(b)
+})
+showDrive(0)
+const pose=el('#pose')
+for(const [id,title] of [['cross-drone','Boulevard crossing'],['plant-close','Excavator clearance'],['merge-drone','Lane taper'],['gate2-close','Stone Lane verge'],['cone-drone','Work zone entrance'],['crew-close','Crew and equipment'],['shrink-drone','Motorway exit'],['highway-f','Motorway front camera']])pose.add(new Option(title,id))
+pose.onchange=()=>{
+ for(const [which,tag] of [['before','base'],['after','installed']])el('#'+which).src='../evidence/road87-'+tag+'-'+pose.value+'.jpg'
+}
+pose.onchange()
+el('input').oninput=e=>{
+ const x=e.target.value+'%'
+ el('#after').style.clipPath='inset(0 0 0 '+x+')';el('#split').style.left=x
+}
+</script></body></html>

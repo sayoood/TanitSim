@@ -1,0 +1,38 @@
+<section id="charge">
+<h1>The integration hall: a whole mission with one policy</h1>
+<p class="lead">In hall 3 one robot with one network does a whole service mission: get in, close the door, drive, stop, get out, close the door, charge the car, and tidy up. The network was built so that new skills can be added without touching the old ones.</p>
+{{fig:charge-hall|The integration hall. Every place has a car front with door, flap and socket, a charging station with display, and a screen for the drive.}}
+<h2>The mission</h2>
+<p>After the trip the robot walks to the flap, presses it open, takes the plug out of its holder, carries it to the car and pushes it in. It watches the display while the battery fills. At 100 % it taps Stop, pulls the plug out, hangs it back and shuts the flap. Then the next mission begins.</p>
+<h2>The plug is a free body</h2>
+<p>Plug and flap were added to the engine of chapter 8. The flap has one hinge with a push latch. The plug has six degrees of freedom of its own, 1.1 kg, and nothing holds it except fingers, friction and the holder. For its tip at the place \(p\) and the socket at \(p_s\) with the direction \(a\), the engine splits the offset into depth and side:</p>
+$$ d = a\cdot(p-p_s), \qquad e_\perp = (p-p_s) - d\,a, \qquad \text{it enters only if } \lVert e_\perp\rVert < 5\ \text{mm},\ \angle < 9^\circ $$
+<p>Inside, a guide keeps it on the axis and friction brakes it. At full depth a lock closes. Beside the hole the plug meets the hard face of the car, and friction can hold it there. The cable is one soft force towards the station, and a lift carries most of its weight.</p>
+{{fig:charge-plug|A robot plugs in. The fingers hold the plug by friction alone.}}
+<h2>New skills as new parts of the network</h2>
+<p>When a network goes on learning with a new task, it usually loses the old ones. We avoid this by design. A new skill \(k\) gets its own units \(h^{(k)}\) at the end of both hidden layers. They see all inputs and all older units, but no older unit sees them, and a gate \(g_k\), an input that is 1 only in the new tasks, multiplies what they add to the actions:</p>
+$$ \mu(o) = \underbrace{W_0\,h^{(0)}(o)}_{\text{old skills, locked}} \;+\; \sum_{k} g_k(o)\; W_k\,h^{(k)}\!\big(o, h^{(0)},\dots,h^{(k-1)}\big) $$
+<p>All older weights and the scaling of the inputs are locked. For the old tasks \(g_k = 0\), so the actions are the same <b>to the last bit</b>. A test compares them digit by digit. The idea is known as progressive networks <a href="#r14">[14]</a>. New here is that it all lies in one ordinary network, so the fast engine, the file format and the browser needed no second program.</p>
+{{svg:grow}}
+<h2>Results</h2>
+{{table:mission}}
+<h3>Does it really not forget?</h3>
+<p>We compared three ways to add the skill "plug in" to the policy of the trip, with 60 million steps and three runs each:</p>
+{{table:forget}}
+{{charge.verdict}}
+<h2>A prediction of the world, tested</h2>
+<p>A recent method <a href="#r15">[15]</a> trains a small network that predicts the next state of the robot, and lets the policy practise inside this prediction. We tested both halves of the idea with our tasks.</p>
+<ul>
+<li><b>Prediction: works.</b> After 20 minutes of learning, a network with 0.7 million parameters predicts 0.64 s ahead with an error of 0.85° in the joints, 11.5 mm at the pelvis and 3.2 mm at the plug. The forecast "nothing changes" is wrong by 11.6°, 61.6 mm and 10.5 mm.</li>
+<li><b>Practice inside the prediction: no gain here.</b> After 6 million real steps 98.6 % of the tries failed, with ordinary training 98.5 %, and it took five times as long. The reward rose inside the prediction and fell in the simulator. We stopped there, so this is no proof for longer trainings. The method saves simulation, and our simulator is not the slow part.</li></ul>
+<h2>What went wrong on the way</h2>
+<ul>
+<li><b>A plan that waits for something that cannot happen any more.</b> A tap on Stop opens the lock of the plug. The plan waited for a locked plug until second 2.4. A robot that tapped a little early waited for ever.</li>
+<li><b>A grip that nobody had meant.</b> The robots closed the fingers 35 mm too far back, hooked the cable and pulled the plug out easily. Nine seconds later the plug hung 2 cm too low for its holder.</li>
+<li><b>The test was kinder than the hall.</b> The test wanted 0.4 s of standing still at the end, the hall 1.2 s. The robots trembled a little, and each time the clock started again: 95 % in the test, 1 of 96 in the hall. Now both use the same rule, and all numbers here follow it.</li></ul>
+<h2>Honest limits</h2>
+<ul>
+<li>Simplified plug: no pins, 12 N to push it in (the standard allows up to 100 N), 10 % of the battery per second.</li>
+<li>The robot follows rough motion plans that we calculated. It is told which part comes next, and it gets the state of charge as a number.</li>
+<li>One car, one station, known positions. No test with a real robot.</li></ul>
+</section>

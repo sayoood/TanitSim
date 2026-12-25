@@ -1,0 +1,65 @@
+// Filmed streets: the replay keeps the recorded way, the wheel can be taken at any moment, changes of the user work, sensors get a solid street.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import {loadReal,place,vary,recorded,atTime,realZones,isReal,realTraffic} from '../src/real-world.js'
+import {createSim,step,pilot,zones} from '../src/sim.js'
+import {takeWheel} from '../src/site.js'
+import {readShell,bodyShape} from '../src/real-solid.js'
+const root=new URL('../public/real/',import.meta.url),none={steer:0,throttle:0,brake:0},{hypot,abs,cos,sin,PI}=Math
+const get=async(p,kind)=>{const b=fs.readFileSync(new URL(p,root));return kind==='json'?JSON.parse(b):b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)}
+const clips=['village','city'].filter(id=>fs.existsSync(new URL(id+'/scene.json',root))&&JSON.parse(fs.readFileSync(new URL(id+'/scene.json',root))).net)
+const start=(id,real={})=>createSim(zones.findIndex(z=>z.site==='real:'+id),{egoModel:'q4',real:{replay:true,...real}})
+test('both filmed streets are listed as places',()=>{assert.equal(realZones.length,2);for(const z of realZones){assert.ok(isReal(z.site));assert.ok(zones.some(q=>q.site===z.site))}})
+for(const id of clips){
+ const D=await loadReal(id,get),S=D.scene
+ test(id+': the replay is the recorded drive',()=>{
+  const s=start(id);let far=0,high=0,speed=0
+  for(let i=0;i<60*Math.min(20,S.duration-3);i++){step(s,none);const q=atTime(S.ego,s.site.real.t);far=Math.max(far,hypot(q.x-s.ego.x,q.z-s.ego.z));high=Math.max(high,abs(q.y-s.ego.body.y));speed=Math.max(speed,abs(q.v-s.ego.v))}
+  assert.ok(far<.02,'way '+far);assert.ok(high<.02,'height '+high);assert.ok(speed<.05,'speed '+speed);assert.equal(s.contacts,0)
+ })
+ test(id+': every recorded road user stands where it was filmed',()=>{
+  const s=start(id);for(let i=0;i<600;i++)step(s,none)
+  let n=0;for(const a of S.actors){const q=recorded(a,s.site.real.t),c=[...s.cars,...s.people].find(c=>c.realId===a.id);assert.equal(!!q,!!c,'road user '+a.id);if(!c)continue;n++;assert.ok(c.id<65533);assert.ok(hypot(c.x-q.x,c.z-q.z)<.12,a.id+' off by '+hypot(c.x-q.x,c.z-q.z))}
+  assert.ok(n>2)
+ })
+ test(id+': the wheel can be taken without a jump and the pilot drives on in its lane',()=>{
+  for(const at of [6,16]){const s=start(id,{start:at});for(let i=0;i<30;i++)step(s,none);const before={...s.ego};assert.ok(takeWheel(s));step(s,pilot(s));assert.ok(hypot(s.ego.x-before.x,s.ego.z-before.z)<before.v/60+.05);assert.ok(abs(s.ego.v-before.v)<.3)
+   // a change of lane (around a slow car) is allowed; before and after it the car keeps the middle
+   const seen=[];for(let i=0;i<600;i++){step(s,pilot(s));seen.push([s.ego.site.lane,abs(s.ego.site.off),s.ego.site.junction])}
+   const change=seen.map((q,i)=>i&&q[0]!==seen[i-1][0]&&abs(q[1])>.7?i:-1).filter(i=>i>=0),off=Math.max(0,...seen.filter((q,i)=>i>240&&!q[2]&&!change.some(c=>abs(c-i)<150)).map(q=>q[1]))
+   assert.ok(change.length<3,'changes '+change.length);assert.ok(off<.6,'beside the lane '+off);assert.equal(s.contacts,0)}
+ })
+ test(id+': a removed car is gone, a stopped car stays behind its plan',()=>{
+  const a=S.actors.filter(a=>!a.still&&a.kind!=='person'&&a.n!==undefined).sort((a,b)=>(b.path.t.at(-1)-b.path.t[0])-(a.path.t.at(-1)-a.path.t[0]))[0],t0=Math.max(0,a.path.t[0])+1
+  const s=start(id,{start:t0,actors:{[a.id]:{hide:true}}});step(s,none);assert.ok(!s.cars.some(c=>c.realId===a.id))
+  const q=start(id,{start:t0,actors:{[a.id]:{stop:t0+.5}}});for(let i=0;i<360;i++)step(q,none);const c=q.cars.find(c=>c.realId===a.id);assert.ok(c.v<.2,'speed '+c.v)
+ })
+ test(id+': things put into the street are seen by the pilot',()=>{
+  for(const o of [{kind:'person',d:34},{kind:'cone',d:40},{kind:'car',d:45,still:true,hazard:true},{kind:'car',d:26}]){const s=start(id,{start:12});step(s,none);s.site.real.edits.add=[{...o,...place(s,o),at:s.site.real.t}];takeWheel(s);for(let i=0;i<540;i++)step(s,pilot(s));assert.equal(s.contacts,0,o.kind)}
+ })
+ test(id+': random variations are repeatable and the pilot drives through them without contact',()=>{
+  const looks=['filmed','rain','night'],kinds=new Set;for(let seed=1;seed<=10;seed++){const s=start(id,{start:seed%2?5:12});step(s,none);const v=vary(s,seed,looks);assert.deepEqual(v,vary(s,seed,looks));kinds.add(v.weather.look+v.edits.add.length);Object.assign(s.site.real.edits,v.edits);takeWheel(s);for(let i=0;i<540;i++)step(s,pilot(s));assert.equal(s.contacts,0,'variation '+seed)}
+  assert.ok(kinds.size>3)
+ })
+ test(id+': the same changes give the same drive',()=>{const run=()=>{const s=start(id,{start:5});takeWheel(s);for(let i=0;i<300;i++)step(s,pilot(s));return [s.ego.x,s.ego.z,s.ego.v,...s.cars.map(c=>c.x)].join()};assert.equal(run(),run())})
+ test(id+': lanes lie on the measured road and lead on',()=>{
+  const s=start(id),w=s.world;assert.ok(w.net.lanes.length>6);for(const l of w.net.lanes)if(!l.junction)for(let m=0;m<l.length;m+=6){const p=w.net.along(l,m);assert.ok(abs(p.y-w.land.height(p.x,p.z))<.7,l.index+' '+m)}
+  // one road into a crossing, at least two roads out of it (from one lane or from neighbouring lanes)
+  const roads=new Map();for(const l of w.net.lanes)for(const n of l.next)if(n.junction&&!l.junction)for(const q of n.next)roads.set(l.road,(roads.get(l.road)??new Set).add(q.road));assert.ok([...roads.values()].some(s=>s.size>1),'somewhere the driver can choose')
+ })
+ if(S.signals.length){
+  test(id+': the filmed car reaches the crossing with the filmed green light',()=>{const s=start(id),g=S.signals[0],j=s.world.net.junctions.find(j=>j.name===g.junction);assert.ok(j);step(s,none);assert.equal(j.now[0],'green');for(const h of g.heads)assert.ok(h.y-s.world.land.height(h.x,h.z)>2,'head height')})
+  test(id+': red light chosen by the user stops the pilot and the filmed car ahead',()=>{
+   const s=start(id,{start:16});step(s,none);s.site.real.edits.lights='red';takeWheel(s);for(let i=0;i<900;i++)step(s,pilot(s))
+   const [x,z,h]=S.signals[0].arms[0].stop,ahead=c=>(c.x-x)*sin(h)-(c.z-z)*cos(h);assert.ok(s.ego.v<.3,'speed '+s.ego.v);assert.ok(ahead(s.ego)<0,'ego behind the line '+ahead(s.ego));assert.equal(s.contacts,0)
+   const lead=s.cars.find(c=>c.realId===1);assert.ok(lead&&lead.v<.3&&ahead(lead)<.5,'filmed car waits '+(lead&&ahead(lead)))
+   s.site.real.edits.lights='green';for(let i=0;i<600;i++)step(s,pilot(s));assert.ok(ahead(s.ego)>5,'goes on at green '+ahead(s.ego))
+  })
+ }
+ if(fs.existsSync(new URL(id+'/shell.bin',root)))test(id+': the solid street fits the road',async()=>{
+  const s=start(id),q=readShell(await get(id+'/shell.bin'));let n=0,sum=0;for(let i=0;i<q.pos.length;i+=3*7){const x=q.pos[i],z=q.pos[i+2],o=s.world.net.origin,p=s.world.net.nearestLane(x+o.x,z+o.z,0,1,null);if(!p)continue;const d=q.pos[i+1]-s.world.land.height(x+o.x,z+o.z);if(abs(d)<.5){sum+=abs(d);n++}}
+  assert.ok(n>200);assert.ok(sum/n<.12,'mean '+sum/n)
+ })
+}
+test('bodies of filmed road users have the measured size',()=>{for(const [kind,size] of [['car',[4.4,1.8,1.5]],['truck',[8,2.5,3.4]],['person',[.5,.6,1.7]]]){const g=bodyShape(kind,size);g.computeBoundingBox();const b=g.boundingBox;assert.ok(abs(b.max.x-b.min.x-size[1])<.02);assert.ok(abs(b.max.y-size[2])<.02)}})

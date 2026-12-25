@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TanitRLGym · The car door</title>
+<link rel="icon" href="public/mark.svg">
+<link rel="stylesheet" href="src/gym.css"><link rel="stylesheet" href="src/rig.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head><body>
+<canvas id="hall" aria-label="Hall with robots and cut-away cars. Drag to look around, click a robot to select it."></canvas>
+<header class="top">
+ <a class="brand" href="index.html" title="Back to the driving simulator"><img alt="" src="public/mark.svg">TanitRLGym</a>
+ <div class="halls" role="navigation" aria-label="Halls"><a href="gym.html" data-hall="1">Hall 1: Driving</a><a href="rig.html?hall=2" data-hall="2">Hall 2: Car door</a><a href="rig.html?hall=3" data-hall="3">Hall 3: Integration</a><a href="look.html">Hall 4: Eyes</a></div>
+ <span id="hallInfo"></span>
+ <div class="end">
+  <button id="openLibrary">Library</button>
+  <label>Robots <select id="count"><option>12</option><option>24</option><option>48</option><option>96</option><option>144</option></select></label>
+  <label>Picture <select id="quality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
+  <button id="pause" aria-pressed="false">Pause</button><span id="fps"></span>
+ </div>
+</header>
+<section id="train" class="glass" aria-label="Training">
+ <h2>What they should learn</h2>
+ <div id="tasks"></div>
+ <label class="pick"><span>Method</span><select id="method"></select><small id="methodNote"></small></label>
+ <label class="range"><span>Robots that learn</span><output id="learnV"></output><input id="learn" type="range" min="7" max="12" step="1" value="11"></label>
+ <label class="range"><span>Processor threads</span><output id="threadsV"></output><input id="threads" type="range" min="1" max="16" step="1"></label>
+ <details><summary>Reward and punishment</summary><div id="weights"></div><button id="resetWeights" class="quiet">Standard values</button></details>
+ <button id="go" class="main">Start training</button>
+ <div class="pair"><button id="again" class="quiet" hidden>Start again from zero</button><button id="further" class="quiet">Continue from the shown policy</button></div>
+ <h2>Robots in the hall use</h2>
+ <div class="tabs" role="group" aria-label="Policy of the robots in the hall"><button data-stage="beginner">First tries</button><button data-stage="half">Half trained</button><button data-stage="trained">Trained</button><button data-stage="own" disabled>My training</button></div>
+ <label class="check"><input id="explore" type="checkbox" checked>Show trial and error while training</label>
+ <div class="pair"><button id="restart" class="quiet">All robots to the start</button></div>
+ <div class="pair"><button id="savePolicy" class="quiet">Save policy</button><button id="loadPolicy" class="quiet">Load policy</button><input id="file" type="file" accept=".bin" hidden></div>
+ <p id="message" role="status" hidden></p>
+</section>
+<section id="results" class="glass" aria-label="Results of the training">
+ <h2>Your training</h2>
+ <div class="keys"><div><strong id="kFail">–</strong><span>tries that fail</span></div><div><strong id="kRate">–</strong><span>speed of the plan</span></div><div><strong id="kPelvis">–</strong><span>body off the plan</span></div></div>
+ <figure><figcaption>Tries that fail, percent</figcaption><canvas id="cFail"></canvas></figure>
+ <figure><figcaption>Speed of the plan, percent</figcaption><canvas id="cRate"></canvas></figure>
+ <figure><figcaption>Left hand off the plan, millimetres</figcaption><canvas id="cHand"></canvas></figure>
+ <figure><figcaption>Reward per step</figcaption><canvas id="cReward"></canvas></figure>
+ <h2>Computer</h2>
+ <dl><dt>Speed</dt><dd id="kSpeed">–</dd><dt></dt><dd id="kReal">–</dd><dt>Memory</dt><dd id="kMem">–</dd><dt>Time</dt><dd id="kTime">–</dd><dt>Practice</dt><dd id="kSteps">–</dd></dl>
+ <button id="saveLog" class="quiet" disabled>Save table (CSV)</button>
+</section>
+<section id="robot" class="glass" hidden aria-label="Selected robot">
+ <div class="head"><strong id="rName"></strong><span id="rPlace"></span><button id="rClose" aria-label="Close">×</button></div>
+ <div id="steps" aria-hidden="true"></div>
+ <dl><dt>Door</dt><dd id="rDoor"></dd><dt>Hands</dt><dd id="rHands"></dd><dt>Feet</dt><dd id="rFeet"></dd><dt>Seat</dt><dd id="rSeat"></dd><dt class="three">Flap</dt><dd id="rFlap" class="three"></dd><dt class="three">Battery</dt><dd id="rBattery" class="three"></dd><dt>Motor power</dt><dd id="rPower"></dd><dt>Reward</dt><dd id="rReward"></dd><dt>So far</dt><dd id="rCount"></dd></dl>
+</section>
+<nav class="glass" aria-label="Camera"><button data-view="hall">Hall</button><button data-view="wall">Wall</button><button data-view="row">Row</button><button data-view="robot">Robot</button><button data-view="front">Front</button><button data-view="handle" class="two">Handle</button><button data-view="flap" class="three">Flap</button><button data-view="station" class="three">Station</button><button data-view="seat">Seat</button><button data-view="top">Top</button><button id="tour">Tour</button></nav>
+<dialog id="library" aria-label="Library of models"><div class="lib"><div class="libhead"><h1>Library</h1><p>Trained models, the algorithm behind each one, and what they can do. Every model works in the hall with one click.</p><button id="closeLibrary" aria-label="Close">×</button></div><div id="filter"></div><div id="cards"></div></div></dialog>
+<div id="loading"><img src="public/mark.svg" alt=""><span id="loadText">Loading robots…</span></div>
+<script type="module" src="src/rig-main.js"></script>
+</body></html>

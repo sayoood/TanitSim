@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tanit Garage · Camera comparison</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;font:16px/1.45 'Segoe UI',sans-serif;color:#f6faf9;background:#080f14;--line:#314145;--mint:#65f1d2}
+body{margin:0 auto;width:min(1580px,94vw);padding-bottom:36px}
+header,footer,.brand,.links,nav,.controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header,footer,.controls{justify-content:space-between}
+header{padding:24px 0;border-bottom:1px solid var(--line)}
+.brand{font-size:23px;font-weight:650;letter-spacing:-.7px;gap:10px}
+.brand img{width:37px}
+a{color:var(--mint);text-decoration:none}
+a:hover{text-decoration:underline}
+h1{font-size:clamp(26px,3vw,48px);font-weight:600;letter-spacing:-.035em;margin:20px 0 0}
+p,footer{color:#b4c6cc}
+p{margin:5px 0 20px}
+nav{gap:7px;margin:12px 0 16px}
+button{color:#e4f0f3;font:600 14px 'Segoe UI',sans-serif;border:1px solid var(--line);border-radius:8px;padding:8px 13px;background:#111b23;cursor:pointer}
+button[aria-pressed=true]{background:var(--mint);border-color:transparent;color:#081416}
+button:hover{border-color:var(--mint)}
+figure{--cut:50%;margin:0;position:relative;line-height:0;isolation:isolate;border-radius:12px;overflow:hidden}
+figure img{display:block;width:100%;height:auto;user-select:none;pointer-events:none}
+#past{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+figure span{position:absolute;top:15px;left:15px;font-size:14px;font-weight:600;line-height:1.55;border-radius:6px;padding:5px 11px;background:#071219e8;color:white}
+figure span+span{left:auto;right:15px;color:var(--mint)}
+#divider{position:absolute;left:var(--cut);top:0;bottom:0;background:#fff;width:2px;box-shadow:0 0 9px #000b}
+#divider:after{content:'↔';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:45px;height:45px;text-align:center;line-height:42px;border-radius:50%;background:#101a1f;color:var(--mint);font-size:21px;border:2px solid white}
+figure input{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor:ew-resize}
+figure:focus-within{outline:2px solid var(--mint);outline-offset:3px}
+.controls{margin:15px 0;color:#b4c6cc}
+footer{padding-top:16px;border-top:1px solid var(--line)}
+@media(max-width:670px){header{padding:15px 0}nav{gap:5px}button{padding:7px 9px;font-size:13px}figure span{top:7px;left:7px;font-size:12px}figure span+span{right:7px}}
+</style>
+<header><div class="brand"><img src="../public/mark.svg" alt="">TaniWorld</div>
+<div class="links"><a href="../evidence/Tanit-Garage-100.mp4">Watch the garage film</a><a href="showcase.html">Full presentation</a></div></header>
+<main>
+<h1>Tanit Garage</h1>
+<p>Compare the same camera pose in both builds. Drag the divider or use the arrow keys.</p>
+<nav aria-label="Viewpoint"></nav>
+<figure><img id="current" alt=""><img id="past" alt="">
+<span>0.99</span><span>0.100</span><div id="divider"></div>
+<input type="range" min="0" max="100" value="50" aria-label="Share of earlier view"></figure>
+<div class="controls"><div id="pose" role="status"></div><div class="links"><button data-cut="100">Earlier</button><button data-cut="50">Split</button><button data-cut="0">Current</button></div></div>
+</main>
+<footer><span>Seven front views and four 960 × 512 sensor images</span><a href="http://127.0.0.1:4173/">Open simulator</a></footer>
+<script>
+const views={entry:'Arrival',P1:'P1 north',P2:'P2 south',P3:'P3 south',lift:'Services',ramp:'Ramp',charge:'Charging bay',CAM_F0:'Front sensor',CAM_L0:'Left sensor',CAM_R0:'Right sensor',CAM_B0:'Rear sensor'}
+const $=q=>document.querySelector(q),fraction=$('input')
+function cut(){ $('figure').style.setProperty('--cut',fraction.value+'%') }
+fraction.oninput=cut
+for(const b of document.querySelectorAll('[data-cut]'))b.onclick=()=>{fraction.value=b.dataset.cut;cut()}
+function show(key){
+ for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',String(b.value===key))
+ for(const [selector,build] of [['#current','installed'],['#past','before']]){
+  const el=$(selector)
+  el.alt=views[key]+(selector==='#past'?' in 0.99':' in 0.100')
+  el.src='../evidence/tanit100-'+build+'-'+key+'.jpg'
+ }
+ $('#pose').textContent=views[key]+'  ·  '+(key.startsWith('CAM_')?key:'Front view')
+}
+for(const [id,title] of Object.entries(views)){
+ const b=document.createElement('button')
+ b.textContent=title;b.value=id;b.onclick=()=>show(id);$('nav').append(b)
+}
+show('entry')
+</script>
+</html>

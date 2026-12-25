@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaniWorld · REFe camera timing</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#142738;font:15px/1.45 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#10222e;color:#eef6fa}
+header>div,main{max-width:1280px;margin:auto;padding:0 28px}
+header>div,section,nav,.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header>div{height:60px}header b{font-size:20px;letter-spacing:-.7px}header svg{width:29px}header span{font-size:14px;color:#d4dfe5;margin-left:12px;border-left:1px solid #637984;padding-left:22px}
+header small{margin-left:auto;color:#75e8cc}main{padding-bottom:32px}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,32px);letter-spacing:-1px;line-height:1.2}
+h2{font-size:16px;letter-spacing:-.15px}
+p,small,footer,label{color:#526776;font-size:13px}p{margin-top:5px}
+section{margin:24px 0 18px;justify-content:space-between}
+select,button{color:inherit;background:#fff;border:1px solid #b8c6ce;border-radius:7px;padding:8px 11px;font:600 14px "Segoe UI",sans-serif;cursor:pointer}
+select{max-width:100%}button:hover,select:hover{border-color:#177777;background:#f0fffc}
+:focus-visible{outline:3px solid #2197cf;outline-offset:3px}
+nav{gap:7px}nav button{flex:auto;border-color:#d6dfe4}
+nav button[aria-pressed=true],#play{background:#12655f;color:white;border-color:#12655f}
+#play{min-width:76px}#play:hover{background:#164f4c}
+#stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;border-radius:12px;overflow:hidden;background:#dfe6ea;border:1px solid #dfe6ea;margin:16px 0}
+#stats div{padding:13px 20px;background:#fff}#stats strong{display:block;font-size:25px;letter-spacing:-.8px;font-weight:600}
+#stats small{font-weight:600}
+article{background:white;border:1px solid #dae2e7;border-radius:12px;overflow:hidden;min-width:0}
+#panels{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(345px,1fr);gap:16px}
+.line{justify-content:space-between;padding:14px 18px;gap:6px}
+figure{margin:0;position:relative;background:#0d1922}
+img{display:block;width:100%;aspect-ratio:960/512}
+figcaption{position:absolute;left:12px;bottom:12px;background:#10222edb;color:#fff;padding:6px 11px;border-radius:5px;font:12px/1.4 Consolas,monospace}
+#age{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:4px 18px 14px}
+#age div{background:#e8f6f1;color:#206554;padding:5px;border-radius:6px;text-align:center;font-size:13px}
+#age .old{background:#fff1df;color:#874410}
+#age b{display:block;font-size:14px}
+#rail{padding:4px 18px 12px;display:flex;align-items:center;gap:12px}input{min-width:0;flex:1;accent-color:#12655f}
+output{font-size:13px}aside{padding:0 18px 14px}#chart{display:block;background:#f5f8fa;border-radius:8px;width:100%;height:clamp(190px,23vw,300px)}
+#flag{font-size:13px;font-weight:600;color:#11665f}#flag.warn{color:#ae4500}
+table{width:100%;font-size:14px;border-collapse:collapse;text-align:right}td,th{padding:7px 0;border-bottom:1px solid #e8edf0}
+td:first-child,th:first-child{text-align:left;color:#536879}
+th{font-size:13px}.ref{color:#1362a8}.trial{color:#b2480d}
+#skip,#fallback{font-size:13px;margin-top:12px;width:100%}
+#skip:disabled{opacity:.6;cursor:default}
+footer{padding-top:15px}#trace{display:block;width:100%;height:74px;cursor:pointer}
+#trace text,#chart text{fill:#4a6271;font:12px "Segoe UI",sans-serif}
+#traceBox{margin:0 18px;border-top:1px solid #e0e9ed;padding:8px 0}
+@media(max-width:850px){#panels{grid-template-columns:1fr}#stats{grid-template-columns:1fr 1fr}main,header>div{padding-inline:14px}#stats div{padding:9px 13px}#stats strong{font-size:21px}header span{display:none}#chart{height:260px}}
+</style>
+<header><div><svg viewBox="0 0 40 34" fill="#63ebce" aria-hidden="true"><path d="M1 8 6 0h34l-5 8zm12 4h9L10 34H1zm11 0h8l6 22h-9z"/></svg><b>TaniWorld</b><span>REFe &nbsp; / &nbsp; Camera timing</span><small>Offline comparison</small></div></header>
+<main>
+<section><div><h1>Camera freshness and control</h1><p>Seven recorded drives · 224 decisions · RTX 4060 · Native FP32 reference</p></div>
+<label>Comparison mode &nbsp; <select id="mode">
+<option value="front">Front + rotating camera</option><option value="alternate">Alternating pairs</option>
+<option value="pairs">All fresh in two pairs</option><option value="graph">All fresh in one batch</option>
+<option value="review">All fresh + FP32 review</option>
+<option value="decision">All fresh + control review</option>
+</select></label></section>
+<nav aria-label="Recorded scenario" id="scenarios"></nav>
+<div id="stats"></div>
+<div id="panels">
+<article>
+<div class="line"><h2 id="title"></h2><small id="meta"></small></div>
+<figure><img id="frame" alt="Original front camera at the selected observation"><figcaption id="stamp"></figcaption></figure>
+<div class="line"><h2>Input age at capture</h2><small>Selected mode · simulation clock</small></div>
+<div id="age"></div>
+<div id="traceBox"><small id="range"></small>
+<svg id="trace" role="img" aria-label="Latency at each observation"></svg></div>
+<div id="rail"><button id="play">Play</button><input id="seek" aria-label="Observation within the selected drive" type="range" min="0" max="31" step="1" value="0"><output id="count"></output></div>
+</article>
+<article>
+<div class="line"><h2>Predicted paths</h2><span id="flag"></span></div>
+<aside><svg id="chart" role="img" aria-label="Top down view in metres with forward up and driver left on the left"></svg>
+<div class="line" style="padding-inline:0"><small id="distance"></small><small>Forward ↑ &nbsp;·&nbsp; metres</small></div>
+<table><thead><tr><th>Selected frame</th><th class="ref">━ FP32</th><th class="trial">┅ Trial</th></tr></thead><tbody id="metrics"></tbody></table>
+<button id="skip"></button><button id="fallback" hidden></button></aside></article></div>
+<footer>These are predictions on archived inputs. The trial never controlled the car. Times include JPEG decoding through control readout, excluding rendering, transport and warmup. The four statistics cover all seven drives, including each initial refresh. The image always shows the original current view. An older input is labelled with its age.</footer>
+</main><script>
+const {rows,names,modes,report,images}=/*DATA*/
+
+const $=id=>document.getElementById(id),labels=['Right turn','Following','Traffic signal','Tight bends','Roundabout','Unmarked road','Q4']
+let selected=0,timer=null,mode=$('mode').value
+const mismatches=()=>rows.map((r,j)=>r.native.index===r[mode].index?-1:j).filter(j=>j>=0)
+function select(j){pause();selected=j;$('seek').value=rows[j].i;show()}
+function pause(){clearInterval(timer);timer=null;$('play').textContent='Play'}
+$('scenarios').innerHTML=labels.map((n,j)=>'<button data-row="'+j+'">'+n+'</button>').join('')
+for(const b of $('scenarios').children)b.onclick=()=>select(Number(b.dataset.row)*32)
+$('seek').oninput=e=>select(selected-rows[selected].i+Number(e.target.value))
+$('play').onclick=()=>{
+ if(timer)return pause()
+ $('play').textContent='Pause'
+ timer=setInterval(()=>{const i=(rows[selected].i+1)%32;selected=selected-rows[selected].i+i;$('seek').value=i;show()},100)
+}
+$('mode').onchange=e=>{mode=e.target.value;select(selected)}
+$('skip').onclick=()=>{const all=mismatches();select(all.find(x=>x>selected)??all[0])}
+const reruns=()=>rows.map((r,j)=>r[mode].triggered?j:-1).filter(j=>j>=0)
+$('fallback').onclick=()=>{const all=reruns();select(all.find(x=>x>selected)??all[0])}
+const line=(x,y,u,v,c='#dce5eb',extra='')=>'<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" stroke="'+c+'" '+extra+'/>'
+const label=(x,y,t)=>'<text x="'+x+'" y="'+y+'">'+t+'</text>'
+function plot(row){
+ const el=$('chart'), w=el.clientWidth, h=el.clientHeight
+ const paths=[row.native.path,row[mode].path],all=paths.flat()
+ const max=Math.max(2,...all.map(p=>p[0])),min=Math.min(0,...all.map(p=>p[0]))
+ const lateral=Math.max(1,...all.map(p=>Math.abs(p[1])))
+ const scale=Math.min((h-47)/(max-min),(w-65)/(2*lateral))
+ const sx=y=>w/2-y*scale,sy=x=>h-25-(x-min)*scale
+ const step=[.25,.5,1,2,5,10,20,50].find(d=>d*scale>=35)??100
+ let svg=''
+ for(let i=0;sy(i)>5;i+=step)svg+=line(0,sy(i),w,sy(i))+label(7,sy(i)-4,i)
+ for(let i=0;sx(i)>12;i+=step){
+  for(const s of i?[1,-1]:[1])svg+=line(sx(s*i),0,sx(s*i),h-16,i?'#e4ebef':'#b0c1cd')
+ }
+ paths.forEach((pts,j)=>{
+  svg+='<polyline points="'+[[0,0],...pts].map(([x,y])=>sx(y)+','+sy(x)).join(' ')+'" fill="none" stroke="'+(j?'#d35410':'#1362a8')+'" stroke-linecap="round" stroke-width="'+(j?2.5:4)+'" '+(j?'stroke-dasharray="5 6"':'')+'/>'
+ })
+ el.innerHTML=svg+'<circle cx="'+sx(0)+'" cy="'+sy(0)+'" r="5" fill="#132c40" stroke="white" stroke-width="2"/>'+label(sx(0)+10,sy(0)+4,'Ego')
+ const d=Math.max(...paths[0].map(([x,y],j)=>Math.hypot(x-paths[1][j][0],y-paths[1][j][1])))
+ $('distance').textContent='Max gap '+(d<.1?(d*1000).toFixed(1)+' mm':d.toFixed(2)+' m')
+}
+function strip(r){
+ const a=rows.slice(selected-r.i,selected-r.i+32).map(u=>u[mode].ms)
+ const svg=$('trace'),w=svg.clientWidth,b=(w-39)/32,max=Math.ceil(Math.max(110,...a)/10)*10
+ $('range').textContent='Decision time · 0 to '+max+' ms · dashed line at 100 ms'
+ const y=x=>68-57*x/max
+ svg.innerHTML=a.map((t,i)=>'<rect x="'+(37+b*i)+'" y="'+y(t)+'" width="'+Math.max(1,b-2)+'" height="'+(68-y(t))+'" rx="2" fill="'+(i===r.i?'#103c55':t<100?'#64bfae':'#f0aa75')+'"><title>'+t.toFixed(2)+' ms</title></rect>').join('')+line(35,y(100),w,y(100),'#64453b','stroke-dasharray="3 4"')+label(4,y(100)+4,100)
+ svg.onclick=e=>select(selected-r.i+Math.min(31,Math.max(0,Math.floor((e.clientX-svg.getBoundingClientRect().left-37)/b))))
+}
+function show(){
+ const row=rows[selected],a=row.native,b=row[mode],k=names.indexOf(row.name)
+ const s=report[mode].all
+ $('stats').innerHTML=[['Median decision',s.p50.toFixed(1)+' ms'],['95th percentile',s.p95.toFixed(1)+' ms'],['Below 100 ms',s.under+' / '+s.n],['Same winning plan',s.winner+' / '+s.n]]
+ .map(([n,v])=>'<div><small>'+n+'</small><strong>'+v+'</strong></div>').join('')
+ Array.from($('scenarios').children).forEach((el,j)=>el.setAttribute('aria-pressed',j===k))
+ $('frame').src='data:image/jpeg;base64,'+images[selected]
+ $('title').textContent=labels[k]+' · '+(row.speed*3.6).toFixed(1)+' km/h'
+ $('meta').textContent='Command '+row.command+' · Tick '+row.tick
+ $('stamp').textContent='CAM_F0   /   '+(row.us/1e6).toFixed(1)+' s'
+ $('count').textContent=(row.i+1)+' / 32'
+ $('age').innerHTML=['Front','Left','Right','Rear'].map((name,i)=>'<div class="'+(b.age[i]?'old':'')+'">'+name+'<b>'+(b.age[i]?b.age[i]+' ms':'Current')+'</b></div>').join('')
+ $('flag').textContent=a.index===b.index?'Same winning plan':'Winner changed'
+ $('flag').className=a.index===b.index?'':'warn'
+ const items=[['Time in ms',q=>q.ms.toFixed(2)],['Plan ID',q=>q.index],['Score',q=>q.value.toFixed(5)],...['Steer','Throttle','Brake'].map((t,j)=>[t,q=>q.controls[j].toFixed(5)])]
+ if(b.triggered!==undefined)items.push(['Review',q=>q===a?'Native':q.triggered?'FP32 rerun':'Graph'])
+ $('metrics').innerHTML=items.map(([t,f])=>'<tr><td>'+t+'</td><td>'+f(a)+'</td><td>'+f(b)+'</td></tr>').join('')
+ const n=mismatches().length
+ $('skip').textContent=n?'Next changed winner  ·  '+n+' across all drives':'No changed winners in these drives'
+ $('skip').disabled=!n
+ const pass=reruns().length
+ $('fallback').hidden=!pass
+ $('fallback').textContent='Next FP32 rerun  ·  '+pass+' across all drives'
+ plot(row);strip(row)
+}
+window.onresize=show
+select(mismatches()[0]??16)
+</script></html>

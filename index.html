@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TaniWorld · Driving simulator</title>
+<link rel="icon" href="public/mark.svg">
+<link rel="stylesheet" href="src/style.css">
+<link rel="stylesheet" href="src/flow.css">
+<link rel="stylesheet" href="src/garage.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head><body>
+<header>
+ <div class="brand"><img alt="" src="public/mark.svg">TaniWorld</div>
+ <nav><button id="drive" class="selected"><i data-icon="steering"></i>Drive</button><button id="library"><i data-icon="library"></i>Replay</button><button id="navigator" title="Plan a drive (N)" aria-label="Navigator"><i data-icon="navigate"></i>Navigator</button><button id="runGraph" title="Run graph" aria-label="Run graph"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="9" width="6" height="6" rx="1"/><rect x="16" y="2" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M8 12h4V5h4m-4 7v7h4"/></svg>Graph</button><button id="garageLaunch" aria-label="Tanit Garage" title="Tanit Garage"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M10 17V7h3a3 3 0 0 1 0 6h-3"/></svg>Garage</button><button id="gymLaunch" title="TanitRLGym: robots learn to drive" aria-label="TanitRLGym" onclick="open('gym.html','_blank')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="9" rx="3"/><path d="M9.5 7.5h.01M14.5 7.5h.01M12 12v3M5 21v-3a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3"/></svg>Gym</button><button id="scenarios" title="2D scenario editor" aria-label="Scenario editor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 14c6 0 5-6 16-6M8 4v3m0 10v3"/><circle cx="15" cy="15" r="2"/></svg>Scenarios</button><button id="rl" title="Reinforcement learning lab" aria-label="RL lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M4 16l5-6 4 3 7-9"/></svg>RL Lab</button></nav>
+ <button id="location" class="topButton"><i data-icon="pin"></i><span id="place">Central Boulevard</span><i data-icon="down"></i></button>
+ <div class="end"><span class="live"><b></b><span id="fps">— FPS</span></span><span class="rule"></span><button id="quality" title="Rendering quality"><i data-icon="layers"></i><span>Balanced</span><i data-icon="down"></i></button><button id="sound" title="Driving audio" aria-label="Driving audio"></button><button id="help" title="Driving controls (?)" aria-label="Driving controls"><i data-icon="help"></i></button><button id="full" title="Full screen (F)" aria-label="Full screen"><i data-icon="full"></i></button></div>
+</header>
+<main>
+ <canvas id="world" aria-label="3D driving view"></canvas>
+ <img id="raw" hidden alt="Recorded camera">
+ <canvas id="raster" hidden aria-label="Recorded per-pixel ground truth"></canvas>
+ <canvas id="boxes" hidden></canvas>
+ <canvas id="paths" hidden></canvas>
+ <div class="glass" id="imageAge" hidden></div>
+ <div id="loading"><img src="public/mark.svg" alt=""><span>Building TaniWorld…</span></div>
+ <div id="hud">
+  <div class="glass switch" id="views">
+   <button data-view="drone" class="on" title="Drone (1)"><i data-icon="drone"></i>Drone</button>
+   <button data-view="front" title="Front camera (2)"><i data-icon="camera"></i>Front</button>
+   <button data-view="cabin" title="Cabin (3)"><i data-icon="steering"></i>Cabin</button>
+   <button data-view="sensor" title="Live rig camera (4)"><i data-icon="video"></i>Sensor</button>
+  </div>
+  <section id="rasterPanel" class="glass" hidden>
+   <div role="group" aria-label="Ground truth layers"><button data-layer="rgb">RGB</button><button data-layer="z">Depth</button><button data-layer="overlay">Overlay</button><button data-layer="ids">Actors</button></div>
+   <div id="depthLegend" hidden><div></div><span>0 m</span><span>5</span><span>10</span><span>20</span><span>40</span><span>160+</span></div>
+   <div id="pixelSummary"></div>
+   <button id="pixelLock" hidden title="Stop following this track"></button>
+  </section>
+  <div id="pixelProbe" class="glass" hidden><strong id="probePoint"></strong><span id="probeActor"></span></div>
+  <div class="glass" id="monitor" hidden>
+   <button id="previousSensor" title="Previous camera" aria-label="Previous camera"><i data-icon="down"></i></button>
+   <button id="sensorLabel" title="Camera settings"></button>
+   <button id="nextSensor" title="Next camera" aria-label="Next camera"><i data-icon="down"></i></button>
+  </div>
+  <div class="glass tools">
+   <button id="weather" title="Weather and time" aria-label="Weather and time"><i data-icon="sun"></i><span id="hour">14:12</span></button>
+   <span class="rule"></span>
+   <button id="film" hidden title="Filmed street" aria-label="Filmed street"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM8 6v12M16 6v12M4 10h4M4 14h4M16 10h4M16 14h4"/></svg></button>
+   <button id="rig" title="Cameras and drone" aria-label="Cameras and drone"><i data-icon="video"></i></button>
+   <button id="traffic" title="Traffic and pedestrians" aria-label="Traffic and pedestrians"><i data-icon="car"></i></button>
+   <button id="sensors" title="Lidar and top view" aria-label="Lidar and top view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14h6v5H9zM12 14v-3M5 10a10 10 0 0 1 14 0M8 12.5a6 6 0 0 1 8 0"/></svg></button>
+   <button id="photo" title="Make a photo of this view" aria-label="Make a photo of this view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l1.5-2.5h5L16 8h4v11H4zM12 10a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8"/></svg></button>
+   <button id="tasks" title="Driving tasks" aria-label="Driving tasks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h13l-3 4 3 4H5"/></svg></button>
+   <button id="settings" title="Simulation settings" aria-label="Simulation settings"><i data-icon="sliders"></i></button>
+  </div>
+  <div id="speed" class="glass">
+   <div id="blink" class="glass" hidden></div>
+   <div id="wheelStatus" hidden></div>
+   <div class="speedline"><div><strong id="velocity">0</strong><span>km/h</span></div><b id="gear">D</b><div id="limit">50</div></div>
+   <div class="meter"><div id="speedBar"></div></div>
+   <div class="distance"><span id="odo">0.00 km</span><span id="clock">00:00:00</span></div>
+  </div>
+  <div id="parkReadout" hidden><strong></strong><div></div><div></div></div>
+  <section id="map" class="glass">
+   <button id="openMap" title="Expand map (G)" aria-label="Expand map" aria-controls="atlas" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>
+   <canvas id="mini" width="510" height="272"></canvas>
+   <div id="lanes" hidden></div>
+   <div id="routeRemaining" hidden></div>
+   <div><i id="turnIcon" data-icon="straight"></i><span id="guidance">Continue straight</span></div>
+  </section>
+  <section class="glass" id="atlas" hidden aria-label="Expanded navigation map">
+   <div class="row"><i data-icon="navigate"></i><strong id="atlasRoute"></strong>
+    <button id="atlasFit" title="Fit route or entire network">Overview</button>
+    <button id="atlasFollow" title="Centre on vehicle">Follow</button>
+    <button id="atlasClose" aria-label="Close map" title="Close map (G)"><i data-icon="close"></i></button>
+   </div>
+   <canvas id="atlasCanvas" aria-label="North-up route map. Drag to pan and scroll to zoom."></canvas>
+   <div class="row"><div id="atlasLanes"></div><button id="atlasMinus" aria-label="Zoom out">−</button><button id="atlasPlus" aria-label="Zoom in">+</button></div>
+  </section>
+  <section id="dock">
+   <div id="status" hidden></div>
+   <div class="glass row" id="transport">
+    <button id="pause" title="Pause (P)" aria-label="Pause"><i data-icon="pause"></i></button>
+    <button id="reset" title="Restart location (R)" aria-label="Restart location"><i data-icon="reset"></i></button>
+    <span class="rule"></span>
+    <button id="mode"><i data-icon="steering"></i><span>Manual</span><i data-icon="down"></i></button>
+    <span class="rule"></span>
+    <button id="record"><b></b><span>Record</span></button>
+   </div>
+   <div id="timeline" class="glass" hidden>
+    <div><button id="play"><i data-icon="play"></i></button><span id="position"></span><input id="seek" aria-label="Replay timeline" type="range" min="0"><select aria-label="Replay speed" id="rate"><option>0.25×</option><option>0.5×</option><option selected>1×</option><option>2×</option></select><button id="inspect" title="Run analysis (I)">Analysis</button><button id="augment" title="Make new scenes from this recording">Augment</button><button id="exit">Exit</button></div>
+    <div><select id="channel" aria-label="Replay view"></select><button id="truth" hidden title="Ground truth includes occluded actors up to 100 metres">3D boxes</button><canvas id="graph" width="850" height="80" title="Speed in teal and braking in red. Select a time to inspect it."></canvas><span id="analysis"></span></div>
+   </div>
+  </section>
+  <div id="hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive <span></span><kbd>Space</kbd> Brake <span></span><kbd>?</kbd> Controls</div>
+ </div>
+ <div id="toast" hidden></div>
+ <aside id="panel" class="glass" hidden><div class="panelHead"><h2></h2><button aria-label="Close" id="close"><i data-icon="close"></i></button></div><div id="panelContent"></div></aside>
+ <div class="glass" id="menu" hidden></div>
+ <div id="indexing" hidden><div class="glass"><span id="loadProgress"></span><button id="cancelLoad">Cancel</button></div></div>
+ <input id="upload" type="file" accept=".zip,.tar,.json" multiple hidden>
+</main>
+<script type="module" src="src/main.js"></script>
+</body></html>

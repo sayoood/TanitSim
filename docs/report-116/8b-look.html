@@ -1,0 +1,59 @@
+<section id="look">
+<h1>Hall 4: robots that learn where to look</h1>
+<p class="lead">Drivers do not only steer. They look into the mirror before a lane change and to both sides at a crossing. In hall 4 the robots learn this by themselves, while hands and feet keep the car on the road. Nobody rewards them for looking.</p>
+{{fig:gym-hall4|Hall 4. Every robot has the whole front of a car. The ring of light shows the street and the traffic of this one robot.}}
+<h2>The place and the eyes</h2>
+<p>Each place has both doors, both windows, both mirrors, wheel, pedals and a display. The head turns up to 110° to each side. The normal G1 has no neck joint, the version G1+ has one with these limits. In our model it is a servo and not a part of the body physics.</p>
+<p>The picture from the eyes of a robot is calculated for the exact position and direction of its head. The mirrors are real reflections: for a point \(p\) of the glass with the normal \(n\), and the eye at \(e\),</p>
+$$ r = d - 2\,(d\cdot n)\,n, \qquad d=\frac{p-e}{\lVert p-e\rVert}, \qquad n \propto n_0 + \frac{p-p_0}{R}, \qquad R = 1.4\ \text{m} $$
+<p>The second term of the normal is the curvature of the glass. It widens the view to 26° on the left and 21° on the right.</p>
+{{fig:gym-eyes|Through the eyes of a robot that wants to turn right. One cyclist is just passing, the next one is in the mirror. Right: what the robot has in mind. It waits until all have passed.}}
+<h2>Pictures or meaning?</h2>
+<p>We tested five kinds of input in a small test world, with the same learner and the same six minutes each. A picture gives nothing away, but it is expensive: it allows {{look.picSpeed}} decisions per second, the map {{look.mapSpeed}}. With the <i>same number</i> of decisions pictures are still 10 to 15 points behind.</p>
+{{chart:lookInput|Situations done right in the small test world after six minutes of training. Mean of two runs.}}
+<p>So the robots of hall 4 do not think in pixels. They think with a <b>mental map</b> of what they have seen.</p>
+<h2>The mental map</h2>
+<p>Only cars that lie in the view of the eyes, or in a mirror the robot looks at, get into the map. Posts, seats, houses and other cars hide what is behind them. A car \(i\) that was last seen at time \(t_i\) stays for four seconds and moves on with its last speed:</p>
+$$ \hat p_i(t) = p_i(t_i) + v_i(t_i)\,(t-t_i), \qquad t-t_i \le 4\ \text{s} $$
+<p>A driver knows how fast the own car gets away. For the way \(s\) from the speed \(v\), with \(a = 2.3\ \text{m/s}^2\) and a reaction time \(t_0\) of 0.15 to 0.45 s, the robot expects to need</p>
+$$ T(s) = t_0 + \frac{\sqrt{v^2+2as}-v}{a} \quad\text{(until the allowed speed is reached, then } s/v_{max}\text{)} $$
+<p>Every known car of a side road then leaves a certain room: either the robot is through before the car arrives, or it arrives after the car has gone. The tightest known car counts, separately for left and right:</p>
+$$ m_i = \max\left(t_i^{\,in}-T^{\,out},\; T^{\,in}-t_i^{\,out}\right), \qquad r_{side} = \min_{i\,\in\,side} m_i $$
+<p>A car that was never seen is not in this number. That is why the map also holds, for each of five places, <b>how long ago</b> the robot looked there. "Nothing there" and "not looked" are different things. Which side counts under which traffic rule is not given. This is for the robot to learn.</p>
+<h2>Two brains</h2>
+{{svg:minds}}
+<p>The looking brain has seven outputs: go, drive slower, and one wish for each of the five places. The strongest wish wins, and the eyes stay there for at least 0.4 s:</p>
+$$ g = \arg\max_{j}\; \mu_j $$
+<p>With one single number for the angle of the head this did not work. A normal distribution around one angle cannot try left and right in the same learning step. While the robots learn, the place is drawn with a probability that grows with the wish. Written as noise on the wishes, this is the same rule as above:</p>
+$$ P(g=j\mid o) = \frac{e^{\mu_j}}{\sum_k e^{\mu_k}} \;\Longleftrightarrow\; g = \arg\max_j\,(\mu_j - \log(-\log u_j)), \qquad u_j \sim \mathcal U(0,1) $$
+<p>The places have an effect only when the eyes are free to move, and "go" only when the decision is still open. The learner of chapter 8 was extended: what has no effect at a time step is left out of the probability of the action, so chance there does not disturb the gradient. With \(k\) for "go" and "slower":</p>
+$$ \log \pi(a\mid o) = \sum_{k\ \text{open now}} \log \mathcal N\!\left(a_k;\,\mu_k(o),\,\sigma_k\right) \;+\; \big[\text{eyes free}\big]\,\log P(g\mid o) $$
+<h2>What is paid</h2>
+{{table:lookReward}}
+<p>Looking brings no points. Turning the head even costs a very small amount.</p>
+<h2>Helpers that know everything</h2>
+<p>A robot that cannot judge a gap gains nothing from looking, and one that does not look cannot learn to judge gaps. To break this circle, 60 % of the robots are told about every car around them at the beginning. The network first learns to judge. Then the share of these helpers falls to zero, and the same network learns to get the knowledge with its own eyes.</p>
+<p>Another 30 % are told about <b>one side only</b>, left or right by chance. For them a single look to the other side is enough to be safe. So the network can learn each side for itself, and later it puts both together. They helped as long as the learning was unstable. {{look.helpers}}</p>
+<h2>Results</h2>
+<p>The brain of the hall learned from {{look.steps}} million decisions in {{look.time}}. In a test with 8,192 drivers it does <b>{{look.right}} %</b> of the situations right (mean of the six situations). Together with the full body physics, where hands and feet really turn the wheel and press the pedals, it is {{look.whole}} %.</p>
+{{table:lookWhere}}
+<p>This table is the real result. Before a lane change to the left they look to the left, before one to the right to the right. At a crossing it depends on the <b>rule</b>: to both sides when they have to give way, to the right when no sign stands there, and not at all on a priority road or at a green light. At a crossing a look towards a mirror also shows the side road next to it, so the robots do not need the window for this.</p>
+<h3>Was looking worth it?</h3>
+{{chart:lookHeads|The same training with other heads, 130 million decisions each. Mean of three runs for the two learned heads and of two runs for the others. The driver that is told about every car is not a fair driver, only the upper limit.}}
+{{table:lookHeads}}
+{{look.verdict}}
+<h2>What we learned from the failures</h2>
+<ul>
+<li><b>First ask if the task can be solved.</b> Whenever they had to give way, the robots were no better than blind ones. One reason was our world: a house hid everything beyond 41 m. A car needs 2.9 s from there, the robot needs 3.5 s to start. No driver could have solved this. A driver with written rules showed it within a minute.</li>
+<li><b>Then ask if the brain can judge.</b> Tell it everything, and look at the mistakes. Only when it is good then, looking is what is missing.</li>
+<li><b>A reward can make sense and still teach the wrong thing.</b> The way up to the line counted as waiting. So it was cheaper to drive through blind than to slow down and look.</li>
+<li><b>One good training proves nothing.</b> Three trainings that differed only in the random start gave 94.7, 88.8 and 91.1 %. Single big learning steps had wiped out the look to one side, a skill that is needed only in a few moments. With a falling learning rate, calmer noise and the one-side helpers the same three starts give {{look.seeds}} %.</li>
+<li><b>People change their mind.</b> The first robots decided 20 to 50 m before the line and could not take it back. Now they can, as long as the car can still stop.</li></ul>
+<h2>Honest limits</h2>
+<ul>
+<li>The robot recognises every car in its view. Distances have errors, but nothing is overlooked. A real camera would need a detector for this step.</li>
+<li>Giving way in dense traffic stays the hardest case: {{look.give}} % right. In about half of the other cases somebody has to brake hard.</li>
+<li>The map contains human knowledge: roles of cars, times, room. The robot learns when to look where and when to go, not what a car is.</li>
+<li>Six situations, straight roads, no pedestrians, daylight.</li>
+<li>The neck is not part of the body physics. No test with a real robot.</li></ul>
+</section>

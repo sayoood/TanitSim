@@ -1,0 +1,57 @@
+# TaniWorld technical report · Iteration 1
+
+This is the historical first measurement. Later captures and browser behavior are described in [iteration 2](iteration-02.md). The main evidence filenames are updated with each release. Historical metrics have a v1 prefix.
+
+## Scope and evidence
+
+This build runs on the Windows workstation in Chrome with an RTX 4060. It uses no remote rendering, paid service or Spark resources. The program needs both repeatable engineering measurements and independent validation of scene realism. They remain separate acceptance criteria.
+
+[The 44-second drive](../evidence/TaniWorld-drive.mp4) is a deterministic montage of eleven segments, with cuts and starting ticks in [the timeline](../evidence/drive-timeline.json). It uses the route pilot, two physics ticks per encoded frame and 30 FPS playback. Encoding rate is independent of performance. [The six-camera movie](../evidence/TaniWorld-sample.mp4) and [REFe movie](../evidence/REFe-standing.mp4) come directly from recorded JPGs at 10 Hz. Captions are added for evidence only. Raw frames and state remain in [the six-camera sample](../evidence/TaniWorld-sample.zip) and [the model run](../evidence/REFe-standing.zip).
+
+## Geometry, rendering and timing
+
+The centerline uses straight segments and cubic Bézier bends sampled into an arc-length table. The map includes a signalized boulevard with crosswalks, a coned work zone, a circular island with separate oncoming path, divided motorway with bridges, country bends and a walled village section. Seven named starts include a pedestrian approach. The main corridor is continuous. The world does not implement a general routable street network or entry priority negotiation at all junctions.
+
+The renderer uses Three.js WebGL 2, physical material parameters, HDR environment sampling, ACES filmic tone mapping, directional shadows, proximity shadows, grouped instances and distance culling. A lower-resolution mirrored render samples wet-road reflections on Balanced and Ultra. The renderer approximates indirect lighting with image-based illumination and a hemisphere light. It lacks path-traced bounce transport, accurate atmospheric scattering and volumetric light shafts. Foliage uses intersecting alpha-tested planes. Building skins and trees include generated texture atlases. These are visually repeated. Road and weather variation do not model changing friction, snow deformation, independent cloud simulation, airborne spray or camera droplets.
+
+External raster sources are CC0 assets from Poly Haven. [Asphalt 02](https://polyhaven.com/a/asphalt_02) supplies road detail, [Pavement 02](https://polyhaven.com/a/pavement_02) supplies paving, [Grass Path 3](https://polyhaven.com/a/grass_path_3) supplies ground cover and [Kloofendal 48d Partly Cloudy Pure Sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) supplies the environment. The car, signals, roads, props and people use original procedural meshes. Third-party software notices are in vendor.
+
+Following [CARLA's fixed-step synchronization discussion](https://carla.readthedocs.io/en/latest/adv_synchrony_timestep/), the state advances at 60 Hz. For a sensor frequency f, a sample is due at tick n when floor(n f / 60) exceeds floor((n−1) f / 60). Capture begins at its own tick zero. Each due camera renders the same frozen scene before another physics step. The clock caps long catch-up intervals at 200 ms, so severe stalls can slow simulated time. Run-level wall-clock comparisons are necessary. [NVlabs AlpaSim](https://github.com/NVlabs/alpasim) provides a relevant comparison for separation of driver, renderer, traffic and evaluation. TaniWorld currently runs those simulator components locally and connects an optional driver over loopback HTTP.
+
+A kinematic bicycle uses a 2.8 m wheelbase, a 0.57 rad road-wheel steering bound and heading rate v tan(steering) / 2.8. Acceleration includes drive, quadratic drag, rolling resistance and braking. Actors use gap and closing-speed rules, stopping envelopes, a merge occupancy check and signal constraints. Pedestrians walk on sidewalks or cross on a timed phase after a proximity check. Proximity boxes and road edge bounds approximate contacts. Tire slip, chassis dynamics, high-fidelity collision response, general lane negotiation, articulated vehicle classes and a validated human behavior distribution remain open.
+
+## Data contract
+
+World X points east, Z south, height up. Heading is clockwise from north. Positions are metres. Speed is m/s. Simulation timestamps in microseconds are derived from integer ticks. The ZIP contains manifest.json, calibrations, parked actor poses, weather, signals, ego controls and states, navigation, moving actors, approximate box sizes, predicted plans when available and cameras/NAME/TICK.jpg. State rows are written at 20 Hz and also at extra sensor ticks. Focal length in pixels is width / (2 tan(horizontal FOV / 2)). The principal point is centered. In the rig, positive yaw is right, pitch up, roll counterclockwise. Full intrinsic and extrinsic calibration against real lenses, optical distortion, radiometric transfer, rolling shutter, motion blur, sensor noise and ISP fidelity are unvalidated. Static mesh IDs and per-pixel semantic masks are not yet exported.
+
+The camera-only bridge receives JPEGs, calibrated camera poses, vehicle velocity, acceleration, yaw rate, a four-way command and a short instruction. It does not receive world pose, other actors, future trajectory or the map. The model uses the one-hot command only. Ground truth stays on the recorder side. The [NVIDIA Alpamayo input contracts](https://docs.nvidia.com/nim/alpamayo/preparing-inputs) are background research for a future separate model path. This build uses the user's REFe interface.
+
+## Real REFe integration
+
+The first, smaller end-to-end choice is the single 322,078,274-parameter P5C C1 camera model. The smaller standalone state files inspected in other variants did not establish a full pixel-to-plan path. This experiment excludes the larger v5 / v6 ensembles. The weight source is the user's private tanitad-refe-p5c revision a7609477ab47631f5fc798da1479cceb57139d37, p5c/c1/model_final.pt. SHA-256 is f09949e2a5f2f9661ad47457e77ddfd10f49117d64e095487809c1d04f7a34a4. PyTorch uses weights_only and a strict state-dict match. tools/c1_model.py is the user's original local REFe model.py, digest e6011cd83c846dfbd9756301ae731f4b84541b7b8e07a139a2c2c2b663a8a46d. Keep this source and all model files private.
+
+The C1 input order is CAM_F0, CAM_L0, CAM_R0, CAM_B0. A separate six-camera preset includes L1 and R1. The simulator's camera poses are an approximation. The bridge converts the actual synthetic pinhole intrinsics and orientation into the network's per-camera calibration convention and shifts the vehicle reference 1.4 m to the rear axle. It uses velocity and acceleration in the forward-left frame, ten times yaw rate in slot 4, zero in the historical steering slot and scalar speed. The command order is left, straight, right, unknown. The source and weight shape specify 64 proposals of 20 triples spanning four seconds at 5 Hz. The local paper's description of eight waypoints diverges from this executable form. The score uses sigmoid probabilities for collision avoidance and drivable area multiplied by (5 progress + 5 TTC + 2 comfort) / 12. A pure pursuit controller tracks the selected trajectory at 1.2 seconds with longitudinal feedback from the 1-second forward displacement. These control gains are new and unvalidated.
+
+The live camera preset stores four 960 × 512 JPEGs per sensor tick, then applies 2 × 2 average pooling before the BF16 model. Commands expire at 400 ms wall time or after 24 simulation ticks. The local bridge permits one prediction in flight. Under load it skips sending new observations, while recording remains on its own schedule. Cold startup can exceed the timeout. The bridge brakes on missing or stale input. Shadow mode never applies predicted controls.
+
+## Measurements
+
+[Benchmark log](../evidence/benchmark.json) from headless Chrome 158 using ANGLE D3D11 on an NVIDIA GeForce RTX 4060 at 1280 × 720, Balanced, with an urban start and built-in route pilot. One warm-up of 100 animation frames preceded each measured window. The measurements below are from the first working build, before subsequent weather and REFe changes.
+
+| Trial | Wall s | Sim s | Real-time factor | Mean FPS | Frame p50 / p95 / max ms | Sampled JS heap start / peak / end MiB |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| Display | 60.012 | 60.000 | 0.9998 | 59.95 | 16.7 / 18.5 / 24.8 | 76 / 91 / 79 |
+| Display and six 960 × 512 cameras at 10 Hz | 60.010 | 59.983 | 0.9995 | 58.76 | 16.6 / 23.2 / 242.6 | 80 / 304 / 200 |
+
+Three JPEG workers offload the recorder. Seven rotated test clips accounted for 3,612 scheduled images, including independently sampled clip starts. Their expected counts matched. Adjacent clips can share a boundary tick. This is not a continuous long-duration endurance test. Peak estimated raw encode backlog was 22.5 MiB. Heap counters are approximate and exclude GPU and browser process memory. ZIP finalization still causes a visible hitch. The [browser review](../evidence/review.json) loaded an independent 186-image sample in a new browser context, checked 60 exact JPEG digests at ten seeks, verified ego states, navigation and actor IDs and exercised a local fixture for timeout and shadow controls.
+
+[Full-resolution inference](../evidence/refe-inference.json) took 344.26 ms warm median and 349.76 ms p95 over 30 warmed calls out of 31. [Half-resolution inference](../evidence/refe-half.json) took 87.83 ms median and 97.71 ms p95. Peak PyTorch allocated memory was 833 MiB and 679 MiB respectively. The mean waypoint difference was 0.85 m, mean 1-second difference 0.13 m, mean 4-second endpoint difference 2.12 m and worst endpoint difference 5.76 m. These are differences between outputs on a short synthetic sample. Neither output is a ground-truth driving label. The faster preset changes predictions materially.
+
+[Stationary launch](../evidence/refe-standing-start.json) covered 28.25 m in 8.67 simulated seconds, with 44 returned predictions and peak sampled speed 6.76 m/s. [Rolling launch](../evidence/live-refe.json) covered 35.55 m under model control in 8.9 simulated seconds after manual acceleration to 7.06 m/s, with 45 predictions. Both used Eco graphics with the model running on the same GPU. Neither short run registered contact. They do not validate safety, junction competence or generalization. The timing window of the rolling test excludes its final screenshot. Use the paired benchmark above for throughput.
+
+## Findings and next acceptance tests
+
+1. Compare matched driving views with licensed real footage, measuring temporal stability, occlusion, contrast and semantics. Replace repeated vehicles and facade treatments and validate each asset's scale.
+2. Add adversarial, reproducible scenarios with independent checks for right-of-way, stop lines, actor intersections and near misses. Extend route options beyond the current corridor.
+3. Measure longer capture with streaming storage, camera skew, JPEG decode checks, physical GPU memory, desktop frame pacing and cold-start latency.
+4. Validate lens models and vehicle dynamics against real calibrations. Compare REFe full and reduced resolution over multiple routes and traffic seeds before using performance differences to rank policies.

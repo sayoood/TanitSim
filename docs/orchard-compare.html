@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orchard Circle · TaniWorld</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f4f8fa;--line:#283942;--a:#72e7cf;--b:#ffb477;--muted:#a9bdc6;background:#090f13;color:var(--ink);font:16px/1.5 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+body{max-width:1512px;width:94%;margin:auto}
+header,footer,.row,nav,.tools,.tabs{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer,.row,.tools{justify-content:space-between}
+header{padding:21px 0;border-bottom:1px solid var(--line)}
+header strong{display:flex;align-items:center;gap:10px;font-size:21px}
+header img{width:34px}
+a{color:var(--a);text-decoration:none}
+a:hover{text-decoration:underline}
+h1{font-size:clamp(28px,3.8vw,52px);letter-spacing:-.04em;margin:19px 0 0;font-weight:600}
+h2{font-size:21px;font-weight:550;margin:0}
+p,footer,.note{color:var(--muted)}
+p{margin:0 0 18px}
+nav,.tabs{gap:6px}
+.tools{margin:6px 0 16px}
+button{color:#d7e5ea;padding:9px 13px;border-radius:8px;font:600 14px "Segoe UI",sans-serif;background:#101a21;border:1px solid var(--line);cursor:pointer}
+button:hover{border-color:var(--a)}
+button[aria-pressed=true]{color:#091417;background:var(--a)}
+main{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(330px,1fr);gap:22px;align-items:start}
+figure{margin:0;position:relative;border-radius:12px;overflow:hidden;--cut:50%;aspect-ratio:960/512;background:#131c20}
+figure img{display:block;width:100%;user-select:none;pointer-events:none}
+#past{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+figure span{position:absolute;top:14px;left:14px;font-size:14px;line-height:1.55;border-radius:5px;padding:4px 11px;background:#081015e8;font-weight:600;color:var(--b)}
+figure span+span{left:auto;right:14px;color:var(--a)}
+#divider{position:absolute;left:var(--cut);top:0;bottom:0;background:#fff;width:2px;box-shadow:0 0 9px #000b}
+#divider:after{content:'↔';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:38px;height:38px;text-align:center;line-height:37px;border-radius:50%;background:#101a1f;color:var(--a);font-size:21px;border:2px solid white}
+figure input{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor:ew-resize}
+figure:focus-within{outline:2px solid var(--a);outline-offset:3px}
+section .row{margin:14px 0}
+aside{background:#10191f;border-radius:12px;padding:18px 22px}
+aside .row{gap:4px}
+#delta{font-size:25px;color:var(--a);font-weight:550}
+#plot{display:block;width:100%;margin:12px auto}
+table{width:100%;font-size:15px;border-collapse:collapse}
+th,td{text-align:right;font-weight:500;padding:6px 0;border-top:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th,.note,footer{font-size:14px}
+th{color:var(--muted)}
+aside p{margin:10px 0 0}
+footer{border-top:1px solid var(--line);padding:17px 0 24px;margin-top:22px}
+@media(max-width:940px){main{grid-template-columns:1fr;gap:8px}#plot{max-width:480px}aside{padding:15px}}
+@media(max-width:600px){header{padding:12px 0}button{padding:8px 9px;font-size:13px}figure span{font-size:12px;top:8px;left:8px}figure span+span{right:8px}body{font-size:15px}.tools{gap:9px}}
+</style>
+<header><strong><img src="../public/mark.svg" alt="">TaniWorld</strong><a href="showcase.html">Presentation ↗</a></header>
+<h1>Orchard Circle</h1>
+<p>How does a change in scenery affect REFe’s next four seconds? Drag the divider to compare the same view.</p>
+<div class="tools">
+<nav aria-label="Viewpoint"></nav>
+<div class="tabs" aria-label="Lighting"><button data-hour="0">Day · 14:12</button><button data-hour="1">Night · 21:30</button></div>
+</div>
+<main>
+<section>
+<figure><img id="current" alt=""><img id="past" alt="">
+<span>Earlier</span><span>Current</span><div id="divider"></div>
+<input type="range" min="0" max="100" value="50" aria-label="Share of earlier view"></figure>
+<div class="row"><div id="pose" role="status"></div><div class="tabs"><button data-cut="100">Earlier</button><button data-cut="50">Split</button><button data-cut="0">Current</button></div></div>
+<p class="note">The route pilot drove from Orchard Circle to Mill Road. REFe evaluated both sets of four camera images offline with the same speed, steering and command. Only the front image is shown.</p>
+</section>
+<aside aria-live="polite">
+<div class="row"><h2>Path separation</h2><span id="delta"></span></div>
+<div class="note">Largest gap between the two predictions</div>
+<svg id="plot" viewBox="0 0 400 240" role="img" aria-label="Bird’s-eye paths in metres. Forward is up."></svg>
+<table>
+<thead><tr><th>Path</th><th>Mean gap</th><th>Gap at 4 s</th></tr></thead>
+<tbody></tbody>
+</table>
+<p class="note">Both gaps in the table are measured against the dashed route pilot path. A smaller gap indicates a closer match to that particular drive.</p>
+</aside>
+</main>
+<footer><span>CAM_F0 · 960 × 512 &nbsp; / &nbsp; Q4 e-tron &nbsp; / &nbsp; REFe C1 · Native FP32</span><a href="http://127.0.0.1:4173/">Open simulator ↗</a></footer>
+<script src="orchard-data.js"></script>
+<script>
+const $=q=>document.querySelector(q),fraction=$('input')
+function cut(){ $('figure').style.setProperty('--cut',fraction.value+'%') }
+fraction.oninput=cut
+for(const b of document.querySelectorAll('[data-cut]'))b.onclick=()=>{fraction.value=b.dataset.cut;cut()}
+let pick=0,night=0
+const titles=['On the circle','Third exit','Mill Road','Windmill']
+for(const [i,t] of titles.entries()){
+ const b=document.createElement('button')
+ b.textContent=t;b.onclick=()=>{pick=i;show()};$('nav').append(b)
+}
+for(const b of document.querySelectorAll('[data-hour]'))b.onclick=()=>{night=Number(b.dataset.hour);show()}
+function show(){
+ document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',i===pick))
+ document.querySelectorAll('[data-hour]').forEach((b,i)=>b.setAttribute('aria-pressed',i===night))
+ const r=orchardCases[2*pick+night],base='../evidence/orchard103-installed-'+r.tick+'-'+(night?'night':'day')
+ for(const [id,key] of [['current','new'],['past','old']]){
+  const el=$('#'+id)
+  el.alt=titles[pick]+' · '+(night?'night':'day')+' · '+(key==='new'?'current':'earlier')
+  el.src=base+'-'+key+'.jpg'
+ }
+ $('#pose').textContent='Tick '+r.tick+'  ·  Command '+r.command
+ $('#delta').textContent=r.change.toFixed(2)+' m'
+ const {before,after,pilotXY}=r
+ const all=[...before.trajectory,...after.trajectory,...pilotXY]
+ const scale=200/Math.max(25,Math.ceil(Math.max(...all.map(p=>p[0]))/5)*5)
+ const x=y=>200-y*scale,y=f=>218-f*scale
+ let plot='<g stroke="#293942" stroke-width="1">'
+ for(let i=-40;i<=40;i+=5)plot+='<path d="M'+x(i)+' 8V218 M5 '+y(i)+'H395"/>'
+ plot+='</g><g font-size="12" fill="#afbec7">'
+ for(let i=0;i<42&&y(i)>7;i+=10)plot+='<text x="6" y="'+(y(i)-3)+'">'+i+' m</text>'
+ plot+='</g>'
+ function path(points,color,dash,width){
+  const coords=[[0,0],...points].map(([f,l])=>x(l)+','+y(f)).join(' ')
+  const [f,l]=points.at(-1)
+  plot+='<polyline fill="none" stroke="'+color+'" stroke-width="'+width+'" stroke-dasharray="'+dash+'" points="'+coords+'"/><circle cx="'+x(l)+'" cy="'+y(f)+'" r="4" fill="'+color+'"/>'
+ }
+ path(before.trajectory,'#ffb477','none',5)
+ path(after.trajectory,'#72e7cf','none',2.8)
+ path(pilotXY,'white','5 5',1.8)
+ $('#plot').innerHTML=plot+'<circle cx="200" cy="218" r="4" fill="white"/>'
+ $('tbody').innerHTML=[['Earlier','#ffb477',before],['Current','#72e7cf',after]].map(([k,c,v])=>'<tr><td style="color:'+c+'">'+k+'</td><td>'+v.ade.toFixed(2)+' m</td><td>'+v.fde.toFixed(2)+' m</td></tr>').join('')
+}
+show()
+</script>
+</html>

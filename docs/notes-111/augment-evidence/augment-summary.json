@@ -1,0 +1,880 @@
+{
+ "renders": [
+  {
+   "index": 0,
+   "bytes": 34694661,
+   "images": 100,
+   "seconds": 66.217,
+   "frames": 200,
+   "valid": true
+  },
+  {
+   "index": 1,
+   "bytes": 31840229,
+   "images": 100,
+   "seconds": 7.80139999999851,
+   "frames": 200,
+   "valid": true
+  },
+  {
+   "index": 2,
+   "bytes": 23113278,
+   "images": 100,
+   "seconds": 51.06110000000149,
+   "frames": 200,
+   "valid": true
+  },
+  {
+   "index": 3,
+   "bytes": 31048544,
+   "images": 100,
+   "seconds": 70.86269999999925,
+   "frames": 200,
+   "valid": true
+  },
+  {
+   "index": 4,
+   "bytes": 33930117,
+   "images": 100,
+   "seconds": 14.695099999997765,
+   "frames": 200,
+   "valid": true
+  },
+  {
+   "index": 5,
+   "bytes": 35480972,
+   "images": 100,
+   "seconds": 190.4305,
+   "frames": 200,
+   "valid": true
+  },
+  {
+   "index": 6,
+   "bytes": 32265164,
+   "images": 100,
+   "seconds": 11.115099999997765,
+   "frames": 200,
+   "valid": true
+  },
+  {
+   "index": 7,
+   "bytes": 22408458,
+   "images": 100,
+   "seconds": 172.6366000000015,
+   "frames": 200,
+   "valid": true
+  },
+  {
+   "index": 8,
+   "bytes": 36460401,
+   "images": 100,
+   "seconds": 14.42960000000149,
+   "frames": 200,
+   "valid": true
+  },
+  {
+   "index": 9,
+   "bytes": 36417140,
+   "images": 100,
+   "seconds": 13.585,
+   "frames": 200,
+   "valid": true
+  },
+  {
+   "index": 10,
+   "bytes": 36418711,
+   "images": 100,
+   "seconds": 15.96270000000298,
+   "frames": 200,
+   "valid": true
+  },
+  {
+   "index": 11,
+   "bytes": 35023171,
+   "images": 100,
+   "seconds": 14.896200000002981,
+   "frames": 200,
+   "valid": true
+  },
+  {
+   "index": 12,
+   "bytes": 35072568,
+   "images": 100,
+   "seconds": 14.22789999999851,
+   "frames": 200,
+   "valid": true
+  },
+  {
+   "index": 13,
+   "bytes": 36000707,
+   "images": 100,
+   "seconds": 15.799900000002236,
+   "frames": 200,
+   "valid": true
+  },
+  {
+   "index": 14,
+   "bytes": 36231975,
+   "images": 100,
+   "seconds": 19.25929999999702,
+   "frames": 200,
+   "valid": true
+  }
+ ],
+ "frame": 84,
+ "deterministic": {
+  "files": 200,
+  "identical": false
+ },
+ "gt": {
+  "0": {
+   "actors": 3,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 17
+  },
+  "1": {
+   "actors": 3,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 17
+  },
+  "2": {
+   "actors": 3,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 17
+  },
+  "3": {
+   "actors": 3,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 17
+  },
+  "4": {
+   "actors": 3,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 14
+  },
+  "5": {
+   "actors": 3,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 17
+  },
+  "6": {
+   "actors": 3,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 17
+  },
+  "7": {
+   "actors": 3,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 17
+  },
+  "8": {
+   "actors": 3,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 15
+  },
+  "9": {
+   "actors": 3,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 17
+  },
+  "10": {
+   "actors": 3,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 17
+  },
+  "11": {
+   "actors": 3,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 17
+  },
+  "12": {
+   "actors": 3,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 17
+  },
+  "13": {
+   "actors": 5,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 24
+  },
+  "14": {
+   "actors": 5,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 21
+  },
+  "15": {
+   "actors": 3,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 17
+  },
+  "16": {
+   "actors": 3,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 17
+  },
+  "17": {
+   "actors": 3,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 17
+  },
+  "18": {
+   "actors": 3,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 17
+  },
+  "19": {
+   "actors": 3,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 17
+  },
+  "20": {
+   "actors": 3,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 17
+  },
+  "21": {
+   "actors": 3,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 17
+  },
+  "22": {
+   "actors": 3,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 17
+  },
+  "23": {
+   "actors": 3,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 18
+  },
+  "src": {
+   "actors": 3,
+   "coverage": 1,
+   "orphans": [],
+   "instances": 17
+  }
+ },
+ "compare": {
+  "source": {
+   "actors": 104,
+   "kinds": {
+    "car": 70,
+    "bus": 2,
+    "person": 32
+   },
+   "colours": {
+    "silver": 18,
+    "brown": 9,
+    "black": 22,
+    "white": 7,
+    "beige": 3,
+    "navy": 3,
+    "graphite": 7,
+    "bus": 2,
+    "lime": 1
+   },
+   "colourEntropy": 2.663,
+   "minGap": 38.93,
+   "minTTC": 17.67,
+   "vmax": 30.86,
+   "amax": 7.2,
+   "weather": {
+    "hour": 14.2,
+    "clouds": 0.24,
+    "rain": 0,
+    "fog": 0.065,
+    "snow": 0
+   }
+  },
+  "sourceColourEntropy": 2.663,
+  "variants": [
+   {
+    "actors": 104,
+    "kinds": {
+     "car": 70,
+     "bus": 2,
+     "person": 32
+    },
+    "colours": {
+     "silver": 11,
+     "teal": 7,
+     "orange": 3,
+     "blue": 4,
+     "black": 8,
+     "grey": 4,
+     "beige": 1,
+     "navy": 5,
+     "lime": 7,
+     "brown": 2,
+     "red": 3,
+     "purple": 6,
+     "white": 2,
+     "graphite": 5,
+     "yellow": 2,
+     "bus": 2
+    },
+    "colourEntropy": 3.759,
+    "minGap": 38.97,
+    "minTTC": 17.67,
+    "vmax": 30.86,
+    "amax": 7.2,
+    "weather": {
+     "hour": 14.2,
+     "clouds": 0.72,
+     "rain": 0.4,
+     "fog": 0.065,
+     "snow": 0
+    },
+    "weatherDistance": 0.625,
+    "colourDistance": 0.514
+   },
+   {
+    "actors": 104,
+    "kinds": {
+     "car": 70,
+     "bus": 2,
+     "person": 32
+    },
+    "colours": {
+     "purple": 4,
+     "brown": 4,
+     "beige": 5,
+     "black": 11,
+     "white": 5,
+     "silver": 9,
+     "lime": 3,
+     "orange": 2,
+     "graphite": 7,
+     "blue": 5,
+     "teal": 1,
+     "navy": 3,
+     "red": 3,
+     "grey": 5,
+     "yellow": 2,
+     "bus": 2,
+     "green": 1
+    },
+    "colourEntropy": 3.824,
+    "minGap": 38.97,
+    "minTTC": 17.67,
+    "vmax": 30.86,
+    "amax": 7.2,
+    "weather": {
+     "hour": 8,
+     "clouds": 0.24,
+     "rain": 0,
+     "fog": 0.4,
+     "snow": 0
+    },
+    "weatherDistance": 0.616,
+    "colourDistance": 0.375
+   },
+   {
+    "actors": 104,
+    "kinds": {
+     "car": 70,
+     "bus": 2,
+     "person": 32
+    },
+    "colours": {
+     "silver": 18,
+     "brown": 9,
+     "black": 22,
+     "white": 7,
+     "beige": 3,
+     "navy": 3,
+     "graphite": 7,
+     "bus": 2,
+     "lime": 1
+    },
+    "colourEntropy": 2.663,
+    "minGap": 38.93,
+    "minTTC": 17.67,
+    "vmax": 30.86,
+    "amax": 7.2,
+    "weather": {
+     "hour": 18.6,
+     "clouds": 0.24,
+     "rain": 0,
+     "fog": 0.065,
+     "snow": 0
+    },
+    "weatherDistance": 0.367,
+    "colourDistance": 0
+   },
+   {
+    "actors": 104,
+    "kinds": {
+     "car": 70,
+     "bus": 2,
+     "person": 32
+    },
+    "colours": {
+     "purple": 6,
+     "silver": 6,
+     "black": 2,
+     "grey": 6,
+     "graphite": 2,
+     "white": 6,
+     "navy": 5,
+     "blue": 5,
+     "yellow": 6,
+     "beige": 2,
+     "lime": 3,
+     "green": 4,
+     "teal": 8,
+     "red": 5,
+     "orange": 4,
+     "bus": 2
+    },
+    "colourEntropy": 3.876,
+    "minGap": 45.24,
+    "minTTC": 17.67,
+    "vmax": 30.86,
+    "amax": 7.2,
+    "weather": {
+     "hour": 14.2,
+     "clouds": 0.75,
+     "rain": 0,
+     "fog": 0.065,
+     "snow": 0.5
+    },
+    "weatherDistance": 0.714,
+    "colourDistance": 0.667
+   },
+   {
+    "actors": 104,
+    "kinds": {
+     "car": 57,
+     "bus": 6,
+     "truck": 9,
+     "person": 32
+    },
+    "colours": {
+     "brown": 9,
+     "silver": 14,
+     "black": 14,
+     "beige": 5,
+     "navy": 4,
+     "white": 14,
+     "bus": 6,
+     "graphite": 5,
+     "grey": 1
+    },
+    "colourEntropy": 2.904,
+    "minGap": 39.21,
+    "minTTC": 17.72,
+    "vmax": 30.86,
+    "amax": 7.2,
+    "weather": {
+     "hour": 20,
+     "clouds": 0.24,
+     "rain": 0,
+     "fog": 0.065,
+     "snow": 0
+    },
+    "weatherDistance": 0.483,
+    "colourDistance": 0.208
+   },
+   {
+    "actors": 104,
+    "kinds": {
+     "car": 70,
+     "bus": 2,
+     "person": 32
+    },
+    "colours": {
+     "purple": 5,
+     "navy": 5,
+     "brown": 2,
+     "teal": 3,
+     "black": 5,
+     "orange": 5,
+     "green": 4,
+     "lime": 5,
+     "beige": 3,
+     "yellow": 5,
+     "graphite": 4,
+     "silver": 7,
+     "blue": 5,
+     "grey": 6,
+     "white": 5,
+     "red": 1,
+     "bus": 2
+    },
+    "colourEntropy": 3.982,
+    "minGap": 38.97,
+    "minTTC": 17.67,
+    "vmax": 30.86,
+    "amax": 7.2,
+    "weather": {
+     "hour": 14.2,
+     "clouds": 0.706,
+     "rain": 0.352,
+     "fog": 0.065,
+     "snow": 0
+    },
+    "weatherDistance": 0.584,
+    "colourDistance": 0.556
+   },
+   {
+    "actors": 104,
+    "kinds": {
+     "car": 70,
+     "bus": 2,
+     "person": 32
+    },
+    "colours": {
+     "blue": 7,
+     "black": 11,
+     "silver": 11,
+     "yellow": 3,
+     "white": 2,
+     "beige": 4,
+     "orange": 2,
+     "navy": 2,
+     "green": 7,
+     "grey": 5,
+     "teal": 2,
+     "graphite": 9,
+     "brown": 3,
+     "bus": 2,
+     "lime": 2
+    },
+    "colourEntropy": 3.6,
+    "minGap": 38.97,
+    "minTTC": 17.67,
+    "vmax": 30.86,
+    "amax": 7.2,
+    "weather": {
+     "hour": 7.93,
+     "clouds": 0.24,
+     "rain": 0,
+     "fog": 0.356,
+     "snow": 0
+    },
+    "weatherDistance": 0.598,
+    "colourDistance": 0.417
+   },
+   {
+    "actors": 104,
+    "kinds": {
+     "car": 70,
+     "bus": 2,
+     "person": 32
+    },
+    "colours": {
+     "silver": 18,
+     "brown": 9,
+     "black": 22,
+     "white": 7,
+     "beige": 3,
+     "navy": 3,
+     "graphite": 7,
+     "bus": 2,
+     "lime": 1
+    },
+    "colourEntropy": 2.663,
+    "minGap": 38.93,
+    "minTTC": 17.67,
+    "vmax": 30.86,
+    "amax": 7.2,
+    "weather": {
+     "hour": 20.22,
+     "clouds": 0.24,
+     "rain": 0,
+     "fog": 0.065,
+     "snow": 0
+    },
+    "weatherDistance": 0.501,
+    "colourDistance": 0
+   },
+   {
+    "actors": 104,
+    "kinds": {
+     "car": 63,
+     "truck": 5,
+     "bus": 4,
+     "person": 32
+    },
+    "colours": {
+     "red": 70,
+     "bus": 1,
+     "black": 1
+    },
+    "colourEntropy": 0.211,
+    "minGap": 39.21,
+    "minTTC": 17.67,
+    "vmax": 30.86,
+    "amax": 7.2,
+    "weather": {
+     "hour": 14.2,
+     "clouds": 0.24,
+     "rain": 0,
+     "fog": 0.065,
+     "snow": 0
+    },
+    "weatherDistance": 0,
+    "colourDistance": 0.972
+   },
+   {
+    "actors": 104,
+    "kinds": {
+     "car": 70,
+     "bus": 2,
+     "person": 32
+    },
+    "colours": {
+     "orange": 6,
+     "navy": 5,
+     "beige": 4,
+     "black": 8,
+     "purple": 7,
+     "lime": 5,
+     "silver": 4,
+     "graphite": 2,
+     "blue": 6,
+     "yellow": 6,
+     "red": 5,
+     "grey": 8,
+     "teal": 2,
+     "green": 1,
+     "white": 1,
+     "bus": 2
+    },
+    "colourEntropy": 3.795,
+    "minGap": 38.97,
+    "minTTC": 17.67,
+    "vmax": 30.86,
+    "amax": 7.2,
+    "weather": {
+     "hour": 14.2,
+     "clouds": 0.24,
+     "rain": 0,
+     "fog": 0.065,
+     "snow": 0
+    },
+    "weatherDistance": 0,
+    "colourDistance": 0.667
+   },
+   {
+    "actors": 104,
+    "kinds": {
+     "car": 70,
+     "bus": 2,
+     "person": 32
+    },
+    "colours": {
+     "grey": 8,
+     "silver": 3,
+     "graphite": 6,
+     "yellow": 7,
+     "purple": 6,
+     "orange": 3,
+     "green": 5,
+     "red": 7,
+     "teal": 8,
+     "blue": 4,
+     "beige": 6,
+     "lime": 2,
+     "black": 1,
+     "white": 3,
+     "bus": 2,
+     "navy": 1
+    },
+    "colourEntropy": 3.785,
+    "minGap": 38.97,
+    "minTTC": 17.67,
+    "vmax": 30.86,
+    "amax": 7.2,
+    "weather": {
+     "hour": 14.2,
+     "clouds": 0.24,
+     "rain": 0,
+     "fog": 0.065,
+     "snow": 0
+    },
+    "weatherDistance": 0,
+    "colourDistance": 0.722
+   },
+   {
+    "actors": 104,
+    "kinds": {
+     "car": 70,
+     "bus": 2,
+     "person": 32
+    },
+    "colours": {
+     "silver": 18,
+     "brown": 9,
+     "black": 22,
+     "white": 7,
+     "beige": 3,
+     "navy": 3,
+     "graphite": 7,
+     "bus": 2,
+     "lime": 1
+    },
+    "colourEntropy": 2.663,
+    "minGap": 37.08,
+    "minTTC": 8.1,
+    "vmax": 30.86,
+    "amax": 8.78,
+    "weather": {
+     "hour": 14.2,
+     "clouds": 0.24,
+     "rain": 0,
+     "fog": 0.065,
+     "snow": 0
+    },
+    "weatherDistance": 0,
+    "colourDistance": 0
+   },
+   {
+    "actors": 104,
+    "kinds": {
+     "car": 70,
+     "bus": 2,
+     "person": 32
+    },
+    "colours": {
+     "silver": 18,
+     "brown": 9,
+     "black": 22,
+     "white": 7,
+     "beige": 3,
+     "navy": 3,
+     "graphite": 7,
+     "bus": 2,
+     "lime": 1
+    },
+    "colourEntropy": 2.663,
+    "minGap": 33.14,
+    "minTTC": 5.44,
+    "vmax": 30.86,
+    "amax": 9.39,
+    "weather": {
+     "hour": 14.2,
+     "clouds": 0.24,
+     "rain": 0,
+     "fog": 0.065,
+     "snow": 0
+    },
+    "weatherDistance": 0,
+    "colourDistance": 0
+   },
+   {
+    "actors": 109,
+    "kinds": {
+     "car": 70,
+     "bus": 2,
+     "person": 37
+    },
+    "colours": {
+     "silver": 18,
+     "brown": 9,
+     "black": 22,
+     "white": 7,
+     "beige": 3,
+     "navy": 3,
+     "graphite": 7,
+     "bus": 2,
+     "lime": 1
+    },
+    "colourEntropy": 2.663,
+    "minGap": 38.93,
+    "minTTC": 17.67,
+    "vmax": 30.86,
+    "amax": 7.2,
+    "weather": {
+     "hour": 14.2,
+     "clouds": 0.24,
+     "rain": 0,
+     "fog": 0.065,
+     "snow": 0
+    },
+    "weatherDistance": 0,
+    "colourDistance": 0
+   },
+   {
+    "actors": 113,
+    "kinds": {
+     "car": 71,
+     "bus": 2,
+     "person": 40
+    },
+    "colours": {
+     "silver": 18,
+     "brown": 9,
+     "black": 22,
+     "white": 8,
+     "beige": 3,
+     "navy": 3,
+     "graphite": 7,
+     "bus": 2,
+     "lime": 1
+    },
+    "colourEntropy": 2.671,
+    "minGap": 38.93,
+    "minTTC": 17.67,
+    "vmax": 30.86,
+    "amax": 7.2,
+    "weather": {
+     "hour": 14.2,
+     "clouds": 0.24,
+     "rain": 0,
+     "fog": 0.065,
+     "snow": 0
+    },
+    "weatherDistance": 0,
+    "colourDistance": 0.012
+   }
+  ],
+  "pooledColourEntropy": 3.711,
+  "minTTCRange": [
+   5.44,
+   17.72
+  ]
+ },
+ "gaps11": 16,
+ "gaps12": 14,
+ "gaps13": 5,
+ "gaps14": 9,
+ "uiPreviewStatus": "Skipped: Swap vehicle model (actor 700 kept its model)",
+ "uiPicked": "Only these actors change: #1009.",
+ "uiStatus": "Done · 4 variants in 49 s",
+ "uiOpened": {
+  "ops": [
+   "clothing",
+   "rain",
+   "noise"
+  ],
+  "rows": 200,
+  "toast": null
+ },
+ "errors": 0
+}

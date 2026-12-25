@@ -1,0 +1,47 @@
+{
+ "policy": "mix-1c.bin",
+ "tries": 512,
+ "seed": 11,
+ "enter": [
+  96.7,
+  236.0,
+  244.0
+ ],
+ "leave": [
+  97.4,
+  261.0,
+  268.0
+ ],
+ "drive": [
+  100.0,
+  0.5,
+  1.6
+ ],
+ "plug": [
+  512.0,
+  63.1,
+  74.0
+ ],
+ "finish": [
+  512.0,
+  0.0,
+  7.0
+ ],
+ "mission": [
+  0.0,
+  0.0,
+  512.0
+ ],
+ "text": [
+  "whole chain 0.0 % (0 of 512 tries), falls or stops 49.6 %, parts done per try 3.29, time 135.3 s"
+ ],
+ "seconds": 64,
+ "short": {
+  "enter": 96.7,
+  "drive": 100.0,
+  "leave": 97.4,
+  "plug": 63.1,
+  "finish": 0.0,
+  "mission": 0.0
+ }
+}

@@ -1,0 +1,182 @@
+4224 robots, 8 threads, 24 steps, network 128-128, 79703 parameters, 131.9 MB for all robots and the learner, model train
+  10    1.8s     1.0M steps   571325 steps/s  reward 1.733  steer  50.8 deg  thr 0.333  brk 0.227  slip  4.7  lost 100.0%  len 113  kl 0.0177 lr 3.4e-03 std 0.73 vl 0.031 | sim 58% learn 42%
+  20    4.5s     2.0M steps   451085 steps/s  reward 1.693  steer  39.3 deg  thr 0.305  brk 0.191  slip 10.0  lost 100.0%  len 295  kl 0.0226 lr 3.4e-03 std 0.77 vl 0.015 | sim 55% learn 45%
+  30    6.3s     3.0M steps   484137 steps/s  reward 1.761  steer  36.7 deg  thr 0.239  brk 0.182  slip 13.7  lost 100.0%  len 442  kl 0.0281 lr 1.5e-03 std 0.80 vl 0.009 | sim 56% learn 44%
+  40    9.0s     4.1M steps   450255 steps/s  reward 1.857  steer  32.0 deg  thr 0.184  brk 0.156  slip 15.4  lost 100.0%  len 649  kl 0.0277 lr 1.0e-03 std 0.81 vl 0.007 | sim 59% learn 41%
+  50   11.7s     5.1M steps   432147 steps/s  reward 1.997  steer  21.9 deg  thr 0.253  brk 0.204  slip 10.0  lost  5.6%  len 955  kl 0.0333 lr 6.7e-04 std 0.82 vl 0.007 | sim 59% learn 40%
+  60   14.5s     6.1M steps   420554 steps/s  reward 1.971  steer  23.2 deg  thr 0.206  brk 0.205  slip 12.1  lost 28.2%  len 800  kl 0.0316 lr 1.0e-03 std 0.83 vl 0.006 | sim 56% learn 44%
+  70   17.2s     7.1M steps   411967 steps/s  reward 2.006  steer  22.4 deg  thr 0.175  brk 0.215  slip 12.3  lost 25.9%  len 846  kl 0.0292 lr 6.7e-04 std 0.84 vl 0.005 | sim 54% learn 46%
+  80   19.9s     8.1M steps   406834 steps/s  reward 2.050  steer  23.6 deg  thr 0.182  brk 0.209  slip 11.6  lost 32.6%  len 866  kl 0.0198 lr 1.5e-03 std 0.84 vl 0.004 | sim 57% learn 43%
+  90   22.7s     9.1M steps   402203 steps/s  reward 2.186  steer  19.5 deg  thr 0.173  brk 0.209  slip  6.9  lost  0.9%  len 996  kl 0.0347 lr 1.0e-03 std 0.84 vl 0.004 | sim 57% learn 43%
+ 100   25.4s    10.1M steps   399228 steps/s  reward 2.187  steer  18.1 deg  thr 0.176  brk 0.207  slip  5.5  lost  4.4%  len 973  kl 0.0302 lr 6.7e-04 std 0.84 vl 0.005 | sim 57% learn 43%
+ 110   27.2s    11.2M steps   409634 steps/s  reward 2.256  steer  17.8 deg  thr 0.159  brk 0.212  slip  6.7  lost  7.1%  len 963  kl 0.0328 lr 1.5e-03 std 0.84 vl 0.004 | sim 57% learn 43%
+ 120   30.9s    12.2M steps   393372 steps/s  reward 2.308  steer  16.4 deg  thr 0.148  brk 0.237  slip  7.8  lost 21.4%  len 942  kl 0.0237 lr 1.5e-03 std 0.84 vl 0.004 | sim 57% learn 43%
+ 130   33.7s    13.2M steps   390583 steps/s  reward 2.439  steer  12.3 deg  thr 0.142  brk 0.207  slip  6.4  lost  1.4%  len 998  kl 0.0289 lr 1.0e-03 std 0.84 vl 0.003 | sim 58% learn 42%
+ 140   35.6s    14.2M steps   398283 steps/s  reward 2.453  steer  11.2 deg  thr 0.131  brk 0.207  slip  5.4  lost  5.7%  len 973  kl 0.0322 lr 6.7e-04 std 0.83 vl 0.003 | sim 58% learn 42%
+ 150   38.4s    15.2M steps   395605 steps/s  reward 2.494  steer   9.7 deg  thr 0.126  brk 0.207  slip  6.8  lost 20.3%  len 898  kl 0.0264 lr 6.7e-04 std 0.83 vl 0.004 | sim 59% learn 41%
+ 160   42.2s    16.2M steps   384036 steps/s  reward 2.522  steer   8.9 deg  thr 0.111  brk 0.216  slip  7.7  lost 35.6%  len 893  kl 0.0244 lr 1.5e-03 std 0.83 vl 0.004 | sim 60% learn 40%
+ 170   44.2s    17.2M steps   390138 steps/s  reward 2.591  steer   4.6 deg  thr 0.096  brk 0.206  slip  6.9  lost  3.7%  len 994  kl 0.0217 lr 1.0e-03 std 0.82 vl 0.004 | sim 60% learn 40%
+ 180   47.7s    18.2M steps   382511 steps/s  reward 2.605  steer   3.8 deg  thr 0.095  brk 0.204  slip  5.3  lost  7.6%  len 965  kl 0.0278 lr 1.0e-03 std 0.82 vl 0.004 | sim 60% learn 40%
+ 190   50.4s    19.3M steps   382215 steps/s  reward 2.629  steer   3.8 deg  thr 0.081  brk 0.210  slip  6.6  lost 20.7%  len 893  kl 0.0325 lr 1.0e-03 std 0.82 vl 0.004 | sim 61% learn 39%
+ 200   52.2s    20.3M steps   388330 steps/s  reward 2.656  steer   3.7 deg  thr 0.090  brk 0.204  slip  7.5  lost 30.8%  len 892  kl 0.0258 lr 1.5e-03 std 0.82 vl 0.004 | sim 61% learn 39%
+ 210   55.0s    21.3M steps   386970 steps/s  reward 2.693  steer   2.1 deg  thr 0.070  brk 0.183  slip  7.4  lost  4.5%  len 990  kl 0.0342 lr 6.7e-04 std 0.82 vl 0.003 | sim 62% learn 38%
+ 220   58.8s    22.3M steps   379608 steps/s  reward 2.725  steer   2.0 deg  thr 0.063  brk 0.165  slip  5.3  lost  8.0%  len 972  kl 0.0245 lr 1.5e-03 std 0.81 vl 0.003 | sim 61% learn 39%
+ 230   60.6s    23.3M steps   385063 steps/s  reward 2.735  steer   2.6 deg  thr 0.069  brk 0.150  slip  6.4  lost 18.1%  len 911  kl 0.0217 lr 1.0e-03 std 0.81 vl 0.004 | sim 61% learn 39%
+ 240   64.3s    24.3M steps   378516 steps/s  reward 2.756  steer   2.5 deg  thr 0.084  brk 0.143  slip  7.1  lost 27.6%  len 897  kl 0.0294 lr 6.7e-04 std 0.81 vl 0.004 | sim 62% learn 38%
+ 250   67.0s    25.3M steps   378071 steps/s  reward 2.772  steer   1.6 deg  thr 0.055  brk 0.103  slip  7.7  lost  4.9%  len 988  kl 0.0290 lr 4.4e-04 std 0.81 vl 0.003 | sim 62% learn 38%
+ 260   68.8s    26.4M steps   383208 steps/s  reward 2.805  steer   1.4 deg  thr 0.060  brk 0.097  slip  4.8  lost  7.2%  len 971  kl 0.0316 lr 6.7e-04 std 0.81 vl 0.003 | sim 62% learn 38%
+ 270   71.5s    27.4M steps   382799 steps/s  reward 2.797  steer   1.7 deg  thr 0.057  brk 0.087  slip  6.0  lost 11.4%  len 950  kl 0.0303 lr 1.5e-03 std 0.80 vl 0.003 | sim 61% learn 39%
+ 280   74.2s    28.4M steps   382405 steps/s  reward 2.812  steer   1.7 deg  thr 0.058  brk 0.086  slip  6.8  lost 16.1%  len 940  kl 0.0232 lr 1.0e-03 std 0.80 vl 0.003 | sim 62% learn 38%
+ 290   76.9s    29.4M steps   382133 steps/s  reward 2.826  steer   1.5 deg  thr 0.046  brk 0.075  slip  7.2  lost 14.7%  len 953  kl 0.0216 lr 1.0e-03 std 0.80 vl 0.002 | sim 61% learn 39%
+ 300   79.7s    30.4M steps   381730 steps/s  reward 2.850  steer   1.2 deg  thr 0.047  brk 0.070  slip  5.2  lost  1.3%  len 996  kl 0.0261 lr 1.0e-03 std 0.80 vl 0.002 | sim 62% learn 38%
+ 310   82.4s    31.4M steps   381552 steps/s  reward 2.851  steer   1.6 deg  thr 0.055  brk 0.067  slip  5.6  lost  5.3%  len 972  kl 0.0265 lr 1.0e-03 std 0.80 vl 0.002 | sim 62% learn 38%
+ 320   85.1s    32.4M steps   381227 steps/s  reward 2.856  steer   1.7 deg  thr 0.047  brk 0.064  slip  6.2  lost  8.4%  len 969  kl 0.0282 lr 6.7e-04 std 0.79 vl 0.002 | sim 61% learn 39%
+ 330   87.8s    33.5M steps   380952 steps/s  reward 2.857  steer   1.7 deg  thr 0.052  brk 0.060  slip  6.7  lost  9.6%  len 977  kl 0.0138 lr 6.7e-04 std 0.79 vl 0.002 | sim 61% learn 38%
+ 340   90.6s    34.5M steps   380617 steps/s  reward 2.876  steer   1.2 deg  thr 0.049  brk 0.057  slip  5.1  lost  1.7%  len 996  kl 0.0292 lr 6.7e-04 std 0.79 vl 0.002 | sim 62% learn 38%
+ 350   93.3s    35.5M steps   380299 steps/s  reward 2.875  steer   1.9 deg  thr 0.043  brk 0.054  slip  5.0  lost  7.7%  len 964  kl 0.0318 lr 3.0e-04 std 0.79 vl 0.002 | sim 62% learn 38%
+ 360   96.1s    36.5M steps   379849 steps/s  reward 2.870  steer   1.9 deg  thr 0.059  brk 0.060  slip  5.6  lost  8.1%  len 966  kl 0.0286 lr 1.0e-03 std 0.79 vl 0.002 | sim 61% learn 39%
+ 370   98.8s    37.5M steps   379570 steps/s  reward 2.878  steer   1.2 deg  thr 0.041  brk 0.050  slip  6.0  lost  8.6%  len 975  kl 0.0146 lr 4.4e-04 std 0.78 vl 0.002 | sim 61% learn 39%
+ 380  101.5s    38.5M steps   379508 steps/s  reward 2.889  steer   0.9 deg  thr 0.039  brk 0.049  slip  5.2  lost  1.4%  len 996  kl 0.0396 lr 3.0e-04 std 0.78 vl 0.003 | sim 61% learn 39%
+ 390  104.3s    39.5M steps   379163 steps/s  reward 2.896  steer   1.1 deg  thr 0.039  brk 0.048  slip  4.7  lost  4.2%  len 982  kl 0.0174 lr 6.7e-04 std 0.78 vl 0.002 | sim 61% learn 39%
+ 400  107.0s    40.6M steps   378852 steps/s  reward 2.900  steer   1.3 deg  thr 0.049  brk 0.049  slip  5.3  lost  7.0%  len 972  kl 0.0322 lr 4.4e-04 std 0.78 vl 0.002 | sim 61% learn 39%
+ 410  109.8s    41.6M steps   378443 steps/s  reward 2.898  steer   1.8 deg  thr 0.052  brk 0.051  slip  5.7  lost  7.4%  len 975  kl 0.0327 lr 6.7e-04 std 0.78 vl 0.002 | sim 60% learn 40%
+ 420  112.6s    42.6M steps   378251 steps/s  reward 2.905  steer   0.9 deg  thr 0.036  brk 0.044  slip  5.5  lost  1.1%  len 997  kl 0.0192 lr 6.7e-04 std 0.77 vl 0.001 | sim 60% learn 40%
+ 430  115.3s    43.6M steps   378010 steps/s  reward 2.910  steer   0.9 deg  thr 0.039  brk 0.042  slip  4.8  lost  3.0%  len 989  kl 0.0186 lr 6.7e-04 std 0.77 vl 0.001 | sim 61% learn 39%
+ 440  117.1s    44.6M steps   380891 steps/s  reward 2.911  steer   1.3 deg  thr 0.041  brk 0.048  slip  5.3  lost  3.9%  len 981  kl 0.0279 lr 6.7e-04 std 0.77 vl 0.002 | sim 61% learn 39%
+ 450  120.8s    45.6M steps   377770 steps/s  reward 2.918  steer   1.3 deg  thr 0.038  brk 0.056  slip  5.7  lost  5.8%  len 980  kl 0.0195 lr 6.7e-04 std 0.77 vl 0.002 | sim 61% learn 39%
+ 460  123.4s    46.6M steps   377773 steps/s  reward 2.918  steer   0.9 deg  thr 0.036  brk 0.042  slip  5.8  lost  1.5%  len 997  kl 0.0280 lr 6.7e-04 std 0.76 vl 0.001 | sim 61% learn 39%
+ 470  125.2s    47.6M steps   380603 steps/s  reward 2.925  steer   1.2 deg  thr 0.037  brk 0.046  slip  4.6  lost  3.8%  len 988  kl 0.0206 lr 1.0e-03 std 0.76 vl 0.001 | sim 61% learn 39%
+ 480  127.9s    48.7M steps   380481 steps/s  reward 2.921  steer   1.0 deg  thr 0.036  brk 0.044  slip  5.1  lost  4.3%  len 984  kl 0.0278 lr 4.4e-04 std 0.76 vl 0.002 | sim 60% learn 40%
+ 490  130.6s    49.7M steps   380251 steps/s  reward 2.922  steer   1.3 deg  thr 0.039  brk 0.051  slip  5.5  lost  9.1%  len 967  kl 0.0237 lr 1.0e-03 std 0.76 vl 0.002 | sim 61% learn 39%
+ 500  133.4s    50.7M steps   380105 steps/s  reward 2.923  steer   1.0 deg  thr 0.036  brk 0.038  slip  5.9  lost  2.3%  len 994  kl 0.0359 lr 3.0e-04 std 0.76 vl 0.002 | sim 60% learn 39%
+ 510  136.0s    51.7M steps   380045 steps/s  reward 2.931  steer   1.0 deg  thr 0.033  brk 0.041  slip  4.4  lost  4.9%  len 981  kl 0.0293 lr 6.7e-04 std 0.76 vl 0.002 | sim 60% learn 40%
+ 520  138.8s    52.7M steps   379833 steps/s  reward 2.934  steer   1.3 deg  thr 0.031  brk 0.042  slip  5.2  lost  6.4%  len 971  kl 0.0236 lr 1.0e-03 std 0.75 vl 0.002 | sim 60% learn 40%
+ 530  141.5s    53.7M steps   379640 steps/s  reward 2.935  steer   1.4 deg  thr 0.035  brk 0.035  slip  5.6  lost  5.2%  len 981  kl 0.0286 lr 6.7e-04 std 0.75 vl 0.001 | sim 60% learn 40%
+ 540  143.8s    54.7M steps   380705 steps/s  reward 2.935  steer   0.8 deg  thr 0.045  brk 0.036  slip  5.9  lost  4.5%  len 991  kl 0.0324 lr 6.7e-04 std 0.75 vl 0.002 | sim 60% learn 40%
+ 550  146.0s    55.8M steps   382019 steps/s  reward 2.940  steer   0.8 deg  thr 0.030  brk 0.033  slip  4.7  lost  0.7%  len 999  kl 0.0260 lr 1.0e-03 std 0.75 vl 0.001 | sim 60% learn 40%
+ 560  148.6s    56.8M steps   381968 steps/s  reward 2.941  steer   0.9 deg  thr 0.028  brk 0.036  slip  5.3  lost  2.9%  len 986  kl 0.0293 lr 4.4e-04 std 0.75 vl 0.001 | sim 60% learn 40%
+ 570  151.3s    57.8M steps   381861 steps/s  reward 2.942  steer   0.9 deg  thr 0.035  brk 0.045  slip  5.6  lost  3.7%  len 986  kl 0.0348 lr 3.0e-04 std 0.74 vl 0.002 | sim 61% learn 39%
+ 580  154.0s    58.8M steps   381819 steps/s  reward 2.946  steer   1.1 deg  thr 0.031  brk 0.037  slip  5.8  lost  4.1%  len 988  kl 0.0289 lr 4.4e-04 std 0.74 vl 0.001 | sim 60% learn 40%
+ 590  156.7s    59.8M steps   381755 steps/s  reward 2.950  steer   0.7 deg  thr 0.031  brk 0.034  slip  4.7  lost  0.7%  len 998  kl 0.0351 lr 2.0e-04 std 0.74 vl 0.001 | sim 60% learn 40%
+ 600  159.4s    60.8M steps   381541 steps/s  reward 2.946  steer   1.0 deg  thr 0.028  brk 0.031  slip  4.7  lost  4.0%  len 985  kl 0.0281 lr 1.0e-03 std 0.74 vl 0.001 | sim 60% learn 40%
+ 610  162.1s    61.8M steps   381425 steps/s  reward 2.944  steer   1.2 deg  thr 0.031  brk 0.036  slip  5.1  lost  3.7%  len 985  kl 0.0297 lr 3.0e-04 std 0.74 vl 0.001 | sim 60% learn 40%
+ 620  163.8s    62.9M steps   383651 steps/s  reward 2.948  steer   0.9 deg  thr 0.038  brk 0.035  slip  5.4  lost  1.4%  len 995  kl 0.0461 lr 2.0e-04 std 0.74 vl 0.001 | sim 60% learn 40%
+ 630  166.5s    63.9M steps   383484 steps/s  reward 2.950  steer   1.0 deg  thr 0.035  brk 0.030  slip  4.9  lost  0.6%  len 997  kl 0.0216 lr 6.7e-04 std 0.73 vl 0.001 | sim 60% learn 40%
+ 640  169.3s    64.9M steps   383282 steps/s  reward 2.950  steer   1.3 deg  thr 0.042  brk 0.040  slip  4.6  lost  1.1%  len 994  kl 0.0346 lr 2.0e-04 std 0.73 vl 0.001 | sim 60% learn 40%
+ 650  172.0s    65.9M steps   383197 steps/s  reward 2.950  steer   1.4 deg  thr 0.037  brk 0.036  slip  5.1  lost  3.3%  len 986  kl 0.0223 lr 1.0e-03 std 0.73 vl 0.001 | sim 60% learn 40%
+ 660  174.7s    66.9M steps   383050 steps/s  reward 2.952  steer   1.5 deg  thr 0.038  brk 0.031  slip  5.4  lost  3.3%  len 990  kl 0.0322 lr 3.0e-04 std 0.73 vl 0.001 | sim 60% learn 40%
+ 670  176.4s    67.9M steps   385008 steps/s  reward 2.957  steer   0.8 deg  thr 0.034  brk 0.033  slip  5.1  lost  1.0%  len 997  kl 0.0276 lr 6.7e-04 std 0.73 vl 0.001 | sim 60% learn 40%
+ 680  179.1s    68.9M steps   384832 steps/s  reward 2.959  steer   1.1 deg  thr 0.028  brk 0.026  slip  4.3  lost  2.4%  len 990  kl 0.0249 lr 6.7e-04 std 0.73 vl 0.001 | sim 60% learn 40%
+ 690  181.9s    69.9M steps   384574 steps/s  reward 2.955  steer   0.9 deg  thr 0.028  brk 0.026  slip  4.8  lost  3.1%  len 986  kl 0.0278 lr 1.0e-03 std 0.73 vl 0.001 | sim 60% learn 40%
+ 700  184.7s    71.0M steps   384299 steps/s  reward 2.954  steer   1.4 deg  thr 0.031  brk 0.027  slip  5.1  lost  3.3%  len 990  kl 0.0177 lr 4.4e-04 std 0.73 vl 0.001 | sim 60% learn 40%
+ 710  187.4s    72.0M steps   384058 steps/s  reward 2.958  steer   1.0 deg  thr 0.033  brk 0.028  slip  5.0  lost  1.3%  len 996  kl 0.0410 lr 1.3e-04 std 0.73 vl 0.001 | sim 60% learn 40%
+ 720  190.2s    73.0M steps   383857 steps/s  reward 2.957  steer   1.0 deg  thr 0.031  brk 0.030  slip  4.1  lost  2.7%  len 988  kl 0.0159 lr 4.4e-04 std 0.72 vl 0.001 | sim 60% learn 40%
+ 730  192.9s    74.0M steps   383722 steps/s  reward 2.958  steer   1.5 deg  thr 0.032  brk 0.033  slip  4.4  lost  5.0%  len 978  kl 0.0275 lr 4.4e-04 std 0.72 vl 0.002 | sim 60% learn 40%
+ 740  195.6s    75.0M steps   383476 steps/s  reward 2.957  steer   1.2 deg  thr 0.031  brk 0.033  slip  4.4  lost  5.5%  len 980  kl 0.0197 lr 4.4e-04 std 0.72 vl 0.002 | sim 60% learn 40%
+ 750  198.4s    76.0M steps   383193 steps/s  reward 2.958  steer   0.9 deg  thr 0.036  brk 0.029  slip  4.4  lost  1.5%  len 997  kl 0.0269 lr 6.7e-04 std 0.72 vl 0.001 | sim 60% learn 40%
+ 760  201.5s    77.0M steps   382431 steps/s  reward 2.965  steer   1.1 deg  thr 0.030  brk 0.025  slip  3.3  lost  3.0%  len 990  kl 0.0255 lr 1.0e-03 std 0.72 vl 0.001 | sim 60% learn 40%
+ 770  205.5s    78.1M steps   379812 steps/s  reward 2.959  steer   1.6 deg  thr 0.038  brk 0.028  slip  3.8  lost  4.1%  len 981  kl 0.0288 lr 4.4e-04 std 0.72 vl 0.001 | sim 60% learn 40%
+ 780  208.5s    79.1M steps   379336 steps/s  reward 2.961  steer   1.5 deg  thr 0.033  brk 0.036  slip  4.1  lost  4.8%  len 982  kl 0.0266 lr 4.4e-04 std 0.72 vl 0.002 | sim 60% learn 40%
+ 790  211.3s    80.1M steps   379086 steps/s  reward 2.958  steer   1.0 deg  thr 0.035  brk 0.024  slip  4.3  lost  4.5%  len 985  kl 0.0197 lr 4.4e-04 std 0.72 vl 0.001 | sim 60% learn 40%
+ 800  214.2s    81.1M steps   378708 steps/s  reward 2.965  steer   1.0 deg  thr 0.030  brk 0.022  slip  3.5  lost  1.2%  len 997  kl 0.0384 lr 2.0e-04 std 0.72 vl 0.001 | sim 60% learn 40%
+ 810  217.0s    82.1M steps   378493 steps/s  reward 2.961  steer   1.5 deg  thr 0.027  brk 0.028  slip  3.8  lost  3.7%  len 987  kl 0.0351 lr 2.0e-04 std 0.72 vl 0.001 | sim 60% learn 40%
+ 820  219.8s    83.1M steps   378206 steps/s  reward 2.958  steer   1.5 deg  thr 0.035  brk 0.026  slip  4.0  lost  4.4%  len 982  kl 0.0291 lr 6.7e-04 std 0.72 vl 0.002 | sim 60% learn 40%
+ 830  222.6s    84.1M steps   378039 steps/s  reward 2.959  steer   0.8 deg  thr 0.037  brk 0.029  slip  4.1  lost  3.0%  len 993  kl 0.0262 lr 6.7e-04 std 0.72 vl 0.001 | sim 60% learn 40%
+ 840  225.4s    85.2M steps   377880 steps/s  reward 2.964  steer   0.7 deg  thr 0.034  brk 0.025  slip  3.5  lost  0.8%  len 997  kl 0.0215 lr 1.0e-03 std 0.71 vl 0.001 | sim 60% learn 40%
+ 850  228.2s    86.2M steps   377537 steps/s  reward 2.966  steer   1.3 deg  thr 0.029  brk 0.027  slip  3.5  lost  2.6%  len 990  kl 0.0290 lr 1.0e-03 std 0.71 vl 0.001 | sim 60% learn 40%
+ 860  231.1s    87.2M steps   377327 steps/s  reward 2.965  steer   0.9 deg  thr 0.035  brk 0.028  slip  3.8  lost  3.3%  len 987  kl 0.0265 lr 1.0e-03 std 0.71 vl 0.001 | sim 60% learn 40%
+ 870  232.9s    88.2M steps   378610 steps/s  reward 2.966  steer   1.2 deg  thr 0.034  brk 0.023  slip  3.9  lost  3.4%  len 991  kl 0.0255 lr 6.7e-04 std 0.71 vl 0.001 | sim 60% learn 40%
+ 880  235.8s    89.2M steps   378310 steps/s  reward 2.968  steer   0.7 deg  thr 0.027  brk 0.021  slip  3.5  lost  1.1%  len 997  kl 0.0390 lr 8.8e-05 std 0.71 vl 0.001 | sim 60% learn 40%
+ 890  238.7s    90.2M steps   378014 steps/s  reward 2.965  steer   0.8 deg  thr 0.027  brk 0.021  slip  3.4  lost  2.6%  len 987  kl 0.0419 lr 2.0e-04 std 0.71 vl 0.001 | sim 60% learn 40%
+ 900  241.5s    91.2M steps   377775 steps/s  reward 2.965  steer   0.9 deg  thr 0.042  brk 0.026  slip  3.7  lost  4.3%  len 986  kl 0.0261 lr 6.7e-04 std 0.71 vl 0.001 | sim 60% learn 40%
+ 910  244.4s    92.3M steps   377511 steps/s  reward 2.963  steer   1.2 deg  thr 0.031  brk 0.028  slip  3.8  lost  4.9%  len 982  kl 0.0267 lr 4.4e-04 std 0.71 vl 0.001 | sim 60% learn 40%
+ 920  247.2s    93.3M steps   377249 steps/s  reward 2.968  steer   0.9 deg  thr 0.034  brk 0.022  slip  3.7  lost  2.0%  len 996  kl 0.0306 lr 6.7e-04 std 0.70 vl 0.001 | sim 60% learn 40%
+ 930  250.1s    94.3M steps   377023 steps/s  reward 2.974  steer   0.8 deg  thr 0.029  brk 0.024  slip  3.3  lost  1.7%  len 994  kl 0.0305 lr 2.0e-04 std 0.70 vl 0.001 | sim 60% learn 40%
+ 940  252.9s    95.3M steps   376819 steps/s  reward 2.970  steer   0.9 deg  thr 0.037  brk 0.029  slip  3.5  lost  2.6%  len 991  kl 0.0166 lr 6.7e-04 std 0.70 vl 0.001 | sim 60% learn 40%
+ 950  254.8s    96.3M steps   377990 steps/s  reward 2.969  steer   1.1 deg  thr 0.034  brk 0.023  slip  3.7  lost  3.5%  len 987  kl 0.0164 lr 4.4e-04 std 0.70 vl 0.001 | sim 60% learn 40%
+ 960  257.7s    97.3M steps   377725 steps/s  reward 2.972  steer   0.8 deg  thr 0.034  brk 0.026  slip  3.6  lost  1.6%  len 995  kl 0.0291 lr 4.4e-04 std 0.70 vl 0.001 | sim 60% learn 40%
+ 970  260.5s    98.3M steps   377431 steps/s  reward 2.973  steer   0.7 deg  thr 0.026  brk 0.024  slip  3.2  lost  1.8%  len 993  kl 0.0300 lr 2.0e-04 std 0.70 vl 0.001 | sim 60% learn 40%
+ 980  263.4s    99.3M steps   377163 steps/s  reward 2.970  steer   0.8 deg  thr 0.027  brk 0.024  slip  3.6  lost  3.6%  len 990  kl 0.0162 lr 4.4e-04 std 0.70 vl 0.001 | sim 60% learn 40%
+ 990  266.3s   100.4M steps   376894 steps/s  reward 2.968  steer   1.1 deg  thr 0.037  brk 0.027  slip  3.8  lost  5.0%  len 982  kl 0.0227 lr 6.7e-04 std 0.70 vl 0.001 | sim 60% learn 40%
+1000  269.1s   101.4M steps   376692 steps/s  reward 2.970  steer   0.9 deg  thr 0.028  brk 0.031  slip  3.9  lost  2.9%  len 991  kl 0.0337 lr 2.0e-04 std 0.70 vl 0.001 | sim 60% learn 40%
+1010  272.0s   102.4M steps   376426 steps/s  reward 2.970  steer   1.1 deg  thr 0.030  brk 0.026  slip  3.2  lost  3.2%  len 987  kl 0.0256 lr 1.0e-03 std 0.70 vl 0.001 | sim 60% learn 40%
+1020  273.9s   103.4M steps   377493 steps/s  reward 2.966  steer   0.9 deg  thr 0.045  brk 0.026  slip  3.6  lost  3.6%  len 986  kl 0.0258 lr 4.4e-04 std 0.70 vl 0.001 | sim 60% learn 40%
+1030  276.8s   104.4M steps   377217 steps/s  reward 2.966  steer   0.9 deg  thr 0.037  brk 0.030  slip  3.9  lost  3.6%  len 986  kl 0.0335 lr 2.0e-04 std 0.70 vl 0.001 | sim 60% learn 40%
+1040  279.7s   105.4M steps   376981 steps/s  reward 2.970  steer   0.9 deg  thr 0.037  brk 0.038  slip  4.0  lost  4.1%  len 991  kl 0.0171 lr 4.4e-04 std 0.70 vl 0.001 | sim 60% learn 40%
+1050  282.5s   106.4M steps   376738 steps/s  reward 2.970  steer   0.7 deg  thr 0.029  brk 0.026  slip  3.4  lost  1.3%  len 996  kl 0.0186 lr 6.7e-04 std 0.70 vl 0.001 | sim 60% learn 40%
+1060  285.4s   107.5M steps   376479 steps/s  reward 2.968  steer   0.9 deg  thr 0.031  brk 0.030  slip  3.5  lost  3.1%  len 991  kl 0.0405 lr 8.8e-05 std 0.70 vl 0.001 | sim 60% learn 40%
+1070  288.3s   108.5M steps   376207 steps/s  reward 2.970  steer   0.6 deg  thr 0.033  brk 0.030  slip  3.6  lost  3.3%  len 990  kl 0.0300 lr 4.4e-04 std 0.70 vl 0.001 | sim 60% learn 40%
+1080  290.2s   109.5M steps   377252 steps/s  reward 2.967  steer   1.1 deg  thr 0.030  brk 0.027  slip  3.7  lost  5.9%  len 985  kl 0.0276 lr 4.4e-04 std 0.70 vl 0.002 | sim 60% learn 40%
+1090  293.1s   110.5M steps   377025 steps/s  reward 2.971  steer   0.8 deg  thr 0.031  brk 0.027  slip  3.3  lost  1.9%  len 994  kl 0.0167 lr 4.4e-04 std 0.70 vl 0.001 | sim 60% learn 40%
+1100  297.0s   111.5M steps   375499 steps/s  reward 2.967  steer   1.4 deg  thr 0.030  brk 0.030  slip  3.3  lost  4.5%  len 979  kl 0.0178 lr 6.7e-04 std 0.70 vl 0.001 | sim 60% learn 40%
+1110  299.6s   112.5M steps   375532 steps/s  reward 2.968  steer   0.9 deg  thr 0.042  brk 0.029  slip  3.6  lost  4.7%  len 982  kl 0.0221 lr 6.7e-04 std 0.70 vl 0.001 | sim 60% learn 40%
+1120  301.7s   113.5M steps   376348 steps/s  reward 2.969  steer   1.3 deg  thr 0.034  brk 0.032  slip  3.7  lost  5.3%  len 987  kl 0.0242 lr 6.7e-04 std 0.70 vl 0.002 | sim 60% learn 40%
+1130  304.4s   114.6M steps   376336 steps/s  reward 2.971  steer   0.9 deg  thr 0.036  brk 0.029  slip  3.4  lost  2.0%  len 994  kl 0.0136 lr 3.0e-04 std 0.70 vl 0.001 | sim 60% learn 40%
+1140  307.2s   115.6M steps   376207 steps/s  reward 2.974  steer   0.8 deg  thr 0.034  brk 0.033  slip  3.3  lost  4.1%  len 982  kl 0.0228 lr 6.7e-04 std 0.70 vl 0.001 | sim 60% learn 40%
+1150  309.9s   116.6M steps   376190 steps/s  reward 2.978  steer   0.9 deg  thr 0.044  brk 0.028  slip  3.6  lost  3.5%  len 987  kl 0.0127 lr 4.4e-04 std 0.70 vl 0.001 | sim 60% learn 40%
+1160  312.6s   117.6M steps   376154 steps/s  reward 2.978  steer   1.2 deg  thr 0.025  brk 0.027  slip  3.6  lost  3.7%  len 989  kl 0.0301 lr 4.4e-04 std 0.69 vl 0.001 | sim 60% learn 40%
+1170  315.3s   118.6M steps   376124 steps/s  reward 2.979  steer   0.6 deg  thr 0.028  brk 0.021  slip  3.4  lost  1.2%  len 997  kl 0.0355 lr 2.0e-04 std 0.69 vl 0.001 | sim 60% learn 40%
+1180  317.1s   119.6M steps   377186 steps/s  reward 2.978  steer   0.9 deg  thr 0.032  brk 0.027  slip  3.2  lost  2.8%  len 991  kl 0.0316 lr 3.0e-04 std 0.69 vl 0.003 | sim 60% learn 40%
+1190  319.9s   120.6M steps   377106 steps/s  reward 2.975  steer   1.1 deg  thr 0.036  brk 0.028  slip  3.5  lost  2.3%  len 992  kl 0.0244 lr 4.4e-04 std 0.69 vl 0.001 | sim 60% learn 40%
+1200  323.6s   121.7M steps   375932 steps/s  reward 2.974  steer   0.6 deg  thr 0.033  brk 0.031  slip  3.7  lost  1.8%  len 993  kl 0.0210 lr 6.7e-04 std 0.69 vl 0.001 | sim 60% learn 40%
+1210  325.4s   122.7M steps   376960 steps/s  reward 2.975  steer   0.8 deg  thr 0.030  brk 0.025  slip  3.5  lost  0.8%  len 998  kl 0.0260 lr 6.7e-04 std 0.69 vl 0.001 | sim 60% learn 40%
+1220  329.1s   123.7M steps   375827 steps/s  reward 2.976  steer   0.9 deg  thr 0.032  brk 0.034  slip  3.0  lost  1.9%  len 991  kl 0.0219 lr 6.7e-04 std 0.69 vl 0.001 | sim 60% learn 40%
+1230  330.8s   124.7M steps   376887 steps/s  reward 2.976  steer   0.8 deg  thr 0.028  brk 0.027  slip  3.4  lost  2.2%  len 993  kl 0.0204 lr 6.7e-04 std 0.69 vl 0.001 | sim 60% learn 40%
+1240  333.5s   125.7M steps   376883 steps/s  reward 2.974  steer   0.8 deg  thr 0.031  brk 0.027  slip  3.6  lost  2.0%  len 994  kl 0.0443 lr 1.3e-04 std 0.69 vl 0.001 | sim 60% learn 40%
+1250  336.3s   126.7M steps   376821 steps/s  reward 2.975  steer   0.7 deg  thr 0.027  brk 0.028  slip  3.7  lost  1.3%  len 998  kl 0.0336 lr 3.0e-04 std 0.69 vl 0.001 | sim 60% learn 40%
+1260  339.0s   127.7M steps   376757 steps/s  reward 2.977  steer   0.6 deg  thr 0.038  brk 0.035  slip  3.1  lost  2.7%  len 990  kl 0.0286 lr 2.0e-04 std 0.69 vl 0.001 | sim 60% learn 40%
+1270  341.7s   128.7M steps   376741 steps/s  reward 2.979  steer   1.0 deg  thr 0.037  brk 0.029  slip  3.4  lost  2.1%  len 992  kl 0.0547 lr 1.3e-04 std 0.69 vl 0.001 | sim 60% learn 40%
+1280  344.5s   129.8M steps   376651 steps/s  reward 2.982  steer   0.7 deg  thr 0.034  brk 0.018  slip  3.4  lost  1.3%  len 995  kl 0.0155 lr 4.4e-04 std 0.68 vl 0.001 | sim 60% learn 40%
+1290  347.3s   130.8M steps   376597 steps/s  reward 2.983  steer   0.9 deg  thr 0.033  brk 0.026  slip  3.4  lost  2.9%  len 992  kl 0.0163 lr 4.4e-04 std 0.68 vl 0.001 | sim 60% learn 40%
+1300  351.4s   131.8M steps   375077 steps/s  reward 2.983  steer   0.7 deg  thr 0.029  brk 0.025  slip  3.0  lost  1.8%  len 994  kl 0.0349 lr 3.0e-04 std 0.68 vl 0.001 | sim 60% learn 40%
+1310  354.3s   132.8M steps   374824 steps/s  reward 2.980  steer   0.6 deg  thr 0.029  brk 0.026  slip  3.1  lost  1.9%  len 993  kl 0.0305 lr 4.4e-04 std 0.68 vl 0.001 | sim 59% learn 41%
+1320  357.1s   133.8M steps   374712 steps/s  reward 2.983  steer   0.6 deg  thr 0.028  brk 0.026  slip  3.3  lost  2.0%  len 993  kl 0.0305 lr 4.4e-04 std 0.68 vl 0.001 | sim 59% learn 41%
+1330  359.9s   134.8M steps   374640 steps/s  reward 2.981  steer   0.6 deg  thr 0.030  brk 0.025  slip  3.5  lost  2.0%  len 996  kl 0.0243 lr 6.7e-04 std 0.68 vl 0.001 | sim 59% learn 41%
+1340  362.6s   135.8M steps   374636 steps/s  reward 2.984  steer   0.6 deg  thr 0.032  brk 0.025  slip  3.1  lost  1.3%  len 996  kl 0.0145 lr 4.4e-04 std 0.68 vl 0.001 | sim 59% learn 41%
+1350  365.3s   136.9M steps   374631 steps/s  reward 2.984  steer   0.5 deg  thr 0.029  brk 0.023  slip  3.2  lost  1.0%  len 996  kl 0.0225 lr 4.4e-04 std 0.68 vl 0.001 | sim 59% learn 41%
+1360  368.0s   137.9M steps   374658 steps/s  reward 2.985  steer   0.7 deg  thr 0.026  brk 0.023  slip  3.4  lost  1.5%  len 994  kl 0.0315 lr 2.0e-04 std 0.68 vl 0.001 | sim 59% learn 41%
+1370  369.9s   138.9M steps   375486 steps/s  reward 2.984  steer   0.6 deg  thr 0.032  brk 0.021  slip  3.5  lost  2.2%  len 995  kl 0.0271 lr 1.0e-03 std 0.68 vl 0.001 | sim 59% learn 41%
+1380  373.5s   139.9M steps   374587 steps/s  reward 2.982  steer   0.5 deg  thr 0.034  brk 0.022  slip  3.1  lost  1.0%  len 997  kl 0.0247 lr 6.7e-04 std 0.68 vl 0.001 | sim 59% learn 41%
+1390  376.1s   140.9M steps   374620 steps/s  reward 2.981  steer   0.6 deg  thr 0.028  brk 0.028  slip  3.0  lost  2.3%  len 989  kl 0.0298 lr 3.0e-04 std 0.68 vl 0.001 | sim 59% learn 41%
+1400  377.9s   141.9M steps   375579 steps/s  reward 2.977  steer   0.7 deg  thr 0.029  brk 0.026  slip  3.3  lost  2.9%  len 988  kl 0.0320 lr 3.0e-04 std 0.67 vl 0.001 | sim 59% learn 41%
+1410  380.6s   142.9M steps   375570 steps/s  reward 2.975  steer   0.8 deg  thr 0.032  brk 0.023  slip  3.4  lost  2.6%  len 992  kl 0.0345 lr 2.0e-04 std 0.67 vl 0.002 | sim 59% learn 41%
+1420  383.3s   144.0M steps   375585 steps/s  reward 2.975  steer   0.8 deg  thr 0.027  brk 0.026  slip  3.3  lost  1.4%  len 997  kl 0.0216 lr 4.4e-04 std 0.67 vl 0.001 | sim 59% learn 41%
+1430  386.0s   145.0M steps   375547 steps/s  reward 2.976  steer   0.5 deg  thr 0.032  brk 0.023  slip  3.1  lost  2.3%  len 993  kl 0.0397 lr 1.3e-04 std 0.67 vl 0.001 | sim 59% learn 41%
+1440  388.7s   146.0M steps   375549 steps/s  reward 2.978  steer   0.8 deg  thr 0.033  brk 0.031  slip  3.5  lost  2.3%  len 992  kl 0.0255 lr 6.7e-04 std 0.67 vl 0.001 | sim 59% learn 41%
+1450  391.4s   147.0M steps   375579 steps/s  reward 2.981  steer   0.7 deg  thr 0.027  brk 0.025  slip  3.6  lost  2.6%  len 992  kl 0.0241 lr 4.4e-04 std 0.67 vl 0.001 | sim 59% learn 41%
+1460  394.1s   148.0M steps   375578 steps/s  reward 2.979  steer   0.9 deg  thr 0.028  brk 0.024  slip  3.6  lost  2.1%  len 995  kl 0.0239 lr 4.4e-04 std 0.67 vl 0.001 | sim 59% learn 41%
+1470  396.0s   149.0M steps   376319 steps/s  reward 2.979  steer   0.6 deg  thr 0.030  brk 0.026  slip  3.1  lost  2.1%  len 996  kl 0.0297 lr 3.0e-04 std 0.67 vl 0.001 | sim 59% learn 41%
+1480  398.6s   150.0M steps   376381 steps/s  reward 2.976  steer   0.8 deg  thr 0.033  brk 0.025  slip  3.4  lost  3.0%  len 990  kl 0.0341 lr 1.3e-04 std 0.67 vl 0.001 | sim 59% learn 41%
+1490  402.4s   151.1M steps   375418 steps/s  reward 2.975  steer   0.7 deg  thr 0.035  brk 0.028  slip  3.6  lost  2.3%  len 993  kl 0.0311 lr 2.0e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1500  404.1s   152.1M steps   376269 steps/s  reward 2.976  steer   0.5 deg  thr 0.025  brk 0.025  slip  3.6  lost  1.6%  len 997  kl 0.0206 lr 6.7e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1510  406.8s   153.1M steps   376307 steps/s  reward 2.975  steer   0.5 deg  thr 0.027  brk 0.025  slip  3.0  lost  2.0%  len 994  kl 0.0289 lr 4.4e-04 std 0.67 vl 0.001 | sim 59% learn 40%
+1520  409.5s   154.1M steps   376287 steps/s  reward 2.973  steer   0.7 deg  thr 0.027  brk 0.028  slip  3.3  lost  2.9%  len 991  kl 0.0203 lr 6.7e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1530  412.3s   155.1M steps   376172 steps/s  reward 2.975  steer   0.7 deg  thr 0.035  brk 0.028  slip  3.4  lost  2.0%  len 993  kl 0.0359 lr 2.0e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1540  415.1s   156.1M steps   376111 steps/s  reward 2.970  steer   0.6 deg  thr 0.031  brk 0.026  slip  3.4  lost  2.5%  len 993  kl 0.0239 lr 6.7e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1550  417.8s   157.1M steps   376081 steps/s  reward 2.977  steer   0.6 deg  thr 0.028  brk 0.028  slip  3.0  lost  1.3%  len 996  kl 0.0240 lr 6.7e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1560  420.5s   158.1M steps   376060 steps/s  reward 2.977  steer   0.8 deg  thr 0.026  brk 0.026  slip  3.2  lost  3.0%  len 991  kl 0.0256 lr 4.4e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1570  423.3s   159.2M steps   375990 steps/s  reward 2.978  steer   0.8 deg  thr 0.036  brk 0.024  slip  3.3  lost  3.6%  len 991  kl 0.0421 lr 8.8e-05 std 0.67 vl 0.001 | sim 60% learn 40%
+1580  426.0s   160.2M steps   375982 steps/s  reward 2.976  steer   0.7 deg  thr 0.028  brk 0.022  slip  3.4  lost  2.0%  len 995  kl 0.0259 lr 4.4e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1590  428.8s   161.2M steps   375936 steps/s  reward 2.977  steer   0.6 deg  thr 0.026  brk 0.023  slip  3.1  lost  1.3%  len 996  kl 0.0250 lr 6.7e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1600  431.5s   162.2M steps   375902 steps/s  reward 2.975  steer   0.6 deg  thr 0.028  brk 0.018  slip  3.3  lost  2.3%  len 992  kl 0.0177 lr 4.4e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1610  434.3s   163.2M steps   375849 steps/s  reward 2.979  steer   0.8 deg  thr 0.035  brk 0.022  slip  3.5  lost  3.1%  len 990  kl 0.0148 lr 4.4e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1620  437.0s   164.2M steps   375835 steps/s  reward 2.977  steer   0.7 deg  thr 0.028  brk 0.024  slip  3.6  lost  2.8%  len 993  kl 0.0216 lr 6.7e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1630  439.8s   165.2M steps   375720 steps/s  reward 2.979  steer   0.8 deg  thr 0.032  brk 0.024  slip  3.4  lost  1.4%  len 996  kl 0.0260 lr 4.4e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1640  442.5s   166.3M steps   375694 steps/s  reward 2.974  steer   0.6 deg  thr 0.033  brk 0.023  slip  3.4  lost  3.3%  len 985  kl 0.0301 lr 3.0e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1650  445.3s   167.3M steps   375664 steps/s  reward 2.969  steer   1.0 deg  thr 0.028  brk 0.030  slip  3.7  lost  3.3%  len 989  kl 0.0305 lr 1.3e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1660  448.0s   168.3M steps   375668 steps/s  reward 2.975  steer   0.8 deg  thr 0.033  brk 0.023  slip  3.8  lost  3.6%  len 989  kl 0.0176 lr 4.4e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1670  450.6s   169.3M steps   375677 steps/s  reward 2.972  steer   0.7 deg  thr 0.031  brk 0.027  slip  3.6  lost  1.9%  len 995  kl 0.0285 lr 4.4e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1680  453.3s   170.3M steps   375684 steps/s  reward 2.971  steer   1.1 deg  thr 0.034  brk 0.028  slip  3.5  lost  3.1%  len 989  kl 0.0420 lr 1.3e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1690  456.0s   171.3M steps   375717 steps/s  reward 2.969  steer   1.1 deg  thr 0.032  brk 0.034  slip  3.7  lost  4.6%  len 983  kl 0.0324 lr 3.0e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1700  458.8s   172.3M steps   375655 steps/s  reward 2.968  steer   0.8 deg  thr 0.030  brk 0.027  slip  3.9  lost  3.9%  len 987  kl 0.0253 lr 6.7e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1710  460.5s   173.4M steps   376475 steps/s  reward 2.965  steer   0.7 deg  thr 0.034  brk 0.026  slip  3.9  lost  2.2%  len 994  kl 0.0156 lr 4.4e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1720  464.1s   174.4M steps   375697 steps/s  reward 2.971  steer   0.8 deg  thr 0.035  brk 0.028  slip  3.5  lost  3.7%  len 983  kl 0.0317 lr 1.3e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1730  466.9s   175.4M steps   375641 steps/s  reward 2.972  steer   0.8 deg  thr 0.037  brk 0.024  slip  3.6  lost  3.5%  len 987  kl 0.0215 lr 6.7e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1740  468.7s   176.4M steps   376353 steps/s  reward 2.971  steer   0.6 deg  thr 0.025  brk 0.026  slip  3.7  lost  3.9%  len 988  kl 0.0300 lr 4.4e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1750  472.4s   177.4M steps   375568 steps/s  reward 2.965  steer   0.8 deg  thr 0.029  brk 0.020  slip  3.9  lost  2.9%  len 991  kl 0.0297 lr 4.4e-04 std 0.67 vl 0.002 | sim 60% learn 40%
+1760  474.3s   178.4M steps   376196 steps/s  reward 2.969  steer   0.7 deg  thr 0.026  brk 0.022  slip  3.4  lost  3.7%  len 989  kl 0.0298 lr 3.0e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1770  477.9s   179.4M steps   375471 steps/s  reward 2.967  steer   0.7 deg  thr 0.033  brk 0.020  slip  3.7  lost  4.8%  len 982  kl 0.0310 lr 4.4e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1780  480.6s   180.4M steps   375459 steps/s  reward 2.967  steer   0.9 deg  thr 0.028  brk 0.025  slip  3.8  lost  3.5%  len 987  kl 0.0293 lr 4.4e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1790  482.3s   181.5M steps   376210 steps/s  reward 2.968  steer   0.8 deg  thr 0.028  brk 0.027  slip  3.8  lost  4.6%  len 986  kl 0.0282 lr 4.4e-04 std 0.67 vl 0.001 | sim 60% learn 40%
+1800  486.0s   182.5M steps   375494 steps/s  reward 2.968  steer   0.6 deg  thr 0.032  brk 0.025  slip  3.4  lost  1.3%  len 996  kl 0.0300 lr 2.0e-04 std 0.67 vl 0.002 | sim 60% learn 40%
+done: 486.0 s, 182.5 M control steps (1014 h of robot time), 375494 control steps/s = 1.50 M physics steps/s, peak memory 138 MB

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orchard Circle · TaniWorld driving lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#eff4f5;background:#0b1115;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{width:min(1380px,94%);margin:auto}header,.row,nav,footer,.tab{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:18px 0;border-bottom:1px solid #29383d}a,.teal,header strong{color:#64e4ca}a{text-decoration:none}a:hover{text-decoration:underline}h1{font-size:clamp(28px,4vw,47px);letter-spacing:-.04em;margin:19px 0 0;line-height:1.16}p{color:#b4c6cc;margin:8px 0 18px}button,select{cursor:pointer;background:#182328;border:1px solid #38454c;color:inherit;padding:9px 14px;font:inherit;border-radius:8px;max-width:100%}button:hover,select:hover{border-color:#86c1bf}button[aria-pressed=true],#run{color:#0d2222;background:#70e8cf;border-color:#70e8cf;font-weight:650}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #92d3ff;outline-offset:3px}
+.columns{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}article{min-width:0;background:#111b20;border:1px solid #26373d;border-radius:11px;overflow:hidden}.tile{padding:16px 19px}.cap{font:12px/1.5 Consolas,monospace;text-transform:uppercase;letter-spacing:1.2px;color:#90b3bd}h2{font-size:19px;letter-spacing:-.02em;margin:3px 0}.tab{justify-content:flex-start;gap:7px}.tab button{padding:7px 13px}.row .tab{min-width:0}canvas{display:block;width:100%;height:auto}.stat{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;padding:13px 18px 15px;border-top:1px solid #24333a}.stat small{display:block;color:#aabdc6}.stat b{font-size:clamp(16px,2vw,24px);font-weight:550}.control{display:flex;align-items:center;gap:18px;padding:18px 0 12px}.control input{flex:1;min-width:50px;accent-color:#74ead1}#run{width:85px}.foot{font-size:14px;color:#9eb4bf}.foot a{margin-right:10px}.note{border-top:1px solid #27373d;margin-top:18px;padding:18px 0;color:#a7bac3}.note b{color:#f4f7f8}.warm{color:#ffb773}.legend{display:flex;gap:16px;flex-wrap:wrap;color:#a7bbc3;font-size:13px}.legend i{display:inline-block;width:12px;height:3px;vertical-align:middle;margin-right:5px}
+@media(max-width:850px){.columns{grid-template-columns:1fr}.row{align-items:flex-start}header,.row,footer{gap:9px}.tile{padding:13px}.control{gap:8px}article select{font-size:14px;width:100%}.control button{padding:8px}.stat{padding:10px 12px}#run{width:64px}}
+#still{position:relative;max-width:960px;margin:12px auto 34px;border-radius:10px;overflow:hidden}
+#still img{display:block;width:100%}#after{position:absolute;inset:0;clip-path:inset(0 0 0 var(--split))}
+#still i{position:absolute;top:0;bottom:0;left:var(--split);width:2px;background:#a4f5dc}
+#still strong{position:absolute;top:12px;background:#10181edd;padding:5px 10px;border-radius:6px;font-size:13px}
+#still input{position:absolute;width:100%;margin:0;bottom:14px;cursor:ew-resize;accent-color:#62e1c8}
+</style>
+<main>
+<header><strong>TaniWorld &nbsp; / &nbsp; Driving lab</strong><nav><a href="../evidence/Orchard-Mill-108.mp4">New scenery ↗</a><a href="../evidence/Orchard-Paint-108.mp4">Earlier pair ↗</a><a href="../evidence/Orchard-Vision-108.mp4">Without extra throttle ↗</a><a href="showcase.html">Business presentation ↗</a></nav></header>
+<h1>The third exit at Orchard Circle</h1>
+<p>Compare two recorded runs from the same handoff. The Q4 starts on the circle, 134 m from the Mill Road gate.</p>
+<div class="row"><div class="tab"><button id="day">Daylight</button><button id="night">Night</button></div><div class="legend"><span><i style="background:#edf3f7"></i>Route</span><span><i style="background:#6ce7ca"></i>Applied path</span><span><i style="background:#ffb671"></i>Unsuccessful run</span></div></div>
+<section class="columns"></section>
+<div class="control"><button id="run">Play</button><input id="time" type="range" min="0" step="1" value="60" aria-label="Time after handoff"><output id="clock"></output></div>
+<footer><div class="tab"><button id="start">Handoff</button><button id="exit">Exit</button><button id="end">Outcomes</button></div><span class="foot">Simulated time · 10 decisions/s · Final pose held after each run</span></footer>
+<div class="note"><b>Reading the comparison</b><p id="method"></p>Each map follows the recorded vehicle. The white dashed line comes from the itinerary and is shown for evaluation. The road and island outlines use simulator geometry. A separate log of the <a href="../evidence/audit108.json">first differences</a> records changes in images, commands, candidate, controls and poses. Peak error and intervention counts cover the full run. Each treatment has one daylight and one night recording. Small image differences can change the subsequent path.</div>
+<div class="row"><h2>Mill Road from the sensor rig</h2><select id="angle" aria-label="Mill Road camera comparison">
+<option value="2100-day-L0">Daylight · Left camera</option>
+<option value="1900-day-F0">Daylight · Front camera</option>
+<option value="2100-night-L0">Night · Left camera</option>
+<option value="2200-snow-L0">Snow · Left camera</option>
+<option value="2200-day-L0">Fence detail · Left camera</option>
+</select></div>
+<p>Drag the divider to compare two captures at the same instant and pose.</p>
+<div id="still" style="--split:50%"><img id="before" alt="Previous mill geometry"><img id="after" alt="Revised mill geometry"><i></i>
+<strong style="left:14px">Earlier</strong><strong style="right:14px">Revised</strong><input type="range" min="0" max="100" value="50" aria-label="Move comparison divider"></div>
+</main>
+<script>
+const {geo,series}=/*STUDY*/null
+const $=s=>document.querySelector(s),t=$('#time')
+const descriptions={
+ 'mill-installed':'Build 0.108 uses the same camera and speed assistance with a new three-dimensional windmill. Three daytime JPEGs and all four night JPEGs differed from the earlier pair at handoff. The first steering request differed at the same tick.',
+ 'paint-installed':'Camera and speed assist blends model headings with lane markings from the front image. A separate controller can add throttle after persistent low-speed predictions.',
+ 'vision-installed':'Camera only uses the same steering method with the original model tracker handling speed. Both camera modes receive the exit cue.',
+ 'preview-stage':'Speed assist only uses heading and position forecasts, the exit cue and low-speed assist. It has no lane detector.',
+ 'both-stage':'Heading and exit cue uses yaw estimates from the model with a right command from 15 to 3 metres before the exit.',
+ 'cue-installed':'Exit cue only changes the navigation command near the exit. Standard tracking remains active.',
+ 'yaw-installed':'Heading only uses the predicted yaw while retaining the original navigation command.',
+ raw:'Standard REFe uses its original position tracker and the standard third-exit command.',
+ assisted:'Route steering and speed assist uses the simulator route for all steering, a 12 m cue and optional throttle assistance.'
+}
+const panels=[0,1].map((j)=>{
+ const a=document.createElement('article')
+ a.innerHTML='<div class="tile"><select aria-label="Controller '+(j+1)+'">'+series.map(({title},i)=>'<option value="'+i+'">'+title+'</option>').join('')+'</select><div class="row"><h2></h2><span></span></div><div class="foot summary"></div></div><canvas width="1120" height="592" aria-label="Recorded vehicle position on the road"></canvas><div class="stat"></div><div class="tile foot"><div class="live"></div><div class="row"><b></b><a>Driving log ↗</a></div></div>'
+ $('.columns').append(a)
+ const select=a.querySelector('select')
+ select.value=j?series.findIndex(q=>q.id===(series.length===5?'preview-stage':'paint-installed')):0
+ select.onchange=reset
+ return {a,select,ctx:a.querySelector('canvas').getContext('2d')}
+})
+let light=0,motion=null
+function draw(g,run,i){
+ const [x,y,h]=run.data[i]
+ const dx=412-20*Math.min(0,x+20)
+ g.setTransform(1,0,0,1,0,0);g.fillStyle='#122923';g.fillRect(0,0,1120,592)
+ g.setTransform(20,0,0,20,dx+310,455)
+ function path(points){g.beginPath();for(const [a,b] of points)g.lineTo(a,b)}
+ function disc(x,y,r,color){g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=color;g.fill()}
+ disc(0,0,geo.outer,'#303e44')
+ for(const arm of geo.arms){g.fillStyle='#303e44';path(arm.shape);g.fill()}
+ g.fillRect(-177,-4.1,130,8.2)
+ disc(0,0,geo.inner,'#162f25')
+ for(const arm of geo.arms)for(const poly of arm.islands){path(poly);g.fillStyle='#899496';g.fill()}
+ g.lineCap='round';g.lineJoin='round'
+ path(geo.path);g.setLineDash([.68,.67]);g.lineWidth=.11;g.strokeStyle='#edf3f7';g.stroke();g.setLineDash([])
+ g.fillStyle='#84c5eb';g.fillRect(-132.60,-4.1,.16,4.1)
+ const color=i===run.data.length-1&&!run.success?'#ffb671':'#6ce7ca'
+ path(run.data.slice(0,i+1));g.lineWidth=.19;g.strokeStyle=color;g.stroke()
+ g.save();g.translate(x,y);g.rotate(h)
+ g.fillStyle='#0c1618';g.strokeStyle=color;g.lineWidth=.12
+ g.beginPath();g.roundRect(-geo.w/2,-geo.l/2,geo.w,geo.l,.26);g.fill();g.stroke()
+ path([[0,-1.4],[.65,.85],[0,.52],[-.65,.85]]);g.fillStyle=color;g.fill();g.restore()
+ g.setTransform(1,0,0,1,0,0);g.font='600 25px system-ui';g.fillStyle='#c9dbd8'
+ g.fillText('MILL ROAD',32,548);g.fillRect(970,540,100,3);g.fillText('5 m',998,527)
+}
+function update(){
+ const s=+t.value/10
+ $('#clock').value=s.toFixed(1)+' s'
+ for(const {a,select,ctx} of panels){
+  const run=series[+select.value].runs[light],i=Math.min(+t.value,run.data.length-1)
+  const [x,y,h,v,error,arc,applied,nav,cam,boost,goal]=run.data[i],done=arc===null
+  draw(ctx,run,i)
+  a.querySelector('h2').textContent=done?run.label:'Drive in progress'
+  a.querySelector('h2').className=done&&!run.success?'warm':'teal'
+  a.querySelector('span').textContent=done?'Ended at '+run.seconds.toFixed(2)+' s':'Command · '+nav
+  a.querySelector('.stat').innerHTML=[['Speed',v.toFixed(1)+' km/h'],['Route error',error.toFixed(2)+' m'],['To goal',goal.toFixed(1)+' m']].map(([l,q])=>'<div><small>'+l+'</small><b>'+q+'</b></div>').join('')
+  a.querySelector('.live').textContent=done?'Final recorded pose':(cam?'Camera blended · ':'')+'Steering request '+(applied*100).toFixed(1)+'%'+(boost?' · Extra throttle':'')
+ }
+}
+function stop(){if(motion!=null)cancelAnimationFrame(motion);motion=null;$('#run').textContent='Play'}
+function reset(){
+ stop()
+ $('#day').setAttribute('aria-pressed',light===0);$('#night').setAttribute('aria-pressed',light===1)
+ const chosen=panels.map(({a,select})=>{
+  const q=series[+select.value],run=q.runs[light]
+  a.querySelector('.summary').textContent='Full run · '+run.camera+' lane corrections · '+run.throttle+' throttle increases'
+  a.querySelector('b').textContent='Peak error '+run.peak.toFixed(2)+' m'
+  a.querySelector('a').href='../evidence/'+run.source+'.json'
+  return q
+ })
+ $('#method').textContent=[...new Set(chosen.map(q=>descriptions[q.id]))].join(' ')
+ t.max=Math.max(...chosen.map(q=>q.runs[light].data.length-1));update()
+}
+$('#day').onclick=()=>{light=0;reset()};$('#night').onclick=()=>{light=1;reset()}
+t.oninput=()=>{stop();update()}
+for(const [id,value] of [['start',0],['exit',62],['end',Infinity]])$('#'+id).onclick=()=>{stop();t.value=Math.min(value,+t.max);update()}
+$('#run').onclick=()=>{
+ if(motion!=null)return stop()
+ if(t.value===t.max)t.value=0
+ const begin=performance.now()-100*t.value
+ $('#run').textContent='Pause'
+ function frame(now){
+  const q=Math.min(+t.max,Math.max(0,Math.floor((now-begin)/100)))
+  if(q!==+t.value){t.value=q;update()}
+  if(q===+t.max)return stop()
+  motion=requestAnimationFrame(frame)
+ }
+ motion=requestAnimationFrame(frame)
+}
+reset()
+function compare(){
+ const [tick,h,cam]=$('#angle').value.split('-')
+ const path='../evidence/mill108-installed-'+tick+'-'+h+'-'
+ const suffix=cam==='F0'?'.jpg':'-CAM_'+cam+'.jpg'
+ $('#before').src=path+'old'+suffix;$('#after').src=path+'new'+suffix
+}
+$('#angle').onchange=compare
+$('#still input').oninput=e=>$('#still').style.setProperty('--split',e.target.value+'%')
+compare()
+</script></html>

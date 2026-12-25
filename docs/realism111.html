@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TaniWorld 0.111 · Second world, people, cars and tools</title>
+<link rel="icon" href="../public/mark.svg">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--a:#65f1d2;--line:#223439;font:16px/1.5 'Segoe UI',sans-serif;color:#f6faf9;background:#080f14}
+body{margin:0 auto;width:min(1500px,94vw);padding-bottom:60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:22px 0}
+.brand{display:flex;align-items:center;gap:12px;font-size:21px;font-weight:650}.brand img{width:34px}
+a{color:var(--a)}h1{font-size:clamp(26px,2.6vw,40px);font-weight:560;letter-spacing:-1px;margin:.2em 0 .3em}
+p{color:#b9c9cc;max-width:78ch}
+.stage{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:8px;background:#04080a;touch-action:pan-y;cursor:ew-resize}
+.stage img{position:absolute;inset:0;width:100%;height:100%;user-select:none;pointer-events:none}
+#old{clip-path:inset(0 calc(100% - var(--x,50%)) 0 0)}
+.bar{position:absolute;top:0;bottom:0;left:var(--x,50%);width:2px;background:#fff;box-shadow:0 0 12px #000a}
+.tag{position:absolute;top:14px;padding:5px 12px;border-radius:20px;background:#04080ac0;font-size:14px}
+input[type=range]{width:100%;margin:14px 0 4px;accent-color:var(--a)}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 30px}
+nav button{font:500 14px 'Segoe UI';color:#c1d1d6;background:#0e191f;border:1px solid #25353c;border-radius:8px;padding:8px 13px;cursor:pointer}
+nav button[aria-pressed=true],nav button:hover{color:var(--a);border-color:#3ba78f}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:18px}
+figure{margin:0}figure img{width:100%;border-radius:8px;display:block}figcaption{font-size:14px;color:#b9c9cc;padding:8px 2px}
+table{border-collapse:collapse;margin:10px 0 30px;font-variant-numeric:tabular-nums}td,th{padding:8px 18px 8px 0;border-bottom:1px solid var(--line);text-align:left}
+
+video{width:100%;border-radius:8px;display:block;background:#04080a}
+</style>
+<header><div class="brand"><img src="../public/mark.svg" alt="">TaniWorld</div><div><a href="iteration-111.md">Engineering report</a> · <a href="realism110.html">Build 0.110</a> · <a href="showcase.html">Presentation</a></div></header>
+<h1>Video report</h1>
+<video controls preload="metadata" poster="../evidence/world111/shot-b05.jpg" src="../evidence/TaniWorld-0111-report-1080p.mp4"></video>
+<h1 id="name">Same place, same second</h1>
+<p>Left of the divider is build 0.110, right of it is build 0.111. Drag across the picture or use the slider.</p>
+<div class="stage" id="stage"><img id="new" alt="Build 0.111"><img id="old" alt="Build 0.110"><div class="bar"></div><span class="tag" style="left:14px">0.110</span><span class="tag" style="right:14px">0.111</span></div>
+<input id="split" type="range" min="0" max="100" value="50" aria-label="Divider position">
+<nav id="nav" aria-label="Scenes"></nav>
+<h1>Nine new areas</h1>
+<div class="grid">
+<figure><a href="../evidence/world111/shot-b00.jpg"><img loading="lazy" src="../evidence/world111/shot-b00.jpg" alt="Little Germany from above"></a><figcaption>Little Germany from above</figcaption></figure>
+<figure><a href="../evidence/world111/shot-b01.jpg"><img loading="lazy" src="../evidence/world111/shot-b01.jpg" alt="Little Germany"></a><figcaption>Little Germany</figcaption></figure>
+<figure><a href="../evidence/world111/shot-b02.jpg"><img loading="lazy" src="../evidence/world111/shot-b02.jpg" alt="Little Germany after rain"></a><figcaption>Little Germany after rain</figcaption></figure>
+<figure><a href="../evidence/world111/shot-b03.jpg"><img loading="lazy" src="../evidence/world111/shot-b03.jpg" alt="Little America"></a><figcaption>Little America</figcaption></figure>
+<figure><a href="../evidence/world111/shot-b04.jpg"><img loading="lazy" src="../evidence/world111/shot-b04.jpg" alt="Little America at dusk"></a><figcaption>Little America at dusk</figcaption></figure>
+<figure><a href="../evidence/world111/shot-b05.jpg"><img loading="lazy" src="../evidence/world111/shot-b05.jpg" alt="Little China"></a><figcaption>Little China</figcaption></figure>
+<figure><a href="../evidence/world111/shot-b06.jpg"><img loading="lazy" src="../evidence/world111/shot-b06.jpg" alt="Little China, rain at night"></a><figcaption>Little China, rain at night</figcaption></figure>
+<figure><a href="../evidence/world111/shot-b07.jpg"><img loading="lazy" src="../evidence/world111/shot-b07.jpg" alt="Ring Motorway"></a><figcaption>Ring Motorway</figcaption></figure>
+<figure><a href="../evidence/world111/shot-b08.jpg"><img loading="lazy" src="../evidence/world111/shot-b08.jpg" alt="Motorway junction"></a><figcaption>Motorway junction</figcaption></figure>
+<figure><a href="../evidence/world111/shot-b09.jpg"><img loading="lazy" src="../evidence/world111/shot-b09.jpg" alt="Service Area"></a><figcaption>Service Area</figcaption></figure>
+<figure><a href="../evidence/world111/shot-b10.jpg"><img loading="lazy" src="../evidence/world111/shot-b10.jpg" alt="Tanit Ring"></a><figcaption>Tanit Ring</figcaption></figure>
+<figure><a href="../evidence/world111/shot-b11.jpg"><img loading="lazy" src="../evidence/world111/shot-b11.jpg" alt="Off-road Park"></a><figcaption>Off-road Park</figcaption></figure>
+</div>
+<h1>People, robots, vehicles</h1>
+<div class="grid">
+<figure><a href="../evidence/world111/shot-c01.jpg"><img loading="lazy" src="../evidence/world111/shot-c01.jpg" alt="Thirty different people"></a><figcaption>Thirty different people</figcaption></figure>
+<figure><a href="../evidence/world111/shot-c02.jpg"><img loading="lazy" src="../evidence/world111/shot-c02.jpg" alt="Crossing in Little America"></a><figcaption>Crossing in Little America</figcaption></figure>
+<figure><a href="../evidence/world111/shot-c03.jpg"><img loading="lazy" src="../evidence/world111/shot-c03.jpg" alt="Unitree G1"></a><figcaption>Unitree G1</figcaption></figure>
+<figure><a href="../evidence/world111/shot-c04.jpg"><img loading="lazy" src="../evidence/world111/shot-c04.jpg" alt="Unitree H1"></a><figcaption>Unitree H1</figcaption></figure>
+<figure><a href="../evidence/world111/shot-d01.jpg"><img loading="lazy" src="../evidence/world111/shot-d01.jpg" alt="New vehicles"></a><figcaption>New vehicles</figcaption></figure>
+<figure><a href="../evidence/world111/shot-d03.jpg"><img loading="lazy" src="../evidence/world111/shot-d03.jpg" alt="Motorcycles, scooters, bicycles"></a><figcaption>Motorcycles, scooters, bicycles</figcaption></figure>
+<figure><a href="../evidence/world111/shot-d04.jpg"><img loading="lazy" src="../evidence/world111/shot-d04.jpg" alt="Traffic at night"></a><figcaption>Traffic at night</figcaption></figure>
+</div>
+<h1>Physics and parking</h1>
+<div class="grid">
+<figure><a href="../evidence/world111/shot-e01.jpg"><img loading="lazy" src="../evidence/world111/shot-e01.jpg" alt="Impacts move and dent both cars"></a><figcaption>Impacts move and dent both cars</figcaption></figure>
+<figure><a href="../evidence/world111/shot-e02.jpg"><img loading="lazy" src="../evidence/world111/shot-e02.jpg" alt="The dents stay"></a><figcaption>The dents stay</figcaption></figure>
+<figure><a href="../evidence/world111/shot-e03.jpg"><img loading="lazy" src="../evidence/world111/shot-e03.jpg" alt="The road edge is no wall"></a><figcaption>The road edge is no wall</figcaption></figure>
+<figure><a href="../evidence/world111/shot-e04.jpg"><img loading="lazy" src="../evidence/world111/shot-e04.jpg" alt="Drifting on the skid pad"></a><figcaption>Drifting on the skid pad</figcaption></figure>
+<figure><a href="../evidence/world111/shot-e05.jpg"><img loading="lazy" src="../evidence/world111/shot-e05.jpg" alt="Racing line"></a><figcaption>Racing line</figcaption></figure>
+<figure><a href="../evidence/world111/shot-f01.jpg"><img loading="lazy" src="../evidence/world111/shot-f01.jpg" alt="Parallel parking on the street"></a><figcaption>Parallel parking on the street</figcaption></figure>
+<figure><a href="../evidence/world111/shot-f02.jpg"><img loading="lazy" src="../evidence/world111/shot-f02.jpg" alt="Bays of the service area"></a><figcaption>Bays of the service area</figcaption></figure>
+</div>
+<h1>Sensors</h1>
+<div class="grid">
+<figure><a href="../evidence/world111/shot-g01.jpg"><img loading="lazy" src="../evidence/world111/shot-g01.jpg" alt="Two lidar models"></a><figcaption>Two lidar models</figcaption></figure>
+<figure><a href="../evidence/world111/shot-g02.jpg"><img loading="lazy" src="../evidence/world111/shot-g02.jpg" alt="Lidar in the rain"></a><figcaption>Lidar in the rain</figcaption></figure>
+<figure><a href="../evidence/world111/shot-g03.jpg"><img loading="lazy" src="../evidence/world111/shot-g03.jpg" alt="Ground truth for every pixel"></a><figcaption>Ground truth for every pixel</figcaption></figure>
+</div>
+<h1>Euro NCAP, editor, learning, augmentation</h1>
+<div class="grid">
+<figure><a href="../evidence/world111/shot-h01.jpg"><img loading="lazy" src="../evidence/world111/shot-h01.jpg" alt="58 NCAP scenarios behind a fence"></a><figcaption>58 NCAP scenarios behind a fence</figcaption></figure>
+<figure><a href="../evidence/world111/shot-h02.jpg"><img loading="lazy" src="../evidence/world111/shot-h02.jpg" alt="Child from behind parked cars"></a><figcaption>Child from behind parked cars</figcaption></figure>
+<figure><a href="../evidence/world111/shot-h03.jpg"><img loading="lazy" src="../evidence/world111/shot-h03.jpg" alt="Turn across oncoming traffic"></a><figcaption>Turn across oncoming traffic</figcaption></figure>
+<figure><a href="../evidence/world111/shot-h04.jpg"><img loading="lazy" src="../evidence/world111/shot-h04.jpg" alt="Cyclist crosses"></a><figcaption>Cyclist crosses</figcaption></figure>
+<figure><a href="../evidence/world111/shot-h05.jpg"><img loading="lazy" src="../evidence/world111/shot-h05.jpg" alt="Pedestrian at night"></a><figcaption>Pedestrian at night</figcaption></figure>
+<figure><a href="../evidence/world111/shot-h07.jpg"><img loading="lazy" src="../evidence/world111/shot-h07.jpg" alt="Lane support with an oncoming car"></a><figcaption>Lane support with an oncoming car</figcaption></figure>
+<figure><a href="../evidence/world111/shot-h06.jpg"><img loading="lazy" src="../evidence/world111/shot-h06.jpg" alt="Test drive through all scenarios"></a><figcaption>Test drive through all scenarios</figcaption></figure>
+<figure><a href="../evidence/world111/shot-i01.jpg"><img loading="lazy" src="../evidence/world111/shot-i01.jpg" alt="Draw the map, place the actors, set the triggers"></a><figcaption>Draw the map, place the actors, set the triggers</figcaption></figure>
+<figure><a href="../evidence/world111/shot-i02.jpg"><img loading="lazy" src="../evidence/world111/shot-i02.jpg" alt="Run it in 3D"></a><figcaption>Run it in 3D</figcaption></figure>
+<figure><a href="../evidence/world111/shot-j01.jpg"><img loading="lazy" src="../evidence/world111/shot-j01.jpg" alt="The RL lab"></a><figcaption>The RL lab</figcaption></figure>
+<figure><a href="../evidence/world111/shot-j02.jpg"><img loading="lazy" src="../evidence/world111/shot-j02.jpg" alt="Learned to drift"></a><figcaption>Learned to drift</figcaption></figure>
+<figure><a href="../evidence/world111/shot-j03.jpg"><img loading="lazy" src="../evidence/world111/shot-j03.jpg" alt="Learned to race"></a><figcaption>Learned to race</figcaption></figure>
+<figure><a href="../evidence/world111/shot-j04.jpg"><img loading="lazy" src="../evidence/world111/shot-j04.jpg" alt="Learned to park"></a><figcaption>Learned to park</figcaption></figure>
+<figure><a href="../evidence/world111/shot-j05.jpg"><img loading="lazy" src="../evidence/world111/shot-j05.jpg" alt="Six algorithms on the same task"></a><figcaption>Six algorithms on the same task</figcaption></figure>
+<figure><a href="../evidence/world111/shot-k01.jpg"><img loading="lazy" src="../evidence/world111/shot-k01.jpg" alt="One recording, many scenes"></a><figcaption>One recording, many scenes</figcaption></figure>
+<figure><a href="../evidence/world111/shot-k02.jpg"><img loading="lazy" src="../evidence/world111/shot-k02.jpg" alt="The same moment, changed by one click"></a><figcaption>The same moment, changed by one click</figcaption></figure>
+</div>
+<script>
+const scenes=[['crossing','Market Crossing'],['school','School Crossing'],['works','East Works']],dir='../evidence/world111/before-',$=id=>document.getElementById(id)
+function show(i){const [f,n]=scenes[i];$('old').src=dir+f+'-110.jpg';$('new').src=dir+f+'-111.jpg';document.querySelectorAll('#nav button').forEach((x,k)=>x.setAttribute('aria-pressed',k===i))}
+const at=x=>{$('stage').style.setProperty('--x',x+'%');$('split').value=x}
+scenes.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s[1];b.onclick=()=>show(i);$('nav').append(b)})
+$('split').oninput=e=>at(+e.target.value)
+$('stage').onpointerdown=e=>{$('stage').setPointerCapture(e.pointerId);move(e)};$('stage').onpointermove=e=>{if(e.buttons)move(e)}
+function move(e){const r=$('stage').getBoundingClientRect();at(Math.max(0,Math.min(100,100*(e.clientX-r.left)/r.width)))}
+at(50);show(0)
+</script>
+</html>

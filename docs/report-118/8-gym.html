@@ -1,0 +1,145 @@
+<section id="gym">
+<h1>TanitRLGym: robots that learn to use a car</h1>
+<p class="lead">Halls full of simulated Unitree G1 robots. In hall 1 they learn to turn a steering wheel and to press pedals. In hall 2 they open a car door, sit down, close the door, and do all of it backwards. In hall 3 one single network does the whole trip, and since build 0.118 it also charges the car (next chapter). Everything, the physics of every robot and the training itself, runs in the browser or as a small program on the processor of one PC.</p>
+
+{{fig:gym-hall2|Hall 2. Every robot has its own slice of a car, its own physics and its own motion plan. The displays on the wall are live.}}
+
+<h2>The idea in one paragraph</h2>
+<p>A long task with many contacts is hard for reinforcement learning from zero: the reward for "sits in the car with the door closed" comes 18 seconds and 900 decisions after the first step. We split the problem. A <b>motion plan</b> made with inverse kinematics says which step comes next and roughly where body, hands and feet should be. It knows nothing about forces. A <b>policy</b>, a neural network, runs 50 times per second and corrects the plan: it keeps the balance, finds the grip, pulls hard enough, catches slips and pushes. The plan is not a clock. When the robot is late, the plan waits. Three separate tools from recent research are combined here: reference motions for vehicle entry <a href="#r1">[1]</a>, reset states taken from every stage of the task <a href="#r2">[2]</a>, and teacher-student distillation <a href="#r2">[2,</a> <a href="#r7">7]</a>.</p>
+
+<h2>The body: a multibody engine made for learning</h2>
+<p>The robot is the official Unitree G1 model: 44 rigid bodies, 29 body joints and 14 finger joints, 34.4 kg, with the torque limits and rotor inertias of the manufacturer. Together with the free pelvis it has \(n=49\) degrees of freedom. Four devices are added: steering wheel, throttle, brake and door. State and motion equation are</p>
+<div class="eq">$$q=(p,\,Q,\,\theta_1\dots\theta_{43},\;\varphi_w,\varphi_t,\varphi_b,\varphi_d),\qquad M(q)\,\dot v = S^{\top}\tau - c(q,v) + \sum_k J_k^{\top} f_k$$</div>
+<p>\(M\) is the mass matrix, \(c\) holds gravity, Coriolis and centrifugal forces, \(\tau\) the motor torques, \(J_k\) the Jacobian of contact \(k\) and \(f_k\) its force.</p>
+
+<h3>Contacts are solved together with the motion</h3>
+<p>Every contact is a stiff spring with a damper and dry friction. With sphere radius \(r\), distance \(d\), penetration \(\delta=r-d\) and normal speed \(v_n\):</p>
+<div class="eq">$$f_n=\max\bigl(0,\;k\,\delta-(h k+d_n)\,v_n\bigr),\qquad f_t=-\mu f_n\,\frac{v_t}{\sqrt{|v_t|^2+\varepsilon^2}},\quad \varepsilon=3\ \text{mm/s}$$</div>
+<p>The term \(h k v_n\) is the important one. It uses the penetration at the <em>end</em> of the step (backward Euler), so a hard contact of 30,000 N/m stays stable with a step of \(h=5\) ms. An explicit spring of that stiffness would need about ten times smaller steps. Because the new speed appears on both sides, every contact adds a small block to the system matrix:</p>
+<div class="eq">$$\begin{gathered}\Bigl(M+\sum_k J_k^{\top}D_kJ_k + h\,(K_d+hK_p)\Bigr)\,\Delta v \;=\; h\Bigl(S^{\top}\tau_0-c+\sum_k J_k^{\top}f_k\Bigr)\\ D_k=h(hk+d_n)\,nn^{\top}+h\,c_t\,(I-nn^{\top}),\qquad c_t=\frac{\mu f_n}{\sqrt{|v_t|^2+\varepsilon^2}}\end{gathered}$$</div>
+<h3>What touches what</h3>
+<p>The robot carries 94 contact balls: 21 on each hand and wrist, the rest on arms, trunk, head, legs and feet. The car has 38 shapes and the rim of the steering wheel, a torus. Each shape lives in one of four frames: car, door, wheel (it turns) or steering column. Every ball can push against every shape, and 112 pairs of balls keep the links of the robot apart. For the rim with core radius \(R\) and thickness \(\rho\) the distance of a ball at \(x\) (along the axis) and \(y\) (from the axis) is</p>
+<div class="eq">$$d=\sqrt{x^2+(y-R)^2}-\rho,\qquad \delta=r-d$$</div>
+{{pair:shapes-wheel,shapes-edge|Contact shapes (solid) and the meshes that a person sees (glass). Left: both hands on the rim. Right: the hand on the edge of the door, fingers outside, thumb inside.}}
+<p>The shapes were fitted to the drawn car: window post, sill, roof edge and rear body had been up to 40 mm smaller than in the picture. A separate test takes the drawn surfaces and the official meshes of the robot, without any contact ball, and measures how deep one lies inside the other:</p>
+{{table:through}}
+<p>The motors are treated in the same way. They are position servos with the true limits of the G1, and while a motor drives, its limit falls with speed like in a real electric motor:</p>
+<div class="eq">$$\tau=\operatorname{clip}\bigl(k_p(\theta^{*}-\theta-h\dot\theta)-k_d\dot\theta,\;\pm\tau_{\max}(\dot\theta)\bigr),\qquad \tau_{\max}(\dot\theta)=\hat\tau\operatorname{clip}\bigl(2-2|\dot\theta|/\dot\theta_{\max},\,0,\,1\bigr)$$</div>
+
+<h3>One factorisation per step, no iterations</h3>
+<p>A robot is a tree: joint \(i\) and joint \(j\) are only coupled when one is an ancestor of the other. All contacts keep this pattern, because every contact touches one link. The matrix is factorised as \(L^{\top}DL\) along the chains, without any fill-in. The cost is proportional to \(\sum_j \mathrm{depth}(j)^2\) instead of \(n^3/3\). The four devices are coupled to many links, so they form a dense border of 4 × 4 that is removed with a Schur complement:</p>
+<div class="eq">$$\begin{pmatrix}A&B\\B^{\top}&D\end{pmatrix}\begin{pmatrix}\Delta v\\ \Delta w\end{pmatrix}=\begin{pmatrix}r\\ s\end{pmatrix},\qquad \Delta w=(D-B^{\top}A^{-1}B)^{-1}(s-B^{\top}A^{-1}r)$$</div>
+<p>There is no solver loop and no tolerance. The same input always gives the same result, and the time per step is nearly constant. Most physics engines for robots iterate over the contacts instead; that is more general, and slower.</p>
+
+<h3>Eight robots in one register</h3>
+<p>All numbers of eight robots lie next to each other in one 256-bit register. The code has no branch for a single robot: conditions become masks. The program therefore does the work of eight robots with the instructions of one. In the browser the same source is compiled to WebAssembly with 128-bit registers, four robots at a time.</p>
+{{table:speed}}
+
+<h3>The door is a mechanism, not an animation</h3>
+<table><thead><tr><th>Part</th><th>Model</th><th>Numbers</th></tr></thead><tbody>
+<tr><td>Hinge</td><td>inertia, viscous and dry friction</td><td>4.5 kg·m², 0.8 N·m·s, 2.6 N·m</td></tr>
+<tr><td>Latch</td><td>stiff spring while locked. Opens when a hand pulls at the outer handle or presses the inner one outwards. Locks again when the door is shut, also while a hand still pulls. An earlier rule waited until the hand let go, and some robots pulled at a shut door for ever</td><td>12 N to open, locks below 0.46°</td></tr>
+<tr><td>Seal</td><td>soft spring in the last degrees</td><td>55 N·m/rad below 3.4°</td></tr>
+<tr><td>Door check</td><td>a detent that holds the door half open, as in every real car</td><td>at 52°, up to 14 N·m</td></tr>
+<tr><td>End stop</td><td>spring and damper</td><td>68°, 900 N·m/rad</td></tr>
+<tr><td>Handles</td><td>capsules. The fingers hold them by contact and friction only</td><td>22 mm thick</td></tr>
+<tr><td>Seat</td><td>foam: soft contact at every sphere of the body</td><td>7 N/mm, backrest 12 N/mm</td></tr></tbody></table>
+<p>The torque of the door check is the derivative of an energy well: \(T(\varphi)=-\frac{2E}{w}\,x\,e^{-x^2}\) with \(x=(\varphi-\varphi_0)/w\), \(E=1.14\) J, \(w=4°\). We added it after a test in a second simulator had shown a real weakness, see below.</p>
+<p>The car itself is a slice of the Audi Q4 of TaniWorld at 78 %, because a G1 is 1.32 m tall. Door skin, handle, glass, mirror, window frame, fender, roof edge and pillars are the real parts of the model; inner door, seat, sill and dashboard are made for this rig.</p>
+{{fig:gym-grip|The grip in slow motion. The three-finger hand hooks behind the handle. There is no hidden connection: if the grip is wrong, the hand slips off.}}
+
+<h2>The motion plan</h2>
+<p>The plan has nine stages in 18 seconds: walk to the door, grip the handle, pull the door open, push it wide open, step into the gap, sit down, lift the legs in, pull the door shut, hands on the wheel. For every key moment the generator knows where pelvis, chest, hands and feet have to be. Between them it solves inverse kinematics with damped least squares for all 900 time steps, with joint limits, smoothness and clearance to the car as further goals. \(e_i\) are the errors of the single goals with weights \(w_i\), \(\theta_0\) is a natural posture:</p>
+<div class="eq">$$\Delta\theta=\Bigl(\sum_i w_i J_i^{\top}J_i+\Lambda\Bigr)^{-1}\Bigl(\sum_i w_i J_i^{\top}e_i+\Lambda_0(\theta_0-\theta)\Bigr),\qquad |\Delta\theta|_\infty\le 0.35$$</div>
+<p>There are 12 variants with different starts, foot places and speeds. A plan is refused when two links, or a link and a hard part of the car, overlap by more than 25 mm. This rule came from a mistake: in one plan the elbow passed through the chest, because the fingers pointed too far to the side while the robot stood too close to the door. The physics only pushed the robot away from this posture, it could not make it plausible. The centre of mass stays over the feet or the seat while the robot stands up and lifts its legs, to within 8 mm. The plan is "quasi static": it is a picture book, not a solution. A robot that only follows it falls at once.</p>
+<p><b>The plan waits.</b> The phase \(\phi\) moves with a rate between 0 and 1 that falls with the largest error: distance of the pelvis, feet and gripping hand, angle of the door, state of the latch:</p>
+<div class="eq">$$\dot\phi=\sigma\cdot\operatorname{clip}\bigl(1.9-1.2\,\ell,\;0,\;1\bigr),\qquad \ell=\max\bigl(4.5\,e_{pelvis},\;c_f\,e_{feet},\;c_h\,e_{hand},\;3.5\,e_{door},\;1.6\,[\text{latch wrong}]\bigr)$$</div>
+<p>How patient the plan is depends on the moment: \(c_h\) is 2.5 while a hand is only on its way, 12 while it holds something and 30 while it is about to close, so a hand must be within about 40 mm of the handle or the rim before its fingers close. \(c_f\) is 5, and 10 while a foot passes over the sill.</p>
+<p>\(\sigma=+1\) means getting in, \(\sigma=-1\) getting out: leaving is the same plan backwards. Only the push at the door from inside runs at half speed, so that the door check can catch the door. The planned place of the left hand follows the real angle of the door.</p>
+<p><b>Hands that turn with the wheel.</b> While the robot drives, a fixed plan for the arms would be wrong as soon as the wheel turns. For 125 wheel angles from −155° to 155° the generator therefore solves the posture of both arms with the hands fixed to the rim (error at most 0.9 mm and 3.9°). The plan of the arms is this table, read at the present wheel angle.</p>
+
+<h2>The policy and what it sees</h2>
+<p>We assume that the positions of door, handle and seat are known, as the task asked. There is no camera. 238 numbers go in:</p>
+<table><thead><tr><th>Inputs</th><th>Count</th><th>Content</th></tr></thead><tbody>
+<tr><td>Balance</td><td>9</td><td>direction of gravity in the pelvis, turning rate, speed</td></tr>
+<tr><td>Joints</td><td>116</td><td>29 × angle, distance to the plan, speed, next step of the plan</td></tr>
+<tr><td>Last action</td><td>31</td><td>keeps commands smooth</td></tr>
+<tr><td>Body, hands, feet</td><td>24</td><td>distance of the body to the plan now, in 0.3 s and in 0.8 s; distance of both hands and feet now</td></tr>
+<tr><td>Door</td><td>15</td><td>angle, speed, latch, and the three grip points seen from the hand</td></tr>
+<tr><td>Place, phase, forces</td><td>19</td><td>place in front of the car, phase of the plan, direction, load on feet, hands and seat</td></tr>
+<tr><td>Driving</td><td>24</td><td>wheel, pedals, and what they should do now and in 0.1 to 0.9 s (zero while the robot does not drive)</td></tr></tbody></table>
+<p>The network has two hidden layers with 256 and 192 nodes, 116,511 weights. 31 numbers come out: corrections for 29 joints and the grip of both hands. The target of joint \(j\) is</p>
+<div class="eq">$$\theta^{*}_j=0.87\,\theta^{plan}_j(\phi)+0.13\,\theta^{plan}_j(\phi+0.3\,\text{s})+s_j\,a_j,\qquad s_j=0.25\,\hat\tau_j/k_{p,j}$$</div>
+<p>One unit of action is thus worth a quarter of the torque of every motor, strong or weak. This is why one learning rate fits all joints.</p>
+{{svg:loop}}
+
+<h2>The reward</h2>
+<p>Every step the robot gets points for being where the plan wants it and for moving on, and loses points for ugly behaviour:</p>
+<div class="eq">$$\begin{aligned}r=\;&0.6\,e^{-0.45\,e_\theta^2}+0.9\,e^{-45\,e_p^2}+0.5\,e^{-8\,e_R^2}+0.9\,e^{-45\,e_f^2}+0.4\,e^{-5\,e_c^2}\\ &+0.9\,\bigl(0.65\,e^{-90\,e_l^2}+0.35\,e^{-c\,e_r^2}\bigr)+0.5\,r_{fine}+r_{door}+r_{grip}+2\,\dot\phi-r_{cost}\end{aligned}$$</div>
+<div class="eq">$$r_{door}=0.6\,e^{-60\,e_d^2}+0.4\,e^{-6\,e_d^2}+0.3\,[\text{latch right}],\qquad r_{grip}=0.4\,\min(1,\,F_{hand}/12.5\,\text{N})\ \text{ while it should hold}$$</div>
+<div class="eq">$$\begin{aligned}r_{fine}&=0.6\,e^{-1500\,e_l^2-1.5\,e_{arm,l}^2}+0.4\,e^{-1500\,e_r^2-1.5\,e_{arm,r}^2}\\ r_{calm}&=0.08\,\bigl(|\omega-\omega^{plan}|^2+5\,|v-v^{plan}|^2\bigr)\end{aligned}$$</div>
+<p>\(c\) is 90 near the wheel and 20 before. \(r_{fine}\) pays for the last centimetres, from the approach of a hand to its release: at 25 mm beside the handle only 39 % of it are left. \(r_{calm}\) is a cost. It compares the turning rate and the speed of the pelvis with what the plan asks for at this moment, so quick planned motion is free and swaying is not.</p>
+<p>The errors belong to joint angles \(\theta\), pelvis position \(p\) and turn \(R\), feet \(f\), left and right hand \(l,r\), chest \(c\) and door \(d\). The cost \(r_{cost}\) contains fast changes of the action, torque, joint limits, parts of the robot that touch each other, hard bumps against the car, slipping feet, swaying and joint speed against the plan. A fall costs 4 points and ends the try. A narrow and a wide bell curve together (as for the door) give a direction from far away and precision near the goal.</p>
+<p>The term \(2\dot\phi\) was the most important lesson. With a weight of 0.5 the robots learned to lean on the car and to wait: safe, comfortable and useless. With 2.0, and with tries that end after three seconds without progress, waiting is no longer worth it.</p>
+
+<h2>How they learn</h2>
+<h3>Policy gradient with a limit for the step</h3>
+<p>4,224 robots act for 24 steps. Then the advantage of every action is computed with generalised advantage estimation <a href="#r5">[5]</a>,</p>
+<div class="eq">$$\delta_t=r_t+\gamma V(s_{t+1})-V(s_t),\qquad A_t=\sum_{i\ge 0}(\gamma\lambda)^i\,\delta_{t+i},\qquad \gamma=0.985,\ \lambda=0.95$$</div>
+<p>and the network is improved in 8 small batches. The standard method is PPO <a href="#r4">[4]</a> with \(\rho=\pi_{new}(a|s)/\pi_{old}(a|s)\) and \(\epsilon=0.2\). The library has three more objectives behind the same switch:</p>
+<div class="eq">$$\begin{aligned}\text{PPO:}&\quad \max\ \mathbb E\bigl[\min(\rho A,\ \operatorname{clip}(\rho,1-\epsilon,1+\epsilon)\,A)\bigr] &\qquad \text{SPO:}&\quad \max\ \mathbb E\bigl[\rho A-\tfrac{|A|}{2\epsilon}(\rho-1)^2\bigr]\\ \text{AWR:}&\quad \max\ \mathbb E\bigl[e^{A}\log\pi(a|s)\bigr]&\qquad \text{A2C:}&\quad \max\ \mathbb E\bigl[A\log\pi(a|s)\bigr]\end{aligned}$$</div>
+<p>The learning rate adapts itself: it goes down when the measured change of the policy (Kullback-Leibler divergence) is more than twice the goal of 0.02, and up when it is less than half. In the last 40 % of the time the goal shrinks to a fifth. In the last quarter the exploration noise is lowered from about 0.27 to 0.12. The finished policy acts without noise, so it should also practise like that. We did not test the effect of this step on its own. What is saved is not the newest network but a slow average of all networks over the last hundred iterations. That average matters: before we introduced it, getting out worked in 91 % of the tries, and a few minutes later in the same run only in 37 %.</p>
+<h3>The critic may know more than the robot</h3>
+<p>The value network \(V\) is only needed for training. It gets ten extra numbers that no sensor of the robot tells: friction of the floor and the door, strength of the motors, present push, hidden contact forces. It judges better, and the policy still works without them (asymmetric actor-critic <a href="#r6">[6]</a>).</p>
+<h3>Practice where it is hard</h3>
+<p>A try does not start at the door. It starts at a random moment of the plan, with the robot, the door and the speeds of that moment and some noise. A robot that already holds something starts almost without noise: a closed hand that begins inside the rim is held there by the contact. So a robot learns to pull the door shut from inside before any robot has ever got in. The 18 seconds are split into 20 zones for each direction. A zone where many tries fail or get stuck is drawn more often.</p>
+<h3>Every robot lives in a slightly different world</h3>
+<p>Friction 0.6 to 1.1, friction of the door 0.6 to 1.5 times, motor strength ± 8 %, noise on all sensors, pushes at the chest every few seconds, 12 plans. This is what makes the policy work in a world it does not know.</p>
+
+{{chart:h2}}
+
+<h2>One network for the whole trip (hall 3)</h2>
+<p>Hall 3 asks for one model that gets in, drives like the robots of hall 1 and gets out. The arms do opposite things in these parts: they brace, pull and support the body in one, and follow a steering wheel in the other. The model is made in three steps:</p>
+<ol><li><b>Two teachers.</b> The door expert of hall 2, and a driver trained for {{h3.driveTime}} in this car.</li>
+<li><b>Distillation</b> <a href="#r7">[7]</a>. The student acts itself, and in every state that it reaches the right teacher is asked what it would do. The loss is \(\lVert\mu_{student}(s)-\mu_{teacher(s)}(s)\rVert^2\). Because the student visits its own mistakes, it also learns how to get out of them. {{h3.copyTime}}.</li>
+<li><b>Practice with the teachers at its side.</b> PPO over the whole chain, {{h3.time}}. A finished part continues directly with the next one, so the network also meets the changes between the parts. The pull towards the teachers stays until the end.</li></ol>
+<p><b>What did not work.</b> The first version of step 3 let the teachers fade out in 400 seconds and then practised freely for 30 minutes. It made the network worse, in three tests out of three. We then compared four variants. The choice was made with the random seeds 11 and 12, and the table shows seed 13, which had no part in the choice. The two versions with 20 more minutes are equally good, the plain copy is about one point behind. The loss after free practice is large: most of these robots no longer let go of the wheel when they should get out. Each variant was trained once, so this is a finding about these four networks and not a general rule. The driver is no longer what limits the whole trip: since both hands hold the wheel, 99.9 % of the drives are finished also with pushes and random friction. In three tests with 6,336 trips 205 failed: in about 94 of them the drive was outside the limits, the others failed while getting in or out.</p>
+{{svg:one}}
+{{table:h3}}
+<h3>A test needs somebody who must fail</h3>
+<p>Our first test of the whole trip reported 98 % for the new network. It also reported 98 % for the door expert, which never learned to drive. That robot sat down, held the wheel, steered nothing and got out again. Nobody had told the test to look at the drive. Now a trip only counts when the steering error stays below 5° (root mean square) and the pedal error below 5 % on average. The limits were fixed before the new results were known. With this rule the door expert passes 0.4 % of the trips, the network of build 0.114 83 %, and the present one {{h3.chain}} %. The robot that must fail is now part of the automatic tests.</p>
+<h3>Right numbers, wrong picture</h3>
+<p>The first version of hall 3 reported a small steering error, and yet a person saw at once that the right hand was in the air. The wheel was turned by the left hand alone. All our tests had measured the angle of the wheel, none had measured the hands. The cause was a chain of three things: the plan held the right hand where the wheel comes down, the reward gave 93 % of its points for a hand 62 mm away, and hub and spokes were missing in the physics. Now the reward asks for both hands at the points where they gripped and for a force on the rim, a drive is lost when a hand is more than 60 mm away for 0.6 s, getting in only counts with both hands on the rim, and a test measures the hands themselves.</p>
+{{table:hands}}
+<p>In the hall the recorded drives of TaniWorld run on a curved screen in front of each car, on the clock of the physics. The wheel that the robot turns belongs to the picture that you see.</p>
+{{fig:gym-hall3|Hall 3. The screens show the drive while the robot steers, and the present step of the task otherwise.}}
+
+<h2>The library</h2>
+<p>All models, methods and saved states are in one library in the page. Each card has the method, the size of the network, the training time and the measured success. One click puts a model into all robots of the hall; another click trains it further in the browser. The file format holds the network, the scaling of its inputs, the critic and the history (iterations, steps, method).</p>
+{{chart:alg}}
+<p><b>How to read this figure.</b> PPO and AWR ran twice, with two different random seeds. Dark is the weaker run, light the better one. Two equal runs of PPO differ by 31 points, almost only in getting out, probably because ten minutes lie on the steep part of the learning curve. With 35 minutes PPO reached {{long.ppo}} % and AWR {{long.awr}} %, one run each. SPO and A2C ran once. SPO was still improving when the time was over: its share of failed tries fell from 99.9 to 80.3 %. Nothing else ran on the PC, because the trainings stop after a fixed time. All settings were tuned with PPO and the others got them unchanged. The figure is therefore no ranking of the methods. It shows how much one single run can mislead.</p>
+{{table:lib}}
+
+<h2>Does it only work in our own physics?</h2>
+<p>A policy can learn the errors of its simulator. We therefore run the finished policies in MuJoCo, the reference of robotics research, with 1 ms steps, another solver and another contact model. Only the soft foam, the seal, the latch and the door check are the same force laws, because MuJoCo has no parts for them. The policy was never trained there.</p>
+{{table:mujoco}}
+<p>The first version of this test failed, and that was its value. Getting in worked for 11 of 12 plans, getting out for 5 of 12. The robot pushed the door from inside, and in MuJoCo the door rolled on to its end stop, where the hand did not find it any more. In our own engine the fingers had braked the door, a lucky detail. Three changes solved it: the door check that every real car has, half the speed for this one push, and a hand target that follows the real door.</p>
+<p>The second time it found a fault in a rule. The new policy got in with only 7 of 12 plans: the robot sat at the wheel, the door was shut, and it did not lock. The list of contacts in MuJoCo showed why. A forearm rested on the inner handle, and the latch did not care which part of the body pressed. In our own engine 192 of 192 robots got in, so nothing was seen there. Now only a hand works the latch, in both simulators.</p>
+{{fig:gym-mujoco|The same policy in MuJoCo: getting in (above) and getting out (below).}}
+
+<h2>What the training costs</h2>
+{{table:cost}}
+<p>For comparison, not as a claim about others: published work on whole-body tasks of humanoid robots usually trains for hours on one or several graphics cards. The tasks, robots and success criteria differ, so the numbers cannot be compared one to one. What can be said is that a complete door-and-seat policy trains here in {{h2.time}} on the processor of a desktop PC, and that nothing has to be installed.</p>
+
+<h2>Honest limits</h2>
+<ul>
+<li>The positions of door, handle and seat are given. A camera-based version would need a further student.</li>
+<li>The order of the steps comes from the plan. The policy does not invent another way to get in.</li>
+<li>The success rates belong to one car, one seat height and door frictions within the trained range.</li>
+<li>The finger tips sink up to 7 mm into the drawn rim, because their contact balls are a little smaller than the drawn fingers. The shin touches the sill, up to 15 mm deep.</li>
+<li>The hands do not change their place on the wheel. The arms can follow it to 150°, the recorded drives need 131°.</li>
+<li>The robots of 0.115 are about 3 seconds slower in each direction than those of 0.114, because the plan waits until a hand really is in its place.</li>
+<li>Fingers are capsules and spheres. Real skin, cables and cloth are not simulated.</li>
+<li>Nothing has been tested on a real robot. MuJoCo is a second opinion, not reality.</li>
+</ul>
+</section>

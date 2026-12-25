@@ -1,0 +1,46 @@
+<section id="realism">
+<h1>What made it look real, and what did not</h1>
+<p class="lead">Realism came from many small decisions, most of them about light and wear, and few of them about triangles. This chapter lists what helped, how it was judged, and which ideas were thrown out.</p>
+
+{{pair:noon-before,noon-after|The central boulevard at noon, 0.108 (left) and 0.110 (right).}}
+
+<h2>Seven measures that changed the picture most</h2>
+<ol>
+<li><b>Real skies as the only light source</b> (0.110). Before, sky, sun, reflection and ambient light were set separately and did not fit together. One photographed sky for all four makes them agree in colour and brightness at every hour.</li>
+<li><b>A camera instead of a renderer</b> (0.110 to 0.112). Tone curve, partial white balance, scattered light in the lens and closing exposure against the sun. A picture is judged by the camera it seems to come from.</li>
+<li><b>Contact</b> (0.110). Shading where things touch, applied to indirect light only.</li>
+<li><b>Wear</b> (0.110, 0.112). Real roads have a history: repaired trenches, sealed cracks, oil lines, polished wheel tracks, worn paint, dirty kerbs. Real walls are darker at the foot and below window sills. Surfaces without history look rendered, however fine the texture is.</li>
+<li><b>Plants from photographs</b> (0.110, 0.112). Trees near the road grow with the space colonisation method and carry photographed leaves. Trees further away are upright photographs with 16 view directions.</li>
+<li><b>Depth behind everything</b> (0.111). A study of public driving videos showed that there is always land behind land: fields, woods, hills and towns up to 9 km away. The same study showed that real skies are much brighter than ours were; we raised them.</li>
+<li><b>People with photographic faces</b> (0.112). Four times more pixels for each face, new clothes, soft light on skin.</li></ol>
+
+{{fig:germany-3m|A street in Little Germany, build 0.112: cobbles, timber-framed houses, and a person at a distance of three metres.}}
+
+<h2>Material from a generator, used with care</h2>
+<p>Since build 0.112, 158 textures for road wear, ground, walls, trees and shop interiors, and also the faces and clothes, come from an image model (Nano Banana 3). They were made once, checked, and stored as normal textures. Pictures that looked rendered were thrown away. Faces were aligned to the original model by optical flow, with a mean shift below 24 pixels at a width of 2048. The simulator itself does not call any model while it runs. All textures together cost less than 10 US dollars.</p>
+<p>There is also a <b>photo button</b>. It sends one single picture to the image model and shows the result next to the original with a slider. It is marked as generated and never enters a dataset. An offline check measures whether edges moved (limit 2 pixels) or patches changed colour. The check has limits, and the example below shows them: small things far away can turn into something else. For training data with labels we therefore use the simulator picture only.</p>
+{{pair:photo-sim,photo-gen|The simulator picture (left) and the generated photograph (right). Look at the end of the street: the yellow crane became a column. The number plates changed too.}}
+
+<h2>How we judged it</h2>
+<table><thead><tr><th>Check</th><th>Result</th><th>What it is worth</th></tr></thead><tbody>
+<tr><td>Similarity to photographs (DINOv2 features, 0.110)</td><td>0.353 → 0.414. Photographs of towns by day among themselves: 0.433</td><td>eight photographs only, and colours were tuned with the same eight</td></tr>
+<tr><td>Ten simple picture statistics (0.110)</td><td>distance 0.113 → 0.075. Photographs among themselves: 0.060</td><td>same remark</td></tr>
+<tr><td>Fine contrast at 1, 4 and 16 pixels (0.112)</td><td>7.6 / 15.3 / 24.2 against 7.5 / 15.6 / 25.6</td><td>compared with <em>generated</em> photographs of the same view</td></tr>
+<tr><td>Object detector YOLOX-S on 33 views (0.110)</td><td>252 → 243 vehicles found</td><td><b>no improvement</b>. A detector does not care about what pleases our eyes</td></tr>
+<tr><td>Same scene, same seed, before and after</td><td>for every change</td><td>the only check that shows what one change does</td></tr></tbody></table>
+<p>The detector result is important. A picture that looks better to people is not automatically better training data. Whether driving models trained in TaniWorld work better on real roads can only be answered with real, unseen driving footage. This test has not been done.</p>
+
+<h2>What we tried and dropped</h2>
+<ul>
+<li>A stronger dust layer on cars gave better feature matches, but every car looked like after a rally. A lighter version was kept, although one white sedan matched worse.</li>
+<li>A colour correction for sodium lamps changed its own input. The picture became a little more orange with every frame, invisible in a single picture. Since then a test repeats the same frame 150 times.</li>
+<li>Hair textures with twice the resolution cost 4 MB per person and were not visible at street distance.</li>
+<li>Thirteen free car models were rejected because of painted windows, open doors or torn tyres.</li></ul>
+
+<h2>What is still visible</h2>
+<ul>
+<li>People up close: hair has hard edges, walking cycles repeat, eyes do not move.</li>
+<li>Shadows come from one map of 96 × 96 m. There is no path tracing and no general indirect light between walls; only the central streets have a baked bounce from the facades.</li>
+<li>Shop interiors are one flat photograph per window.</li>
+<li>There is no depth of field and no motion blur in the live picture, and no rolling shutter in the camera model.</li></ul>
+</section>

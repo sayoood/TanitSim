@@ -1,0 +1,724 @@
+{
+ "bmw3": {
+  "uid": "93fce305fc644254a20f01fda89abe97",
+  "length": 4.624,
+  "name": "BMW-3 Car Demo",
+  "author": "Naveen Manja",
+  "lic": "by",
+  "class": 0,
+  "region": [
+   "eu"
+  ],
+  "kind": "car"
+ },
+ "model3": {
+  "uid": "5ef9b845aaf44203b6d04e2c677e444f",
+  "length": 4.694,
+  "name": "Tesla 2018 Model 3",
+  "author": "Ameer Studio",
+  "lic": "by",
+  "class": 0,
+  "region": [
+   "eu",
+   "us",
+   "cn"
+  ],
+  "kind": "car",
+  "fill": 14
+ },
+ "octavia": {
+  "uid": "852ea89f86e647998b11b7eb9cac6f8a",
+  "length": 4.67,
+  "name": "Skoda Octavia RS",
+  "author": "vershinin.nvkz",
+  "lic": "by",
+  "class": 0,
+  "region": [
+   "eu"
+  ],
+  "kind": "car",
+  "skip": true
+ },
+ "m3": {
+  "uid": "981462d1149b48628fc3d8d993a3f959",
+  "length": 4.671,
+  "name": "BMW M3 Sedan topaz blue car",
+  "author": "stefrolland",
+  "lic": "by",
+  "class": 1,
+  "region": [
+   "eu"
+  ],
+  "kind": "car",
+  "tris": 22000,
+  "skip": true
+ },
+ "eclass": {
+  "uid": "119c5e10733142b197aa53b86f6aeb04",
+  "length": 4.879,
+  "name": "Mercedes E Class W212",
+  "author": "Peter_D",
+  "lic": "by",
+  "class": 1,
+  "region": [
+   "eu"
+  ],
+  "kind": "car"
+ },
+ "s60": {
+  "uid": "29942c1225d54f928d68d631a0320c71",
+  "length": 4.76,
+  "name": "VOLVO Car Low",
+  "author": "Nikitos & 3130",
+  "lic": "by",
+  "class": 1,
+  "region": [
+   "eu"
+  ],
+  "kind": "car",
+  "skip": true
+ },
+ "etrongt": {
+  "uid": "a48a8c4ac4474c47b8ddf5bba754db40",
+  "length": 4.989,
+  "name": "Audi e-Tron GT - made with Blender",
+  "author": "gbarzu",
+  "lic": "by",
+  "class": 1,
+  "region": [
+   "eu",
+   "us"
+  ],
+  "kind": "car"
+ },
+ "eqe": {
+  "uid": "1f1dfa0adfc943039d3870a5b958f069",
+  "length": 4.946,
+  "name": "Mercedes Benz EQE AMG",
+  "author": "Casacade Models",
+  "lic": "by",
+  "class": 1,
+  "region": [
+   "eu",
+   "cn"
+  ],
+  "kind": "car"
+ },
+ "passat": {
+  "uid": "f946c79a2e534137a5ffd30aa0173566",
+  "length": 4.773,
+  "name": "Volkswagen Passat Variant R- Line2016",
+  "author": "ANDREO12",
+  "lic": "by",
+  "class": 2,
+  "region": [
+   "eu"
+  ],
+  "kind": "car",
+  "skip": true
+ },
+ "rs6": {
+  "uid": "5cd2957f114742729290f1f499d2f60d",
+  "length": 4.99,
+  "name": "Audi RS6 Avant",
+  "author": "mexiflush",
+  "lic": "by",
+  "class": 2,
+  "region": [
+   "eu"
+  ],
+  "kind": "car"
+ },
+ "e63wagon": {
+  "uid": "da7dc289aeee4c8590762a1218b1bc6d",
+  "length": 4.95,
+  "name": "2018 Mercedes Benz E63 AMG S Wagon",
+  "author": "SINNIK",
+  "lic": "by",
+  "class": 2,
+  "region": [
+   "eu"
+  ],
+  "kind": "car",
+  "tris": 21000
+ },
+ "i20": {
+  "uid": "c1f8bb74d4ef4ec9aa56a6ad159476c3",
+  "length": 4.04,
+  "name": "Hyundai I20",
+  "author": "ANDREO12",
+  "lic": "by",
+  "class": 3,
+  "region": [
+   "eu"
+  ],
+  "kind": "car",
+  "skip": true
+ },
+ "fit": {
+  "uid": "240e909a9180493ebdc1def6cbdde88f",
+  "length": 4.0,
+  "name": "Honda Fit",
+  "author": "Francesco Coldesina",
+  "lic": "by",
+  "class": 3,
+  "region": [
+   "eu",
+   "cn"
+  ],
+  "kind": "car",
+  "flip": true,
+  "skip": true,
+  "why": "windows are part of the paint"
+ },
+ "astra": {
+  "uid": "d76ad5a0495443eda24a9052565ef9a8",
+  "length": 4.25,
+  "name": "OPEL Astra GTC 2012",
+  "author": "Comrade1280",
+  "lic": "by",
+  "class": 4,
+  "region": [
+   "eu"
+  ],
+  "kind": "car",
+  "flip": true
+ },
+ "fabia": {
+  "uid": "6d5c9e83f6434a8ba20ef04ac4597b67",
+  "length": 4.0,
+  "name": "Skoda Fabia",
+  "author": "straton.geo",
+  "lic": "by",
+  "class": 4,
+  "region": [
+   "eu"
+  ],
+  "kind": "car",
+  "flip": false,
+  "tris": 21000
+ },
+ "golf2": {
+  "uid": "7f8333eaf0f44ad88e1088fd4272d87a",
+  "length": 3.985,
+  "name": "VW Golf 2",
+  "author": "glebchik20",
+  "lic": "by",
+  "class": 4,
+  "region": [
+   "eu"
+  ],
+  "kind": "car",
+  "skip": true
+ },
+ "fiat500": {
+  "uid": "c14dac5368f94dc886dbdd78e0cd9644",
+  "length": 3.657,
+  "name": "Fiat 500 Abarth",
+  "author": "attix84work",
+  "lic": "by",
+  "class": 3,
+  "region": [
+   "eu"
+  ],
+  "kind": "car",
+  "flip": true,
+  "tris": 19000
+ },
+ "duster": {
+  "uid": "a253d913f99d4611860e8dd955c476d7",
+  "length": 4.315,
+  "name": "Renault Duster",
+  "author": "ANDREO12",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "eu"
+  ],
+  "kind": "suv",
+  "skip": true
+ },
+ "x5": {
+  "uid": "01f74014d40f436e91fbf60e7f688057",
+  "length": 4.886,
+  "name": "7w2jvl6quxds-bmw X5",
+  "author": "parul123",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "eu",
+   "us",
+   "cn"
+  ],
+  "kind": "suv",
+  "skip": true,
+  "why": "windows are part of the paint"
+ },
+ "rx300": {
+  "uid": "6f2f754c78794734b794237913ba97cc",
+  "length": 4.68,
+  "name": "Lexus RX300",
+  "author": "David_Holiday",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "us"
+  ],
+  "kind": "suv",
+  "flip": false,
+  "fill": 14,
+  "skip": true
+ },
+ "tahoe": {
+  "uid": "8b1db1daad3f4c1fafd41f9a36511855",
+  "length": 5.18,
+  "name": "Chevy Tahoe-Unmarked",
+  "author": "David_Holiday",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "us"
+  ],
+  "kind": "suv",
+  "skip": true
+ },
+ "fpiu": {
+  "uid": "40903b09601c4e15b97f8e43ca42d449",
+  "length": 5.04,
+  "name": "FPIU 2020 Version 2",
+  "author": "David_Holiday",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "us"
+  ],
+  "kind": "police",
+  "bake": true,
+  "skip": true
+ },
+ "crownvicpd": {
+  "uid": "f4cc19718bfe489090bd68ef0f460601",
+  "length": 5.38,
+  "name": "Crown Vic",
+  "author": "David_Holiday",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "us"
+  ],
+  "kind": "police",
+  "bake": true,
+  "skip": true
+ },
+ "chargerpd": {
+  "uid": "2f69495ce4e040878237eb7f46e7029e",
+  "length": 5.08,
+  "name": "Unmarked Dodge Charger",
+  "author": "David_Holiday",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "us"
+  ],
+  "kind": "police",
+  "bake": true,
+  "skip": true
+ },
+ "bmwtouringpd": {
+  "uid": "509f7dbf94514d1f9b91b188e1084436",
+  "length": 4.62,
+  "name": "BMW Touring British Police Traffic Car",
+  "author": "David_Holiday",
+  "lic": "by",
+  "class": 2,
+  "region": [
+   "eu"
+  ],
+  "kind": "police",
+  "bake": true,
+  "skip": true
+ },
+ "focuspd": {
+  "uid": "9936a4c775f442549005a6cf83d1de21",
+  "length": 4.36,
+  "name": "Ford Focus British Police Car, UK",
+  "author": "David_Holiday",
+  "lic": "by",
+  "class": 3,
+  "region": [
+   "eu"
+  ],
+  "kind": "police",
+  "bake": true,
+  "skip": true
+ },
+ "taxi": {
+  "uid": "d4c035d5857f4b49baf2ee27f7051a16",
+  "length": 5.4,
+  "name": "2008 Baird Silver Coronet Taxicab",
+  "author": "Andrew Duong",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "us"
+  ],
+  "kind": "taxi",
+  "skip": true
+ },
+ "ram": {
+  "uid": "7e099001a6204ea1a585d1b33d68bde4",
+  "length": 5.85,
+  "name": "Dodge Ram 1500 2007",
+  "author": "David_Holiday",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "us"
+  ],
+  "kind": "pickup",
+  "skip": true
+ },
+ "silverado": {
+  "uid": "47e5891cf0cb4f22ae2619afcbea30fd",
+  "length": 5.84,
+  "name": "2011 Chevy Silverado",
+  "author": "David_Holiday",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "us"
+  ],
+  "kind": "pickup",
+  "flip": true,
+  "skip": true
+ },
+ "sprinter": {
+  "uid": "6c73161cb95a4ceca00be9e9f553e87f",
+  "length": 5.93,
+  "name": "Mercedes",
+  "author": "Vahe Simonyan",
+  "lic": "by",
+  "class": 5,
+  "region": [
+   "eu"
+  ],
+  "kind": "van",
+  "fill": 16
+ },
+ "sprinter06": {
+  "uid": "f69de1315bb049c8946d57f6006acd73",
+  "length": 5.93,
+  "name": "Mercedes Benz Sprinter 2006",
+  "author": "Max",
+  "lic": "by",
+  "class": 5,
+  "region": [
+   "eu"
+  ],
+  "kind": "van",
+  "skip": true
+ },
+ "crafter": {
+  "uid": "e0204ddabe9349f4a7368a66e20ddeb7",
+  "length": 5.99,
+  "name": "VW Crafter 2.5 TDI 3D",
+  "author": "Bokata86",
+  "lic": "by",
+  "class": 5,
+  "region": [
+   "eu"
+  ],
+  "kind": "van",
+  "skip": true
+ },
+ "sprinter13": {
+  "uid": "ae025c380da7453a8912bec06d3557bb",
+  "length": 5.93,
+  "name": "2013 Mercedes-Benz Splinter Passenger van",
+  "author": "nekkantisrikar2007",
+  "lic": "by",
+  "class": 5,
+  "region": [
+   "eu"
+  ],
+  "kind": "van",
+  "skip": true
+ },
+ "ambulance_eu": {
+  "uid": "41574a23a9ae4c9d990ffe672af6281e",
+  "length": 5.9,
+  "name": "Ambulance",
+  "author": "silaspaige1998",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "eu"
+  ],
+  "kind": "ambulance",
+  "bake": true,
+  "skip": true
+ },
+ "ambulance_us": {
+  "uid": "e64c419f7f244831abc6ab40aeedcc03",
+  "length": 6.9,
+  "name": "Day 121: Ambulance",
+  "author": "alexdelker",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "us"
+  ],
+  "kind": "ambulance",
+  "bake": true,
+  "skip": true
+ },
+ "firetruck": {
+  "uid": "ee87869496e245bfb4e7e2b0b1339aa6",
+  "length": 9.6,
+  "name": "Augmented Firetruck *clean*",
+  "author": "NPotamianos",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "us"
+  ],
+  "kind": "firetruck",
+  "bake": true,
+  "plate_y": [
+   0.7,
+   0.8
+  ]
+ },
+ "schoolbus": {
+  "uid": "d22d36e8883943cf8733120fde611c48",
+  "length": 10.6,
+  "name": "School bus",
+  "author": "alban",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "us"
+  ],
+  "kind": "bus",
+  "bake": true,
+  "skip": true
+ },
+ "schoolbus2": {
+  "uid": "a2f8bc5830b34a67b72ceedbe009a604",
+  "length": 11.0,
+  "name": "1990s International 3800 School Bus",
+  "author": "Overcoat Illusion",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "us"
+  ],
+  "kind": "bus",
+  "skip": true
+ },
+ "citybus": {
+  "uid": "4ef3179268ee4de8bf12e9f4905bbde9",
+  "length": 12.0,
+  "name": "Public Bus Transportation Vehicle City Transit",
+  "author": "N Skeba",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "eu"
+  ],
+  "kind": "bus",
+  "bake": true,
+  "skip": true
+ },
+ "coach": {
+  "uid": "fda12812ab1147b79c1a6c7aa3adc5f8",
+  "length": 12.2,
+  "name": "indonesian bus Ecoline",
+  "author": "agungkuncoro13021986",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "eu",
+   "cn"
+  ],
+  "kind": "bus",
+  "plate_y": [
+   0.7,
+   0.8
+  ]
+ },
+ "scania36": {
+  "uid": "36c1afefee604a88ae8b8cd7ca2a7c09",
+  "length": 16.5,
+  "name": "Scania Truck",
+  "author": "AneeshVenkatachalam",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "eu"
+  ],
+  "kind": "truck",
+  "skip": true
+ },
+ "scaniaR": {
+  "uid": "c46e8ee246aa4863a2cf602cddf1bfeb",
+  "length": 6.0,
+  "name": "[XYZ] KR Scania R_Draft",
+  "author": "radzig541",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "eu"
+  ],
+  "kind": "truck",
+  "plate_y": [
+   0.8,
+   0.9
+  ]
+ },
+ "volvotruck": {
+  "uid": "572ab6dc598d47b393fb9a0ba146e8d1",
+  "length": 6.0,
+  "name": "Truck",
+  "author": "fhernand",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "eu"
+  ],
+  "kind": "truck",
+  "skip": true
+ },
+ "fuso": {
+  "uid": "2b58376d6aaf4641adf30d4c9044de74",
+  "length": 7.0,
+  "name": "Mitsubishi Fuso Canter",
+  "author": "Raed Almaharmah",
+  "lic": "by",
+  "class": -1,
+  "region": [
+   "eu"
+  ],
+  "kind": "truck",
+  "skip": true
+ },
+ "garbage": {
+  "uid": "c999333c40c54b50ac2e33fefc3df62e",
+  "length": 9.5,
+  "name": "Volvo WXLL Heil Front Load Refuse Truck",
+  "author": "Trashbulldogproductions",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "us"
+  ],
+  "kind": "truck",
+  "skip": true
+ },
+ "bicycle": {
+  "uid": "a18eacf25ab74cfa9d2097755ae52c4c",
+  "length": 1.8,
+  "name": "MaleCycle_03",
+  "author": "srijan09",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "eu"
+  ],
+  "kind": "bike",
+  "skip": true
+ },
+ "scooter": {
+  "uid": "6f10882020a34a6e8d9e5c3001bcb9da",
+  "length": 1.7,
+  "name": "vespa69",
+  "author": "Tao.Parinya",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "eu"
+  ],
+  "kind": "scooter",
+  "bike": true,
+  "wheel_r": 0.22,
+  "rmax": 0.3,
+  "wheel_tris": 900
+ },
+ "motorcycle": {
+  "uid": "3ec4459f787d4872b263496118c9a9e0",
+  "length": 2.1,
+  "name": "Motorbike bmw r ninet",
+  "author": "Joe Roechow",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "eu"
+  ],
+  "kind": "motorcycle",
+  "skip": true
+ },
+ "moto2": {
+  "uid": "38c6d1391e2d41e390c9f8d8d0ec36dd",
+  "length": 2.2,
+  "name": "Honda Ctx700",
+  "author": "amagni",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "eu"
+  ],
+  "kind": "motorcycle",
+  "skip": true
+ },
+ "f2001": {
+  "uid": "81e6de082e364b6985346657c9b2a096",
+  "length": 4.5,
+  "name": "Ferrari F2001",
+  "author": "matthew12484",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "eu"
+  ],
+  "kind": "racecar",
+  "flip": true
+ },
+ "schoolbus3": {
+  "uid": "05f6e7861e8e4e7d86ad0ca67d9673c0",
+  "length": 10.9,
+  "name": "School bus (free model)",
+  "author": "bijuekuttappu",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "us"
+  ],
+  "kind": "bus",
+  "skip": true
+ },
+ "schoolbus4": {
+  "uid": "5a6846f469f5426cb0520fff1680ac25",
+  "length": 10.9,
+  "name": "School bus",
+  "author": "shkatulochka",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "us"
+  ],
+  "kind": "bus",
+  "skip": true
+ },
+ "f150": {
+  "uid": "8b2f5f02be9f4ee6adcf35db711e287c",
+  "length": 5.89,
+  "name": "Ford F-150 Raptor (2013)",
+  "author": "David_Holiday",
+  "lic": "by",
+  "class": -9,
+  "region": [
+   "us"
+  ],
+  "kind": "pickup"
+ }
+}

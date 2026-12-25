@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TanitRLGym · Robots learn to drive</title>
+<link rel="icon" href="public/mark.svg">
+<link rel="stylesheet" href="src/gym.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head><body>
+<canvas id="hall" aria-label="Hall with robots at driver places. Drag to look around, click a robot to select it."></canvas>
+<header>
+ <a class="brand" href="index.html" title="Back to the driving simulator"><img alt="" src="public/mark.svg">TanitRLGym</a>
+ <div class="halls" role="navigation" aria-label="Halls"><a href="gym.html" class="on" aria-current="page">Hall 1: Driving</a><a href="rig.html?hall=2">Hall 2: Car door</a><a href="rig.html?hall=3">Hall 3: Integration</a><a href="look.html">Hall 4: Eyes</a></div>
+ <span id="hallInfo"></span>
+ <div class="end">
+  <label>Robots <select id="count"><option>64</option><option>128</option><option>240</option><option>480</option><option>720</option><option>960</option><option>1440</option></select></label>
+  <label>Picture <select id="quality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
+  <button id="pause" aria-pressed="false">Pause</button><span id="fps"></span>
+ </div>
+</header>
+<section id="train" class="glass" aria-label="Training">
+ <h2>Training goal</h2>
+ <div id="goals"></div>
+ <label class="range"><span>Robots that learn</span><output id="learnV"></output><input id="learn" type="range" min="7" max="13" step="1" value="11"></label>
+ <label class="range"><span>Processor threads</span><output id="threadsV"></output><input id="threads" type="range" min="1" max="16" step="1"></label>
+ <details><summary>Reward and punishment</summary><div id="weights"></div><button id="resetWeights" class="quiet">Standard values</button></details>
+ <button id="go" class="main">Start training</button>
+ <div class="pair"><button id="again" class="quiet" hidden>Start again from zero</button><button id="further" class="quiet">Continue from the shown policy</button></div>
+ <h2>Robots in the hall use</h2>
+ <div class="tabs" role="group" aria-label="Policy of the robots in the hall"><button data-stage="beginner">First tries</button><button data-stage="half">Half trained</button><button data-stage="trained">Trained</button><button data-stage="own" disabled>My training</button></div>
+ <label class="check"><input id="explore" type="checkbox" checked>Show trial and error while training</label>
+ <div class="pair"><button id="savePolicy" class="quiet">Save policy</button><button id="loadPolicy" class="quiet">Load policy</button><input id="file" type="file" accept=".bin" hidden></div>
+ <p id="message" role="status" hidden></p>
+</section>
+<section id="results" class="glass" aria-label="Results of the training">
+ <h2>Result</h2>
+ <div class="keys"><div><strong id="kSteer">–</strong><span>steering error</span></div><div><strong id="kPedal">–</strong><span>pedal error</span></div><div><strong id="kLost">–</strong><span>lost the wheel</span></div></div>
+ <figure><figcaption>Steering error, degrees</figcaption><canvas id="cSteer"></canvas></figure>
+ <figure><figcaption>Pedal error, percent</figcaption><canvas id="cPedal"></canvas></figure>
+ <figure><figcaption>Robots that lose the wheel, percent</figcaption><canvas id="cLost"></canvas></figure>
+ <figure><figcaption>Reward per step</figcaption><canvas id="cReward"></canvas></figure>
+ <h2>Computer</h2>
+ <dl><dt>Speed</dt><dd id="kSpeed">–</dd><dt></dt><dd id="kReal">–</dd><dt>Memory</dt><dd id="kMem">–</dd><dt>Time</dt><dd id="kTime">–</dd><dt>Experience</dt><dd id="kSteps">–</dd></dl>
+ <button id="saveLog" class="quiet" disabled>Save table (CSV)</button>
+</section>
+<section id="robot" class="glass" hidden aria-label="Selected robot">
+ <div class="head"><strong id="rName"></strong><span id="rPlace"></span><span class="legend"><i class="t"></i>target<i class="r"></i>robot</span><button id="rClose" aria-label="Close">×</button></div>
+ <div class="traces"><div><span>Steering wheel</span><output></output><canvas id="tSteer"></canvas></div><div><span>Throttle</span><output></output><canvas id="tThrottle"></canvas></div><div><span>Brake</span><output></output><canvas id="tBrake"></canvas></div></div>
+ <dl><dt>Hands</dt><dd id="rHands"></dd><dt>Foot</dt><dd id="rFeet"></dd><dt>Motor power</dt><dd id="rPower"></dd><dt>Reward</dt><dd id="rReward"></dd></dl>
+</section>
+<nav class="glass" aria-label="Camera"><button data-view="hall">Hall</button><button data-view="wall">Wall</button><button data-view="front">Row</button><button data-view="robot">Robot</button><button data-view="side">Side</button><button data-view="eyes">Eyes</button><button data-view="hands">Hands</button><button data-view="pedals">Pedals</button><button id="tour">Tour</button></nav>
+<div id="loading"><img src="public/mark.svg" alt=""><span id="loadText">Loading robots…</span></div>
+<script type="module" src="src/gym-main.js"></script>
+</body></html>

@@ -1,0 +1,39 @@
+<section id="features">
+<h1>Features</h1>
+<p class="lead">What the simulator can do today, by theme. The number in brackets is the build in which a function arrived.</p>
+{{pair:us-112,cn-112|Little America (left) and Little China (right) in the second world.}}
+<h2>World and traffic</h2>
+<ul>
+<li>First world: 4.9 km loop with boulevard, roundabout, motorway, villages, a palm promenade, a works area and a garage with ramps. 25 starting points.</li>
+<li>Second world on an OpenDRIVE network: Little Germany, Little America, Little China, ring motorway, service area, test city, race track of 2.6 km, off-road park (0.111).</li>
+<li>Own maps: load an OpenDRIVE file or draw roads in the map editor (0.111).</li>
+<li>Cars, vans, buses, trucks, motorcycles, scooters, cyclists, 30 different people, walking robots.</li>
+<li>Street events from a seed: a person between parked cars, sudden braking, an emergency vehicle, lost cargo, a broken-down car, a fox (0.110).</li>
+<li>Any time of day, clouds, fog, rain, snow, seasons, warm, cold or sodium street lamps.</li></ul>
+<h2>Driving</h2>
+<ul>
+<li>Steering wheel with pedals, gamepad, keyboard, touch. A 3D cockpit with mirrors and wipers.</li>
+<li>Rigid body with sprung tyres, impacts, dents and tyre marks, on 13 kinds of ground (0.111). Stability control, anti-lock brakes and traction control can be switched off.</li>
+<li>Route pilot, parking, race and drift pilots, and a planner that finds the way back to the road after a crash: 59 of 60 cases (0.111).</li>
+<li>Navigator with destinations, including the robot halls.</li></ul>
+<h2>Scenarios and standards</h2>
+<table><thead><tr><th>Standard</th><th>State</th></tr></thead><tbody>
+<tr><td>OpenDRIVE</td><td>reads and writes 1.7 to 1.9. All 394 own roads agree with esmini within 25 mm</td></tr>
+<tr><td>OpenSCENARIO XML</td><td>reads and writes 1.2 to 1.4. A subset of actions and conditions, everything else is named in a list</td></tr>
+<tr><td>Euro NCAP and US NCAP</td><td>58 scenarios after published protocols. 55 pass with the built-in assistance, 7 without. Not an official rating</td></tr>
+<tr><td>ROS 2</td><td>19 topics, real time or lockstep, control of the car from ROS. Tested with Kilted on Windows</td></tr>
+<tr><td>MCAP, PCD, CSV</td><td>export of recordings, point clouds and tables</td></tr></tbody></table>
+<h2>Sensors and data</h2>
+<ul>
+<li>1 to 128 cameras with free position, size, lens, exposure, blur and noise. Presets for calibrated four and six camera systems.</li>
+<li>Depth and object identity for each camera, 3D boxes, driving labels, semantic pictures with the Cityscapes classes on demand (0.113).</li>
+<li>Lidar: Hesai AT128P, FT120 and Pandar128, Velodyne VLP-16 and VLS-128, with weather and time stamp for each beam (0.111).</li>
+<li>IMU and GPS in three grades with free mounting position (0.113). Radar is left out for now, on purpose.</li>
+<li>Recordings with 60 Hz states, replay, analysis, and augmentation: the same drive again with other weather, light, lens or noise (0.111).</li></ul>
+<h2>Learning</h2>
+<ul>
+<li>TanitRL: ten driving tasks with six own algorithms (PPO, SAC, TD3, DQN, CEM, ES) in the page, and a Gymnasium environment for Python (0.111).</li>
+<li>TanitRLGym hall 1: steering wheel and pedals (0.113). Hall 2: car door and seat. Hall 3: the whole trip (0.114), with both hands on the wheel and contact with all parts of the car (0.115). Hall 4: driving in traffic and learning where to look (0.116).</li>
+<li>A library with {{lib.count}} policies, {{lib.methods}} learning methods and checkpoints (0.114).</li></ul>
+{{fig:rain-wide|Rain in Little America. Puddles mirror the brick corner, damp stones do not.}}
+</section>

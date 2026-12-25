@@ -1,0 +1,8 @@
+{"out":"nat-rocks.glb","assets":[
+ {"src":"rock_moss_set_01","objects":["rock_moss_set_01_rock03","rock_moss_set_01_rock01"],"kind":"mossrock","lod":[1800,300],"tex":512,"alpha":false,"rough":0.95},
+ {"src":"rock_moss_set_02","objects":["rock_moss_set_02_rock08","rock_moss_set_02_rock12"],"kind":"mossstone","lod":[1400,240],"tex":512,"alpha":false,"rough":0.95},
+ {"src":"boulder_01","objects":["boulder_01"],"kind":"boulder","lod":[1800,300],"tex":512,"alpha":false,"rough":0.95},
+ {"src":"stone_01","objects":["stone_01"],"kind":"pebble","lod":[300,60],"tex":256,"alpha":false,"rough":0.9},
+ {"src":"tree_stump_01","objects":["tree_stump_01"],"kind":"stump","lod":[1800,300],"tex":512,"alpha":false,"rough":0.95},
+ {"src":"dead_tree_trunk","objects":["dead_tree_trunk"],"kind":"log","lod":[2200,300],"tex":512,"alpha":false,"rough":0.95},
+ {"src":"dry_branches_medium_01","objects":["dry_branches_medium_01_a","dry_branches_medium_01_b"],"kind":"branches","lod":[700,120],"tex":512,"alpha":false,"rough":0.95}]}

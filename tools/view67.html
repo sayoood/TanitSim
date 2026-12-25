@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaniWorld · REFe surface study</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10171d;color:#eef3f6;font:15px/1.45 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums}main{width:min(96%,1640px);margin:auto;padding:21px 0}
+header,nav,footer,.facts,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+b{color:#5ce8c0}header strong{font-size:23px;letter-spacing:-.7px}header{border-bottom:1px solid #35444d;padding-bottom:14px}small,footer,aside,.facts{color:#abbcc7}small{font-size:14px}
+select,button{background:#1b2932;border:1px solid #425863;padding:8px 13px;color:inherit;border-radius:6px;font:inherit;cursor:pointer}button:hover,select:hover{border-color:#65d5bf}
+nav{margin:16px 0}nav input{flex:1;min-width:110px;accent-color:#54debd}nav output{width:128px;text-align:center}section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+img{width:100%;display:block;cursor:zoom-in}article{background:#172229;border-radius:8px;overflow:hidden}article>div{padding:10px 15px}
+h2{font-size:16px;margin:0}article:first-child h2{color:#ffcb88}article:last-child h2{color:#66e8c1}
+.facts strong{color:#f3f5f6;margin-left:6px}aside{padding:12px 0}svg{display:block;width:100%;max-height:166px;font-size:13px;font-family:inherit}
+footer{font-size:13px;border-top:1px solid #35444d;margin-top:12px;padding:12px 0}a{color:#67d8ee}dialog{border:none;background:none;width:min(99vw,1800px);padding:0}dialog::backdrop{background:#080b0ef2}dialog img{cursor:zoom-out;max-height:94vh;object-fit:contain}
+@media(max-width:850px){section{grid-template-columns:1fr}header strong{font-size:19px}body{font-size:14px}nav output{width:auto}svg{min-height:110px}}
+</style>
+<main>
+<header><strong><b>TaniWorld</b>　REFe C1　/　Vehicle surfaces</strong>
+<select id="compare" aria-label="Comparison">
+<option value="finish">Surface change · Native FP32</option>
+<option value="mixed">Revised · FP32 vs mixed FP16</option>
+<option value="fp8">Revised · FP32 vs experimental FP8</option>
+<option value="mlp8">Revised · FP32 vs FP8 feed-forward only</option>
+</select></header>
+<nav><button id="prev" aria-label="Previous observation">←</button><output id="time"></output><button id="next" aria-label="Next observation">→</button>
+<input id="frame" aria-label="Observation" type="range" min="0" max="23" value="17"><button id="worst">Largest difference</button></nav>
+<section>
+<article><div class="line"><h2></h2><small></small></div><img alt="Left front camera comparison, click to expand"><div class="facts"></div></article>
+<article><div class="line"><h2></h2><small></small></div><img alt="Right front camera comparison, click to expand"><div class="facts"></div></article>
+</section>
+<aside class="line" id="state"></aside>
+<div class="line" id="future" style="background:#192730;padding:10px 15px;margin-bottom:12px"></div>
+<div class="line"><strong>Distance between planned waypoints</strong><span id="peak"></span></div>
+<svg viewBox="0 0 1240 148" role="img" aria-label="Horizontal separation of corresponding predicted waypoints in metres over four seconds"></svg>
+<footer><span>Route pilot drove the Q4. REFe evaluated each four-camera observation offline. The pilot is a simulator reference.</span>
+<span>CAM_F0 · Click to enlarge　<a href="surface-packets67.zip">Four-camera data</a>　<a href="surface-inference67.json">Responses</a>　<a href="pilot67.json">Pilot</a></span></footer>
+</main><dialog aria-label="Front sensor frame"><img alt="Selected front sensor frame"></dialog>
+<script>
+const rows=/*PACKETS*/
+const $=s=>document.querySelector(s), frame=$('#frame'),compare=$('#compare'),dialog=$('dialog')
+const names={mixed:'Mixed FP16',fp8:'FP8 projections',mlp8:'FP8 feed-forward'}
+function pair(r){
+ const mode=compare.value
+ return mode==='finish'?[r.native.scan,r.native.revised]:[r.native.revised,r[mode].revised]
+}
+function diff(r){
+ const [a,b]=pair(r)
+ return a.path.map(([x,y],i)=>Math.hypot(x-b.path[i][0],y-b.path[i][1]))
+}
+function show(){
+ const index=Number(frame.value),r=rows[index],mode=compare.value,on=mode==='finish',p=pair(r)
+ $('#prev').disabled=index===0;$('#next').disabled=index===rows.length-1
+ $('#time').textContent=(index+1)+' / 24　'+(r.tick/60).toFixed(1)+' s'
+ document.querySelectorAll('article').forEach((a,i)=>{
+  const result=p[i],control=result.controls
+  a.querySelector('h2').textContent=on?(i?'Revised surfaces':'Original scan'):(i?names[mode]:'Native FP32')
+  a.querySelector('small').textContent='Proposal '+result.index+'　·　Score '+result.value.toFixed(4)
+  a.querySelector('img').src='data:image/jpeg;base64,'+(i||!on?r.revised:r.scan)
+  a.querySelector('.facts').innerHTML=['Steering','Throttle','Brake'].map((k,j)=>'<span>'+k+'<strong>'+control[j].toFixed(4)+'</strong></span>').join('')
+ })
+ $('#state').textContent='Q4　'+(r.speed*3.6).toFixed(1)+' km/h　　　　Wagon　'+(r.lead*3.6).toFixed(1)+' km/h　　　　Centre distance　'+r.distance.toFixed(1)+' m　　　　Brake lamps　'+(r.brake?'on':'off')+'　　　　Signal　'+r.signal
+ const target=r.future.at(-1),metric=v=>Math.hypot(v.path.at(-1)[0]-target[0],v.path.at(-1)[1]-target[1]).toFixed(2)+' m'
+ $('#future').innerHTML='<span>Q4 route pilot at 4 s　<strong>'+target[0].toFixed(2)+' m forward</strong></span><span>Endpoint error vs pilot　<span style="color:#ffcb88">'+metric(p[0])+'</span>　/　<b>'+metric(p[1])+'</b></span>'
+ const d=diff(r),peak=Math.max(...d),limit=Math.max(.01,Math.ceil(peak*100)/100)
+ $('#peak').textContent='Peak　'+peak.toFixed(3)+' m　at　'+(.2+.2*d.indexOf(peak)).toFixed(1)+' s'
+ let g=''
+ for(const j of [0,.5,1]){
+  const y=115-96*j
+  g+='<path d="M66 '+y+'h1148" stroke="#364751"/><text x="0" y="'+(y+4)+'" fill="#b3c2cd">'+(j*limit).toFixed(3)+'</text>'
+ }
+ d.forEach((v,i)=>{
+  const x=68+i*57,w=42,h=96*v/limit
+  g+='<rect fill="#69d6cb" x="'+x+'" y="'+(115-h)+'" width="'+w+'" height="'+h+'"><title>'+v.toFixed(4)+' m</title></rect><text text-anchor="middle" fill="#b3c2cd" x="'+(x+21)+'" y="139">'+((i+1)/5).toFixed(1)+' s</text>'
+ })
+ $('svg').innerHTML=g
+}
+function change(step){frame.value=Number(frame.value)+step;show()}
+frame.oninput=compare.onchange=show
+$('#prev').onclick=()=>change(-1);$('#next').onclick=()=>change(1)
+$('#worst').onclick=()=>{const peaks=rows.map(r=>Math.max(...diff(r)));frame.value=peaks.indexOf(Math.max(...peaks));show()}
+for(const img of document.querySelectorAll('article img'))img.onclick=()=>{$('dialog img').src=img.src;dialog.showModal()}
+dialog.onclick=()=>dialog.close()
+show()
+</script></html>

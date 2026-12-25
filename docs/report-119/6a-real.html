@@ -1,0 +1,54 @@
+<section id="real">
+<h1>Real drives: a phone video becomes a street you can drive in</h1>
+<p class="lead">Two of our own drives, filmed by a phone behind the windscreen, are now places in TaniWorld. The page replays each drive exactly as it was. At any moment the driver can take the wheel and leave the filmed way. Weather, light, vehicles, people and traffic lights can be changed.</p>
+{{fig:real-pair|Left: a picture of the film that was never used in the training. Right: the same moment in TaniWorld, drawn live in the browser.}}
+<h2>The two drives</h2>
+{{table:realDrives}}
+<p>The village has a curved main street, parked cars, a side street, frost on the trees and grey winter light. The city has a wide main road with traffic lights, a road bridge, a crossing and many moving cars. Number plates and faces are made unreadable <b>before</b> anything is learned. The videos never leave the computer.</p>
+<h2>From pixels to a measured street</h2>
+<ol>
+<li><b>Outlines.</b> D-FINE finds vehicles, people and bikes. SAM 2.1 follows their exact outlines through the film. Everything that can move is left out of the next step.</li>
+<li><b>Camera path.</b> Thousands of fixed points are followed over many pictures. One calculation finds the lens, the path and the points together. The mean error is {{real.vPixel}} pixels in the village and {{real.cPixel}} pixels in the city, in pictures 1920 pixels wide.</li>
+<li><b>Metres and horizon.</b> GPS gives the scale. The acceleration sensor gives the true vertical, after the movement of the car is subtracted. Without this step the street slowly bends upwards, because small lens errors add up.</li>
+<li><b>Distances.</b> Depth Anything 3 gives a distance for every pixel. It is pulled to the measured points.</li>
+<li><b>Road surface.</b> The camera is fixed to the car, so its height over the road hardly changes. This makes the camera itself the ruler for the road. Independent points then lie {{real.vRoad}} cm (village) and {{real.cRoad}} cm (city) from the surface, in the middle of all points.</li></ol>
+<h2>The road users</h2>
+<p>For a camera that moves with the speed \(v_c\) and an object that moves over the road with the speed \(u\), a pixel at the distance \(Z\) moves by</p>
+$$ \Delta p = \pi\big(R_2\,(X+u\,\Delta t)+t_2\big)-\pi\big(R_1 X+t_1\big),\qquad X = Z\,K^{-1}\tilde p $$
+<p>For every road user we look for the one speed \(u\) that explains the movement of all its pixels. A parked car gives zero, whatever our own car does. Position, direction, size and speed are then fitted together over the whole time in which the object is visible. The outline, the ground, the speed from the pixels and a smooth way all count.</p>
+<p>Far away the height of the road is only a guess. There the usual size of a car is the better ruler. This changed the misfit of far cars from up to 4.8 to about 0.3, and showed how high the far road really is.</p>
+<h2>The picture: 3D Gaussians</h2>
+<p>The street is a cloud of small soft ellipsoids. Each has a place \(\mu\), a shape \(\Sigma\), an opacity \(\alpha\) and a colour \(c\). The colour of a pixel is the sum from front to back:</p>
+$$ C=\sum_i c_i\,a_i\prod_{j<i}(1-a_j),\qquad a_i=\alpha_i\exp\!\Big(-\tfrac12 (p-\mu_i')^{\top}\Sigma_i'^{-1}(p-\mu_i')\Big) $$
+<p>Training changes all of them until the picture is the film. The error to make small is</p>
+$$ L=0.8\,\lvert C-C^*\rvert+0.2\,(1-\text{SSIM})+\lambda_d\,L_\text{depth}+\lambda_g\,L_\text{road}+\lambda_s\,L_\text{solid} $$
+<p>The last three parts are the reason why the street can be left sideways. They keep the points on the measured surfaces, make the road flat and solid, and stop the training from hiding the road in the sky. Exposure and white balance of the phone are learned separately for every picture, so that they do not become spots in the street.</p>
+<p>Every moving road user is its own cloud in its own coordinates. People and cyclists also get two smooth bending curves for each point. That is how arms and legs swing in the replay, and go on swinging when a person walks a new way.</p>
+{{table:realTraining}}
+<h2>Fine structure: the last step to a photo</h2>
+<p>A browser can draw about two million points in real time. That is enough for shape and light. It is not enough for brick, plaster, asphalt or a picket fence two metres beside the car. We tested more points, sharper error measures and more training. None of them solved it.</p>
+<p>So we split the picture in two. The points give shape, light and depth. The rest is what the film shows and the points miss:</p>
+$$ D_k = I_k - \hat I_k $$
+<p>Here \(I_k\) is the film picture \(k\) in neutral colours, and \(\hat I_k\) is the picture that the page itself draws from the same place. While driving, the page knows the distance of every pixel. So it knows the point \(X\) in the street, and where \(X\) lies in the nearest film pictures. The missing part comes back as a weighted mean:</p>
+$$ C(p)=\hat C(p)+\frac{\sum_k w_k\,v_k(X)\,D_k(\pi_k(X))}{\sum_k w_k\,v_k(X)} $$
+<p>The weight \(w_k\) prefers pictures that are near in place and direction. The factor \(v_k\) is zero when the film picture did not see the point, because something stood in front of it. A small depth map of each film picture tells this. Moving vehicles and people carry their own coordinates, so their fine structure moves with them.</p>
+<p>In other weather the difference is not added but multiplied, so brick stays brick at night. The method works on the driven way and a few metres beside it. Further away it fades out, and only the points remain.</p>
+{{table:realFine}}
+<p>Two more findings helped. The training measures the camera places again from the movement of the pixels between film and page: a few millimetres and a hundredth of a degree make the picture visibly sharper. And the distance must count until the last step of the training, otherwise fences and walls slide out of place and look wavy.</p>
+<h2>How close is it?</h2>
+<p>We compared the live page with film pictures that were used for nothing: not for the points, not for the road users and not for the fine structure. They lie between the used ones, about one thirtieth of a second away. So this measures the replay. It does not measure how real a place beside the filmed way looks. The bonnet of the car is left out.</p>
+{{table:realFidelity}}
+<h2>Beyond the film</h2>
+<p>A video shows only one way through the street. For other ways we do four steps, round after round: look from a new place, let a picture model (FLUX.2 klein) repair and complete the view, measure its distances again, and join it with the world. Filmed parts are locked. New parts must fit to the old ones in several views, otherwise they are thrown away. So the driver can turn into the side street or go straight on after the crossing, until the world ends.</p>
+{{fig:real-beyond|Places that the film never visited. They are invented in the style of the street and are no map of the real place.}}
+<h2>Changing the drive</h2>
+<ul>
+<li><b>Light and weather:</b> as filmed, sun, evening, night, rain, snow, fog, autumn. Each look is a second set of colours for the same points, learned from repainted pictures. The strength is free.</li>
+<li><b>Road users:</b> remove, stop, slow down, paint or exchange a vehicle; add cones, people, parked cars or trucks. A parked car that is removed leaves clean road behind.</li>
+<li><b>Traffic lights:</b> as filmed, red, yellow, green or off. Filmed cars obey a changed light.</li>
+<li><b>Variations:</b> one number gives one complete change of the drive. The same number always gives the same drive, so a test can be repeated.</li></ul>
+{{fig:real-looks|The same moment in different weather and light.}}
+<h2>Analysis works as in every other place</h2>
+<p>The reconstructed street has lanes, crossings, traffic lights and a solid surface. So the pilot, the recording, the lidar, the ground truth and the collision check work there too. The pilot was tested with people who step out and with objects on the lane.</p>
+<div class="box"><p><b>What to keep in mind.</b> Parts outside the film are invented. The fine structure comes from the film itself, so the replay is a mix of a 3D model and real pictures, and not a pure 3D model. Glass and mirrors of filmed cars show the original street. A filmed car that turns a lot shows sides which the film saw only for a short time or never. The street is not a survey: it is right to a few centimetres near the filmed way, and less exact far away.</p></div>
+</section>

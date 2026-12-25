@@ -1,0 +1,88 @@
+# From a phone video to a street you can drive in
+
+One front video (phone in the car, 4K, 30 pictures per second) becomes a TaniWorld place: same street, same light, same road users, same movements.
+You can replay it, take the wheel at any moment, leave the filmed way, and change nearly everything.
+
+Everything runs on one PC (RTX 4060, 8 GB). No picture leaves the computer.
+
+## Order of the programs
+
+Set `WORK` in `common.py` to the working folder. `<clip>` is `village` or `city`. Two Python environments are used: **G** with gsplat and pycolmap, **T** with transformers and diffusers.
+
+| Step | Program | Env | What it does |
+|---|---|---|---|
+| 1 | `track.py`, `follow.py` | T | finds vehicles, people and bikes (D-FINE), follows their outlines (SAM 2.1) |
+| 2 | `sfm.py`, `map.py`, `repair.py`, `level.py`, `place.py` | G | camera path from thousands of fixed points; lens, horizon, metres from GPS and motion sensors |
+| 3 | `private.py` | T | makes number plates and faces unreadable, before anything is learned |
+| 4 | `depth.py`, `tune.py` | T | distances for every picture (Depth Anything 3), pulled to the measured points |
+| 5 | `ground.py`, `settle.py`, `topdown.py` | G | road surface, distances corrected with it, street from above |
+| 6 | `motion.py`, `objects.py`, `groundfar.py` | G | place, size and way of every road user; height of the far road |
+| 7 | `scene.py`, `net.mjs` + `street-<clip>.mjs` | G, node | files for TaniWorld, lanes and crossings |
+| 8 | `train.py` | G | the still street as 3D Gaussians |
+| 9 | `actors.py` | G | the moving road users as 3D Gaussians |
+| 10 | `plan.py`, `extend.py`, `reground.py` | G, T | the street beyond the film, painted by a picture model and joined with the film |
+| 11 | `cut.py` | T | parked cars become objects of their own, with clean road below |
+| 12 | `styles.py` | T, G | sun, evening, night, rain, snow, autumn |
+| 13 | `shell.py`, `solids.py` | G, T | solid street for LiDAR and collisions |
+| 14 | `pack.py`, then 7 again | T | one file for the browser |
+| 15 | `plates.mjs`, `detail.py` | node, T | fine structure: what the page misses in every film picture, with a map of distance and road user |
+| 16 | `shoot.mjs`, `measure.py` | node, T | compares the page with the film |
+
+`train.py` and `actors.py` write a save point every 1500 to 2000 steps. Start the same command again and they go on.
+
+`common.py` holds the review by eye (`REVIEW`): which track is parked, which is no road user, which two tracks are the same car, and the vehicle type. All other numbers are measured by the programs.
+
+## Rules that cost time to find
+
+- **The camera is the ruler.** It is fixed to the car, so its height over the road hardly changes. The depth pictures were wrong by up to 80 cm on dark road under a bridge. `ground.py` takes the height from the camera path and the fixed points.
+- **The sky map must end at the horizon.** Otherwise the training hides the road in the sky, and the road is half transparent from another lane.
+- **Nothing floats near the camera path.** Points beside or above the camera, outside its view, hang like a veil in front of a turned eye. `train.py` removes them.
+- **Beyond the measured road the height is a guess.** There the usual size of a car decides its distance, not the ground. The cars then show how high the road really is.
+- **Depth pictures believe that everything stands still.** Never use them for the distance of a moving car.
+- **More pictures are not always better.** See the table.
+
+## Fine structure (`detail.bin`, `src/real-detail.js`)
+
+A browser can draw about 2 million points. That is enough for shape and light, but not for brick, asphalt or a picket fence next to the car.
+So the page draws the points, and lays on top what the nearest film pictures show in addition (film minus drawn picture).
+
+1. `plates.mjs` takes the picture of the page at every film picture, in neutral colours, and a small map: distance and number of the road user.
+2. `detail.py` subtracts it from the film. The result is packed as WebP, about 53 MB for 38 seconds.
+3. While driving, a plate gives distance and road user of every pixel. Its place in up to six film pictures follows from that. The map of each film picture tells if it really saw this place, or something in front of it.
+4. Road users have their own movement: the place is first moved back to where the road user was in the film picture.
+5. Distances on the road come from the measured road, not from the points.
+
+Run step 15 again after every change of `world.tsr`, otherwise the difference does not fit.
+
+## What was tried and measured
+
+Village, half size, unseen pictures (never used in training). Higher PSNR and SSIM are better, lower LPIPS is better.
+
+| Change | PSNR | SSIM | LPIPS | Kept |
+|---|---|---|---|---|
+| Start | 25.73 | 0.817 | 0.245 | |
+| Sky only above the horizon, solid street | 25.93 | 0.820 | 0.243 | yes |
+| Row timing of the phone sensor | 25.55 | 0.819 | 0.247 | no |
+| No shine (colour the same from all sides) | 25.33 | 0.818 | 0.243 | no |
+| Fewer, stronger points | 25.87 | 0.831 | 0.223 | yes |
+| The same with the pictures between, 4000 steps | 25.16 | 0.818 | 0.231 | no |
+| Corrected road, 8000 steps | **26.38** | **0.852** | **0.189** | yes |
+| The same with the pictures between, 8000 steps | 25.56 | 0.836 | 0.199 | no |
+
+Full size, film pictures that were used for nothing (`detail2` test, offline). LPIPS is the visual difference, lower is better.
+
+| Village | PSNR | SSIM | LPIPS | Distance error 0-8 / 8-15 / 15-30 / 30-60 m |
+|---|---|---|---|---|
+| 16,000 steps, points only | 26.70 | 0.869 | 0.181 | 3.4 / 4.0 / 3.0 / 2.5 % |
+| The same with fine structure | 29.65 | 0.911 | 0.071 | |
+| More points, moved to where the error is, perceptual loss | 28.37 | 0.871 | 0.117 | worse, not used |
+| Camera places measured again during the training (`polish=1`) | 30.34 | **0.926** | 0.064 | 3.2 / 3.7 / 2.7 / 2.1 % |
+| Also a lasting distance loss (`dlog=.5`) | **30.37** | 0.924 | **0.063** | **2.6 / 2.9 / 1.6 / 1.4 %** |
+
+Checked and ruled out as a reason for blur near the car: row timing of the phone sensor (about 1 ms, no effect), the lens (error 0.3 to 0.4 pixels everywhere), my rules for road and empty air (the same result without them).
+
+The pictures between are the other 20 film pictures per second. They have exact places (0.1 pixel), but they made the result worse twice.
+
+## Licences
+
+gsplat (Apache 2.0), COLMAP (BSD), D-FINE, SAM 2.1, Grounding DINO, Depth Anything 3 Large 1.1 and Metric Large, FLUX.2 klein 4B (all Apache 2.0). Models with a non-commercial or unclear licence were not used.

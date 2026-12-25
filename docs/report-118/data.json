@@ -1,0 +1,302 @@
+{
+ "title": "TanitSim technical report",
+ "build": "0.118.0",
+ "tests": {
+  "total": 743,
+  "pass": 739,
+  "skip": 4,
+  "fail": 0
+ },
+ "size": {
+  "src": 320,
+  "srcMB": 4.0
+ },
+ "core": [
+  {
+   "n": "Central Boulevard",
+   "a": 9.6,
+   "b": 22.8
+  },
+  {
+   "n": "Orchard Circle",
+   "a": 10.1,
+   "b": 23.1
+  },
+  {
+   "n": "Palm Promenade",
+   "a": 12.3,
+   "b": 31.6
+  },
+  {
+   "n": "Ring Motorway",
+   "a": 43.5,
+   "b": 58.3
+  }
+ ],
+ "captions": {
+  "h2": "Hall 2: share of robots that do the whole task without help, during one training from zero. Each point is a test of a saved state with 1,024 robots.",
+  "alg": "Four learning methods with the same robots, reward, settings and 600 seconds. Average success of getting in and getting out for every run, about 4,200 tries per test."
+ },
+ "tables": {
+  "speed": {
+   "head": [
+    "Program",
+    "Robots per instruction",
+    "Threads",
+    "Decisions per second",
+    "Robots in real time"
+   ],
+   "rows": [
+    [
+     "C++, physics only",
+     "8",
+     "1",
+     "103,000",
+     "2,070"
+    ],
+    [
+     "C++, physics only, narrower registers",
+     "4",
+     "1",
+     "55,000",
+     "1,100"
+    ],
+    [
+     "Browser, physics and network",
+     "4",
+     "1",
+     "41,000",
+     "820"
+    ],
+    [
+     "C++, training: physics, network and learning",
+     "8",
+     "8",
+     "222,000",
+     "4,440"
+    ]
+   ],
+   "note": "One decision is 20 ms, that is four physics steps. Median of five runs on an i9-12900F, with about 30 % load from other programs; the training over its whole 35 minutes. In the first two rows the robots stand next to the car without a policy. One step takes 19.4 µs for eight robots and 18.2 µs for four. The finer contact shapes of build 0.115 cost 28 % of the physics speed: the engine of 0.114, measured alternately on the same PC, reached 144,000 decisions per second in the first row."
+  },
+  "mujoco": {
+   "head": [
+    "Policy",
+    "Getting in",
+    "Getting out"
+   ],
+   "rows": [
+    [
+     "First version of 0.114, before the door check",
+     "11 of 12 plans",
+     "5 of 12 plans"
+    ],
+    [
+     "Door expert of 0.115, a forearm could still work the latch",
+     "7 of 12 plans",
+     "12 of 12 plans"
+    ],
+    [
+     "The same policy, only a hand works the latch",
+     "<b>12 of 12 plans</b>",
+     "<b>12 of 12 plans</b>"
+    ],
+    [
+     "One network of hall 3 (the drive in the middle was not tested here)",
+     "<b>12 of 12 plans</b>",
+     "<b>12 of 12 plans</b>"
+    ]
+   ],
+   "note": "MuJoCo with steps of 1 ms, friction 0.9, without pushes and sensor noise. One try for each of the 12 motion plans. The second row is no weakness of the policy: MuJoCo showed a fault in the rule of the latch, which both simulators shared."
+  },
+  "through": {
+   "dense": true,
+   "head": [
+    "Drawn parts",
+    "0.114",
+    "0.115"
+   ],
+   "rows": [
+    [
+     "Fingers / rim",
+     "36.3 %, up to 10 mm",
+     "19.4 %, up to 7 mm"
+    ],
+    [
+     "Palm / rim",
+     "23.9 %, up to 21 mm",
+     "0 %, up to 4 mm"
+    ],
+    [
+     "Fingers / door",
+     "16.6 %, up to 13 mm",
+     "under 0.1 %, up to 5 mm"
+    ],
+    [
+     "Palm / spokes and hub",
+     "15.2 %, up to 21 mm",
+     "never over 3 mm"
+    ],
+    [
+     "Palm / door",
+     "14.6 %, up to 21 mm",
+     "never over 3 mm"
+    ],
+    [
+     "Fingers / spokes and hub",
+     "11.4 %, up to 13 mm",
+     "0.2 %, up to 8 mm"
+    ],
+    [
+     "Fingers / outer handle",
+     "7.4 %, up to 13 mm",
+     "under 0.1 %, up to 5 mm"
+    ],
+    [
+     "Fingers / inner pull",
+     "6.6 %, up to 10 mm",
+     "0.1 %, up to 6 mm"
+    ],
+    [
+     "Lower arm / rim",
+     "5.6 %, up to 23 mm",
+     "never over 3 mm"
+    ],
+    [
+     "Palm / outer handle",
+     "3.3 %, up to 20 mm",
+     "never over 3 mm"
+    ],
+    [
+     "Leg / body, sill, dashboard",
+     "1.7 %, up to 47 mm",
+     "3.1 %, up to 15 mm"
+    ],
+    [
+     "Fingers / steering column",
+     "1.9 %, up to 13 mm",
+     "never over 3 mm"
+    ],
+    [
+     "Lower arm / spokes and hub",
+     "1.8 %, up to 19 mm",
+     "never over 3 mm"
+    ],
+    [
+     "Fingers / body, sill, dashboard",
+     "1.6 %, up to 12 mm",
+     "never over 3 mm"
+    ],
+    [
+     "Palm / body, sill, dashboard",
+     "1.5 %, up to 21 mm",
+     "never over 3 mm"
+    ],
+    [
+     "Palm / inner pull",
+     "1.3 %, up to 20 mm",
+     "0.1 %, up to 5 mm"
+    ],
+    [
+     "Lower arm / body, sill, dashboard",
+     "1.3 %, up to 31 mm",
+     "never over 3 mm"
+    ],
+    [
+     "Trunk and upper arm / body, sill, dashboard",
+     "1.3 %, up to 52 mm",
+     "never over 3 mm"
+    ],
+    [
+     "Palm / steering column",
+     "0.8 %, up to 20 mm",
+     "never over 3 mm"
+    ],
+    [
+     "Lower arm / door",
+     "0.2 %, up to 14 mm",
+     "never over 3 mm"
+    ]
+   ],
+   "note": "Share of the postures in which one drawn surface lies more than 5 mm inside the other, and the deepest case. 12 robots of hall 3, one posture every 0.2 s for 60 s, both builds tested in the same way."
+  },
+  "hands": {
+   "head": [
+    "Measured on 96 robots of hall 3",
+    "0.114",
+    "0.115"
+   ],
+   "rows": [
+    [
+     "Middle of the right hand to the core of the rim, median",
+     "61.5 mm",
+     "<b>11.2 mm</b>"
+    ],
+    [
+     "Middle of the left hand to the core of the rim, median",
+     "12.1 mm",
+     "<b>9.5 mm</b>"
+    ],
+    [
+     "Right hand more than 40 mm away",
+     "89.5 % of the time",
+     "<b>0 %</b>"
+    ],
+    [
+     "Both hands on the rim when the drive begins",
+     "0 of 99",
+     "<b>96 of 96</b>"
+    ],
+    [
+     "Tilting of the body: legs out",
+     "86.7 °/s",
+     "<b>21.4 °/s</b>"
+    ],
+    [
+     "Tilting of the body: stand up",
+     "53.4 °/s",
+     "<b>23.8 °/s</b>"
+    ],
+    [
+     "Tilting of the body: sit down",
+     "37.3 °/s",
+     "<b>28.8 °/s</b>"
+    ],
+    [
+     "Tilting of the body: legs in",
+     "50.5 °/s",
+     "<b>16.3 °/s</b>"
+    ]
+   ],
+   "note": "Test in the browser engine with half of the sensor noise and without pushes. Tilting is the root mean square of the rotation without the turning around the vertical axis. A hand that holds the rim is about 11 mm from its core, because the measuring point lies in the closed hand."
+  }
+ },
+ "look": {
+  "whole": "With the whole body, where hands turn the wheel and feet press the pedals, 64 robots reach 79 % (mean of two runs of five minutes).",
+  "loop": "After these three changes we let the robots drive again, 440 situations for each kind of eyes. With the real detector 73 ± 2 % go right, with the error model 84 ± 2 %, and with perfect eyes 87 ± 2 %. So 11 points are still open. Most of them are lost in the roundabout (41 instead of 85 %), when turning left (57 instead of 86 %) and with the ambulance (67 instead of 97 %), where several road users move across at the same time.",
+  "verdict": "<p>The learned head is as safe as the one that was taught like in a driving school (81.9 and 82.3 %), but its eyes are off the road for 5 % of the time instead of 32 %. A head that never moves reaches 77.9 %. The difference is large where a driver has to look: in lane changes to the left, merging, crossing and turning right, 79 % go right with the free head and 69 % with the fixed one. Before a change to the right lane it looks right in only 34 to 50 % of the cases, and it loses nothing by that. The line \"told about everybody\" shows how much room is left for better eyes and a better memory: 92 %.</p>",
+  "lasting": [
+   [
+    "Found or missed",
+    "0.73",
+    "0.57",
+    "0.42"
+   ],
+   [
+    "Error of the distance",
+    "0.66",
+    "0.46",
+    "0.24"
+   ],
+   [
+    "Error of the speed",
+    "0.92",
+    "0.83",
+    "0.70"
+   ]
+  ],
+  "lastingNote": "5,760 pictures of 24 robots that drive with the detector"
+ },
+ "charge": {
+  "verdict": "<p>Without protection the policy forgets at once: it can no longer get in or out of the car. With locked nodes the old skills are the same digit by digit. <b>Mixing old lessons into the practice was better at learning the new skill</b> in this short comparison (61, 82 and 63 % against 40, 0 and 0.2 %), and lost at most two points of an old skill. It gives no guarantee, but it is the first thing to try for the next skill, with the tests of all old skills as a gate. With longer practice the locked way reached 97.9 % for \"plug in\".</p>"
+ }
+}

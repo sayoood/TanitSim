@@ -1,0 +1,27 @@
+<section id="architecture">
+<h1>Architecture</h1>
+<p class="lead">Four layers, one direction. Inputs drive a simulation core without graphics. Sensors and renderer read its state. Outputs go to the screen, to files, to ROS 2 or to a learner.</p>
+{{svg:architecture|The layers of TanitSim. Data flows downwards only: the picture can never influence the simulation.}}
+<h2>Which part runs where</h2>
+<table><thead><tr><th>Place</th><th>Work</th><th>Why there</th></tr></thead><tbody>
+<tr><td>Main thread</td><td>simulation core, drivers, scenarios, user interface</td><td>0.5 to 0.7 ms per step in the towns, no waiting for other threads, always the same order</td></tr>
+<tr><td>Graphics card</td><td>picture, depth and identity, semantic picture, lidar ranges, lens and exposure</td><td>the same operation for millions of points</td></tr>
+<tr><td>Background threads</td><td>JPEG compression, archives, search in recordings, map decoding, all learning</td><td>long work that must not disturb the picture</td></tr>
+<tr><td>WebAssembly</td><td>robot physics and learning in the three halls (own C++, about 125 kB)</td><td>pure arithmetic on large arrays, 4 robots per instruction</td></tr>
+<tr><td>Native programs</td><td>optional: training with 8 robots per instruction, ROS 2 bridge, external planners</td><td>more registers, access to other software</td></tr></tbody></table>
+<p>Note that the driving core is plain JavaScript, not WebAssembly. Chapter 7 explains with numbers why this is the right choice for it, and why the opposite is right for the robots.</p>
+<h2>The life of one frame</h2>
+<ol>
+<li>The browser asks for a frame. The time since the last one goes into an account.</li>
+<li>For every full 1/60 s in the account, the core makes one step, 12 at most. Slow pictures never change the physics, they only skip.</li>
+<li>In a step, all cars and people write their position into one flat table first. Then each car finds its leader, its signal and its conflicts in this table, decides, and moves. The table row is renewed at once, so the next car sees the new position.</li>
+<li>The own car moves last, with its own substeps. Contacts are found and solved.</li>
+<li>Sensors whose time has come take their sample. Times are step numbers, not seconds, so a 10 Hz camera fires exactly at every sixth step.</li>
+<li>The renderer copies positions into the scene, hides what cannot be seen and draws.</li></ol>
+<h2>Files and size</h2>
+<p>There is no bundler, no framework and no compiler for the page. {{size.src}} source modules with {{size.srcMB}} MB are served as they are. The modules that the workers need must not import the graphics library; a test follows all imports and fails if one does. The small server answers only on the own computer, only for a fixed list of file types, and never shows other files of the folder.</p>
+<h2>Coordinates</h2>
+<p>All lengths are metres, all times seconds. The world has x to the east and z to the south, and headings turn clockwise from north, as on a map. Each interface converts once at its border:</p>
+<div class="eq">$$\text{ROS map: }(x,\,-z),\ \ \psi=\tfrac{\pi}{2}-h\qquad\text{OpenDRIVE: }x\text{ east},\ y\text{ north},\ \ \text{hdg}=\tfrac{\pi}{2}-h$$</div>
+<p>GPS positions use the exact WGS 84 ellipsoid with a fixed anchor for every world.</p>
+</section>

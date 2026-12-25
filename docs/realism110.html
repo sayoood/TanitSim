@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TaniWorld 0.110 · Photographic image, before and after</title>
+<link rel="icon" href="../public/mark.svg">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--a:#65f1d2;--line:#223439;font:16px/1.5 'Segoe UI',sans-serif;color:#f6faf9;background:#080f14}
+body{margin:0 auto;width:min(1500px,94vw);padding-bottom:60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:22px 0}
+.brand{display:flex;align-items:center;gap:12px;font-size:21px;font-weight:650}.brand img{width:34px}
+a{color:var(--a)}h1{font-size:clamp(26px,2.6vw,40px);font-weight:560;letter-spacing:-1px;margin:.2em 0 .3em}
+p{color:#b9c9cc;max-width:78ch}
+.stage{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:8px;background:#04080a;touch-action:pan-y;cursor:ew-resize}
+.stage img{position:absolute;inset:0;width:100%;height:100%;user-select:none;pointer-events:none}
+#old{clip-path:inset(0 calc(100% - var(--x,50%)) 0 0)}
+.bar{position:absolute;top:0;bottom:0;left:var(--x,50%);width:2px;background:#fff;box-shadow:0 0 12px #000a}
+.tag{position:absolute;top:14px;padding:5px 12px;border-radius:20px;background:#04080ac0;font-size:14px}
+input[type=range]{width:100%;margin:14px 0 4px;accent-color:var(--a)}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 30px}
+nav button{font:500 14px 'Segoe UI';color:#c1d1d6;background:#0e191f;border:1px solid #25353c;border-radius:8px;padding:8px 13px;cursor:pointer}
+nav button[aria-pressed=true],nav button:hover{color:var(--a);border-color:#3ba78f}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:18px}
+figure{margin:0}figure img{width:100%;border-radius:8px;display:block}figcaption{font-size:14px;color:#b9c9cc;padding:8px 2px}
+table{border-collapse:collapse;margin:10px 0 30px;font-variant-numeric:tabular-nums}td,th{padding:8px 18px 8px 0;border-bottom:1px solid var(--line);text-align:left}
+</style>
+<header><div class="brand"><img src="../public/mark.svg" alt="">TaniWorld</div><div><a href="showcase.html#photo">Film</a> · <a href="iteration-110.md">Engineering report</a> · <a href="showcase.html">Presentation</a></div></header>
+<h1 id="name">Before and after</h1>
+<p>Same position, traffic, time and weather. Left of the divider is build 0.108, right of it is build 0.110. Drag across the picture or use the slider.</p>
+<div class="stage" id="stage"><img id="new" alt="Build 0.110"><img id="old" alt="Build 0.108"><div class="bar"></div><span class="tag" style="left:14px">0.108</span><span class="tag" style="right:14px">0.110</span></div>
+<input id="split" type="range" min="0" max="100" value="50" aria-label="Divider position">
+<nav id="nav" aria-label="Scenes"></nav>
+<h1>Closer to photographs</h1>
+<p>Eight reference photographs of French streets and alpine roads, measured with a general vision model (DINOv2-small) and ten simple image statistics. Higher similarity and lower distance are better. The colour and brightness targets were set from the same photographs, so the second row is a fit, not an independent test.</p>
+<table><tr><th></th><th>0.108</th><th>0.110</th><th>Between the town photographs</th></tr>
+<tr><td>Mean similarity to matching photographs</td><td>0.353</td><td>0.414</td><td>0.433</td></tr>
+<tr><td>Mean distance of image statistics</td><td>0.113</td><td>0.075</td><td>0.060</td></tr></table>
+<h1>Unscripted street events</h1>
+<div class="grid" id="events"></div>
+<script>
+const scenes=[['before','after','boulevard-noon','Boulevard, noon'],['before','after','boulevard-drone','Boulevard, drone'],['before','after','boulevard-golden','Late sun'],['before','after','boulevard-dusk','Dusk'],['before','after','boulevard-night','Night'],['before','after','boulevard-wetnight','Rain at night'],['before','after','boulevard-rain','Rain'],['before','after','boulevard-snow','Snow'],['orig','refs','ref-overcast','Overcast'],['orig','refs','ref-winter','Winter, overcast'],['orig','refs','ref-autumn','Autumn'],['orig','refs','ref-sodium','Sodium street lamps'],['orig','refs','ref-alpine','Snow in the lane'],['orig','refs','ref-lane','Snow in town'],['before','after','market-day','Market Crossing'],['before','after','works-day','East Works'],['before','after','circle-day','Orchard Circle'],['before','after','a6-day','A6'],['before','after','a6-golden','A6, late sun'],['before','after','a6-storm','A6, storm'],['before','after','a6-night','A6, night'],['before','after','meadow-day','Meadow Valley'],['before','after','meadow-dawn','Dawn mist'],['before','after','stone-day','Stone Lane'],['before','after','vignes-golden','Les Vignes'],['before','after','promenade-day','Promenade'],['before','after','promenade-night','Promenade, night'],['before','after','city3dgs-day','3DGS City']]
+const events=[['jaywalk','A pedestrian crosses between parked cars'],['occluded','A pedestrian appears from behind a stopped van'],['delivery','A delivery van slows, signals and stops in the outer lane'],['cyclist','A cyclist rides at the edge of the traffic'],['bluelight','An emergency vehicle passes in the opposite direction'],['breakdown','A stranded car, its driver safe behind the rail'],['triangle','The warning triangle ahead of the stranded car'],['debris','Lost cargo on the motorway'],['fox','A fox crosses the road']]
+const dir='../evidence/realism110/',$=id=>document.getElementById(id)
+function show(i){
+ const [a,b,file,name]=scenes[i];$('old').src=dir+a+'-'+file+'.jpg';$('new').src=dir+b+'-'+file+'.jpg';$('name').textContent=name
+ document.querySelectorAll('#nav button').forEach((x,k)=>x.setAttribute('aria-pressed',k===i));history.replaceState(null,'','#'+file)
+}
+const at=x=>{$('stage').style.setProperty('--x',x+'%');$('split').value=x}
+scenes.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s[3];b.onclick=()=>show(i);$('nav').append(b)})
+$('split').oninput=e=>at(+e.target.value)
+$('stage').onpointerdown=e=>{$('stage').setPointerCapture(e.pointerId);move(e)};$('stage').onpointermove=e=>{if(e.buttons)move(e)}
+function move(e){const r=$('stage').getBoundingClientRect();at(Math.max(0,Math.min(100,100*(e.clientX-r.left)/r.width)))}
+for(const [id,text] of events){const f=document.createElement('figure');f.innerHTML='<img loading="lazy" src="'+dir+'events-event-'+id+'.jpg" alt=""><figcaption></figcaption>';f.lastChild.textContent=text;$('events').append(f)}
+at(50);show(Math.max(0,scenes.findIndex(s=>s[2]===location.hash.slice(1))))
+</script>
+</html>

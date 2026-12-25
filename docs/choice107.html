@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>REFe trajectory comparison · TaniWorld</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1115;color:#f1f5f5;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{width:min(1360px,94%);margin:auto}
+header,.row,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{height:65px;border-bottom:1px solid #2e393d}header strong{font-size:20px;letter-spacing:-.7px}b,header i,a{color:#71edd1}
+a{text-decoration:none}a:hover{text-decoration:underline}h1{font-size:clamp(28px,4.2vw,47px);line-height:1.04;letter-spacing:-1.6px;margin:6px 0 10px}
+p{margin:0;color:#b5c5ce}small,.tag{font:12px/1.45 ui-monospace,Consolas,monospace;text-transform:uppercase;letter-spacing:1px;color:#a6bbc4}
+.tag{color:#71edd1}.setup{margin:24px 0 20px}button{border:1px solid #354449;background:#182227;color:#e3ecec;border-radius:8px;font:inherit;cursor:pointer;padding:7px 14px}
+button:hover{background:#263438}button[aria-pressed=true]{color:#87fbe6;background:#16332f;border-color:#469988}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #88efe4;outline-offset:3px}
+#trials{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px}
+#trials button{text-align:left;padding:10px 16px;font-weight:570}small{display:block;font-weight:400;margin-top:3px}
+.work{display:grid;grid-template-columns:minmax(0,1.94fr) 1fr;gap:23px}
+figure{margin:0}.shot{aspect-ratio:960/512;border-radius:12px;overflow:hidden;position:relative;background:#05090c}
+.shot img,.shot canvas{width:100%;height:100%;position:absolute;inset:0}.shot img{object-fit:contain}
+.controls{margin-top:13px}.controls nav{gap:6px}label{cursor:pointer}input{accent-color:#69e9ce;vertical-align:middle}
+#plot{width:100%;display:block;background:#101b22;border-radius:12px}
+.key{display:flex;gap:20px;align-items:center;justify-content:space-between;margin:9px 0}.key span{font-weight:550;font-size:14px}.native{color:#68f2cf}.graph{color:#ffb573}
+.reading{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:20px 0 8px}#horizon{width:100%;margin:0;cursor:pointer}#digits{font-size:20px;font-weight:530}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:13px}td,th{padding:7px 2px;text-align:right;border-top:1px solid #304049}td:first-child,th:first-child{text-align:left}th{font-weight:550}
+.note{margin:18px 0;padding-top:16px;border-top:1px solid #303d42;display:grid;grid-template-columns:1fr 1fr;gap:26px;font-size:14px}footer{margin:20px 0 34px;font-size:14px}
+@media(max-width:840px){header{height:auto;padding:14px 0}.work,.note{grid-template-columns:1fr}.work{gap:14px}#trials{grid-template-columns:1fr 1fr;gap:6px}button{font-size:14px;padding:7px 10px}#trials button{padding:9px}.note{gap:12px}.setup{margin-top:17px}small{font-size:11px}.key{margin-top:0}}
+</style>
+<main>
+<header><strong><i>◩</i> TaniWorld</strong><nav><a href="camera107.html">Camera lab</a><a href="../evidence/Orchard-Loop-107.mp4">Driving video ↗</a></nav></header>
+<div class="row setup"><div><div class="tag">REFe C1 &nbsp; / &nbsp; Orchard Circle</div><h1>When the paths diverge</h1><p>Compare two predictions from the same four camera images, motion and command.</p></div><small id="meta"></small></div>
+<nav id="trials" aria-label="Select an observation"></nav>
+<div class="work">
+<figure>
+<div class="shot"><img id="photo" width="960" height="512" alt=""><canvas id="layer" width="1920" height="1024" aria-hidden="true"></canvas></div>
+<div class="row controls"><nav><button id="CAM_F0">Front</button><button id="CAM_L0">Left</button></nav>
+<label><input id="overlay" type="checkbox" checked> Project paths</label><a id="raw">Camera JPEG ↗</a></div>
+<div class="reading"><label for="horizon">Forecast &nbsp; <b id="seconds"></b></label><span id="digits" aria-live="polite"></span></div>
+<input type="range" min="1" max="20" value="20" id="horizon">
+<div class="row"><small>0.2 s</small><small>4.0 s</small></div>
+</figure>
+<aside>
+<canvas id="plot" width="920" height="670" role="img" aria-label="Overhead view of predicted rear axle positions in metres"></canvas>
+<div class="key"><span class="native">━ &nbsp;Native FP32</span><span class="graph">┄ &nbsp;TensorRT mixed</span></div>
+<table><thead><tr><th>At decision</th><th class="native">FP32</th><th class="graph">Mixed</th></tr></thead><tbody id="metrics"></tbody></table>
+</aside>
+</div>
+<section class="note"><p id="about"></p><p>Each line traces a predicted rear-axle path on a level road plane. The overlay uses the recorded lens calibration and ignores occlusion. The distance shown compares predictions at the selected time. It does not measure a lane departure.</p></section>
+<footer><span id="rank"></span><nav><a id="measure" href="../evidence/margin107.json">Replay measurements</a><a href="showcase.html">Business presentation ↗</a></nav></footer>
+</main>
+<script src="choice107-data.js"></script>
+<script>
+const $=id=>document.getElementById(id)
+const colors=['#68f2cf','#ffb573']
+let selected=0,cam='CAM_L0'
+const asTime=r=>r.hour===14.2?'Day':'Night'
+const modes=['CAM_F0','CAM_L0']
+function stroke(g,points,j,offset,fade=1){
+ g.save()
+ g.lineJoin=g.lineCap='round'
+ g.globalAlpha=fade
+ if(j)g.setLineDash(offset===2?[15,9]:[7,5])
+ g.beginPath()
+ let pen=false
+ for(const pt of points){
+  if(pt){if(pen)g.lineTo(...pt);else g.moveTo(...pt)}
+  pen=!!pt
+ }
+ g.strokeStyle='#030d13b0';g.lineWidth=offset===2?7:5;g.stroke()
+ g.lineWidth=offset===2?3.8:3;g.strokeStyle=colors[j];g.stroke()
+ g.restore()
+}
+function marker(g,p,j,size){
+ if(!p)return
+ g.beginPath();g.arc(...p,size,0,Math.PI*2);g.fillStyle=colors[j];g.fill();g.strokeStyle='#0b1319';g.lineWidth=2;g.stroke()
+}
+function paint(){
+ const r=choiceFrames[selected],n=+$('horizon').value
+ const a=$('layer').getContext('2d'),g=$('plot').getContext('2d')
+ for(const ctx of [a,g]){ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,960,512)}
+ const scale=258/(Math.ceil(Math.max(...r.plans.flatMap(q=>q.path.map(p=>p[0])))/5)*5)
+ const map=([x,y])=>[345-y*scale,296-x*scale]
+ g.font='13px Segoe UI';g.fillStyle='#9fb5bd';g.lineWidth=1;g.strokeStyle='#2a3c45'
+ for(let i=0;i<30;i+=5){
+  const [x,y]=map([i,i])
+  if(y>=25){g.beginPath();g.moveTo(40,y);g.lineTo(425,y);g.stroke();g.fillText(i+' m',7,y+4)}
+  if(x>=49){g.beginPath();g.moveTo(x,25);g.lineTo(x,296);g.stroke();g.fillText(i+' m',x-11,318)}
+ }
+ g.fillStyle='#bfd0d4';g.fillText('↑ FORWARD',40,19);g.fillText('← LEFT',377,318)
+ r.plans.forEach((v,j)=>{
+  const path=[[0,0],...v.path].map(map)
+  stroke(g,path.slice(n),j,1,.29)
+  stroke(g,path.slice(0,n+1),j,1)
+  marker(g,path[n],j,5.5)
+  if($('overlay').checked){
+   const proj=r.views[cam].projected[j]
+   stroke(a,proj.slice(n*10-1),j,2,.34)
+   stroke(a,proj.slice(0,n*10),j,2)
+   marker(a,proj[n*10-1],j,6)
+  }
+ })
+ marker(g,map([0,0]),0,4)
+ $('seconds').textContent=(n/5).toFixed(1)+' s'
+ $('digits').textContent=r.delta[n-1].toFixed(3)+' m apart'
+}
+function update(){
+ const r=choiceFrames[selected],view=r.views[cam]
+ $('measure').href=r.pilot?'../evidence/infer107.json':'../evidence/margin107.json'
+ $('photo').src=$('raw').href='../evidence/'+view.file
+ $('photo').alt=asTime(r)+' at tick '+r.tick+', '+cam
+ $('meta').textContent='Q4 e-tron   /   '+(r.speed*3.6).toFixed(1)+' km/h   /   Command '+r.command
+ $('trials').querySelectorAll('button').forEach((el,i)=>el.setAttribute('aria-pressed',selected===i))
+ for(const m of modes)$(m).setAttribute('aria-pressed',cam===m)
+ $('metrics').replaceChildren()
+ for(const [name,get] of [['Candidate',v=>v.index],['Steering',v=>v.controls[0].toFixed(4)],['Brake',v=>v.controls[2].toFixed(4)]]){
+  const row=$('metrics').insertRow()
+  for(const text of [name,...r.plans.map(get)])row.insertCell().textContent=text
+ }
+ $('rank').textContent='Mixed score gap   '+r.margin.toFixed(7)+'   ·   Maximum separation   '+Math.max(...r.delta).toFixed(3)+' m'
+ $('about').textContent=r.pilot?'The route pilot drove this frame before handoff. Both engines ran offline.':'The mixed controller drove this frame. Native FP32 ran offline on the same inputs. Steering and brake are normalized commands.'
+ paint()
+}
+choiceFrames.forEach((r,i)=>{
+ const b=document.createElement('button'),s=document.createElement('small')
+ b.textContent=asTime(r)+' · Tick '+r.tick
+ s.textContent=(r.pilot?'Pilot':'REFe')+'  /  '+Math.max(...r.delta).toFixed(2)+' m peak'
+ b.append(s);b.onclick=()=>{selected=i;update()};$('trials').append(b)
+})
+for(const m of modes)$(m).onclick=()=>{cam=m;update()}
+$('overlay').onchange=paint;$('horizon').oninput=paint
+update()
+</script>
+</html>

@@ -1,0 +1,890 @@
+[
+{
+"part": "Hall 1: wheel and pedals",
+"name": "training-full",
+"method": "PPO",
+"steps": 182476800,
+"seconds": 486.0,
+"log": "evidence/gym113/training-full.jsonl"
+},
+{
+"part": "Hall 2: door and seat",
+"name": "door expert",
+"method": "PPO",
+"steps": 273715200,
+"seconds": 1785.8,
+"log": "evidence/gym114/hall2/log.jsonl"
+},
+{
+"part": "Hall 2: comparison of methods",
+"name": "a2c",
+"method": "A2C",
+"steps": 96307200,
+"seconds": 591.3,
+"log": "evidence/gym114/methods\\a2c.jsonl"
+},
+{
+"part": "Hall 2: comparison of methods",
+"name": "awr-long",
+"method": "AWR",
+"steps": 268646400,
+"seconds": 1799.2,
+"log": "evidence/gym114/methods\\awr-long.jsonl"
+},
+{
+"part": "Hall 2: comparison of methods",
+"name": "awr-s2",
+"method": "AWR",
+"steps": 101376000,
+"seconds": 587.9,
+"log": "evidence/gym114/methods\\awr-s2.jsonl"
+},
+{
+"part": "Hall 2: comparison of methods",
+"name": "awr",
+"method": "AWR",
+"steps": 108979200,
+"seconds": 592.1,
+"log": "evidence/gym114/methods\\awr.jsonl"
+},
+{
+"part": "Hall 2: comparison of methods",
+"name": "ppo-s2",
+"method": "PPO",
+"steps": 98841600,
+"seconds": 595.0,
+"log": "evidence/gym114/methods\\ppo-s2.jsonl"
+},
+{
+"part": "Hall 2: comparison of methods",
+"name": "ppo",
+"method": "PPO",
+"steps": 91238400,
+"seconds": 585.8,
+"log": "evidence/gym114/methods\\ppo.jsonl"
+},
+{
+"part": "Hall 2: comparison of methods",
+"name": "spo",
+"method": "SPO",
+"steps": 98841600,
+"seconds": 596.9,
+"log": "evidence/gym114/methods\\spo.jsonl"
+},
+{
+"part": "Hall 2: comparison of methods",
+"name": "student",
+"method": "Distillation",
+"steps": 172339200,
+"seconds": 597.1,
+"log": "evidence/gym114/methods\\student.jsonl"
+},
+{
+"part": "Hall 3: whole trip",
+"name": "all",
+"method": "PPO",
+"steps": 243302400,
+"seconds": 1791.3,
+"log": "evidence/gym114/hall3\\all.jsonl"
+},
+{
+"part": "Hall 3: whole trip",
+"name": "copy2",
+"method": "Distillation",
+"steps": 157132800,
+"seconds": 1184.1,
+"log": "evidence/gym114/hall3\\copy2.jsonl"
+},
+{
+"part": "Hall 3: whole trip",
+"name": "distil",
+"method": "Distillation",
+"steps": 53222400,
+"seconds": 411.1,
+"log": "evidence/gym114/hall3\\distil.jsonl"
+},
+{
+"part": "Hall 3: whole trip",
+"name": "drive",
+"method": "PPO",
+"steps": 205286400,
+"seconds": 1199.5,
+"log": "evidence/gym114/hall3\\drive.jsonl"
+},
+{
+"part": "Hall 3: whole trip",
+"name": "near",
+"method": "PPO",
+"steps": 159667200,
+"seconds": 1196.7,
+"log": "evidence/gym114/hall3\\near.jsonl"
+},
+{
+"part": "Hall 2: door and seat",
+"name": "door-expert",
+"method": "PPO",
+"steps": 464302080,
+"seconds": 2091.6,
+"log": "evidence/gym115/training\\door-expert.jsonl"
+},
+{
+"part": "Hall 3: whole trip",
+"name": "hall3-all",
+"method": "PPO",
+"steps": 194641920,
+"seconds": 1800.0,
+"log": "evidence/gym115/training\\hall3-all.jsonl"
+},
+{
+"part": "Hall 3: whole trip",
+"name": "hall3-copy2",
+"method": "Distillation",
+"steps": 148008960,
+"seconds": 1185.4,
+"log": "evidence/gym115/training\\hall3-copy2.jsonl"
+},
+{
+"part": "Hall 3: whole trip",
+"name": "hall3-distil",
+"method": "Distillation",
+"steps": 54743040,
+"seconds": 419.5,
+"log": "evidence/gym115/training\\hall3-distil.jsonl"
+},
+{
+"part": "Hall 3: whole trip",
+"name": "hall3-drive",
+"method": "PPO",
+"steps": 247357440,
+"seconds": 1195.9,
+"log": "evidence/gym115/training\\hall3-drive.jsonl"
+},
+{
+"part": "Hall 3: whole trip",
+"name": "hall3-near",
+"method": "PPO",
+"steps": 154091520,
+"seconds": 1193.4,
+"log": "evidence/gym115/training\\hall3-near.jsonl"
+},
+{
+"part": "Hall 4: hands and feet",
+"name": "look-body",
+"method": "PPO",
+"steps": 91238400,
+"seconds": 589.4,
+"log": "evidence/gym116/body\\look-body.jsonl"
+},
+{
+"part": "Hall 4: hands and feet",
+"name": "rejected",
+"method": "PPO",
+"steps": 101376000,
+"seconds": 869.2,
+"log": "evidence/gym116/body\\rejected.jsonl"
+},
+{
+"part": "Hall 4: where to look (0.116)",
+"name": "alone-1",
+"method": "PPO",
+"steps": 126044160,
+"seconds": 420.1,
+"log": "evidence/gym116/training\\alone-1.jsonl"
+},
+{
+"part": "Hall 4: where to look (0.116)",
+"name": "alone-2",
+"method": "PPO",
+"steps": 125368320,
+"seconds": 420.7,
+"log": "evidence/gym116/training\\alone-2.jsonl"
+},
+{
+"part": "Hall 4: where to look (0.116)",
+"name": "alone-3",
+"method": "PPO",
+"steps": 127125504,
+"seconds": 480.1,
+"log": "evidence/gym116/training\\alone-3.jsonl"
+},
+{
+"part": "Hall 4: where to look (0.116)",
+"name": "fixed-1",
+"method": "PPO",
+"steps": 127733760,
+"seconds": 900.3,
+"log": "evidence/gym116/training\\fixed-1.jsonl"
+},
+{
+"part": "Hall 4: where to look (0.116)",
+"name": "fixed-2",
+"method": "PPO",
+"steps": 125773824,
+"seconds": 480.2,
+"log": "evidence/gym116/training\\fixed-2.jsonl"
+},
+{
+"part": "Hall 4: where to look (0.116)",
+"name": "free-1",
+"method": "PPO",
+"steps": 124286976,
+"seconds": 390.2,
+"log": "evidence/gym116/training\\free-1.jsonl"
+},
+{
+"part": "Hall 4: where to look (0.116)",
+"name": "free-2",
+"method": "PPO",
+"steps": 124624896,
+"seconds": 390.1,
+"log": "evidence/gym116/training\\free-2.jsonl"
+},
+{
+"part": "Hall 4: where to look (0.116)",
+"name": "free-3",
+"method": "PPO",
+"steps": 126990336,
+"seconds": 420.1,
+"log": "evidence/gym116/training\\free-3.jsonl"
+},
+{
+"part": "Hall 4: where to look (0.116)",
+"name": "knows-1",
+"method": "PPO",
+"steps": 122394624,
+"seconds": 360.0,
+"log": "evidence/gym116/training\\knows-1.jsonl"
+},
+{
+"part": "Hall 4: where to look (0.116)",
+"name": "knows-2",
+"method": "PPO",
+"steps": 124489728,
+"seconds": 360.2,
+"log": "evidence/gym116/training\\knows-2.jsonl"
+},
+{
+"part": "Hall 4: where to look (0.116)",
+"name": "long-alone",
+"method": "PPO",
+"steps": 292098048,
+"seconds": 1110.6,
+"log": "evidence/gym116/training\\long-alone.jsonl"
+},
+{
+"part": "Hall 4: where to look (0.116)",
+"name": "long-free",
+"method": "PPO",
+"steps": 299870208,
+"seconds": 930.1,
+"log": "evidence/gym116/training\\long-free.jsonl"
+},
+{
+"part": "Hall 4: where to look (0.116)",
+"name": "long-scan",
+"method": "PPO",
+"steps": 296423424,
+"seconds": 1140.3,
+"log": "evidence/gym116/training\\long-scan.jsonl"
+},
+{
+"part": "Hall 4: where to look (0.116)",
+"name": "long-school",
+"method": "PPO",
+"steps": 292909056,
+"seconds": 1050.0,
+"log": "evidence/gym116/training\\long-school.jsonl"
+},
+{
+"part": "Hall 4: where to look (0.116)",
+"name": "main",
+"method": "PPO",
+"steps": 298586112,
+"seconds": 990.9,
+"log": "evidence/gym116/training\\main.jsonl"
+},
+{
+"part": "Hall 4: where to look (0.116)",
+"name": "scan-1",
+"method": "PPO",
+"steps": 125976576,
+"seconds": 480.1,
+"log": "evidence/gym116/training\\scan-1.jsonl"
+},
+{
+"part": "Hall 4: where to look (0.116)",
+"name": "scan-2",
+"method": "PPO",
+"steps": 126246912,
+"seconds": 480.1,
+"log": "evidence/gym116/training\\scan-2.jsonl"
+},
+{
+"part": "Hall 4: where to look (0.116)",
+"name": "school-1",
+"method": "PPO",
+"steps": 125097984,
+"seconds": 450.0,
+"log": "evidence/gym116/training\\school-1.jsonl"
+},
+{
+"part": "Hall 4: where to look (0.116)",
+"name": "school-2",
+"method": "PPO",
+"steps": 121786368,
+"seconds": 420.0,
+"log": "evidence/gym116/training\\school-2.jsonl"
+},
+{
+"part": "Hall 4: which input is best",
+"name": "flat free 1",
+"method": "PPO",
+"steps": 67829760,
+"seconds": 360.6,
+"log": "evidence/gym116/compare\\flat-free-1.json"
+},
+{
+"part": "Hall 4: which input is best",
+"name": "flat free 2",
+"method": "PPO",
+"steps": 59244544,
+"seconds": 360.0,
+"log": "evidence/gym116/compare\\flat-free-2.json"
+},
+{
+"part": "Hall 4: which input is best",
+"name": "mem fixed 1",
+"method": "PPO",
+"steps": 61210624,
+"seconds": 360.6,
+"log": "evidence/gym116/compare\\mem-fixed-1.json"
+},
+{
+"part": "Hall 4: which input is best",
+"name": "mem free 1",
+"method": "PPO",
+"steps": 80150528,
+"seconds": 360.0,
+"log": "evidence/gym116/compare\\mem-free-1.json"
+},
+{
+"part": "Hall 4: which input is best",
+"name": "mem free 2",
+"method": "PPO",
+"steps": 74383360,
+"seconds": 360.0,
+"log": "evidence/gym116/compare\\mem-free-2.json"
+},
+{
+"part": "Hall 4: which input is best",
+"name": "mem scan 1",
+"method": "PPO",
+"steps": 67436544,
+"seconds": 360.0,
+"log": "evidence/gym116/compare\\mem-scan-1.json"
+},
+{
+"part": "Hall 4: which input is best",
+"name": "ob free 1",
+"method": "PPO",
+"steps": 32178176,
+"seconds": 360.6,
+"log": "evidence/gym116/compare\\ob-free-1.json"
+},
+{
+"part": "Hall 4: which input is best",
+"name": "ob free 2",
+"method": "PPO",
+"steps": 34865152,
+"seconds": 360.0,
+"log": "evidence/gym116/compare\\ob-free-2.json"
+},
+{
+"part": "Hall 4: which input is best",
+"name": "pic free 1",
+"method": "PPO",
+"steps": 7012352,
+"seconds": 362.4,
+"log": "evidence/gym116/compare\\pic-free-1.json"
+},
+{
+"part": "Hall 4: which input is best",
+"name": "pic free 2",
+"method": "PPO",
+"steps": 7012352,
+"seconds": 363.0,
+"log": "evidence/gym116/compare\\pic-free-2.json"
+},
+{
+"part": "Hall 4: which input is best",
+"name": "ret free 1",
+"method": "PPO",
+"steps": 22020096,
+"seconds": 360.6,
+"log": "evidence/gym116/compare\\ret-free-1.json"
+},
+{
+"part": "Hall 4: which input is best",
+"name": "ret free 2",
+"method": "PPO",
+"steps": 24313856,
+"seconds": 360.0,
+"log": "evidence/gym116/compare\\ret-free-2.json"
+},
+{
+"part": "Integration hall: charging",
+"name": "a1-part1",
+"method": "PPO",
+"steps": 44605440,
+"seconds": 759.4,
+"log": "evidence/gym118/train\\a1-part1.jsonl"
+},
+{
+"part": "Integration hall: charging",
+"name": "a1-part2",
+"method": "PPO",
+"steps": 50688000,
+"seconds": 880.9,
+"log": "evidence/gym118/train\\a1-part2.jsonl"
+},
+{
+"part": "Integration hall: charging",
+"name": "a1",
+"method": "PPO",
+"steps": 38522880,
+"seconds": 697.4,
+"log": "evidence/gym118/train\\a1.jsonl"
+},
+{
+"part": "Integration hall: charging",
+"name": "b1-part1",
+"method": "PPO",
+"steps": 24330240,
+"seconds": 431.5,
+"log": "evidence/gym118/train\\b1-part1.jsonl"
+},
+{
+"part": "Integration hall: charging",
+"name": "b1-part2",
+"method": "PPO",
+"steps": 32440320,
+"seconds": 617.5,
+"log": "evidence/gym118/train\\b1-part2.jsonl"
+},
+{
+"part": "Integration hall: charging",
+"name": "b1-part3",
+"method": "PPO",
+"steps": 48660480,
+"seconds": 1125.8,
+"log": "evidence/gym118/train\\b1-part3.jsonl"
+},
+{
+"part": "Integration hall: charging",
+"name": "b1",
+"method": "PPO",
+"steps": 77045760,
+"seconds": 1474.0,
+"log": "evidence/gym118/train\\b1.jsonl"
+},
+{
+"part": "Integration hall: charging",
+"name": "b4",
+"method": "PPO",
+"steps": 44605440,
+"seconds": 886.4,
+"log": "evidence/gym118/train\\b4.jsonl"
+},
+{
+"part": "Integration hall: charging",
+"name": "b5",
+"method": "PPO",
+"steps": 44605440,
+"seconds": 977.0,
+"log": "evidence/gym118/train\\b5.jsonl"
+},
+{
+"part": "Integration hall: charging",
+"name": "cols-1",
+"method": "PPO",
+"steps": 60825600,
+"seconds": 1356.6,
+"log": "evidence/gym118/train\\cols-1.jsonl"
+},
+{
+"part": "Integration hall: charging",
+"name": "cols-1b",
+"method": "PPO",
+"steps": 60825600,
+"seconds": 802.0,
+"log": "evidence/gym118/train\\cols-1b.jsonl"
+},
+{
+"part": "Integration hall: charging",
+"name": "mix-1",
+"method": "PPO",
+"steps": 60825600,
+"seconds": 843.3,
+"log": "evidence/gym118/train\\mix-1.jsonl"
+},
+{
+"part": "Integration hall: charging",
+"name": "mix-1b",
+"method": "PPO",
+"steps": 60825600,
+"seconds": 590.9,
+"log": "evidence/gym118/train\\mix-1b.jsonl"
+},
+{
+"part": "Integration hall: charging",
+"name": "plain-1",
+"method": "PPO",
+"steps": 60825600,
+"seconds": 615.7,
+"log": "evidence/gym118/train\\plain-1.jsonl"
+},
+{
+"part": "Integration hall: charging",
+"name": "plain-1b",
+"method": "PPO",
+"steps": 60825600,
+"seconds": 490.3,
+"log": "evidence/gym118/train\\plain-1b.jsonl"
+},
+{
+"part": "Integration hall: charging",
+"name": "a",
+"method": "PPO",
+"steps": 89210880,
+"seconds": 1578.3,
+"log": "F:/tmp/tanitsim/hall3\\a.jsonl"
+},
+{
+"part": "Integration hall: charging",
+"name": "b",
+"method": "PPO",
+"steps": 271687680,
+"seconds": 5512.2,
+"log": "F:/tmp/tanitsim/hall3\\b.jsonl"
+},
+{
+"part": "Integration hall: charging",
+"name": "b6",
+"method": "PPO",
+"steps": 42577920,
+"seconds": 995.3,
+"log": "F:/tmp/tanitsim/hall3\\b6.jsonl"
+},
+{
+"part": "Integration hall: charging",
+"name": "cols-1c",
+"method": "PPO",
+"steps": 60825600,
+"seconds": 879.3,
+"log": "F:/tmp/tanitsim/hall3\\cols-1c.jsonl"
+},
+{
+"part": "Integration hall: charging",
+"name": "dream-1.bin",
+"method": "PPO",
+"steps": 7340032,
+"seconds": 443.7,
+"log": "F:/tmp/tanitsim/hall3\\dream-1.bin.jsonl"
+},
+{
+"part": "Integration hall: charging",
+"name": "mix-1c",
+"method": "PPO",
+"steps": 60825600,
+"seconds": 746.4,
+"log": "F:/tmp/tanitsim/hall3\\mix-1c.jsonl"
+},
+{
+"part": "Integration hall: charging",
+"name": "plain-1c",
+"method": "PPO",
+"steps": 60825600,
+"seconds": 611.0,
+"log": "F:/tmp/tanitsim/hall3\\plain-1c.jsonl"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "E1",
+"method": "PPO",
+"steps": 60000000,
+"seconds": 601,
+"log": "scratch/k/E1.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "E2",
+"method": "PPO",
+"steps": 60000000,
+"seconds": 533,
+"log": "scratch/k/E2.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "Eknows",
+"method": "PPO",
+"steps": 60000000,
+"seconds": 524,
+"log": "scratch/k/Eknows.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "Eschool",
+"method": "PPO",
+"steps": 60000000,
+"seconds": 598,
+"log": "scratch/k/Eschool.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "F1",
+"method": "PPO",
+"steps": 60000000,
+"seconds": 521,
+"log": "scratch/k/F1.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "L2",
+"method": "PPO",
+"steps": 240100000,
+"seconds": 2333,
+"log": "scratch/k/L2.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "L4",
+"method": "PPO",
+"steps": 240100000,
+"seconds": 2180,
+"log": "scratch/k/L4.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "L6",
+"method": "PPO",
+"steps": 300000000,
+"seconds": 2686,
+"log": "scratch/k/L6.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "L8",
+"method": "PPO",
+"steps": 150000000,
+"seconds": 1720,
+"log": "scratch/k/L8.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "Lschool",
+"method": "PPO",
+"steps": 300000000,
+"seconds": 3119,
+"log": "scratch/k/Lschool.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "M2",
+"method": "PPO",
+"steps": 200000000,
+"seconds": 1476,
+"log": "scratch/k/M2.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "Nfixed",
+"method": "PPO",
+"steps": 160000000,
+"seconds": 1007,
+"log": "scratch/k/Nfixed.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "Nscan",
+"method": "PPO",
+"steps": 160000000,
+"seconds": 837,
+"log": "scratch/k/Nscan.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "Nschool",
+"method": "PPO",
+"steps": 240100000,
+"seconds": 2054,
+"log": "scratch/k/Nschool.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "a2",
+"method": "PPO",
+"steps": 53500000,
+"seconds": 300,
+"log": "scratch/k/a2.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "b1",
+"method": "PPO",
+"steps": 60000000,
+"seconds": 328,
+"log": "scratch/k/b1.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "b2",
+"method": "PPO",
+"steps": 60000000,
+"seconds": 354,
+"log": "scratch/k/b2.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "b3",
+"method": "PPO",
+"steps": 60000000,
+"seconds": 360,
+"log": "scratch/k/b3.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "base",
+"method": "PPO",
+"steps": 60000000,
+"seconds": 429,
+"log": "scratch/k/base.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "d1",
+"method": "PPO",
+"steps": 60000000,
+"seconds": 754,
+"log": "scratch/k/d1.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "d4",
+"method": "PPO",
+"steps": 60000000,
+"seconds": 632,
+"log": "scratch/k/d4.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "ep2",
+"method": "PPO",
+"steps": 60000000,
+"seconds": 675,
+"log": "scratch/k/ep2.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "exact",
+"method": "PPO",
+"steps": 60000000,
+"seconds": 409,
+"log": "scratch/k/exact.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "gt",
+"method": "PPO",
+"steps": 100000,
+"seconds": 2,
+"log": "scratch/k/gt.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "knows1",
+"method": "PPO",
+"steps": 60000000,
+"seconds": 369,
+"log": "scratch/k/knows1.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "m3",
+"method": "PPO",
+"steps": 240100000,
+"seconds": 1500,
+"log": "scratch/k/m3.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "p05",
+"method": "PPO",
+"steps": 120000000,
+"seconds": 790,
+"log": "scratch/k/p05.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "p15",
+"method": "PPO",
+"steps": 120000000,
+"seconds": 743,
+"log": "scratch/k/p15.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "scan",
+"method": "PPO",
+"steps": 60000000,
+"seconds": 530,
+"log": "scratch/k/scan.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "school",
+"method": "PPO",
+"steps": 60000000,
+"seconds": 438,
+"log": "scratch/k/school.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "sh5",
+"method": "PPO",
+"steps": 60000000,
+"seconds": 402,
+"log": "scratch/k/sh5.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "sh5ep2",
+"method": "PPO",
+"steps": 60000000,
+"seconds": 701,
+"log": "scratch/k/sh5ep2.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "w1",
+"method": "PPO",
+"steps": 60000000,
+"seconds": 799,
+"log": "scratch/k/w1.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "w2",
+"method": "PPO",
+"steps": 60000000,
+"seconds": 853,
+"log": "scratch/k/w2.txt"
+},
+{
+"part": "Hall 4: real eyes (0.118)",
+"name": "w3",
+"method": "PPO",
+"steps": 60000000,
+"seconds": 810,
+"log": "scratch/k/w3.txt"
+}
+]

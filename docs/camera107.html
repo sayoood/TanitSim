@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orchard Circle • TaniWorld Camera Lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0e1316;color:#edf1f0;font:15px/1.5 system-ui,sans-serif}
+main{width:min(1280px,94%);margin:auto}header,nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{height:63px;border-bottom:1px solid #2e373c}header b{font-size:19px;letter-spacing:-.7px}b i{color:#56e4c4}
+nav a,a{color:#70edda;text-decoration:none}a:hover{text-decoration:underline}h1{font-size:clamp(28px,4vw,47px);letter-spacing:-1.6px;line-height:1.04;margin:10px 0}
+p{color:#b4c3c6;margin:0}small,.tag{font:12px/1.5 ui-monospace,Consolas,monospace;letter-spacing:.7px;text-transform:uppercase;color:#98adb4}
+.row{margin:22px 0 20px}.tag{color:#70edda}.workspace{display:grid;grid-template-columns:minmax(0,1fr) 256px;gap:22px}
+figure{margin:0}.stage{position:relative;aspect-ratio:960/512;border-radius:12px;overflow:hidden;background:#040708;--cut:40%}
+.stage img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;object-fit:contain}
+#old{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+.cut{position:absolute;inset:0 auto 0 var(--cut);width:2px;box-shadow:0 0 6px #0007;background:white;pointer-events:none;transform:translateX(-1px)}
+.cut span{display:grid;place-items:center;position:absolute;top:50%;transform:translate(-50%,-50%);background:white;color:#101619;border-radius:50%;height:36px;width:36px;font-size:23px}
+.stage label{position:absolute;top:13px;border-radius:5px;padding:4px 9px;background:#0a1014db;color:white;font-size:13px;pointer-events:none}
+#earlier{left:13px}#later{right:13px}
+#split{position:absolute;width:100%;height:100%;inset:0;cursor:ew-resize;opacity:0;margin:0}
+.stage:focus-within{outline:2px solid #63f4d0;outline-offset:3px}
+figcaption{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between;align-items:center;padding-top:12px}
+button{color:#d2e0e1;background:#192125;border:1px solid #36444a;border-radius:8px;cursor:pointer;font:inherit;padding:8px 13px}
+button:hover{background:#263439}button[aria-pressed=true]{color:#87fbe6;background:#16332f;border-color:#469988}button:focus-visible,a:focus-visible{outline:2px solid #9df9e1;outline-offset:2px}
+aside .opts{display:grid;gap:6px;margin:6px 0 18px}.opts button{text-align:left}.opts button small{display:block;color:#9bb2b4;font-size:11px}
+#weather{grid-template-columns:repeat(3,1fr)}#weather button{font-size:14px;text-align:center;padding:8px 2px}
+#note{font-size:14px}#meta{font-size:13px;color:#acbdc1}
+.stats{border-block:1px solid #2c383e;padding:20px 0;margin:24px 0;display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:26px}
+.stats strong{font-size:30px;font-weight:550;letter-spacing:-1px;display:block;font-variant-numeric:tabular-nums}.stats p{font-size:14px}
+footer{padding-bottom:30px;font-size:14px}footer nav{gap:20px}
+@media(max-width:850px){.workspace{display:flex;flex-direction:column;gap:16px}aside .opts{display:flex;flex-wrap:wrap}.opts button{flex:1;white-space:nowrap}header{height:auto;padding:12px 0}.stats{grid-template-columns:1fr 1fr;gap:14px}.stats div:last-child{grid-column:span 2}.row{margin:15px 0}#note{min-height:45px}button{font-size:14px}h1{margin-top:5px}}
+</style>
+<main>
+<header><b><i>◩</i> TaniWorld</b><nav><small>Camera Lab &nbsp; / &nbsp; 107</small><a href="showcase.html">Business film ↗</a></nav></header>
+<div class="row"><div><div class="tag">Q4 e-tron &nbsp; / &nbsp; Route pilot</div><h1>Orchard Circle</h1>
+<p>Drag the divider to compare two renders of the same instant.</p></div><small id="meta"></small></div>
+<div class="workspace">
+<figure>
+<div class="stage">
+<img id="now" alt="Updated simulator camera frame">
+<img id="old" alt="Earlier scene at the same camera pose">
+<div class="cut"><span>↔</span></div>
+<label id="earlier">Earlier scene</label><label id="later">Build 0.107</label>
+<input id="split" type="range" min="0" max="100" value="40" aria-label="Percentage of earlier image">
+</div>
+<figcaption><div><button data-pos="100">Earlier</button> <button data-pos="50">Split</button> <button data-pos="0">Updated</button></div><nav><a id="rawOld">Earlier JPEG</a><a id="rawNew">Updated JPEG</a></nav></figcaption>
+</figure>
+<aside><small>View</small><div class="opts" id="views"></div>
+<small>Conditions</small><div class="opts" id="weather"></div>
+<p id="note" aria-live="polite"></p>
+</aside>
+</div>
+<section class="stats">
+<div><small>Original scene · before fix</small><strong>11 / 96</strong><p>Camera and pose combinations changed across restarts.</p></div>
+<div><small>Original scene · after fix</small><strong>0 / 96</strong><p>Same 96 combinations tested across four new Chrome sessions.</p></div>
+<div><small>Updated scene · two new sessions</small><strong>2 / 96</strong><p>Two right-camera images varied on repeat capture, each within an 8 × 8 block. The left camera was stable.</p></div>
+</section>
+<footer><span>960 × 512 &nbsp; · &nbsp; C1 calibration &nbsp; · &nbsp; 22.9 km/h</span><nav><a href="../evidence/orchard107-installed.zip">All 104 images ↓</a><a href="../evidence/orchard107-installed.json">Run data</a><a href="choice107.html">Predicted paths ↗</a><a href="../evidence/Orchard-Loop-107.mp4">REFe driving video ↗</a></nav></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const views=[
+ ['Yield sign','CAM_R0',1110,'Compare the folded rails and post fixings. Follow the base of the curb into the grass.'],
+ ['Island planting','CAM_L0',1110,'Inspect the separated curb joints and the depth of the flower beds behind the paved apron.'],
+ ['Forward view','CAM_F0',1110,'Check the lane edge, signs and approaching traffic from the front camera.'],
+ ['Passing the island','CAM_L0',1170,'Look across the inner edge as the car advances another second around the island.']
+]
+let scene=0,light='day'
+function move(n){
+ $('split').value=n
+ $('split').parentElement.style.setProperty('--cut',n+'%')
+ $('earlier').hidden=n<25
+ $('later').hidden=n>75
+ document.querySelectorAll('[data-pos]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.pos===+n))
+}
+$('split').oninput=e=>move(e.target.value)
+document.querySelectorAll('[data-pos]').forEach(b=>b.onclick=()=>move(+b.dataset.pos))
+function update(){
+ const [name,cam,tick,tip]=views[scene]
+ if(tick!==1110&&light==='snow')light='day'
+ $('meta').textContent=cam+'   /   '+(tick/60).toFixed(1)+' s   /   Tick '+tick
+ $('note').textContent=tip
+ for(const [id,items] of [['views',views],['weather',[['Day','day'],['Night','night'],['Snow','snow']]]]){
+  const list=$(id)
+  if(!list.children.length)items.forEach(([label,key],i)=>{
+   const b=document.createElement('button')
+   b.textContent=label
+   if(id==='views'){
+    const sub=document.createElement('small')
+    sub.textContent=key+'  ·  '+(views[i][2]/60).toFixed(1)+' s'
+    b.append(sub)
+   }
+   b.onclick=()=>{if(id==='views')scene=i;else light=key;update()}
+   list.append(b)
+  })
+  Array.from(list.children).forEach((b,i)=>{
+   b.hidden=id==='weather'&&items[i][1]==='snow'&&tick!==1110
+   b.setAttribute('aria-pressed',id==='views'?scene===i:light===items[i][1])
+  })
+ }
+ const url=k=>'../evidence/orchard107-installed-'+tick+'-'+light+'-'+k+(cam==='CAM_F0'?'':'-'+cam)+'.jpg'
+ $('rawOld').href=$('old').src=url('old')
+ $('rawNew').href=$('now').src=url('new')
+ $('now').alt=name+', updated, '+light
+ $('old').alt=name+', earlier, '+light
+}
+move(40);update()
+</script>
+</html>

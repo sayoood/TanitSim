@@ -1,0 +1,53 @@
+<section id="speed">
+<h1>Why TanitSim is fast</h1>
+<p class="lead">There is no single trick. Speed comes from leaving out work: work that nobody sees, work that was already done, and work that the processor does badly. This chapter lists the measures with their measured effect.</p>
+
+<h2>Three principles</h2>
+<ol>
+<li><b>Decide early what does not matter.</b> Most cars are too far away to matter for a decision, most objects are outside the picture, most details are smaller than a pixel. A cheap test comes before every expensive one.</li>
+<li><b>Put numbers next to each other.</b> A processor reads 64 bytes at a time. A loop over a flat table is many times faster than a walk through objects that are spread over the memory.</li>
+<li><b>Choose the machine by the kind of work.</b> Decisions with many branches belong in compact JavaScript, equal arithmetic for many robots in vector instructions, equal operations for many pixels on the graphics card.</li></ol>
+
+<h2>The driving core</h2>
+<p>In build 0.113 the core became 2.3 to 2.7 times faster in the towns of the first world and 1.3 to 2.2 times in the second world. The behaviour did not change at all.</p>
+{{chart:core|Speed of the simulation without picture on one processor core, as a multiple of real time. Before and after build 0.113.}}
+<table><thead><tr><th>Measure</th><th>What it saves</th></tr></thead><tbody>
+<tr><td>Flat table with position, heading and lane place of all actors, opened at the start of a step and renewed after each move</td><td>reading several hundred objects again and again for every pair of actors</td></tr>
+<tr><td>Rough distance test before the exact test of two boxes, with the length of the longest bus as limit</td><td>about 260 of 270 exact tests per step</td></tr>
+<tr><td>Search for the nearest danger in arrays, each angle computed once</td><td>temporary lists and repeated trigonometry</td></tr>
+<tr><td>Position on the road without the parts nobody asked for</td><td>a full road query, 123,400 random places give the same result</td></tr>
+<tr><td>Cars are copied once at the start, so that the JavaScript engine stores them in its fast form</td><td>slow property lookup. Before, none of 213 cars had the fast form</td></tr></tbody></table>
+<p><b>How we know that nothing changed.</b> Old and new code drove in 35 places with 4 variants each for 60 seconds. A SHA-256 hash of all positions, headings and speeds was equal in 140 of 140 runs. Hashes of nine drives are part of the tests, so a later "harmless" change cannot slip through.</p>
+<h3>Why not C++ for the core?</h3>
+<p>We measured it. A distance test in WebAssembly is four times faster than in JavaScript. But after the measures above, these tests are only 2 to 5 % of a step. The rest is logic with many different small decisions, for which a call between both languages costs as much as it saves. The best expected gain was 1.05. In addition, sine and cosine differ in the last digit between the two, so results would no longer be equal. The port was not built.</p>
+
+<h2>The robot engine</h2>
+<p>The robots are the opposite case: the same long calculation, thousands of times, with hardly any decision. Here own C++ with vector instructions wins clearly.</p>
+<ul>
+<li><b>Eight robots per instruction.</b> Memory is arranged so that the same number of eight robots fills one register.</li>
+<li><b>Work only where the matrix is not zero.</b> Only joints on the same chain influence each other directly. The factorisation follows the tree and creates no new entries.</li>
+<li><b>Contacts inside the same equation.</b> No solver loop. One factorisation, one solution, always the same time.</li>
+<li><b>Memory that fits into the cache.</b> A robot of hall 1 needs 472 bytes of state. The whole training of hall 1 needs 138 MB, the one of hall 2 {{h2.memory}} MB.</li>
+<li><b>Physics and learning on the same cores.</b> Nothing is copied to a graphics card and back.</li>
+<li><b>Each thread keeps its robots.</b> Threads meet after 24 steps and after each learning batch, not after every step.</li></ul>
+{{svg:factor|The matrix of a small example robot. For the G1, the tree pattern leaves less than half of the entries, and the triangular solution never touches the others.}}
+<p>In hall 1 the engine reaches 486,000 robot steps per second with 4,096 robots on 8 threads, physics and learning together. MuJoCo reached 53,000 on the same PC with 24 threads and the same time step, physics only; its version for graphics cards reached 101,000 to 113,000 on the RTX 4060. MuJoCo solves a more general and more exact contact problem, so this is a comparison for this one purpose, not a ranking.</p>
+
+<h2>The picture</h2>
+<table><thead><tr><th>Measure</th><th>Effect</th></tr></thead><tbody>
+<tr><td>Hidden objects do not update their matrices, and groups outside the view are skipped as a whole (0.112)</td><td>34 % less time per picture on average, 9 to 59 % by place</td></tr>
+<tr><td>Detail levels: cars below 22 m, below 60 m and far (three draws), people in three levels, trees as photographs beyond the near zone</td><td>25 cars in about 100 to 350 draw calls</td></tr>
+<tr><td>Instances: one draw call for all copies of a lamp, tree, leaf card or robot part</td><td>240 robots with their seats in fewer than 200 draw calls</td></tr>
+<tr><td>Light from the sky is solved only when weather or time change</td><td>nine numbers instead of an integral for each pixel</td></tr>
+<tr><td>Contact shading at half size with depth-aware enlargement</td><td>a quarter of the pixels</td></tr>
+<tr><td>Street lamps are a formula in the shader, limited to the 12 nearest</td><td>no shadow map and no light object for each lamp</td></tr>
+<tr><td>Mirror picture only in rain, lidar and semantics only on demand, no drawing while a paused view does not change</td><td>zero cost when unused</td></tr>
+<tr><td>Wall displays of the halls are drawn in main memory and take turns (0.116)</td><td>43 → 19 ms per picture in hall 4, 25 → 18 ms in hall 3, on a PC with 70 % load from other programs</td></tr>
+<tr><td>Camera look of the main view (lens, noise, blur), all in one pass at the end of the picture (0.118)</td><td>at most 0.7 ms, below the spread of the measurement</td></tr>
+<tr><td>New cabin: everything of one material is joined, 54 draw calls (0.118)</td><td>24 to 26 ms from the driver's seat on the boulevard, the same as the simpler cabin before</td></tr></tbody></table>
+<p>Realism has a price, and we state it: the photographic pipeline of build 0.110 raised the time per picture from 7.0 to 10.2 ms on average (1600 × 900, RTX 4060). Build 0.112 won back more than a third compared with 0.111.</p>
+
+<h2>What limits the speed today</h2>
+<p>What remains is the logic of about 300 objects in JavaScript. In the second world, the walk of the pedestrians takes about half of a step. The next large gain would need a core in which all actors live completely in arrays, and that means rewriting the behaviour code. The dense Chinese quarter at night in rain is the slowest picture, with about 26 to 31 frames per second.</p>
+<p class="note">All times were measured on one PC (Intel i9-12900F, 32 GB, RTX 4060) while other jobs were running. Ratios are more reliable than single values.</p>
+</section>

@@ -1,0 +1,2246 @@
+{
+ "runs": {
+  "drift-ppo-driftbc-s1": {
+   "task": "drift",
+   "algo": "ppo",
+   "seed": 1,
+   "steps": 1500000,
+   "wall_s": 219.5,
+   "final": {
+    "success": 1,
+    "ret": 500.81977654142946,
+    "speed": 10.727133368863417,
+    "rms_jerk": 7.01047504781508,
+    "rms_lat_acc": 7.1300026545749216,
+    "min_gap": 1000,
+    "max_offset": 0,
+    "contacts": 0,
+    "reasons": {
+     "held": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -8.840121474981283
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 468.3807524416151,
+    "speed": 11.291683744875948,
+    "rms_jerk": 13.542593689312772,
+    "max_offset": 0
+   }
+  },
+  "drift-ppo-driftbc-s2": {
+   "task": "drift",
+   "algo": "ppo",
+   "seed": 2,
+   "steps": 1500000,
+   "wall_s": 218.1,
+   "final": {
+    "success": 1,
+    "ret": 655.007800752591,
+    "speed": 11.212517573441598,
+    "rms_jerk": 7.515333033384039,
+    "rms_lat_acc": 7.541952211326153,
+    "min_gap": 1000,
+    "max_offset": 0,
+    "contacts": 0,
+    "reasons": {
+     "held": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -8.692532773768253
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 468.3807524416151,
+    "speed": 11.291683744875948,
+    "rms_jerk": 13.542593689312772,
+    "max_offset": 0
+   }
+  },
+  "drift-ppo-driftbc-s3": {
+   "task": "drift",
+   "algo": "ppo",
+   "seed": 3,
+   "steps": 1500000,
+   "wall_s": 217.7,
+   "final": {
+    "success": 1,
+    "ret": 583.2023150520705,
+    "speed": 10.136351033791147,
+    "rms_jerk": 8.87169536467642,
+    "rms_lat_acc": 7.594297742064905,
+    "min_gap": 1000,
+    "max_offset": 0,
+    "contacts": 0,
+    "reasons": {
+     "held": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -8.808512321230802
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 468.3807524416151,
+    "speed": 11.291683744875948,
+    "rms_jerk": 13.542593689312772,
+    "max_offset": 0
+   }
+  },
+  "ebrake-ppo-comfort-s1": {
+   "task": "ebrake",
+   "algo": "ppo",
+   "seed": 1,
+   "steps": 100000,
+   "wall_s": 54.2,
+   "final": {
+    "success": 0,
+    "ret": -36.32680314101823,
+    "speed": 22.81832979723347,
+    "rms_jerk": 305.13324619195174,
+    "rms_lat_acc": 0.2063031911129018,
+    "min_gap": 0,
+    "max_offset": 0.17976067797617362,
+    "contacts": 1,
+    "reasons": {
+     "collision": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -69.01901145256795
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 5.453994282807544,
+    "speed": 6.187929376347434,
+    "rms_jerk": 8.364391386006222,
+    "max_offset": 0.004879870354216109
+   }
+  },
+  "ebrake-ppo-comfort-s2": {
+   "task": "ebrake",
+   "algo": "ppo",
+   "seed": 2,
+   "steps": 100000,
+   "wall_s": 54.9,
+   "final": {
+    "success": 0,
+    "ret": -36.324725191637484,
+    "speed": 22.55629765718904,
+    "rms_jerk": 302.2838239252105,
+    "rms_lat_acc": 0.1546788387523167,
+    "min_gap": 0,
+    "max_offset": 0.04860108664315703,
+    "contacts": 1,
+    "reasons": {
+     "collision": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -51.38992859669073
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 5.453994282807544,
+    "speed": 6.187929376347434,
+    "rms_jerk": 8.364391386006222,
+    "max_offset": 0.004879870354216109
+   }
+  },
+  "ebrake-ppo-comfort-s3": {
+   "task": "ebrake",
+   "algo": "ppo",
+   "seed": 3,
+   "steps": 100000,
+   "wall_s": 54.7,
+   "final": {
+    "success": 0,
+    "ret": -36.73806457375075,
+    "speed": 21.723763162543584,
+    "rms_jerk": 291.06168200843285,
+    "rms_lat_acc": 0.5231836614773994,
+    "min_gap": 0,
+    "max_offset": 0.16468241709535505,
+    "contacts": 1,
+    "reasons": {
+     "collision": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -58.781387931649796
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 5.453994282807544,
+    "speed": 6.187929376347434,
+    "rms_jerk": 8.364391386006222,
+    "max_offset": 0.004879870354216109
+   }
+  },
+  "ebrake-ppo-safe-s1": {
+   "task": "ebrake",
+   "algo": "ppo",
+   "seed": 1,
+   "steps": 100000,
+   "wall_s": 79.6,
+   "final": {
+    "success": 1,
+    "ret": 8.118645208283727,
+    "speed": 7.965254729170003,
+    "rms_jerk": 18.77866546138026,
+    "rms_lat_acc": 0.4334735770100561,
+    "min_gap": 8.039644627009974,
+    "max_offset": 0.5224511066728155,
+    "contacts": 0,
+    "reasons": {
+     "stopped": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -60.1826574862108
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 6.42628189214754,
+    "speed": 6.187929376347434,
+    "rms_jerk": 8.364391386006222,
+    "max_offset": 0.004879870354216109
+   }
+  },
+  "ebrake-ppo-safe-s2": {
+   "task": "ebrake",
+   "algo": "ppo",
+   "seed": 2,
+   "steps": 100000,
+   "wall_s": 85.4,
+   "final": {
+    "success": 1,
+    "ret": 8.132632024013537,
+    "speed": 7.951951964573368,
+    "rms_jerk": 18.9257217024677,
+    "rms_lat_acc": 0.5883101611224484,
+    "min_gap": 8.163243464739704,
+    "max_offset": 0.4138437149355013,
+    "contacts": 0,
+    "reasons": {
+     "stopped": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -42.481242877901884
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 6.42628189214754,
+    "speed": 6.187929376347434,
+    "rms_jerk": 8.364391386006222,
+    "max_offset": 0.004879870354216109
+   }
+  },
+  "ebrake-ppo-safe-s3": {
+   "task": "ebrake",
+   "algo": "ppo",
+   "seed": 3,
+   "steps": 100000,
+   "wall_s": 57.8,
+   "final": {
+    "success": 1,
+    "ret": 8.168421371350101,
+    "speed": 7.911197544551635,
+    "rms_jerk": 19.417298921662844,
+    "rms_lat_acc": 0.17227671601384048,
+    "min_gap": 8.592655359391848,
+    "max_offset": 0.26909242783785886,
+    "contacts": 0,
+    "reasons": {
+     "stopped": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -50.238707338703165
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 6.42628189214754,
+    "speed": 6.187929376347434,
+    "rms_jerk": 8.364391386006222,
+    "max_offset": 0.004879870354216109
+   }
+  },
+  "ebrake-ppo-sport-s1": {
+   "task": "ebrake",
+   "algo": "ppo",
+   "seed": 1,
+   "steps": 100000,
+   "wall_s": 45.1,
+   "final": {
+    "success": 1,
+    "ret": 8.055488572728382,
+    "speed": 8.159090565549892,
+    "rms_jerk": 17.61938137567382,
+    "rms_lat_acc": 0.3245607123828721,
+    "min_gap": 8.19547882339688,
+    "max_offset": 0.2940202007596781,
+    "contacts": 0,
+    "reasons": {
+     "stopped": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -54.28856172582665
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 6.024687363054882,
+    "speed": 6.187929376347434,
+    "rms_jerk": 8.364391386006222,
+    "max_offset": 0.004879870354216109
+   }
+  },
+  "ebrake-ppo-sport-s2": {
+   "task": "ebrake",
+   "algo": "ppo",
+   "seed": 2,
+   "steps": 100000,
+   "wall_s": 51.8,
+   "final": {
+    "success": 1,
+    "ret": 8.031863271745932,
+    "speed": 8.333761369820749,
+    "rms_jerk": 19.499117475709255,
+    "rms_lat_acc": 0.4181449339471531,
+    "min_gap": 8.505763062598767,
+    "max_offset": 0.45380568134869465,
+    "contacts": 0,
+    "reasons": {
+     "stopped": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -35.71006056467709
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 6.024687363054882,
+    "speed": 6.187929376347434,
+    "rms_jerk": 8.364391386006222,
+    "max_offset": 0.004879870354216109
+   }
+  },
+  "ebrake-ppo-sport-s3": {
+   "task": "ebrake",
+   "algo": "ppo",
+   "seed": 3,
+   "steps": 100000,
+   "wall_s": 49.8,
+   "final": {
+    "success": 1,
+    "ret": 8.082063046356478,
+    "speed": 7.960317814620852,
+    "rms_jerk": 18.886869055952715,
+    "rms_lat_acc": 0.21964209062729237,
+    "min_gap": 8.295271023124654,
+    "max_offset": 0.1569531055673906,
+    "contacts": 0,
+    "reasons": {
+     "stopped": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -44.31938770037496
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 6.024687363054882,
+    "speed": 6.187929376347434,
+    "rms_jerk": 8.364391386006222,
+    "max_offset": 0.004879870354216109
+   }
+  },
+  "lane_keep-cem-safe-s1": {
+   "task": "lane_keep",
+   "algo": "cem",
+   "seed": 1,
+   "steps": 150000,
+   "wall_s": 81.5,
+   "final": {
+    "success": 0.85,
+    "ret": 725.5386960481694,
+    "speed": 10.158588034266202,
+    "rms_jerk": 25.571306710873078,
+    "rms_lat_acc": 1.0220989955723498,
+    "min_gap": 1000,
+    "max_offset": 0.5788288613143777,
+    "contacts": 0,
+    "reasons": {
+     "time_limit": 3,
+     "goal": 17
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -80.36705041322247
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 348.13225525922746,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-cem-safe-s2": {
+   "task": "lane_keep",
+   "algo": "cem",
+   "seed": 2,
+   "steps": 150000,
+   "wall_s": 73.7,
+   "final": {
+    "success": 0.25,
+    "ret": 534.7555085321756,
+    "speed": 9.801101205771403,
+    "rms_jerk": 54.66758656988692,
+    "rms_lat_acc": 1.2555574115699253,
+    "min_gap": 1000,
+    "max_offset": 0.5120392143798199,
+    "contacts": 0,
+    "reasons": {
+     "time_limit": 15,
+     "goal": 5
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -113.05420680955258
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 348.13225525922746,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-cem-safe-s3": {
+   "task": "lane_keep",
+   "algo": "cem",
+   "seed": 3,
+   "steps": 150000,
+   "wall_s": 72.6,
+   "final": {
+    "success": 0.4,
+    "ret": 747.9086724830818,
+    "speed": 9.976525675815019,
+    "rms_jerk": 17.63230633970231,
+    "rms_lat_acc": 0.8643118555257485,
+    "min_gap": 1000,
+    "max_offset": 0.8935036497896363,
+    "contacts": 0,
+    "reasons": {
+     "time_limit": 12,
+     "goal": 8
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -94.1753480911273
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 348.13225525922746,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-dqn-safe-s1": {
+   "task": "lane_keep",
+   "algo": "dqn",
+   "seed": 1,
+   "steps": 100000,
+   "wall_s": 291.6,
+   "final": {
+    "success": 1,
+    "ret": 578.5348304817182,
+    "speed": 15.652089095721788,
+    "rms_jerk": 22.12456982344442,
+    "rms_lat_acc": 1.3311613078094913,
+    "min_gap": 1000,
+    "max_offset": 1.0981442265816441,
+    "contacts": 0,
+    "reasons": {
+     "goal": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -155.13276464633083
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 348.13225525922746,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-dqn-safe-s2": {
+   "task": "lane_keep",
+   "algo": "dqn",
+   "seed": 2,
+   "steps": 100000,
+   "wall_s": 287.8,
+   "final": {
+    "success": 1,
+    "ret": 598.666623341788,
+    "speed": 15.44892681266218,
+    "rms_jerk": 15.178602050136423,
+    "rms_lat_acc": 0.5700167686327549,
+    "min_gap": 1000,
+    "max_offset": 0.9243927024712321,
+    "contacts": 0,
+    "reasons": {
+     "goal": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -65.0934230334998
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 348.13225525922746,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-dqn-safe-s3": {
+   "task": "lane_keep",
+   "algo": "dqn",
+   "seed": 3,
+   "steps": 100000,
+   "wall_s": 261.5,
+   "final": {
+    "success": 1,
+    "ret": 539.6681543310373,
+    "speed": 16.524978633225697,
+    "rms_jerk": 24.199373115775103,
+    "rms_lat_acc": 1.3856351818428663,
+    "min_gap": 1000,
+    "max_offset": 0.9503020635368558,
+    "contacts": 0,
+    "reasons": {
+     "goal": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -66.98114228210301
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 348.13225525922746,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-es-safe-s1": {
+   "task": "lane_keep",
+   "algo": "es",
+   "seed": 1,
+   "steps": 150000,
+   "wall_s": 82.6,
+   "final": {
+    "success": 1,
+    "ret": 641.1301212176506,
+    "speed": 14.87147295134153,
+    "rms_jerk": 1.7618958174660986,
+    "rms_lat_acc": 0.42911560226154927,
+    "min_gap": 1000,
+    "max_offset": 0.4992186387798029,
+    "contacts": 0,
+    "reasons": {
+     "goal": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -80.36705041322247
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 348.13225525922746,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-es-safe-s2": {
+   "task": "lane_keep",
+   "algo": "es",
+   "seed": 2,
+   "steps": 150000,
+   "wall_s": 79.8,
+   "final": {
+    "success": 0,
+    "ret": 756.3953665911006,
+    "speed": 8.463608224540813,
+    "rms_jerk": 3.6954279702378563,
+    "rms_lat_acc": 0.37625729263418684,
+    "min_gap": 1000,
+    "max_offset": 0.5903400521527147,
+    "contacts": 0,
+    "reasons": {
+     "time_limit": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -113.05420680955258
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 348.13225525922746,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-es-safe-s3": {
+   "task": "lane_keep",
+   "algo": "es",
+   "seed": 3,
+   "steps": 150000,
+   "wall_s": 73.6,
+   "final": {
+    "success": 0.05,
+    "ret": 587.8938798741085,
+    "speed": 9.595234936767948,
+    "rms_jerk": 10.871429728944523,
+    "rms_lat_acc": 0.5806153055083147,
+    "min_gap": 1000,
+    "max_offset": 0.6149558916880778,
+    "contacts": 0,
+    "reasons": {
+     "time_limit": 19,
+     "goal": 1
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -94.1753480911273
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 348.13225525922746,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-ppo-comfort-s1": {
+   "task": "lane_keep",
+   "algo": "ppo",
+   "seed": 1,
+   "steps": 100000,
+   "wall_s": 69.4,
+   "final": {
+    "success": 0,
+    "ret": -29.975734766450252,
+    "speed": 3.780437694088082,
+    "rms_jerk": 17.114402101341888,
+    "rms_lat_acc": 1.2143590430179172,
+    "min_gap": 1000,
+    "max_offset": 0.9974228921525536,
+    "contacts": 0.1,
+    "reasons": {
+     "stalled": 16,
+     "off_lane": 3,
+     "collision": 1
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -909.1228081633144
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 251.86312379936354,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-ppo-comfort-s2": {
+   "task": "lane_keep",
+   "algo": "ppo",
+   "seed": 2,
+   "steps": 100000,
+   "wall_s": 68.6,
+   "final": {
+    "success": 0,
+    "ret": -27.783371285777196,
+    "speed": 3.468950185422017,
+    "rms_jerk": 15.325710202555744,
+    "rms_lat_acc": 0.9006613392764485,
+    "min_gap": 1000,
+    "max_offset": 0.80734655955157,
+    "contacts": 0.15,
+    "reasons": {
+     "stalled": 17,
+     "collision": 3
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -879.3818502725186
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 251.86312379936354,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-ppo-comfort-s3": {
+   "task": "lane_keep",
+   "algo": "ppo",
+   "seed": 3,
+   "steps": 100000,
+   "wall_s": 61.9,
+   "final": {
+    "success": 0,
+    "ret": -26.72180633567445,
+    "speed": 5.157049344523305,
+    "rms_jerk": 14.490811353250479,
+    "rms_lat_acc": 1.1172732118889082,
+    "min_gap": 1000,
+    "max_offset": 1.0428828758422841,
+    "contacts": 0.2,
+    "reasons": {
+     "stalled": 15,
+     "collision": 4,
+     "off_lane": 1
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -921.3368482026115
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 251.86312379936354,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-ppo-comfortsoft-s1": {
+   "task": "lane_keep",
+   "algo": "ppo",
+   "seed": 1,
+   "steps": 100000,
+   "wall_s": 70.3,
+   "final": {
+    "success": 1,
+    "ret": 564.0076756379779,
+    "speed": 12.361096742953212,
+    "rms_jerk": 0.6989111972343783,
+    "rms_lat_acc": 0.350418803207798,
+    "min_gap": 1000,
+    "max_offset": 0.7918182753530345,
+    "contacts": 0,
+    "reasons": {
+     "goal": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -267.7280260719558
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 258.95061537024844,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-ppo-comfortsoft-s2": {
+   "task": "lane_keep",
+   "algo": "ppo",
+   "seed": 2,
+   "steps": 100000,
+   "wall_s": 69.5,
+   "final": {
+    "success": 1,
+    "ret": 537.61077829162,
+    "speed": 13.20647133106045,
+    "rms_jerk": 0.9210340461715323,
+    "rms_lat_acc": 0.4064743218985753,
+    "min_gap": 1000,
+    "max_offset": 0.7074865931703244,
+    "contacts": 0,
+    "reasons": {
+     "goal": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -286.85163742297334
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 258.95061537024844,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-ppo-comfortsoft-s3": {
+   "task": "lane_keep",
+   "algo": "ppo",
+   "seed": 3,
+   "steps": 100000,
+   "wall_s": 66.2,
+   "final": {
+    "success": 0.8,
+    "ret": 359.1212573760635,
+    "speed": 13.026901958230315,
+    "rms_jerk": 1.5508730521752485,
+    "rms_lat_acc": 0.44385911865701716,
+    "min_gap": 1000,
+    "max_offset": 0.9418854064321749,
+    "contacts": 0,
+    "reasons": {
+     "goal": 16,
+     "stalled": 4
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -280.7377513054959
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 258.95061537024844,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-ppo-safe-s1": {
+   "task": "lane_keep",
+   "algo": "ppo",
+   "seed": 1,
+   "steps": 100000,
+   "wall_s": 86.6,
+   "final": {
+    "success": 1,
+    "ret": 766.4751740723403,
+    "speed": 11.85652073778384,
+    "rms_jerk": 0.7208902922579672,
+    "rms_lat_acc": 0.38401787806235477,
+    "min_gap": 1000,
+    "max_offset": 0.8213378318283503,
+    "contacts": 0,
+    "reasons": {
+     "goal": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -80.36705041322247
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 348.13225525922746,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-ppo-safe-s2": {
+   "task": "lane_keep",
+   "algo": "ppo",
+   "seed": 2,
+   "steps": 100000,
+   "wall_s": 75.2,
+   "final": {
+    "success": 1,
+    "ret": 806.4432037902845,
+    "speed": 10.956638595607538,
+    "rms_jerk": 1.145196692144642,
+    "rms_lat_acc": 0.46074796089679404,
+    "min_gap": 1000,
+    "max_offset": 1.0011149170191858,
+    "contacts": 0,
+    "reasons": {
+     "goal": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -113.05420680955258
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 348.13225525922746,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-ppo-safe-s3": {
+   "task": "lane_keep",
+   "algo": "ppo",
+   "seed": 3,
+   "steps": 100000,
+   "wall_s": 80.8,
+   "final": {
+    "success": 1,
+    "ret": 730.5652466916399,
+    "speed": 12.708555200404518,
+    "rms_jerk": 1.7272203126540124,
+    "rms_lat_acc": 0.36941898507118287,
+    "min_gap": 1000,
+    "max_offset": 0.6229620089279706,
+    "contacts": 0,
+    "reasons": {
+     "goal": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -94.1753480911273
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 348.13225525922746,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-ppo-sport-s1": {
+   "task": "lane_keep",
+   "algo": "ppo",
+   "seed": 1,
+   "steps": 100000,
+   "wall_s": 83.5,
+   "final": {
+    "success": 1,
+    "ret": 524.1577684142269,
+    "speed": 13.138804590775006,
+    "rms_jerk": 1.909248754595555,
+    "rms_lat_acc": 0.4540624696989969,
+    "min_gap": 1000,
+    "max_offset": 0.9845731921846891,
+    "contacts": 0,
+    "reasons": {
+     "goal": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": 16.22609788920178
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 363.16314793562634,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-ppo-sport-s2": {
+   "task": "lane_keep",
+   "algo": "ppo",
+   "seed": 2,
+   "steps": 100000,
+   "wall_s": 79.0,
+   "final": {
+    "success": 1,
+    "ret": 442.7881209697616,
+    "speed": 17.450366791796192,
+    "rms_jerk": 1.7836382166173603,
+    "rms_lat_acc": 0.5376598344743528,
+    "min_gap": 1000,
+    "max_offset": 0.7795592353836582,
+    "contacts": 0,
+    "reasons": {
+     "goal": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -22.838526442519182
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 363.16314793562634,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-ppo-sport-s3": {
+   "task": "lane_keep",
+   "algo": "ppo",
+   "seed": 3,
+   "steps": 100000,
+   "wall_s": 66.8,
+   "final": {
+    "success": 0.95,
+    "ret": 489.1425316620076,
+    "speed": 13.069353341917438,
+    "rms_jerk": 1.9139700996093736,
+    "rms_lat_acc": 0.4773268850263784,
+    "min_gap": 1000,
+    "max_offset": 0.9386346174076607,
+    "contacts": 0,
+    "reasons": {
+     "goal": 19,
+     "off_lane": 1
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": 4.145927872029882
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 363.16314793562634,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-sac-safe-s1": {
+   "task": "lane_keep",
+   "algo": "sac",
+   "seed": 1,
+   "steps": 60000,
+   "wall_s": 569.3,
+   "final": {
+    "success": 1,
+    "ret": 640.1388345424829,
+    "speed": 13.28225623288104,
+    "rms_jerk": 18.577168847231135,
+    "rms_lat_acc": 0.4788660600128754,
+    "min_gap": 1000,
+    "max_offset": 0.4137164053116976,
+    "contacts": 0,
+    "reasons": {
+     "goal": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -80.36705041322247
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 348.13225525922746,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-sac-safe-s2": {
+   "task": "lane_keep",
+   "algo": "sac",
+   "seed": 2,
+   "steps": 60000,
+   "wall_s": 548.0,
+   "final": {
+    "success": 1,
+    "ret": 587.7639496227931,
+    "speed": 14.99347223284874,
+    "rms_jerk": 17.66735352391462,
+    "rms_lat_acc": 0.7620486989297829,
+    "min_gap": 1000,
+    "max_offset": 0.6251527006179458,
+    "contacts": 0,
+    "reasons": {
+     "goal": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -113.05420680955258
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 348.13225525922746,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-sac-safe-s3": {
+   "task": "lane_keep",
+   "algo": "sac",
+   "seed": 3,
+   "steps": 60000,
+   "wall_s": 502.8,
+   "final": {
+    "success": 1,
+    "ret": 526.9301602355389,
+    "speed": 14.930938183587353,
+    "rms_jerk": 21.082437213289626,
+    "rms_lat_acc": 1.3588128482599782,
+    "min_gap": 1000,
+    "max_offset": 1.0371057357275277,
+    "contacts": 0,
+    "reasons": {
+     "goal": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -94.1753480911273
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 348.13225525922746,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-td3-safe-s1": {
+   "task": "lane_keep",
+   "algo": "td3",
+   "seed": 1,
+   "steps": 60000,
+   "wall_s": 434.9,
+   "final": {
+    "success": 1,
+    "ret": 242.41918031714846,
+    "speed": 30.706648757376392,
+    "rms_jerk": 3.32517835951069,
+    "rms_lat_acc": 0.7442773429241865,
+    "min_gap": 1000,
+    "max_offset": 0.6324906109088261,
+    "contacts": 0,
+    "reasons": {
+     "goal": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -80.36705041322247
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 348.13225525922746,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-td3-safe-s2": {
+   "task": "lane_keep",
+   "algo": "td3",
+   "seed": 2,
+   "steps": 60000,
+   "wall_s": 433.6,
+   "final": {
+    "success": 1,
+    "ret": 234.56107452526257,
+    "speed": 30.670314455709864,
+    "rms_jerk": 3.3317079599540245,
+    "rms_lat_acc": 1.439562106252342,
+    "min_gap": 1000,
+    "max_offset": 0.9207689224938804,
+    "contacts": 0,
+    "reasons": {
+     "goal": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -113.05420680955258
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 348.13225525922746,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "lane_keep-td3-safe-s3": {
+   "task": "lane_keep",
+   "algo": "td3",
+   "seed": 3,
+   "steps": 60000,
+   "wall_s": 393.6,
+   "final": {
+    "success": 1,
+    "ret": 621.9771603034834,
+    "speed": 12.62703343868614,
+    "rms_jerk": 13.991789950789094,
+    "rms_lat_acc": 0.9159588975892339,
+    "min_gap": 1000,
+    "max_offset": 0.6847912557662312,
+    "contacts": 0,
+    "reasons": {
+     "goal": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -94.1753480911273
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 348.13225525922746,
+    "speed": 23.139777650068545,
+    "rms_jerk": 1.445276635353957,
+    "max_offset": 1.8292072628622917
+   }
+  },
+  "park_guided-ppo-dagger-s1": {
+   "task": "park_guided",
+   "algo": "ppo",
+   "seed": 1,
+   "steps": 0,
+   "wall_s": 554.7,
+   "final": {
+    "success": 0.9,
+    "ret": 33.334270266005646,
+    "speed": 0.48439010467746063,
+    "rms_jerk": 3.253550549257146,
+    "rms_lat_acc": 0.08079721607422868,
+    "min_gap": 0,
+    "max_offset": 2.649732929733795,
+    "contacts": 0.05,
+    "reasons": {
+     "parked": 18,
+     "stalled": 1,
+     "collision": 1
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -73.08080591355052
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 36.78302988158583,
+    "speed": 0.7489642223225453,
+    "rms_jerk": 5.0260453919858215,
+    "max_offset": 2.7556880689038934
+   }
+  },
+  "park_guided-ppo-dagger-s2": {
+   "task": "park_guided",
+   "algo": "ppo",
+   "seed": 2,
+   "steps": 0,
+   "wall_s": 548.3,
+   "final": {
+    "success": 0.95,
+    "ret": 35.85698953906969,
+    "speed": 0.4872481761184394,
+    "rms_jerk": 3.177567869476342,
+    "rms_lat_acc": 0.08361846127986368,
+    "min_gap": 0,
+    "max_offset": 2.76669788472507,
+    "contacts": 0.05,
+    "reasons": {
+     "parked": 19,
+     "collision": 1
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -81.6041494729617
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 36.78302988158583,
+    "speed": 0.7489642223225453,
+    "rms_jerk": 5.0260453919858215,
+    "max_offset": 2.7556880689038934
+   }
+  },
+  "park_guided-ppo-dagger-s3": {
+   "task": "park_guided",
+   "algo": "ppo",
+   "seed": 3,
+   "steps": 0,
+   "wall_s": 541.1,
+   "final": {
+    "success": 0.8,
+    "ret": 31.532998278093174,
+    "speed": 0.48898811973442446,
+    "rms_jerk": 3.0828212825059147,
+    "rms_lat_acc": 0.08477517503849588,
+    "min_gap": 0,
+    "max_offset": 2.766297713042028,
+    "contacts": 0.05,
+    "reasons": {
+     "parked": 16,
+     "lost": 3,
+     "collision": 1
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -78.0873130964955
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 36.78302988158583,
+    "speed": 0.7489642223225453,
+    "rms_jerk": 5.0260453919858215,
+    "max_offset": 2.7556880689038934
+   }
+  },
+  "park_guided-ppo-guided-s1": {
+   "task": "park_guided",
+   "algo": "ppo",
+   "seed": 1,
+   "steps": 600000,
+   "wall_s": 1582.0,
+   "final": {
+    "success": 0.7,
+    "ret": 26.385053791992277,
+    "speed": 0.8518500604203171,
+    "rms_jerk": 2.1743265544380392,
+    "rms_lat_acc": 0.21615405014791617,
+    "min_gap": 0,
+    "max_offset": 2.077566886818201,
+    "contacts": 0.15,
+    "reasons": {
+     "parked": 14,
+     "stalled": 3,
+     "collision": 3
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -74.75640581782542
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 38.421882633212135,
+    "speed": 0.7469619804543692,
+    "rms_jerk": 5.059520193181476,
+    "max_offset": 2.7784827559502907
+   }
+  },
+  "park_guided-ppo-guided-s2": {
+   "task": "park_guided",
+   "algo": "ppo",
+   "seed": 2,
+   "steps": 600000,
+   "wall_s": 1565.2,
+   "final": {
+    "success": 0,
+    "ret": 4.564877436797758,
+    "speed": 0.5808851469853041,
+    "rms_jerk": 1.2969327102379764,
+    "rms_lat_acc": 0.06415670059408689,
+    "min_gap": 0,
+    "max_offset": 0.3338580126523518,
+    "contacts": 0,
+    "reasons": {
+     "stalled": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -78.6028559964196
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 38.421882633212135,
+    "speed": 0.7469619804543692,
+    "rms_jerk": 5.059520193181476,
+    "max_offset": 2.7784827559502907
+   }
+  },
+  "park_guided-ppo-guided-s3": {
+   "task": "park_guided",
+   "algo": "ppo",
+   "seed": 3,
+   "steps": 600000,
+   "wall_s": 1581.8,
+   "final": {
+    "success": 0.3,
+    "ret": 6.066727953575731,
+    "speed": 0.5284946706073923,
+    "rms_jerk": 1.5469513783906241,
+    "rms_lat_acc": 0.09809702460737817,
+    "min_gap": 0,
+    "max_offset": 2.4649447070593102,
+    "contacts": 0.1,
+    "reasons": {
+     "parked": 6,
+     "collision": 2,
+     "lost": 2,
+     "stalled": 10
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -60.89132093749994
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 38.421882633212135,
+    "speed": 0.7469619804543692,
+    "rms_jerk": 5.059520193181476,
+    "max_offset": 2.7784827559502907
+   }
+  },
+  "park_parallel-ppo-parking-s1": {
+   "task": "park_parallel",
+   "algo": "ppo",
+   "seed": 1,
+   "steps": 300000,
+   "wall_s": 680.4,
+   "final": {
+    "success": 0,
+    "ret": 0.27634303057435605,
+    "speed": 0.5564376683874112,
+    "rms_jerk": 8.205767510027545,
+    "rms_lat_acc": 0.3223029708139599,
+    "min_gap": 0,
+    "max_offset": 0.468723891431898,
+    "contacts": 0,
+    "reasons": {
+     "stalled": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -21.19093582099979
+   },
+   "pilot": {
+    "success": 0.95,
+    "ret": 23.526343781785652,
+    "speed": 1.3126032290379555,
+    "rms_jerk": 6.805104769153898,
+    "max_offset": 2.6607103035962805
+   }
+  },
+  "park_parallel-ppo-parking-s2": {
+   "task": "park_parallel",
+   "algo": "ppo",
+   "seed": 2,
+   "steps": 300000,
+   "wall_s": 662.8,
+   "final": {
+    "success": 0,
+    "ret": 1.8943090097674868,
+    "speed": 0.6845038732604174,
+    "rms_jerk": 5.771689774186911,
+    "rms_lat_acc": 0.4779748452335693,
+    "min_gap": 0,
+    "max_offset": 0.3954935219134361,
+    "contacts": 0,
+    "reasons": {
+     "stalled": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -27.213775752033076
+   },
+   "pilot": {
+    "success": 0.95,
+    "ret": 23.526343781785652,
+    "speed": 1.3126032290379555,
+    "rms_jerk": 6.805104769153898,
+    "max_offset": 2.6607103035962805
+   }
+  },
+  "park_parallel-ppo-parkingbc-s1": {
+   "task": "park_parallel",
+   "algo": "ppo",
+   "seed": 1,
+   "steps": 120000,
+   "wall_s": 279.6,
+   "final": {
+    "success": 0,
+    "ret": -6.731796019573122,
+    "speed": 4.095361926525845,
+    "rms_jerk": 20.26906242324556,
+    "rms_lat_acc": 2.6694693256480777,
+    "min_gap": 0,
+    "max_offset": 1.9776565581974612,
+    "contacts": 0.55,
+    "reasons": {
+     "stalled": 9,
+     "collision": 11
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -21.19093582099979
+   },
+   "pilot": {
+    "success": 0.95,
+    "ret": 23.526343781785652,
+    "speed": 1.3126032290379555,
+    "rms_jerk": 6.805104769153898,
+    "max_offset": 2.6607103035962805
+   }
+  },
+  "park_parallel-ppo-parkingbc-s2": {
+   "task": "park_parallel",
+   "algo": "ppo",
+   "seed": 2,
+   "steps": 120000,
+   "wall_s": 306.6,
+   "final": {
+    "success": 0,
+    "ret": -7.286099795974292,
+    "speed": 1.5863074197209506,
+    "rms_jerk": 7.807958814833055,
+    "rms_lat_acc": 0.4879160452818006,
+    "min_gap": 0,
+    "max_offset": 1.0136515923807146,
+    "contacts": 0.35,
+    "reasons": {
+     "collision": 7,
+     "stalled": 13
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -27.213775752033076
+   },
+   "pilot": {
+    "success": 0.95,
+    "ret": 23.526343781785652,
+    "speed": 1.3126032290379555,
+    "rms_jerk": 6.805104769153898,
+    "max_offset": 2.6607103035962805
+   }
+  },
+  "park_parallel-sac-parking-s1": {
+   "task": "park_parallel",
+   "algo": "sac",
+   "seed": 1,
+   "steps": 100000,
+   "wall_s": 1233.7,
+   "final": {
+    "success": 0,
+    "ret": 0.7711738268100199,
+    "speed": 0.7176232196479835,
+    "rms_jerk": 12.866542255675407,
+    "rms_lat_acc": 0.6835275624809418,
+    "min_gap": 0,
+    "max_offset": 0.9089917837416083,
+    "contacts": 0,
+    "reasons": {
+     "stalled": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -21.19093582099979
+   },
+   "pilot": {
+    "success": 0.95,
+    "ret": 23.526343781785652,
+    "speed": 1.3126032290379555,
+    "rms_jerk": 6.805104769153898,
+    "max_offset": 2.6607103035962805
+   }
+  },
+  "park_parallel-sac-parking-s2": {
+   "task": "park_parallel",
+   "algo": "sac",
+   "seed": 2,
+   "steps": 100000,
+   "wall_s": 1039.8,
+   "final": {
+    "success": 0,
+    "ret": 0.685430960723579,
+    "speed": 0.6392425119632008,
+    "rms_jerk": 14.292579418667762,
+    "rms_lat_acc": 0.5073652054609232,
+    "min_gap": 0,
+    "max_offset": 0.6578606329363779,
+    "contacts": 0,
+    "reasons": {
+     "stalled": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -27.213775752033076
+   },
+   "pilot": {
+    "success": 0.95,
+    "ret": 23.526343781785652,
+    "speed": 1.3126032290379555,
+    "rms_jerk": 6.805104769153898,
+    "max_offset": 2.6607103035962805
+   }
+  },
+  "race-ppo-ringbc-s1": {
+   "task": "race",
+   "algo": "ppo",
+   "seed": 1,
+   "steps": 3000000,
+   "wall_s": 1194.6,
+   "final": {
+    "success": 1,
+    "ret": 281.422556524736,
+    "speed": 28.190587618595067,
+    "rms_jerk": 6.840954370398164,
+    "rms_lat_acc": 5.5815352427984894,
+    "min_gap": 1000,
+    "max_offset": 5.9780327877684165,
+    "contacts": 0,
+    "reasons": {
+     "goal": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -196.02421978779054
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 297.7299074146921,
+    "speed": 27.749682737508003,
+    "rms_jerk": 4.530082616421802,
+    "max_offset": 6.708710888032435
+   }
+  },
+  "race-ppo-ringbc-s2": {
+   "task": "race",
+   "algo": "ppo",
+   "seed": 2,
+   "steps": 3000000,
+   "wall_s": 1224.1,
+   "final": {
+    "success": 0.9,
+    "ret": 247.44246929448641,
+    "speed": 26.856737153702863,
+    "rms_jerk": 5.855352236939632,
+    "rms_lat_acc": 5.2244368068963265,
+    "min_gap": 1000,
+    "max_offset": 7.627451190571311,
+    "contacts": 0,
+    "reasons": {
+     "goal": 18,
+     "off_track": 1,
+     "stalled": 1
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -190.01387942876906
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 297.7299074146921,
+    "speed": 27.749682737508003,
+    "rms_jerk": 4.530082616421802,
+    "max_offset": 6.708710888032435
+   }
+  },
+  "race-ppo-ringbc-s3": {
+   "task": "race",
+   "algo": "ppo",
+   "seed": 3,
+   "steps": 3000000,
+   "wall_s": 1220.4,
+   "final": {
+    "success": 1,
+    "ret": 268.7700884526248,
+    "speed": 26.021684280807733,
+    "rms_jerk": 6.995146746294916,
+    "rms_lat_acc": 5.0615589792594164,
+    "min_gap": 1000,
+    "max_offset": 6.054186046101051,
+    "contacts": 0,
+    "reasons": {
+     "goal": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -158.57055405815956
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 297.7299074146921,
+    "speed": 27.749682737508003,
+    "rms_jerk": 4.530082616421802,
+    "max_offset": 6.708710888032435
+   }
+  },
+  "race-ppo-sport-s1": {
+   "task": "race",
+   "algo": "ppo",
+   "seed": 1,
+   "steps": 300000,
+   "wall_s": 160.6,
+   "final": {
+    "success": 0,
+    "ret": 156.1472426900097,
+    "speed": 36.69154995415527,
+    "rms_jerk": 197.0070264221021,
+    "rms_lat_acc": 4.002089372089963,
+    "min_gap": 1000,
+    "max_offset": 7.6879036390160325,
+    "contacts": 1,
+    "reasons": {
+     "collision": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -312.9936856794878
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 267.66058371478357,
+    "speed": 30.171271346242264,
+    "rms_jerk": 4.46021018760659,
+    "max_offset": 7.108139720862468
+   }
+  },
+  "race-ppo-sport-s2": {
+   "task": "race",
+   "algo": "ppo",
+   "seed": 2,
+   "steps": 300000,
+   "wall_s": 180.4,
+   "final": {
+    "success": 0,
+    "ret": 156.68448738394835,
+    "speed": 36.484307150577074,
+    "rms_jerk": 272.27945127090777,
+    "rms_lat_acc": 3.766575721790425,
+    "min_gap": 1000,
+    "max_offset": 7.180421755040537,
+    "contacts": 1,
+    "reasons": {
+     "collision": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -297.8264314738321
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 267.66058371478357,
+    "speed": 30.171271346242264,
+    "rms_jerk": 4.46021018760659,
+    "max_offset": 7.108139720862468
+   }
+  },
+  "race-ppo-sportlong-s1": {
+   "task": "race",
+   "algo": "ppo",
+   "seed": 1,
+   "steps": 1500000,
+   "wall_s": 822.8,
+   "final": {
+    "success": 1,
+    "ret": 265.7884733130358,
+    "speed": 31.25688011639533,
+    "rms_jerk": 7.069243297174926,
+    "rms_lat_acc": 5.073451776982138,
+    "min_gap": 1000,
+    "max_offset": 7.977231023292643,
+    "contacts": 0,
+    "reasons": {
+     "goal": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -312.9936856794878
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 267.66058371478357,
+    "speed": 30.171271346242264,
+    "rms_jerk": 4.46021018760659,
+    "max_offset": 7.108139720862468
+   }
+  },
+  "race-ppo-sportlong-s2": {
+   "task": "race",
+   "algo": "ppo",
+   "seed": 2,
+   "steps": 1500000,
+   "wall_s": 974.1,
+   "final": {
+    "success": 0,
+    "ret": 163.30753903377882,
+    "speed": 36.539441540472396,
+    "rms_jerk": 255.34938708328627,
+    "rms_lat_acc": 5.654411019665813,
+    "min_gap": 1000,
+    "max_offset": 7.583213047860886,
+    "contacts": 1,
+    "reasons": {
+     "collision": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -297.8264314738321
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 267.66058371478357,
+    "speed": 30.171271346242264,
+    "rms_jerk": 4.46021018760659,
+    "max_offset": 7.108139720862468
+   }
+  },
+  "race-sac-sport-s1": {
+   "task": "race",
+   "algo": "sac",
+   "seed": 1,
+   "steps": 100000,
+   "wall_s": 949.7,
+   "final": {
+    "success": 0,
+    "ret": 145.46422286220889,
+    "speed": 35.88715092023224,
+    "rms_jerk": 211.665736311005,
+    "rms_lat_acc": 5.375846561634983,
+    "min_gap": 1000,
+    "max_offset": 7.618110628239393,
+    "contacts": 1,
+    "reasons": {
+     "collision": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -312.9936856794878
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 267.66058371478357,
+    "speed": 30.171271346242264,
+    "rms_jerk": 4.46021018760659,
+    "max_offset": 7.108139720862468
+   }
+  },
+  "race-sac-sport-s2": {
+   "task": "race",
+   "algo": "sac",
+   "seed": 2,
+   "steps": 100000,
+   "wall_s": 990.8,
+   "final": {
+    "success": 0,
+    "ret": 151.94314223718365,
+    "speed": 35.858956168196784,
+    "rms_jerk": 251.04153815259664,
+    "rms_lat_acc": 6.0719990765642855,
+    "min_gap": 1000,
+    "max_offset": 7.650942239151361,
+    "contacts": 1,
+    "reasons": {
+     "collision": 20
+    }
+   },
+   "random": {
+    "success": 0,
+    "ret": -297.8264314738321
+   },
+   "pilot": {
+    "success": 1,
+    "ret": 267.66058371478357,
+    "speed": 30.171271346242264,
+    "rms_jerk": 4.46021018760659,
+    "max_offset": 7.108139720862468
+   }
+  }
+ },
+ "groups": {
+  "drift": {
+   "ppo": {
+    "seeds": 3,
+    "success_mean": 1.0,
+    "success_per_seed": [
+     1,
+     1,
+     1
+    ],
+    "return_mean": 579.6766307820303,
+    "speed": 10.692000658698722,
+    "rms_jerk": 7.799167815291846,
+    "wall_s": 218.43866666666665,
+    "random_success": 0.0,
+    "pilot_success": 1.0
+   }
+  },
+  "ebrake": {
+   "ppo-comfort": {
+    "seeds": 3,
+    "success_mean": 0.0,
+    "success_per_seed": [
+     0,
+     0,
+     0
+    ],
+    "return_mean": -36.46319763546882,
+    "speed": 22.366130205655367,
+    "rms_jerk": 299.4929173751984,
+    "wall_s": 54.56733333333333,
+    "random_success": 0.0,
+    "pilot_success": 1.0
+   },
+   "ppo": {
+    "seeds": 3,
+    "success_mean": 1.0,
+    "success_per_seed": [
+     1,
+     1,
+     1
+    ],
+    "return_mean": 8.139899534549121,
+    "speed": 7.942801412765003,
+    "rms_jerk": 19.0405620285036,
+    "wall_s": 74.27066666666666,
+    "random_success": 0.0,
+    "pilot_success": 1.0
+   },
+   "ppo-sport": {
+    "seeds": 3,
+    "success_mean": 1.0,
+    "success_per_seed": [
+     1,
+     1,
+     1
+    ],
+    "return_mean": 8.05647163027693,
+    "speed": 8.151056583330499,
+    "rms_jerk": 18.668455969111932,
+    "wall_s": 48.875,
+    "random_success": 0.0,
+    "pilot_success": 1.0
+   }
+  },
+  "lane_keep": {
+   "cem": {
+    "seeds": 3,
+    "success_mean": 0.5,
+    "success_per_seed": [
+     0.85,
+     0.25,
+     0.4
+    ],
+    "return_mean": 669.4009590211423,
+    "speed": 9.978738305284208,
+    "rms_jerk": 32.623733206820766,
+    "wall_s": 75.91366666666666,
+    "random_success": 0.0,
+    "pilot_success": 1.0
+   },
+   "dqn": {
+    "seeds": 3,
+    "success_mean": 1.0,
+    "success_per_seed": [
+     1,
+     1,
+     1
+    ],
+    "return_mean": 572.2898693848479,
+    "speed": 15.875331513869888,
+    "rms_jerk": 20.500848329785317,
+    "wall_s": 280.2776666666667,
+    "random_success": 0.0,
+    "pilot_success": 1.0
+   },
+   "es": {
+    "seeds": 3,
+    "success_mean": 0.35000000000000003,
+    "success_per_seed": [
+     1,
+     0,
+     0.05
+    ],
+    "return_mean": 661.8064558942866,
+    "speed": 10.976772037550097,
+    "rms_jerk": 5.442917838882827,
+    "wall_s": 78.661,
+    "random_success": 0.0,
+    "pilot_success": 1.0
+   },
+   "ppo": {
+    "seeds": 3,
+    "success_mean": 1.0,
+    "success_per_seed": [
+     1,
+     1,
+     1
+    ],
+    "return_mean": 767.8278748514216,
+    "speed": 11.840571511265301,
+    "rms_jerk": 1.1977690990188739,
+    "wall_s": 80.85266666666666,
+    "random_success": 0.0,
+    "pilot_success": 1.0
+   },
+   "sac": {
+    "seeds": 3,
+    "success_mean": 1.0,
+    "success_per_seed": [
+     1,
+     1,
+     1
+    ],
+    "return_mean": 584.9443148002716,
+    "speed": 14.402222216439043,
+    "rms_jerk": 19.108986528145127,
+    "wall_s": 540.0273333333333,
+    "random_success": 0.0,
+    "pilot_success": 1.0
+   },
+   "td3": {
+    "seeds": 3,
+    "success_mean": 1.0,
+    "success_per_seed": [
+     1,
+     1,
+     1
+    ],
+    "return_mean": 366.3191383819648,
+    "speed": 24.66799888392413,
+    "rms_jerk": 6.882892090084603,
+    "wall_s": 420.69800000000004,
+    "random_success": 0.0,
+    "pilot_success": 1.0
+   }
+  },
+  "park_guided": {
+   "ppo-dagger": {
+    "seeds": 3,
+    "success_mean": 0.8833333333333334,
+    "success_per_seed": [
+     0.9,
+     0.95,
+     0.8
+    ],
+    "return_mean": 33.5747526943895,
+    "speed": 0.48687546684344146,
+    "rms_jerk": 3.1713132337464676,
+    "wall_s": 548.0169999999999,
+    "random_success": 0.0,
+    "pilot_success": 1.0
+   },
+   "ppo": {
+    "seeds": 3,
+    "success_mean": 0.3333333333333333,
+    "success_per_seed": [
+     0.7,
+     0,
+     0.3
+    ],
+    "return_mean": 12.338886394121921,
+    "speed": 0.6537432926710045,
+    "rms_jerk": 1.6727368810222132,
+    "wall_s": 1576.3206666666665,
+    "random_success": 0.0,
+    "pilot_success": 1.0
+   }
+  },
+  "park_parallel": {
+   "ppo": {
+    "seeds": 2,
+    "success_mean": 0.0,
+    "success_per_seed": [
+     0,
+     0
+    ],
+    "return_mean": 1.0853260201709214,
+    "speed": 0.6204707708239143,
+    "rms_jerk": 6.988728642107228,
+    "wall_s": 671.6210000000001,
+    "random_success": 0.0,
+    "pilot_success": 0.95
+   },
+   "ppo-parkingbc": {
+    "seeds": 2,
+    "success_mean": 0.0,
+    "success_per_seed": [
+     0,
+     0
+    ],
+    "return_mean": -7.008947907773707,
+    "speed": 2.840834673123398,
+    "rms_jerk": 14.038510619039307,
+    "wall_s": 293.0765,
+    "random_success": 0.0,
+    "pilot_success": 0.95
+   },
+   "sac": {
+    "seeds": 2,
+    "success_mean": 0.0,
+    "success_per_seed": [
+     0,
+     0
+    ],
+    "return_mean": 0.7283023937667994,
+    "speed": 0.6784328658055921,
+    "rms_jerk": 13.579560837171584,
+    "wall_s": 1136.7115,
+    "random_success": 0.0,
+    "pilot_success": 0.95
+   }
+  },
+  "race": {
+   "ppo-ringbc": {
+    "seeds": 3,
+    "success_mean": 0.9666666666666667,
+    "success_per_seed": [
+     1,
+     0.9,
+     1
+    ],
+    "return_mean": 265.8783714239491,
+    "speed": 27.023003017701885,
+    "rms_jerk": 6.563817784544237,
+    "wall_s": 1213.0543333333333,
+    "random_success": 0.0,
+    "pilot_success": 1.0
+   },
+   "ppo": {
+    "seeds": 2,
+    "success_mean": 0.0,
+    "success_per_seed": [
+     0,
+     0
+    ],
+    "return_mean": 156.41586503697903,
+    "speed": 36.58792855236617,
+    "rms_jerk": 234.64323884650491,
+    "wall_s": 170.47699999999998,
+    "random_success": 0.0,
+    "pilot_success": 1.0
+   },
+   "ppo-sportlong": {
+    "seeds": 2,
+    "success_mean": 0.5,
+    "success_per_seed": [
+     1,
+     0
+    ],
+    "return_mean": 214.54800617340732,
+    "speed": 33.89816082843386,
+    "rms_jerk": 131.2093151902306,
+    "wall_s": 898.4475,
+    "random_success": 0.0,
+    "pilot_success": 1.0
+   },
+   "sac": {
+    "seeds": 2,
+    "success_mean": 0.0,
+    "success_per_seed": [
+     0,
+     0
+    ],
+    "return_mean": 148.70368254969628,
+    "speed": 35.873053544214514,
+    "rms_jerk": 231.3536372318008,
+    "wall_s": 970.2405,
+    "random_success": 0.0,
+    "pilot_success": 1.0
+   }
+  }
+ },
+ "ablation": {
+  "comfort": {
+   "mean_speed": 4.135479074677801,
+   "rms_jerk": 15.643641219049371,
+   "rms_lat_acc": 1.0774311980610913,
+   "max_offset": 0.9492174425154692,
+   "success": 0.0,
+   "return": -28.16030412930063,
+   "seeds": 3
+  },
+  "comfortsoft": {
+   "mean_speed": 12.864823344081325,
+   "rms_jerk": 1.0569394318603864,
+   "rms_lat_acc": 0.40025074792113013,
+   "max_offset": 0.8137300916518445,
+   "success": 0.9333333333333332,
+   "return": 486.9132371018871,
+   "seeds": 3
+  },
+  "safe": {
+   "mean_speed": 11.840571511265301,
+   "rms_jerk": 1.1977690990188739,
+   "rms_lat_acc": 0.40472827467677724,
+   "max_offset": 0.8151382525918356,
+   "success": 1.0,
+   "return": 767.8278748514216,
+   "seeds": 3
+  },
+  "sport": {
+   "mean_speed": 14.552841574829545,
+   "rms_jerk": 1.8689523569407627,
+   "rms_lat_acc": 0.48968306306657605,
+   "max_offset": 0.9009223483253361,
+   "success": 0.9833333333333334,
+   "return": 485.36280701533207,
+   "seeds": 3
+  }
+ },
+ "ablation_ebrake": {
+  "comfort": {
+   "success": 0.0,
+   "gap": 0.0,
+   "jerk": 299.4929173751984,
+   "speed": 22.366130205655367,
+   "len": 20.8,
+   "seeds": 3
+  },
+  "safe": {
+   "success": 1.0,
+   "gap": 23.67217694248433,
+   "jerk": 19.0405620285036,
+   "speed": 7.942801412765003,
+   "len": 28.21666666666667,
+   "seeds": 3
+  },
+  "sport": {
+   "success": 1.0,
+   "gap": 22.375512713611275,
+   "jerk": 18.668455969111932,
+   "speed": 8.151056583330499,
+   "len": 28.733333333333334,
+   "seeds": 3
+  }
+ }
+}

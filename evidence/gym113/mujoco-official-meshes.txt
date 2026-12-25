@@ -1,0 +1,11 @@
+rest: wheel -0.01 deg, throttle -0.0003 brake -0.0003 rad, seat sink 3.5 mm, largest load (np.float64(0.517044485394348), 'right_hand_thumb_1')
+MuJoCo 4.2.0, step 1 ms, official collision meshes on the hands, wheel with spokes
+unseen place: Museum Turn 11                   60 s  steering error 0.16 deg (range 153), throttle 0.011, brake 0.008, hand slip 2.8 deg, grip 176 N
+unseen place: Viaduct Drop 11                  60 s  steering error 0.20 deg (range 11), throttle 0.020, brake 0.007, hand slip 3.3 deg, grip 178 N
+unseen place: Little Germany 11                55 s  steering error 0.70 deg (range 235), throttle 0.061, brake 0.030, hand slip 6.9 deg, grip 193 N   LOST THE WHEEL
+unseen place: Little Germany 12                60 s  steering error 0.22 deg (range 238), throttle 0.006, brake 0.009, hand slip 5.7 deg, grip 203 N
+unseen place: Tanit Ring 11                    60 s  steering error 0.27 deg (range 131), throttle 0.010, brake 0.018, hand slip 5.8 deg, grip 184 N
+REAL drive: 2026-11-03_1000N_pilot_150-210s    59 s  steering error 0.22 deg (range 35), throttle 0.009, brake 0.009, hand slip 4.0 deg, grip 211 N
+REAL drive: 2026-11-21_19-37-30_night_curves   59 s  steering error 0.16 deg (range 101), throttle 0.007, brake 0.008, hand slip 4.7 deg, grip 195 N
+REAL drive: Am_Westpark-2026-11-21_18-42-19_   59 s  steering error 0.08 deg (range 69), throttle 0.005, brake 0.007, hand slip 5.9 deg, grip 230 N
+mean: steering 0.25 deg, throttle 0.016, brake 0.012

@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaniWorld · Q4 crossing study</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#142738;font:15px/1.45 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#10222e;color:#eef6fa}
+header>div,main{max-width:1280px;margin:auto;padding:0 28px}
+header>div,section,nav,.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header>div{height:60px}header b{font-size:20px;letter-spacing:-.7px}header svg{width:29px}header span{font-size:14px;color:#d4dfe5;margin-left:12px;border-left:1px solid #637984;padding-left:22px}
+header small{margin-left:auto;color:#75e8cc}main{padding-bottom:32px}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,32px);letter-spacing:-1px;line-height:1.2}
+h2{font-size:16px;letter-spacing:-.15px}
+p,small,footer,label{color:#526776;font-size:13px}p{margin-top:5px}
+section{margin:24px 0 18px;justify-content:space-between}
+select,button{color:inherit;background:#fff;border:1px solid #b8c6ce;border-radius:7px;padding:8px 11px;font:600 14px "Segoe UI",sans-serif;cursor:pointer}
+select{max-width:100%}button:hover,select:hover{border-color:#177777;background:#f0fffc}
+:focus-visible{outline:3px solid #2197cf;outline-offset:3px}
+nav{gap:7px}nav button{flex:auto;border-color:#d6dfe4}
+nav button[aria-pressed=true],#play{background:#12655f;color:white;border-color:#12655f}
+#play{min-width:76px}#play:hover{background:#164f4c}
+#stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;border-radius:12px;overflow:hidden;background:#dfe6ea;border:1px solid #dfe6ea;margin:16px 0}
+#stats div{padding:13px 20px;background:#fff}#stats strong{display:block;font-size:25px;letter-spacing:-.8px;font-weight:600}
+#stats small{font-weight:600}
+article{background:white;border:1px solid #dae2e7;border-radius:12px;overflow:hidden;min-width:0}
+#panels{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(345px,1fr);gap:16px}
+.line{justify-content:space-between;padding:14px 18px;gap:6px}
+figure{margin:0;position:relative;background:#0d1922}
+img{display:block;width:100%;aspect-ratio:960/512}
+figcaption{position:absolute;left:12px;bottom:12px;background:#10222edb;color:#fff;padding:6px 11px;border-radius:5px;font:12px/1.4 Consolas,monospace}
+#age{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:4px 18px 14px}
+#age div{background:#e8f6f1;color:#206554;padding:5px;border-radius:6px;text-align:center;font-size:13px}
+#age .old{background:#fff1df;color:#874410}
+#age b{display:block;font-size:14px}
+#rail{padding:4px 18px 12px;display:flex;align-items:center;gap:12px}input{min-width:0;flex:1;accent-color:#12655f}
+output{font-size:13px}aside{padding:0 18px 14px}#chart{display:block;background:#f5f8fa;border-radius:8px;width:100%;height:clamp(190px,23vw,300px)}
+#flag{font-size:13px;font-weight:600;color:#11665f}#flag.warn{color:#ae4500}
+table{width:100%;font-size:14px;border-collapse:collapse;text-align:right}td,th{padding:7px 0;border-bottom:1px solid #e8edf0}
+td:first-child,th:first-child{text-align:left;color:#536879}
+th{font-size:13px}.ref{color:#1362a8}.trial{color:#b2480d}
+#skip,#fallback{font-size:13px;margin-top:12px;width:100%}
+#skip:disabled{opacity:.6;cursor:default}
+footer{padding-top:15px}#trace{display:block;width:100%;height:74px;cursor:pointer}
+#trace text,#chart text{fill:#4a6271;font:12px "Segoe UI",sans-serif}
+#traceBox{margin:0 18px;border-top:1px solid #e0e9ed;padding:8px 0}
+@media(max-width:850px){#panels{grid-template-columns:1fr}#stats{grid-template-columns:1fr 1fr}main,header>div{padding-inline:14px}#stats div{padding:9px 13px}#stats strong{font-size:21px}header span{display:none}#chart{height:260px}}
+#frame,#second{width:100%;aspect-ratio:960/512}
+#second{position:absolute;inset:0;clip-path:inset(0 0 0 50%)}
+#rule{position:absolute;top:0;bottom:0;left:50%;width:2px;background:#fff;box-shadow:0 0 6px #0006;pointer-events:none}
+#rule:after{content:"↔";position:absolute;top:50%;left:-15px;color:#0b2533;background:#fff;border-radius:20px;text-align:center;width:32px;line-height:32px;font-size:21px}
+#split{opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:ew-resize}
+figure:focus-within{outline:2px solid #277acc}
+figcaption{pointer-events:none}
+#secondLabel{right:12px;left:auto}
+#trace{height:65px}#chart{height:282px}
+#count{min-width:84px;text-align:right}
+#skip{width:auto;margin:0}
+#explain{margin:0 18px 14px;min-height:38px}
+.hint{color:#057164;font-weight:600}
+#rail{padding-top:10px}
+@media(max-width:500px){#stats strong{font-size:18px}button{padding:7px}nav button{font-size:12px}#title{font-size:14px}#skip{width:100%}#chart{height:242px}#trace{height:50px}aside{padding:0 12px 12px}footer{line-height:1.55}}
+</style>
+<header><div><svg viewBox="0 0 40 34" fill="#63ebce" aria-hidden="true"><path d="M1 8 6 0h34l-5 8zm12 4h9L10 34H1zm11 0h8l6 22h-9z"/></svg><b>TaniWorld</b><span>REFe &nbsp; / &nbsp; Crossing sensitivity</span><small>Offline comparison</small></div></header>
+<main>
+<section><div><h1>Right turn at the crossing</h1><p>Central Boulevard · Q4 e-tron · Keyboard input · 41 matched observations</p></div>
+<label>Compare &nbsp;<select id="mode">
+<option value="scene">Storefronts · FP32</option>
+<option value="precision">TensorRT vs FP32 · 0.74</option>
+<option value="right">Right command vs straight · 0.74</option>
+<option value="CAM_F0">Change only the front image</option>
+<option value="CAM_L0">Change only the left image</option>
+<option value="CAM_R0">Change only the right image</option>
+<option value="CAM_B0">Change only the rear image</option>
+</select></label></section>
+<div id="stats"></div>
+<div id="panels"><article>
+<div class="line"><h2 id="title">Calibrated views</h2><small id="meta"></small></div>
+<nav style="padding:0 14px 14px" id="views" aria-label="Select camera"></nav>
+<figure><img id="frame" alt="Reference camera"><img id="second" alt="Compared camera">
+<div id="rule"></div><input id="split" type="range" min="0" max="100" value="50" aria-label="Slide to compare images">
+<figcaption id="firstLabel"></figcaption><figcaption id="secondLabel"></figcaption></figure>
+<div class="line"><small id="note">Drag across the image to compare.</small><button id="skip">Largest gap</button></div>
+<div id="traceBox"><small>Largest distance between corresponding waypoints per observation</small><svg id="trace" role="img" aria-label="Waypoint gap for every frame"></svg></div>
+<div id="rail"><button id="play">Play</button><input id="seek" aria-label="Frame" type="range" min="0" max="40"><output id="count"></output></div>
+</article><article>
+<div class="line"><h2>Predicted paths</h2><span id="flag"></span></div>
+<aside><svg id="chart" role="img" aria-label="Top down, rear axle origin, forward up, left on left"></svg>
+<div class="line" style="padding-inline:0"><small>Gray dots show the keyboard drive</small><small>Forward ↑ · m</small></div>
+<table><thead><tr><th>Selected frame</th><th id="a" class="ref"></th><th id="b" class="trial"></th></tr></thead><tbody id="metrics"></tbody></table>
+</aside><p id="explain"></p></article></div>
+<footer>Local RTX 4060 · Every prediction uses the four current camera images. The keyboard driver controlled the Q4. The recorded command was straight. The alternate command and single-camera changes are offline interventions. The future track ends at 02:23. Timing covers image decoding to control readout and excludes scene rendering, network and warm-up. Waypoint differences measure sensitivity. Correctness requires a separate evaluation.</footer>
+</main><script>
+const {rows,summary,cams,images}=/*DATA*/
+const $=id=>document.getElementById(id)
+const labels=['Front','Left','Right','Rear']
+let mode='scene',cam=2,idx=(summary.scene.worst-8340)/6,timer
+const pair=r=>mode==='scene'?[r.native.old,r.native.new]:mode==='precision'?[r.native.new,r.graph.new]:
+ mode==='right'?[r.native.new,r.right]:[r.graph.old,r.only[mode]]
+const gap=([a,b])=>Math.max(...a.path.map(([x,y],j)=>Math.hypot(x-b.path[j][0],y-b.path[j][1])))
+const line=(x,y,u,v,c='#dce5eb',extra='')=>'<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" stroke="'+c+'" '+extra+'/>'
+const label=(x,y,t)=>'<text x="'+x+'" y="'+y+'">'+t+'</text>'
+function plot(row){
+ const el=$('chart'),w=el.clientWidth,h=el.clientHeight
+ const paths=pair(row).map(o=>o.path),all=paths.flat().concat(row.future)
+ const max=Math.max(2,...all.map(p=>p[0])),min=Math.min(0,...all.map(p=>p[0]))
+ const lateral=Math.max(1,...all.map(p=>Math.abs(p[1])))
+ const scale=Math.min((h-47)/(max-min),(w-65)/(2*lateral))
+ const sx=y=>w/2-y*scale,sy=x=>h-25-(x-min)*scale
+ const step=[.25,.5,1,2,5,10,20,50].find(d=>d*scale>=35)??100
+ let svg=''
+ for(let i=0;sy(i)>5;i+=step)svg+=line(0,sy(i),w,sy(i))+label(7,sy(i)-4,i)
+ for(let i=0;sx(i)>12;i+=step){
+  for(const s of i?[1,-1]:[1])svg+=line(sx(s*i),0,sx(s*i),h-16,i?'#e4ebef':'#b0c1cd')
+ }
+ for(const [x,y] of row.future)svg+='<circle cx="'+sx(y)+'" cy="'+sy(x)+'" r="2.8" fill="#778894"/>'
+ paths.forEach((p,i)=>{
+  svg+='<polyline stroke-linecap="round" points="'+[[0,0],...p].map(([x,y])=>sx(y)+','+sy(x)).join(' ')+'" fill="none" stroke="'+(i?'#b2480d':'#1362a8')+'" stroke-width="'+(i?2.7:3.7)+'" '+(i?'stroke-dasharray="6 6"':'')+'/>'
+ })
+ el.innerHTML=svg+'<circle cx="'+sx(0)+'" cy="'+sy(0)+'" r="4" fill="#193949"/>'
+}
+function paint(){
+ const r=rows[idx],p=pair(r),s=summary[mode],view=images[idx]
+ const single=cams.includes(mode),compare=mode==='scene'||(single&&mode===cams[cam])
+ const source=mode==='scene'||single?'old':'new'
+ $('frame').src='data:image/jpeg;base64,'+view[source][cam]
+ $('second').src='data:image/jpeg;base64,'+view[compare?'new':source][cam]
+ for(const id of ['second','rule','split','secondLabel'])$(id).style.display=compare?'block':'none'
+ $('firstLabel').textContent=compare?'0.73':source==='old'?'Both · 0.73':'Both · 0.74'
+ $('secondLabel').textContent='0.74'
+ $('note').textContent=compare?'Drag across the camera view to compare.':'Both predictions use this same image.'
+ $('meta').textContent='Tick '+r.tick+'   ·   '+(r.pose.v*3.6).toFixed(1)+' km/h   ·   '+cams[cam]
+ for(const [j,btn] of [...$('views').children].entries())btn.setAttribute('aria-pressed',j===cam)
+ $('stats').innerHTML=[['Same plan ID',s.index+' / 41'],['Same pedal category',s.pedal+' / 41'],['Median gap',s.median.toFixed(3)+' m'],['Largest gap',s.max.toFixed(3)+' m']].map(([l,v])=>'<div><small>'+l+'</small><strong>'+v+'</strong></div>').join('')
+ const names=mode==='scene'?['0.73','0.74']:mode==='precision'?['FP32','TensorRT']:mode==='right'?['Straight','Right']:['0.73',labels[cams.indexOf(mode)]]
+ $('a').textContent='━ '+names[0];$('b').textContent='┅ '+names[1]
+ const same=p[0].index===p[1].index
+ $('flag').textContent=same?'Same plan ID':'Plan ID changed'
+ $('flag').className=same?'':'warn'
+ const metric=(title,f)=>'<tr><td>'+title+'</td>'+p.map(o=>'<td>'+f(o)+'</td>').join('')+'</tr>'
+ $('metrics').innerHTML=metric('Plan ID',o=>o.index)+metric('Steering',o=>o.controls[0].toFixed(4))+
+  metric('Pedal',o=>o.controls[1]>0?'Power':o.controls[2]>0?'Brake':'Coast')+
+  metric('Latency',o=>o.ms.toFixed(1)+' ms')+'<tr><td>Path gap</td><td colspan="2"><b>'+gap(p).toFixed(3)+' m</b></td></tr>'
+ $('explain').textContent=mode==='scene'?'Only the rendered build changes. Both predictions use native FP32 and the same vehicle state.':
+ mode==='precision'?'Both use the same 0.74 inputs. TensorRT runs the vision encoder in mixed precision and retains the FP32 planner.':
+ mode==='right'?'Native FP32 on 0.74. The alternate input substitutes a right command at this tick. It never commands the vehicle.':
+ 'TensorRT on both sides. Only '+mode+' is replaced by its 0.74 image. The other three inputs come from 0.73.'
+ $('seek').value=idx;$('count').textContent='02:'+(r.tick/60-120).toFixed(1)+' · '+(idx+1)+'/41'
+ const trace=$('trace'),dw=trace.clientWidth/41
+ trace.innerHTML=rows.map((r,j)=>{
+  const h=3+55*gap(pair(r))/Math.max(.0000001,s.max)
+  return '<rect width="'+Math.max(1,dw-2)+'" height="'+h+'" x="'+(j*dw+1)+'" y="'+(62-h)+'" rx="1" fill="'+(j===idx?'#b2480d':'#339088')+'"/>'
+ }).join('')
+ plot(r)
+}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Play'}
+$('views').innerHTML=labels.map(l=>'<button>'+l+'</button>').join('')
+for(const [i,b] of [...$('views').children].entries())b.onclick=()=>{cam=i;paint()}
+$('mode').onchange=e=>{stop();mode=e.target.value;if(cams.includes(mode))cam=cams.indexOf(mode);paint()}
+$('seek').oninput=e=>{stop();idx=Number(e.target.value);paint()}
+$('split').oninput=e=>{
+ const x=e.target.value+'%'
+ $('second').style.clipPath='inset(0 0 0 '+x+')';$('rule').style.left=x
+}
+$('skip').onclick=()=>{stop();idx=(summary[mode].worst-8340)/6;paint()}
+$('trace').onclick=e=>{stop();idx=Math.min(40,Math.max(0,Math.floor((e.clientX-$('trace').getBoundingClientRect().left)*41/$('trace').clientWidth)));paint()}
+$('play').onclick=()=>{
+ if(timer)return stop()
+ if(idx===40){idx=0;paint()}
+ $('play').textContent='Pause'
+ timer=setInterval(()=>{idx++;paint();if(idx>=40)stop()},100)
+}
+window.onresize=paint
+paint()
+</script>

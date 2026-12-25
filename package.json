@@ -1,0 +1,1 @@
+{"name":"taniworld","version":"0.118.0","private":true,"type":"module","scripts":{"start":"node server.mjs","test":"node --import ./tools/test-scene.mjs --test tests/*.test.mjs","review":"node tools/review.mjs","evidence":"node tools/evidence.mjs"},"dependencies":{"fflate":"0.8.2","playwright-core":"1.56.1","three":"0.180.0"}}

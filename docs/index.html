@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>TaniWorld · Driving simulator · Engineering review</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#0e161b;--panel:#162128;--ink:#f7fafb;--line:#30404a;--sub:#b1c1c9;--green:#78e6c6;--orange:#ffc391;font:16px/1.53 'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--ink);scroll-behavior:smooth;scroll-padding-top:18px}
+body{margin:0} header,main,footer{max-width:1396px;padding:0 clamp(20px,5vw,70px);margin:auto}header{display:flex;justify-content:space-between;align-items:center;height:90px;gap:20px}
+nav,.brand,.links{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+.brand{font-size:23px;letter-spacing:-.7px;font-weight:650;gap:10px}
+nav a,.links a{font-size:14px}
+a{color:var(--green);text-underline-offset:4px;text-decoration-color:#649f97}
+nav a,.card{text-decoration:none;color:var(--sub)}
+a:hover,nav a:hover{color:white;text-decoration:underline}
+section{padding:42px 0;border-top:1px solid var(--line)}
+#films{padding-top:26px}
+.heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 0 23px}
+h1,h2,h3,p{margin:0} h1,h2{letter-spacing:-.042em;font-weight:590;line-height:1.12}
+h1{font-size:clamp(34px,4.2vw,58px)}h2{font-size:clamp(27px,3vw,40px);margin-bottom:20px}
+h3{font-size:18px;line-height:1.3;font-weight:570;margin-bottom:8px;letter-spacing:-.018em}
+p,li{color:var(--sub)}p{max-width:850px;margin-bottom:15px}
+strong{font-weight:620;color:var(--ink)}
+small,.tag{font:12px/1.5 Consolas,monospace;text-transform:uppercase;letter-spacing:.108em}
+small{color:var(--sub)}.tag{color:var(--green);margin-bottom:9px}
+.screen{display:grid;grid-template-columns:minmax(0,1fr) clamp(265px,24vw,334px);gap:22px;align-items:stretch}
+.media{position:relative;background:black;border-radius:13px;overflow:hidden;border:1px solid var(--line);aspect-ratio:1.6}
+video{width:100%;height:100%;display:block;object-fit:contain}
+button{color:var(--ink);background:none;border:none;font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+#watch{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:15px;background:linear-gradient(180deg,#0710191a,#09131a26 50%,#030f19ab);font-weight:600;text-shadow:0 2px 6px #000b}
+#watch[hidden]{display:none}
+#watch i{width:73px;height:73px;border-radius:50%;display:grid;place-items:center;background:var(--green);box-shadow:0 4px 34px #0005}
+#watch:hover i{background:white}
+#list{height:100%;position:absolute;overflow:auto;inset:0;padding:0 8px 0 0;scrollbar-color:#46616d transparent;scrollbar-width:thin}
+#list button{width:100%;border-radius:8px;display:grid;grid-template-columns:68px 1fr;gap:13px;align-items:center;text-align:left;padding:11px 9px;margin-bottom:4px;line-height:1.27;font-size:15px;font-weight:560}
+#list img{width:68px;height:50px;border-radius:5px;object-fit:cover}
+#list span{min-width:0}#list small{display:block;color:#9eb0bb;margin-top:3px;font-size:11px;letter-spacing:.05em}
+#list button:hover{background:#24323a}#list [aria-pressed=true]{background:#1e3836;color:var(--green);box-shadow:inset 0 0 0 1px #46786f}
+.listFrame{position:relative}
+#caption{display:grid;grid-template-columns:1fr minmax(230px,30%);gap:36px;margin-top:19px;min-height:110px}
+#caption p{max-width:740px;font-size:15px}
+#links{display:flex;gap:9px 16px;justify-content:flex-end;align-content:flex-start;flex-wrap:wrap;font-size:14px}
+#links a{white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:19px 0 10px}
+article{background:var(--panel);border-radius:12px;overflow:hidden}
+article>div{padding:20px 22px 23px}
+article img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;display:block}
+article p,article a,.note{font-size:14px}
+article b{display:block;font-size:32px;letter-spacing:-1px;line-height:1.18;margin-bottom:8px;font-weight:560;font-variant-numeric:tabular-nums}
+article p:last-child{margin:0}
+.warn{color:var(--orange)}.stats article:nth-child(3){background:#292323}
+.table{overflow:auto;margin:20px 0 14px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;text-align:right;font-size:15px;white-space:nowrap}
+th,td{border-bottom:1px solid var(--line);padding:11px 12px}
+th{font-size:13px;font-weight:500;color:var(--sub)}th:first-child,td:first-child{text-align:left;padding-left:0}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin:21px 0}
+.pair{display:grid;grid-template-columns:1fr auto;gap:7px;align-content:start;margin-bottom:13px}
+.pair div{padding-top:8px;font-size:15px}.pair i{grid-column:span 2;display:block;height:5px;background:#283740;border-radius:10px;overflow:hidden}
+.pair i:after{content:'';display:block;background:var(--green);height:100%;width:var(--fill)}
+.pair i.low:after{background:var(--orange)}
+details{border-bottom:1px solid var(--line);padding:15px 0}summary{cursor:pointer;font-size:18px}details[open] summary{margin-bottom:9px}
+#docs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 20px}
+#docs a{font-size:14px;padding:8px 2px;text-decoration:none}
+#docs a:hover{text-decoration:underline}
+#docs span{font:12px Consolas;color:var(--sub);padding-right:10px}
+code{font:14px Consolas,monospace;color:#e5f3f5;background:#223038;padding:2px 5px;border-radius:4px;overflow-wrap:anywhere}
+footer{padding-top:25px;padding-bottom:48px;border-top:1px solid var(--line)}
+@media(max-width:955px){.cards{grid-template-columns:1fr 1fr}.screen{grid-template-columns:1fr}.listFrame{height:86px}#list{display:flex;gap:8px;overflow:auto}#list button{min-width:228px}.heading{align-items:flex-start;flex-direction:column}.split,#caption{grid-template-columns:1fr;gap:16px}#links{justify-content:flex-start}header{height:auto;min-height:92px;flex-wrap:wrap;padding-top:18px;padding-bottom:15px}#docs{grid-template-columns:1fr 1fr}}
+@media(max-width:620px){.cards,#docs{grid-template-columns:1fr}nav{gap:14px}nav a{font-size:13px}.brand{font-size:21px}section{padding:30px 0}.links{gap:14px}#watch i{width:53px;height:53px}}
+#chapterMenu{border-top:1px solid var(--line);margin-bottom:26px}
+#cuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:7px}
+#cuts button,#respond button{color:var(--green);font-size:14px;padding:4px 0;text-align:left}
+#cuts small{margin-right:12px}
+#cuts button:hover,#respond button:hover{text-decoration:underline}
+#respond{margin-top:23px}
+</style>
+</head>
+<body>
+<header><div class="brand"><svg aria-hidden="true" width="31" height="31" viewBox="0 0 32 32" fill="none"><path d="M3 28 11 4 M29 28 21 4" stroke="#78e6c6" stroke-width="3"/><path d="M16 28v-9m0-4V9m0-3V3" stroke="#fff" stroke-width="2.5"/></svg>TaniWorld</div>
+<nav><a href="#drive">Drive</a><a href="#results">Measurements</a><a href="#native">REFe</a><a href="#methods">Methods</a><a href="#reports">Reports</a></nav></header>
+<main>
+<section id="films">
+<div class="heading"><div><div class="tag">Engineering review &nbsp; / &nbsp; 20 December 2026</div><h1>Inside the driving simulator</h1></div><small>Browser prototype &nbsp; · &nbsp; Build 0.20</small></div>
+<div class="screen">
+<div class="media"><video id="film" playsinline controls preload="none"></video><button id="watch" type="button"><i><svg aria-hidden="true" viewBox="0 0 32 32" width="32" height="32"><path d="M10 5 27 16 10 27Z" fill="#10201d"/></svg></i><span id="watchText">Play overview</span></button></div>
+<div class="listFrame"><div id="list" aria-label="Select a film"></div></div></div>
+<div id="caption"><div aria-live="polite"><h3 id="title"></h3><p id="description"></p></div><div id="links"></div></div>
+<details id="chapterMenu"><summary>Jump to a chapter</summary><div id="cuts"><button data-clip="0" data-second="0"><small>0:00</small>Museum Turn</button>
+<button data-clip="0" data-second="4"><small>0:04</small>Shopping streets</button>
+<button data-clip="0" data-second="9"><small>0:09</small>Palm Promenade</button>
+<button data-clip="0" data-second="14"><small>0:14</small>East Works</button>
+<button data-clip="0" data-second="18"><small>0:18</small>Orchard Circle</button>
+<button data-clip="0" data-second="23"><small>0:23</small>Freight Pass</button>
+<button data-clip="0" data-second="28"><small>0:28</small>Controlled comparison</button>
+<button data-clip="0" data-second="33"><small>0:33</small>Les Vignes</button>
+<button data-clip="0" data-second="37"><small>0:37</small>Meadow Valley</button>
+<button data-clip="0" data-second="41"><small>0:41</small>Winter</button>
+<button data-clip="0" data-second="45"><small>0:45</small>Wet windshield</button>
+<button data-clip="0" data-second="49"><small>0:49</small>Central Boulevard</button>
+<button data-clip="0" data-second="53"><small>0:53</small>Camera calibration</button>
+<button data-clip="0" data-second="57"><small>0:57</small>Pixel inspection</button>
+<button data-clip="0" data-second="62"><small>1:02</small>Native REFe C1</button>
+<button data-clip="0" data-second="68"><small>1:08</small>Orchard Circle failure</button>
+<button data-clip="0" data-second="74"><small>1:14</small>Contact review</button>
+<button data-clip="0" data-second="78"><small>1:18</small>Manual drive with shadow inference</button>
+<button data-clip="0" data-second="83"><small>1:23</small>Offline command comparison</button></div></details>
+<div class="cards stats">
+<article><div><div class="tag">Drive</div><b>15 starts</b><p>A 4.94 km circuit, a 1.31 km urban connection and two additional roundabout exits. Try Les Vignes, Freight Pass or Canal Passage.</p></div></article>
+<article><div><div class="tag">Capture &nbsp; / &nbsp; Route pilot</div><b>12,570 images</b><p>Six cameras at 10 Hz, plus front depth and actor IDs. The 210-second wet-night trial saved all scheduled images and averaged 43.93 display updates per second.</p></div></article>
+<article><div><div class="tag warn">Native closed loop</div><b>0.073× real time</b><p>Full-resolution FP32 REFe drove Canal Passage for 12 simulated seconds in 164 wall seconds. At Orchard Circle it attempted a curb crossing.</p></div></article>
+</div>
+</section>
+<section id="drive"><div class="tag">Getting started</div><h2>Drive, capture and replay</h2>
+<p>Open <strong>Start TaniWorld.cmd</strong> in the project folder. Use a hardware-accelerated browser and keep the server window open. The simulator serves local assets only. This report opens directly from disk and does not need the server.</p>
+<div class="cards">
+<article><img src="../evidence/valley-07-drone.jpg" alt="The vehicle following a curve between vineyards"><div><h3>01 &nbsp; Drive the route</h3><p>Use W A S D or the arrow keys. Space brakes, X reverses at rest and P pauses. Select Route pilot for a guided lap. Press 1 for the drone, 2 for the front view, 3 for the cabin and 4 for a rig camera.</p><a href="http://127.0.0.1:4173/">Open running simulator ↗</a></div></article>
+<article><img src="../evidence/glass-05-cabin.jpg" alt="Wet windshield from inside the cockpit"><div><h3>02 &nbsp; Record a run</h3><p>Use the camera panel to configure mounts, field of view, resolution, rate, exposure and optional depth and IDs. Press V to start or stop recording. Export a ZIP or a complete session from Replay.</p><a href="../README.md">Setup and operating guide</a></div></article>
+<article><img src="../evidence/visibility-locked.jpg" alt="Recorded camera inspection"><div><h3>03 &nbsp; Inspect an encounter</h3><p>Import the sample ZIP in Replay, select a camera, then choose Depth, Actors or Overlay. Press I for analysis. Step between samples, inspect distances or export a CSV.</p><a href="../evidence/TaniWorld-visibility.zip">Open the visibility sample</a></div></article>
+</div>
+</section>
+<section id="results"><div class="tag">Measured performance &nbsp; / &nbsp; Local RTX 4060</div><h2>What runs in real time</h2>
+<p>Chrome displayed the Balanced scene at 1280 × 720 while the route pilot followed known roads and traffic. Each 960 × 512 camera sampled at 10 Hz. The tests below come from successive builds. Click a test name for the original measurements.</p>
+<div class="table"><table><thead><tr><th>Route pilot test</th><th>Feeds</th><th>Wall time</th><th>Saved JPEGs</th><th>Display fps</th><th>p95 interval</th><th>Real time</th><th>Peak JS</th></tr></thead><tbody>
+<tr><td><a href="../evidence/endurance.json">Endurance · 06</a></td><td>6</td><td>180.0 s</td><td>10,806</td><td>59.79</td><td>28.1 ms</td><td>1.000×</td><td>190 MiB</td></tr>
+<tr><td><a href="../evidence/continuous-maps4-calibrated-zone8-47.json">Depth and IDs · 16</a></td><td>4</td><td>47.0 s</td><td>1,884</td><td>59.13</td><td>34.7 ms</td><td>1.000×</td><td>240 MiB</td></tr>
+<tr><td><a href="../evidence/continuous-cabin-rain-optics-zone8-72.json">Wet cabin · 18</a></td><td>6</td><td>72.0 s</td><td>4,326</td><td>56.31</td><td>41.4 ms</td><td>0.999×</td><td>220 MiB</td></tr>
+<tr><td><a href="../evidence/continuous-maps1-optics-zone4-76.json">Vineyards · 19</a></td><td>6</td><td>76.0 s</td><td>4,566</td><td>59.78</td><td>29.3 ms</td><td>1.000×</td><td>237 MiB</td></tr>
+<tr><td><a href="../evidence/continuous-cabin-maps1-rain-optics-zone8-210.json">Wet cabin + front maps · 20</a></td><td>6</td><td>210.0 s</td><td>12,570</td><td>43.93</td><td>55.7 ms</td><td>0.997×</td><td>252 MiB</td></tr>
+</tbody></table></div>
+<p class="note">Each row saved every scheduled image, including the initial sample. All four cameras in the second test and the front camera in the fourth and fifth also saved two 16-bit PNG maps per sample. Peak JS covers the main browser heap only. Timings exclude loading and final flush. Real-time factor divides elapsed simulation time by elapsed wall time. The final wet drive used a disk-backed profile during concurrent testing. It saved every scheduled sample but had a 414 ms display stall. Two earlier attempts stopped early in isolated browser contexts. <a href="iteration-20.md">See the stress tests</a>.</p>
+</section>
+<section id="native"><div class="tag">Model under test &nbsp; / &nbsp; REFe P5C · C1</div><h2>What the planner did</h2>
+<p>The smaller standalone C1 checkpoint accepts four simultaneous views, ego motion and a navigation command. The simulator sends no actor labels to C1. A steering and speed controller follows the selected trajectory. <strong>External · sync</strong> holds simulation time while waiting for each reply. A 10 Hz simulation log can take much longer to produce than to watch.</p>
+<div class="cards">
+<article><img src="../evidence/REFe-canal-calibrated-visibility.jpg" alt="The calibrated driving test at Canal Passage"><div><h3>Canal Passage</h3><p>120 predictions drove 50.23 m in 12 simulated seconds. The first visible cyclist pixels appeared at 3.2 s, braking began at 5.0 s and the vehicle nearly stopped. No contact was logged. Visibility alone cannot establish what caused the braking.</p><a href="iteration-16.md">Read the visibility study</a></div></article>
+<article><img src="../evidence/REFe-circle-calibrated-curb-next.jpg" alt="The failed roundabout trial"><div><h3 class="warn">Orchard Circle failure</h3><p>At 25.317 s the left front tire attempted to climb curb 22. The contact guard rejected the proposed pose. A mesh check confirmed an intersection. This is a closed-loop driving failure, even though the guard prevented penetration.</p><a href="iteration-12.md">Inspect the contact</a></div></article>
+<article><img src="../evidence/REFe-shadow-timing.jpg" alt="Shadow timing graph with recorded front camera"><div><h3>Manual + shadow</h3><p>The keyboard retained control. Only six of 163 image sets received a response during the full-rate drive. The median round trip was 2.27 seconds. Replay shows driver input at capture and delivery where available.</p><a href="iteration-20.md">Review the timing and parity tests</a></div></article>
+</div>
+<details id="respond"><summary>Inspect all six live proposals</summary>
+<p>Choose a time to see the original camera sample in the replay film or the offline comparison at the same tick. The planner received a straight navigation command in every case. Positive steering turns right. The driver remained in control.</p>
+<div class="table"><table><thead><tr><th>Image tick</th><th>Reply tick</th><th>Round trip</th><th>Steer</th><th>Gas</th><th>Brake</th><th>Navigation</th></tr></thead><tbody><tr><td><button data-clip="1" data-second="0">0 · 0.00 s ↗</button></td><td>135</td><td>2,241 ms</td><td>-9%</td><td>9%</td><td>0%</td><td><button data-clip="1" data-second="16.30">Compare ↗</button></td></tr>
+<tr><td><button data-clip="1" data-second="2.3">138 · 2.30 s ↗</button></td><td>278</td><td>2,289 ms</td><td>1%</td><td>41%</td><td>0%</td><td><button data-clip="1" data-second="18.60">Compare ↗</button></td></tr>
+<tr><td><button data-clip="1" data-second="4.7">282 · 4.70 s ↗</button></td><td>419</td><td>2,257 ms</td><td>0%</td><td>0%</td><td>10%</td><td><button data-clip="1" data-second="21.00">Compare ↗</button></td></tr>
+<tr><td><button data-clip="1" data-second="7">420 · 7.00 s ↗</button></td><td>567</td><td>2,434 ms</td><td>20%</td><td>8%</td><td>0%</td><td><button data-clip="1" data-second="23.30">Compare ↗</button></td></tr>
+<tr><td><button data-clip="1" data-second="9.5">570 · 9.50 s ↗</button></td><td>713</td><td>2,354 ms</td><td>1%</td><td>54%</td><td>0%</td><td><button data-clip="1" data-second="25.80">Compare ↗</button></td></tr>
+<tr><td><button data-clip="1" data-second="11.9">714 · 11.90 s ↗</button></td><td>849</td><td>2,238 ms</td><td>1%</td><td>0%</td><td>21%</td><td><button data-clip="1" data-second="28.20">Compare ↗</button></td></tr></tbody></table></div>
+<p class="note">Each row shows the retrospective proposal at its image time. The separate arrival tick records when the result became available. <a href="../evidence/REFe-shadow.json">Read the measurements</a></p></details>
+<h3 style="margin-top:30px">Reproduce a decision</h3>
+<p>Open <strong>Start REFe.cmd</strong> as well as the simulator. Select <strong>C1 · Calibrated</strong> before choosing a stack mode. The reference launcher selects full-resolution FP32. Keep the separately marked reduced-resolution preview out of accuracy tests. It changes predicted trajectories. A physical wheel and networked acceleration remain untested.</p>
+<p>To inspect saved responses without the model, select both the <a href="../evidence/REFe-shadow.zip">drive ZIP</a> and the <a href="../evidence/REFe-shadow.commands.json">offline predictions</a> in the Replay file picker. The three paths use the same recorded observations with different navigation commands. Only the white dashed path describes the recorded drive. Open the ZIP alone to study live timing.</p>
+</section>
+<section id="methods"><div class="tag">Independent engineering review</div><h2>Where the prototype falls short</h2>
+<div class="split">
+<div><h3>80 / 100 across the program</h3>
+<div class="pair">
+<div>Internal sensor geometry and timing</div><div>25 / 25</div><i style="--fill:100%"></i>
+<div>Visual fidelity</div><div>10 / 20</div><i class="low" style="--fill:50%"></i>
+<div>Driving and traffic behavior</div><div>10 / 20</div><i class="low" style="--fill:50%"></i>
+<div>Recording throughput evidence</div><div>15 / 15</div><i style="--fill:100%"></i>
+<div>Record and replay</div><div>10 / 10</div><i style="--fill:100%"></i>
+<div>Model integration</div><div>10 / 10</div><i style="--fill:100%"></i>
+</div></div>
+<div><p>The reviewer scored the initial prototype 55/100. The current build earns 80/100 from its endurance drive and separate native trials. The short shadow tests alone earned 72.5/100. All 111 automated tests passed. The rubric measures internal engineering checks. It cannot certify automotive readiness, physical camera accuracy or driving safety.</p>
+<p>Inspect the traffic and vegetation up close. Repeated vehicles, flat shop interiors, simplified pedestrians and foliage silhouettes are still visible. The next visual acceptance test should pair real and simulated scenes at matched camera poses, exposures and lighting. Physical steering hardware and a wider range of road layouts also need direct testing.</p>
+<a href="review.md">Read the review and corrections</a></div>
+</div>
+<details><summary>World, weather and light</summary><p>Three.js draws instanced geometry and detailed assets using WebGL 2. Scanned materials, modeled vehicles and original texture sheets supply surface detail. A directional field approximates diffuse wall reflections. Screen samples through sun shadows approximate light shafts. Time, weather, seasons, wind and snow can be changed independently. Windshield effects are confined to the cabin. The light transport and atmospheric response remain approximations.</p><a href="assets.md">Asset provenance and licenses</a></details>
+<details><summary>Vehicle and traffic models</summary><p>A fixed 60 Hz simulation advances a bicycle model. Other vehicles react to signals, following distance and available gaps. Passing decisions use acceleration incentives and a veto for a closing vehicle. Proximity guards can produce abrupt stops during extreme cut-ins. The island contact calculation tests a lower-body profile. Tire dynamics, arbitrary off-road collisions and varied human behavior remain limited.</p><a href="iteration-17.md">Read the overtaking experiments</a></details>
+<details><summary>Sensor generation and recording</summary><p>The rig schedules poses on simulation ticks. The calibrated mode samples inverse Brown–Conrady maps. The optical mode models exposure, blur, vignetting and noise. A separate geometry pass can write axial depth in centimetres and visible actor IDs. JPEG images, map pairs, pose, controls, navigation, actor state and calibration travel together in local recordings. Worker queues and storage budgets limit usable camera combinations.</p><a href="iteration-10.md">Read the lens measurements</a></details>
+<details><summary>Model speed and strict output comparisons</summary><p>Native C1 uses the 322 million parameter checkpoint from the user's Hugging Face repository. FP32 remains the reference. Reusing the camera features for three different navigation commands accelerates offline comparison. In the manual recording, 489 of 489 output hashes, plans and controls matched the standalone runs. Median time per comparison fell from 3.534 to 1.208 seconds, a 2.93× speedup for three commands. A test set can reveal differences but cannot prove equality on every future input.</p><a href="iteration-20.md">Inspect the exact comparison</a></details>
+</section>
+<section id="reports"><div class="tag">Technical archive</div><h2>Twenty development reports</h2>
+<p>Each report describes the build that generated its captures. Reproduction commands may overwrite named files. Keep the original evidence when running new trials.</p>
+<div id="docs"><a href="technical-report.md"><span>01</span>First driving loop</a>
+<a href="iteration-02.md"><span>02</span>First REFe integration</a>
+<a href="iteration-03.md"><span>03</span>Native closed loop</a>
+<a href="iteration-04.md"><span>04</span>Palm Promenade</a>
+<a href="iteration-05.md"><span>05</span>Optical camera response</a>
+<a href="iteration-06.md"><span>06</span>Continuous recording and analysis</a>
+<a href="iteration-07.md"><span>07</span>Motorway and overpass</a>
+<a href="iteration-08.md"><span>08</span>Roundabout traffic</a>
+<a href="iteration-09.md"><span>09</span>Navigation counterfactuals</a>
+<a href="iteration-10.md"><span>10</span>Calibrated projection</a>
+<a href="iteration-11.md"><span>11</span>Pavement and tracks</a>
+<a href="iteration-12.md"><span>12</span>Tire and curb contact</a>
+<a href="iteration-13.md"><span>13</span>Wheel calibration</a>
+<a href="iteration-14.md"><span>14</span>Shopping streets</a>
+<a href="iteration-15.md"><span>15</span>Indirect light and shafts</a>
+<a href="iteration-16.md"><span>16</span>Depth and actor visibility</a>
+<a href="iteration-17.md"><span>17</span>Overtaking and gap choice</a>
+<a href="iteration-18.md"><span>18</span>Wet windshield</a>
+<a href="iteration-19.md"><span>19</span>Vineyards and rural roads</a>
+<a href="iteration-20.md"><span>20</span>Manual drive and shadow timing</a></div>
+</section>
+</main><footer><div class="links"><a href="../README.md">Operating guide</a><a href="assets.md">Assets</a><a href="review.md">Score history</a><a href="../evidence/">Evidence directory</a><a href="#films">Back to films ↑</a></div></footer>
+<script>
+const films=[
+["Overview","19 chapters","TaniWorld-review","sun-06-sensor","A guided tour of the world, camera outputs, driver controls and native model failures. These are excerpts from the actual simulator and replay interface, edited at simulation speed.","review-shots.json","Shot list"],
+["Shadow driving","Model timing","REFe-shadow","REFe-shadow-timing","Pass one follows late replies during a recorded manual drive. Pass two compares the three navigation commands offline against the same observed images. White dashes trace the driven path.","REFe-shadow.zip","Drive ZIP","REFe-shadow.commands.json","Commands","REFe-shadow-controls.csv","Controls"],
+["Curb strike","REFe · Failure","REFe-circle-calibrated-curb-next","REFe-circle-calibrated-curb-next","Second half of the native roundabout trial. Watch the left front tire approach the curb. The contact guard intervened at simulation time 25.317 s.","REFe-circle-calibrated-curb-next.zip","Replay ZIP","native-curb.json","Measurement"],
+["Cyclist occlusion","REFe · Closed loop","REFe-canal-calibrated-visibility","REFe-canal-calibrated-visibility","The four-camera C1 model approaches a cyclist at Canal Passage. The near stop took 12 simulated seconds and 164 wall seconds through save for this trial.","REFe-canal-calibrated-visibility.zip","Replay ZIP","canal-visibility.png","Braking plot"],
+["Vineyard bends","Rural · Seasons","TaniWorld-valley","valley-07-drone","A 950 m approach through ten planted parcels. Track the curve signs, terraced rows, seasonal leaf loss and snow.","vine-pairs.jpg","Matched views"],
+["Driving in rain","Cabin · Weather","TaniWorld-windshield","glass-05-cabin","The first five seconds repeat with the wiper parked and enabled. Rain beads and the moving blade belong to the display inside the car.","TaniWorld-rain.zip","Replay ZIP"],
+["Light on the façades","City · Daylight","TaniWorld-daylight","sun-00-sensor","Compare directional light, approximate reflection from the façades and shafts through the vegetation.","daylight-ablation.json","Comparison"],
+["Street life","City · Pedestrians","TaniWorld-frontage","street-15-drone","Street-level and elevated views of the shopping blocks, pedestrian routes and corner crossings.","street-pairs.jpg","Matched views"],
+["Palm Promenade","City · Transit","TaniWorld-promenade","p-00-front","Drive along the urban connection with palms, transit vehicles, crossings and overhead walkways.","promenade-timeline.json","Shot list"],
+["Work zone","Route · Scenarios","TaniWorld-challenges","c-07-drone","A sequence of road encounters including approaching construction equipment and temporary lane closures.","challenges-timeline.json","Shot list"],
+["Orchard Circle","Roundabout · Yielding","TaniWorld-circle","o-00-drone","Compare the different exits and circulating traffic. The recorded encounter opens directly in Replay.","TaniWorld-yield.zip","Yield ZIP"],
+["Freight Pass","Motorway · Traffic","TaniWorld-freight","freight-07-sensor","Traffic evaluates approaching vehicles before changing lanes and passing a truck.","overtakes.json","Measurements"],
+["Passing or waiting","Traffic · Comparison","TaniWorld-pair","freight-pair","Compare two approaches with different driver responses and watch how the passing decision changes.","TaniWorld-pass-close.zip","Close ZIP","TaniWorld-pass-yield.zip","Yield ZIP"],
+["Beyond the city","Motorway · Village","TaniWorld-openroad","a6-00-drone","Road furniture, terrain and motorway traffic on the route toward the village.","openroad-timeline.json","Shot list"],
+["Tracks in snow","Road · Weather","TaniWorld-pavement","snow-919","Compare asphalt repairs and snow tracks on the road. Recent vehicle paths are preserved for replay.","TaniWorld-tracks.zip","Replay ZIP"],
+["Curb inspection","Analysis · Contact","TaniWorld-contact","contact-2","Check the collision profile against the roundabout and examine the rejected pose in the inspector.","TaniWorld-curb.zip","Replay ZIP"],
+["Depth and actor IDs","Analysis · Ground truth","TaniWorld-visibility","visibility-locked","Select visible actors, examine per-pixel depth and follow the cyclist in the two different views.","TaniWorld-visibility.zip","Replay ZIP"],
+["Lens calibration","Cameras · Projection","TaniWorld-calibrated","lens-7-131","Inspect the differences between pinhole and calibrated projection at matched vehicle poses.","calibration-caltech.json","Measurements"],
+["Wheel calibration","Controls · Simulated device","TaniWorld-wheel","wheel-inputs","A synthetic Gamepad API device exercises separate axes and pedal calibration. Physical Fanatec hardware remains untested.","TaniWorld-wheel.zip","Replay ZIP"],
+["Session replay","Analysis · Timeline","TaniWorld-analysis","refe-analysis","Explore long sessions through the timeline and inspect synchronized measurements at the selected time.","TaniWorld-session.tar","Session TAR"]
+]
+const el=id=>document.getElementById(id)
+const path=file=>'../evidence/'+file
+const film=el('film')
+const watch=el('watch')
+function select(index){
+ const [title,category,stem,poster,description,...files]=films[index]
+ film.pause()
+ film.poster=path(poster+'.jpg')
+ film.src=path(stem+'.mp4')
+ film.load()
+ watch.hidden=false
+ el('watchText').textContent=index===0?'Play overview':'Play film'
+ el('title').textContent=title
+ el('description').textContent=description
+ el('links').replaceChildren()
+ for(const b of el('list').children)b.setAttribute('aria-pressed',String(b===el('list').children[index]))
+ files.unshift(stem+'.mp4','Open MP4 ↗')
+ for(let j=0;j<files.length;j+=2){
+  const a=document.createElement('a')
+  a.href=path(files[j])
+  a.textContent=files[j+1]
+  el('links').append(a)
+ }
+}
+films.forEach(([title,category,stem,poster],i)=>{
+ const b=document.createElement('button')
+ const img=document.createElement('img')
+ img.src=path(poster+'.jpg')
+ img.alt=''
+ const caption=document.createElement('span')
+ caption.textContent=title
+ const sub=document.createElement('small')
+ sub.textContent=category
+ caption.append(sub)
+ b.append(img,caption)
+ b.onclick=()=>select(i)
+ el('list').append(b)
+})
+watch.onclick=()=>film.play().catch(()=>{el('watchText').textContent='Use the Open MP4 link below'})
+film.onplaying=()=>{watch.hidden=true}
+film.onended=()=>{watch.hidden=false;el('watchText').textContent='Replay'}
+for(const b of document.querySelectorAll('button[data-second]')){
+ b.addEventListener('click',()=>{
+  select(+b.dataset.clip)
+  film.currentTime=+b.dataset.second
+  document.querySelector('.media').scrollIntoView({block:'center'})
+  film.play().catch(()=>{el('watchText').textContent='Play from selected time'})
+ })
+}
+select(0)
+</script></body></html>

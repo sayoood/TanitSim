@@ -1,0 +1,480 @@
+{
+ "cb750": {
+  "uid": "f121301624174b179ca4d50158797b03",
+  "rot": [
+   [
+    "Z",
+    180
+   ]
+  ],
+  "scale": 1.0,
+  "tyre": "tire",
+  "rake": 30,
+  "drop": "hondabac|hondaseat|hondaside",
+  "sbox": [
+   0.3,
+   0.8,
+   1.0
+  ],
+  "frame": "^boby$",
+  "soff": 0.03,
+  "empties": {
+   "seat": [
+    0,
+    -0.38,
+    0.93
+   ],
+   "grip_l": [
+    -0.3,
+    0.26,
+    1.05
+   ],
+   "grip_r": [
+    0.3,
+    0.26,
+    1.05
+   ],
+   "peg_l": [
+    -0.23,
+    -0.18,
+    0.3
+   ],
+   "peg_r": [
+    0.23,
+    -0.18,
+    0.3
+   ]
+  }
+ },
+ "nr750": {
+  "uid": "89a79e0a3c334b23830561961f9644c8",
+  "rot": [
+   [
+    "Z",
+    180
+   ]
+  ],
+  "scale": 1.0,
+  "drop": "floor",
+  "tyre": "tyre",
+  "rake": 27,
+  "steer_mode": "axis",
+  "steer_objs": "grips|brake",
+  "sbox": null,
+  "frame": "^Bike$",
+  "ysplit": 0.1,
+  "texmode": "base",
+  "empties": {
+   "seat": [
+    0,
+    -0.3,
+    0.8
+   ],
+   "grip_l": [
+    -0.355,
+    0.365,
+    0.83
+   ],
+   "grip_r": [
+    0.225,
+    0.355,
+    0.83
+   ],
+   "peg_l": [
+    -0.22,
+    -0.28,
+    0.38
+   ],
+   "peg_r": [
+    0.22,
+    -0.28,
+    0.38
+   ]
+  },
+  "mats": {
+   "^Glass$": {
+    "notex": true,
+    "color": [
+     0.02,
+     0.03,
+     0.04
+    ],
+    "rough": 0.05,
+    "metal": 0,
+    "alpha": 0.35,
+    "name": "glass"
+   }
+  },
+  "paint_out": [
+   {
+    "image": "Image_9",
+    "boxes": [
+     [
+      300,
+      15,
+      350,
+      92
+     ],
+     [
+      343,
+      745,
+      385,
+      895
+     ],
+     [
+      432,
+      745,
+      475,
+      895
+     ],
+     [
+      488,
+      205,
+      575,
+      320
+     ],
+     [
+      165,
+      880,
+      240,
+      930
+     ],
+     [
+      95,
+      330,
+      140,
+      352
+     ]
+    ]
+   }
+  ]
+ },
+ "breakout": {
+  "uid": "7d446ec9135c4e35892714d117b37268",
+  "scale": 0.0092,
+  "drop": "floor"
+ },
+ "ss180": {
+  "uid": "eada9dfb586b4f638282935c0eacc963",
+  "scale": 0.1877,
+  "tyre_obj": "Cylinder\\.00[25]",
+  "tyre": null,
+  "rake": 18,
+  "steer_mode": "axis",
+  "drop": "Plane\\.002",
+  "retire": [
+   "Cylinder\\.005",
+   0.8
+  ],
+  "sbox": [
+   0.12,
+   0.5,
+   0.78
+  ],
+  "axis_r": 0.05,
+  "axis_len": 0.17,
+  "mats": {
+   "LegoPlastic": {
+    "notex": true,
+    "color": [
+     0.6,
+     0.1,
+     0.08
+    ],
+    "rough": 0.32,
+    "metal": 0.15,
+    "name": "frame"
+   },
+   "PBRMetallic": {
+    "notex": true,
+    "color": [
+     0.72,
+     0.72,
+     0.74
+    ],
+    "rough": 0.25,
+    "metal": 0.9,
+    "opaque": true,
+    "name": "chrome"
+   },
+   "BrushedSteel": {
+    "notex": true,
+    "color": [
+     0.6,
+     0.6,
+     0.62
+    ],
+    "rough": 0.4,
+    "metal": 0.85,
+    "name": "steel"
+   },
+   "Rubber": {
+    "notex": true,
+    "color": [
+     0.03,
+     0.03,
+     0.03
+    ],
+    "rough": 0.85,
+    "metal": 0,
+    "name": "rubber"
+   },
+   "Leather": {
+    "notex": true,
+    "color": [
+     0.025,
+     0.025,
+     0.027
+    ],
+    "rough": 0.6,
+    "metal": 0,
+    "name": "seat"
+   },
+   "^Cylinder\\.005_0$": {
+    "notex": true,
+    "color": [
+     0.5,
+     0.5,
+     0.52
+    ],
+    "rough": 0.45,
+    "metal": 0.4,
+    "name": "rim"
+   }
+  },
+  "fender": -1,
+  "axis_w": 0.1,
+  "empties": {
+   "seat": [
+    0,
+    -0.3,
+    0.83
+   ],
+   "grip_l": [
+    -0.3,
+    0.18,
+    0.955
+   ],
+   "grip_r": [
+    0.3,
+    0.18,
+    0.955
+   ],
+   "peg_l": [
+    -0.17,
+    0.12,
+    0.27
+   ],
+   "peg_r": [
+    0.17,
+    0.12,
+    0.27
+   ]
+  }
+ },
+ "helmet_moto": {
+  "uid": "02cc6c3b10d14048b06a518bb6870c40",
+  "rot": [
+   [
+    "Z",
+    180
+   ]
+  ],
+  "scale": 1.0,
+  "width": 0.25,
+  "below_top": 0.135,
+  "classes": [
+   {
+    "name": "frame",
+    "re": "blinn1",
+    "color": [
+     0.9,
+     0.9,
+     0.9
+    ],
+    "rough": 0.22,
+    "metal": 0.05
+   },
+   {
+    "name": "visor",
+    "re": "blinn2",
+    "color": [
+     0.012,
+     0.014,
+     0.018
+    ],
+    "rough": 0.04,
+    "metal": 0.1
+   },
+   {
+    "name": "trim",
+    "re": "lambert1|.*",
+    "drop": true,
+    "color": [
+     0.03,
+     0.03,
+     0.032
+    ],
+    "rough": 0.7
+   }
+  ]
+ },
+ "helmet_bike": {
+  "uid": "f46c25c369f547a8aac0a2907fd12ca2",
+  "rot": [
+   [
+    "Z",
+    180
+   ]
+  ],
+  "scale": 0.001,
+  "width": 0.21,
+  "below_top": 0.11,
+  "classes": [
+   {
+    "name": "drop",
+    "re": "Clear_Rough|Chrome",
+    "drop": true,
+    "color": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "frame",
+    "re": "Plastic_Blue",
+    "color": [
+     0.85,
+     0.85,
+     0.85
+    ],
+    "rough": 0.3,
+    "metal": 0.0
+   },
+   {
+    "name": "foam",
+    "re": "Mold-Tech",
+    "color": [
+     0.05,
+     0.05,
+     0.055
+    ],
+    "rough": 0.9
+   },
+   {
+    "name": "trim",
+    "re": ".*",
+    "color": [
+     0.025,
+     0.025,
+     0.028
+    ],
+    "rough": 0.6,
+    "drop": true
+   }
+  ]
+ },
+ "escooter": {
+  "uid": "65e88714036047dfbab7ef981e670b63",
+  "scale": 1.0,
+  "dropsmall": 0.03,
+  "tyre": null,
+  "tyre_obj": "^r_(0363|3366)_.*Gum",
+  "rake": 18,
+  "steer_mode": "axis",
+  "axis_r": 0.07,
+  "axis_w": 0.13,
+  "axis_len": 0.62,
+  "fender": 0.05,
+  "fender_w": 0.09,
+  "sbox": [
+   0.25,
+   0.62,
+   0.72
+  ],
+  "frame": "^Carcass$",
+  "texmode": "base",
+  "empties": {
+   "seat": [
+    0,
+    -0.25,
+    0.715
+   ],
+   "grip_l": [
+    -0.28,
+    0.215,
+    0.915
+   ],
+   "grip_r": [
+    0.28,
+    0.215,
+    0.915
+   ],
+   "peg_l": [
+    -0.16,
+    0.13,
+    0.3
+   ],
+   "peg_r": [
+    0.16,
+    0.13,
+    0.3
+   ]
+  },
+  "decimate": {
+   "K": 1.5,
+   "mat": {
+    "^material$": 3.0,
+    "^Plastic$": 1.8,
+    "^Carcass$": 1.5
+   },
+   "min": 60,
+   "budget": 34000,
+   "angle": 60,
+   "keep_below": 200,
+   "K2": 2.0,
+   "dissolve_re": "r_0016|r_0230|r_3433|r_3434|r_0241|r_0242"
+  },
+  "replace": {
+   "drop": "^r_0016_",
+   "mat": "mirror",
+   "add": [
+    {
+     "at": [
+      -0.355,
+      0.172,
+      1.13
+     ],
+     "r": [
+      0.054,
+      0.011,
+      0.07
+     ],
+     "rot": [
+      -8,
+      0,
+      8
+     ]
+    },
+    {
+     "at": [
+      0.355,
+      0.172,
+      1.13
+     ],
+     "r": [
+      0.054,
+      0.011,
+      0.07
+     ],
+     "rot": [
+      -8,
+      0,
+      -8
+     ]
+    }
+   ]
+  }
+ }
+}

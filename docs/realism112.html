@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TaniWorld 0.112 · Closer to real</title>
+<link rel="icon" href="../public/mark.svg">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--a:#65f1d2;--line:#223439;font:16px/1.5 'Segoe UI',sans-serif;color:#f6faf9;background:#080f14}
+body{margin:0 auto;width:min(1500px,94vw);padding-bottom:60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:22px 0}
+.brand{display:flex;align-items:center;gap:12px;font-size:21px;font-weight:650}.brand img{width:34px}
+a{color:var(--a)}h1{font-size:clamp(26px,2.6vw,40px);font-weight:560;letter-spacing:-1px;margin:.2em 0 .3em}
+p{color:#b9c9cc;max-width:78ch}
+.stage{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:8px;background:#04080a;touch-action:pan-y;cursor:ew-resize}
+.stage img{position:absolute;inset:0;width:100%;height:100%;user-select:none;pointer-events:none}
+#old{clip-path:inset(0 calc(100% - var(--x,50%)) 0 0)}
+.bar{position:absolute;top:0;bottom:0;left:var(--x,50%);width:2px;background:#fff;box-shadow:0 0 12px #000a}
+.tag{position:absolute;top:14px;padding:5px 12px;border-radius:20px;background:#04080ac0;font-size:14px}
+input[type=range]{display:block;width:100%;margin:14px 0 4px;accent-color:var(--a)}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 30px}
+nav button{font:500 14px 'Segoe UI';color:#c1d1d6;background:#0e191f;border:1px solid #25353c;border-radius:8px;padding:8px 13px;cursor:pointer}
+nav button[aria-pressed=true],nav button:hover{color:var(--a);border-color:#3ba78f}
+.grid{columns:3 340px;column-gap:18px}.grid figure{break-inside:avoid;margin-bottom:10px}
+figure{margin:0}figure img{width:100%;height:auto;border-radius:8px;display:block}figcaption{font-size:14px;color:#b9c9cc;padding:8px 2px}
+table{border-collapse:collapse;margin:10px 0 30px;font-variant-numeric:tabular-nums}td,th{padding:8px 18px 8px 0;border-bottom:1px solid var(--line);text-align:left}
+
+video{width:100%;border-radius:8px;display:block;background:#04080a}
+</style>
+<header><div class="brand"><img src="../public/mark.svg" alt="">TaniWorld</div><div><a href="iteration-112.md">Engineering report</a> · <a href="realism111.html">Build 0.111</a> · <a href="showcase.html#story">Presentation</a></div></header>
+<h1>The film</h1>
+<video controls preload="metadata" poster="../evidence/photo112/us-112.jpg" src="../evidence/TaniWorld-0112-film-1080p.mp4"></video>
+<h1 id="name">Same place, same second</h1>
+<p>Drag across the picture or use the slider. The first two buttons choose what is compared.</p>
+<div class="stage" id="stage"><img id="new" alt=""><img id="old" alt=""><div class="bar"></div><span class="tag" id="tagA" style="left:14px"></span><span class="tag" id="tagB" style="right:14px"></span></div>
+<input id="split" type="range" min="0" max="100" value="50" aria-label="Divider position">
+<nav id="mode" aria-label="Comparison"></nav>
+<nav id="nav" aria-label="Scenes"></nav>
+<p>A generated photo comes from Google Nano Banana 3. It costs money, takes about 20 seconds and is not part of the live view. Small things in the distance can differ from the simulation.</p>
+<h1>Cars</h1>
+<div class="grid">
+<figure><a href="notes-112/cars/wheel-designs.jpg"><img loading="lazy" width="1800" height="630" src="notes-112/cars/wheel-designs.jpg" alt="Tyres and rims"></a><figcaption>Tyres and rims</figcaption></figure>
+<figure><a href="notes-112/cars/interior-e63.jpg"><img loading="lazy" width="900" height="560" src="notes-112/cars/interior-e63.jpg" alt="Cabin"></a><figcaption>Cabin</figcaption></figure>
+<figure><a href="notes-112/cars/arches-eclass-rs6-bmw3-fabia-fiat-eqe.jpg"><img loading="lazy" width="960" height="1800" src="notes-112/cars/arches-eclass-rs6-bmw3-fabia-fiat-eqe.jpg" alt="Wheel arches"></a><figcaption>Wheel arches</figcaption></figure>
+<figure><a href="notes-112/cars/plates.jpg"><img loading="lazy" width="1100" height="1202" src="notes-112/cars/plates.jpg" alt="Plates per country"></a><figcaption>Plates per country</figcaption></figure>
+<figure><a href="notes-112/cars/ego-box-fixed.jpg"><img loading="lazy" width="1200" height="636" src="notes-112/cars/ego-box-fixed.jpg" alt="Sensors on the roof instead of the black box"></a><figcaption>Sensors on the roof instead of the black box</figcaption></figure>
+<figure><a href="notes-112/cars/moto-sport-fixed.jpg"><img loading="lazy" width="1000" height="700" src="notes-112/cars/moto-sport-fixed.jpg" alt="Motorcycle without the ghost wheel"></a><figcaption>Motorcycle without the ghost wheel</figcaption></figure>
+</div>
+
+<h1>Signals and signs</h1>
+<div class="grid">
+<figure><a href="../evidence/photo112/signal-de.jpg"><img loading="lazy" width="1920" height="1080" src="../evidence/photo112/signal-de.jpg" alt="German signal"></a><figcaption>German signal</figcaption></figure>
+<figure><a href="../evidence/photo112/signal-cn.jpg"><img loading="lazy" width="1920" height="1080" src="../evidence/photo112/signal-cn.jpg" alt="Chinese signals with countdown"></a><figcaption>Chinese signals with countdown</figcaption></figure>
+<figure><a href="notes-112/signs/1-before-cn-mast-middle.jpg"><img loading="lazy" width="1600" height="836" src="notes-112/signs/1-before-cn-mast-middle.jpg" alt="Before: mast in the middle of the junction"></a><figcaption>Before: mast in the middle of the junction</figcaption></figure>
+<figure><a href="notes-112/signs/3-cn-countdown-10m.jpg"><img loading="lazy" width="1600" height="836" src="notes-112/signs/3-cn-countdown-10m.jpg" alt="Now: at the edge, with a countdown"></a><figcaption>Now: at the edge, with a countdown</figcaption></figure>
+<figure><a href="notes-112/signs/5-us-heads-10m.jpg"><img loading="lazy" width="1600" height="836" src="notes-112/signs/5-us-heads-10m.jpg" alt="American signals"></a><figcaption>American signals</figcaption></figure>
+<figure><a href="notes-112/signs/4-cn-night-rain.jpg"><img loading="lazy" width="1600" height="836" src="notes-112/signs/4-cn-night-rain.jpg" alt="Rain at night"></a><figcaption>Rain at night</figcaption></figure>
+<figure><a href="notes-112/signs/7-signs-de.jpg"><img loading="lazy" width="1800" height="1013" src="notes-112/signs/7-signs-de.jpg" alt="German signs"></a><figcaption>German signs</figcaption></figure>
+<figure><a href="notes-112/signs/6-signs-us.jpg"><img loading="lazy" width="1800" height="1013" src="notes-112/signs/6-signs-us.jpg" alt="American signs"></a><figcaption>American signs</figcaption></figure>
+</div>
+
+<h1>People</h1>
+<div class="grid">
+<figure><a href="notes-112/people/close-0111.jpg"><img loading="lazy" width="1400" height="800" src="notes-112/people/close-0111.jpg" alt="Before, 0.111"></a><figcaption>Before, 0.111</figcaption></figure>
+<figure><a href="notes-112/people/street-day-3m.jpg"><img loading="lazy" width="1600" height="836" src="notes-112/people/street-day-3m.jpg" alt="Now, from 3 metres"></a><figcaption>Now, from 3 metres</figcaption></figure>
+<figure><a href="../evidence/photo112/people-30.jpg"><img loading="lazy" width="1920" height="1080" src="../evidence/photo112/people-30.jpg" alt="Thirty different people"></a><figcaption>Thirty people, thirty faces</figcaption></figure>
+<figure><a href="notes-112/people/clothes-after.jpg"><img loading="lazy" width="1800" height="700" src="notes-112/people/clothes-after.jpg" alt="Clothes"></a><figcaption>Clothes</figcaption></figure>
+<figure><a href="notes-112/people/street-rain-3m.jpg"><img loading="lazy" width="1600" height="836" src="notes-112/people/street-rain-3m.jpg" alt="Rain"></a><figcaption>Rain</figcaption></figure>
+</div>
+
+<h1>Houses</h1>
+<div class="grid">
+<figure><a href="../evidence/photo112/shops.jpg"><img loading="lazy" width="1920" height="1080" src="../evidence/photo112/shops.jpg" alt="Shops in Little America"></a><figcaption>Shop windows that fit the sign</figcaption></figure>
+<figure><a href="../evidence/photo112/corner.jpg"><img loading="lazy" width="1920" height="1080" src="../evidence/photo112/corner.jpg" alt="Street corner in Little America"></a><figcaption>Round kerb, slabs with joints</figcaption></figure>
+<figure><a href="notes-112/houses/de-pass2.jpg"><img loading="lazy" width="1200" height="675" src="notes-112/houses/de-pass2.jpg" alt="Little Germany"></a><figcaption>Little Germany</figcaption></figure>
+<figure><a href="notes-112/houses/us-pass2.jpg"><img loading="lazy" width="1200" height="675" src="notes-112/houses/us-pass2.jpg" alt="Little America"></a><figcaption>Little America</figcaption></figure>
+<figure><a href="notes-112/houses/cn-pass2.jpg"><img loading="lazy" width="1200" height="675" src="notes-112/houses/cn-pass2.jpg" alt="Little China"></a><figcaption>Little China</figcaption></figure>
+<figure><a href="notes-112/houses/night-pass2.jpg"><img loading="lazy" width="1200" height="675" src="notes-112/houses/night-pass2.jpg" alt="At night"></a><figcaption>At night</figcaption></figure>
+</div>
+
+<script>
+const live=[['fr', 'Central Boulevard'], ['de', 'Little Germany'], ['us', 'Little America'], ['cn', 'Little China'], ['off', 'Off-road Park'], ['track', 'Tanit Ring'], ['rain', 'Rain'], ['works', 'Road works'], ['people', 'People']],photo=live.filter(s=>['fr', 'us', 'cn', 'off', 'rain', 'people'].includes(s[0])),dir='../evidence/photo112/',$=id=>document.getElementById(id)
+const modes=[['0.111 and 0.112',live,'-111.jpg','-112.jpg','0.111','0.112'],['Live view and generated photo',photo,'-112.jpg','-112-photo.jpg','Live view','Generated photo']]
+let mode=0,scene='fr'
+const press=(id,k)=>document.querySelectorAll(id+' button').forEach((x,i)=>x.setAttribute('aria-pressed',k===i))
+function draw(){const [,list,a,b,la,lb]=modes[mode];if(!list.some(s=>s[0]===scene))scene=list[0][0]
+ $('nav').replaceChildren(...list.map(s=>{const e=document.createElement('button');e.textContent=s[1];e.onclick=()=>{scene=s[0];draw()};return e}))
+ press('#mode',mode);press('#nav',list.findIndex(s=>s[0]===scene));$('old').src=dir+scene+a;$('new').src=dir+scene+b;$('old').alt=$('tagA').textContent=la;$('new').alt=$('tagB').textContent=lb}
+modes.forEach((m,i)=>{const b=document.createElement('button');b.textContent=m[0];b.onclick=()=>{mode=i;draw()};$('mode').append(b)})
+const at=x=>{$('stage').style.setProperty('--x',x+'%');$('split').value=x}
+$('split').oninput=e=>at(+e.target.value)
+$('stage').onpointerdown=e=>{$('stage').setPointerCapture(e.pointerId);move(e)};$('stage').onpointermove=e=>{if(e.buttons)move(e)}
+function move(e){const r=$('stage').getBoundingClientRect();at(Math.max(0,Math.min(100,100*(e.clientX-r.left)/r.width)))}
+at(50);draw()
+</script>
+</html>

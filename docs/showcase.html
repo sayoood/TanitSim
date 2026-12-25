@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaniWorld · Driving simulation for autonomy teams</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--a:#65f1d2;--line:#223439;font:16px/1.45 'Segoe UI',sans-serif;color:#f6faf9;background:#080f14}
+body{margin:0 auto;width:min(1800px,94vw)}
+header,footer,.brand,.links,nav button{display:flex;align-items:center}
+header,footer{justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{height:clamp(72px,10vh,114px)}
+.brand{font-size:23px;font-weight:650;letter-spacing:-.7px;gap:12px}
+.brand img{width:37px}
+.links{gap:18px;font-size:14px;flex-wrap:wrap}
+a{color:inherit;text-decoration:none}
+a:hover,a:focus-visible{color:var(--a)}
+main{display:grid;grid-template-columns: minmax(0,1fr) clamp(270px,20vw,344px);align-items:center;gap:clamp(22px,3vw,54px);margin-top:3vh}
+#editions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+#editions button{text-align:left;color:#c1d1d6;font:600 14px "Segoe UI",sans-serif;border:1px solid #25353c;background:#0e191f;border-radius:8px;cursor:pointer;padding:12px 14px}
+#editions small{display:block;font:12px "Segoe UI",sans-serif;color:#95aab2;margin-top:5px}
+#editions button:hover,#editions button[aria-pressed=true]{color:var(--a);border-color:#3ba78f;background:#102625}
+#editions button[aria-pressed=true] small{color:#b1d5cd}
+@media(max-width:1180px){#editions{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:520px){#editions button{padding:10px;font-size:13px}.links{flex-wrap:wrap}}
+video{display:block;width:100%;aspect-ratio:16/9;background:#04080a;border-radius:6px;max-height:66vh}
+h1{font-size:clamp(26px,2.1vw,38px);font-weight:550;letter-spacing:-1.3px;line-height:1.16;margin:.3em 0 .82em}
+.kicker{font-size:12px;color:var(--a);font-weight:650;letter-spacing:2px;text-transform:uppercase}
+nav button{font:inherit;font-weight:500;cursor:pointer;background:none;color:#b9c9cc;gap:20px;border:0;border-top:1px solid var(--line);width:100%;text-align:left;padding:clamp(5px,.70vh,10px) 2px}
+time{font-variant-numeric:tabular-nums;color:#859da3;font-size:14px}
+button[aria-current=true],button[aria-current=true] time,button:hover{color:var(--a)}
+button[aria-current=true]::after{content:'';margin-left:auto;width:6px;height:6px;background:var(--a);border-radius:50%}
+footer{padding:24px 0;margin-top:3vh;border-top:1px solid var(--line);font-size:14px;color:#99b2b9}
+@media (max-width:900px){main{grid-template-columns:1fr;margin-top:0}header{height:auto;padding:16px 0}nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(217px,1fr));gap:0 12px}.links{gap:12px}}
+</style>
+<header><div class="brand"><img src="../public/mark.svg" alt="">TaniWorld</div>
+<div class="links"><a href="../evidence/TaniWorld-Business-720p.mp4">720p MP4</a><a href="../evidence/TaniWorld-Business.mp4">Full HD MP4</a><a href="orchard-compare.html">Compare REFe</a><a href="http://127.0.0.1:4173/" target="_blank" rel="noopener">Open simulator ↗</a></div></header>
+<main>
+<section style="min-width:0"><video id="film" controls playsinline preload="metadata" poster="../evidence/showcase104.jpg" aria-label="TaniWorld demonstration with music, simulated vehicle sound and on-screen explanations">
+<source src="../evidence/TaniWorld-Business.mp4" type="video/mp4">
+</video>
+<div id="editions" role="group" aria-label="Choose a film">
+<button aria-pressed="true">TaniWorld<small>07:36 &nbsp; / &nbsp; Full tour</small></button>
+<button aria-pressed="false">Tanit Garage<small>00:52 &nbsp; / &nbsp; Parking</small></button>
+<button aria-pressed="false">Hill starts<small>00:34 &nbsp; / &nbsp; Ramp control</small></button>
+<button aria-pressed="false">TanitRL Gym<small>00:20 &nbsp; / &nbsp; Policy replay</small></button>
+<button aria-pressed="false">Photographic image<small>08:48 &nbsp; / &nbsp; Build 0.110</small></button>
+<button aria-pressed="false">Second world<small>08:24 &nbsp; / &nbsp; Build 0.111</small></button>
+<button aria-pressed="false">The whole story<small>16:21 &nbsp; / &nbsp; Build 0.112</small></button>
+</div></section>
+<aside><div class="kicker">Film &nbsp; / &nbsp; 7 min 36 s</div><h1>Driving simulation for autonomy teams</h1>
+<nav aria-label="Chapters" id="chapters"></nav></aside>
+</main>
+<footer><span><a href="../evidence/TaniWorld-Edition.mp4">Six-minute edition</a> &nbsp; · &nbsp; Recorded REFe trials use simulation time</span>
+<span>Press F for full screen &nbsp; · &nbsp; 1–9 and 0 for chapters   ·   R for the finale</span></footer>
+<script>
+const film=document.getElementById('film'),nav=document.getElementById('chapters')
+let offsets=[0,24,64,94,154,182,218,250,278,296,338,372,390,410,434]
+let names=['Driving simulation','Driver experience','Navigation','Traffic and hazards','Environment','Sensor recording','Model testing','Replay and analysis','Run graph','Tanit Garage','Ramps and parking','TanitRL Gym','Orchard Circle','REFe comparison','Repeat a drive']
+const originalLink=document.querySelector('footer a')
+const editions=[
+ ['TaniWorld-Business','Driving simulation for autonomy teams','7 min 36 s',offsets,names,document.querySelector('footer span').textContent],
+ ['Tanit-Garage-100','Four parking manoeuvres','52 seconds',[0,10,28,40],['EV charging bay','P1 to P2','Reverse at 60°','Parallel right'],'Tanit Garage  ·  Scripted parking pilot using bay geometry'],
+ ['Tanit-Hill-Start-102','Starting on a slope','34 seconds',[0,17],['Ascent from P1','Descent from P3'],'Tanit Garage  ·  Scripted speed control at 60 Hz with a 9 km/h target'],
+ ['TanitRL-Ramp','Learning to control speed','20 seconds',[0],['P3 to P2'],'TanitRL Gym  ·  Learned speed control on the original level-force model'],
+ ['TaniWorld-Photoreal-110-1080p','Photographic image and unscripted streets','8 min 48 s',[0,28,93,210,290,318,394,418,433,457,503],['TaniWorld 0.110','Before and after','How it works','Unscripted streets','Random drives','One world, many situations','Vehicles and cabin','Tanit Garage','Training data','Working with the simulator','Results'],'Build 0.110  ·  Rendered frame by frame at simulation time'],
+ ['TaniWorld-0111-report-1080p','Second world, free physics, people and tools','8 min 24 s',[0, 28, 119, 175, 209, 250, 278, 309, 359, 394, 448, 474],['TaniWorld 0.111', 'A second world', 'People and robots', 'Cars and riders', 'Physics', 'Parking', 'Sensors', 'NCAP City', 'Scenario editor', 'Reinforcement learning', 'Data augmentation', 'Results'],'Build 0.111  ·  Rendered frame by frame at simulation time'],
+ ['TaniWorld-0112-film-1080p','The whole story in new graphics','16 min 21 s',[0, 29, 118.6, 200.6, 221.6, 294.6, 322.6, 391.6, 490.6, 531.6, 584.6, 625.6, 668.6, 707.6, 757.6, 792.1, 846.1, 871.1, 900.8, 947.2],["TaniWorld 0.112", "A photographic world", "Closer to real", "Signals and signs", "Unscripted streets", "Random drives", "One world, many situations", "A second world", "People and robots", "Cars and riders", "Physics", "Parking", "Sensors", "NCAP City", "Scenario editor", "Reinforcement learning", "Data augmentation", "Working with the simulator", "Photo pass", "Results"],'Build 0.112  ·  Rendered frame by frame at simulation time']
+]
+const buttons=Array.from(document.querySelectorAll('#editions button'))
+buttons.forEach((b,index)=>b.onclick=()=>{
+ const [file,title,length,times,labels,description]=editions[index]
+ buttons.forEach((el,i)=>el.setAttribute('aria-pressed',String(i===index)))
+ offsets=times;names=labels;chapters()
+ document.querySelector('h1').textContent=title
+ document.querySelector('.kicker').textContent='Film    /    '+length
+ if(index===0)document.querySelector('footer span').replaceChildren(originalLink.cloneNode(true),'   ·   Recorded REFe trials use simulation time')
+ else document.querySelector('footer span').textContent=description
+ document.querySelector('footer span:last-child').textContent=index===0?'Press F for full screen   ·   1–9 and 0 for chapters   ·   R for the finale':'Press F for full screen'
+ const links=document.querySelectorAll('.links a')
+ links[0].hidden=index!==0
+ links[1].href='../evidence/'+file+'.mp4'
+ links[1].textContent=index===3?'Policy MP4':'Full HD MP4'
+ film.setAttribute('aria-label',title+' · '+description)
+ film.removeAttribute('poster')
+ film.src=links[1].href
+ film.play().catch(()=>{})
+ highlight()
+})
+if(location.hash==='#photo')buttons[4].click()
+if(location.hash==='#second')buttons[5].click()
+if(location.hash==='#story')buttons[6].click()
+function highlight(){
+ const k=offsets.findLastIndex(x=>x<=film.currentTime+.015)
+ Array.from(nav.children).forEach((el,i)=>el.setAttribute('aria-current',String(i===k)))
+}
+function chapters(){
+ nav.replaceChildren()
+ for(const [i,t] of offsets.entries()){
+ const b=document.createElement('button'),time=document.createElement('time')
+ time.textContent=[t/60,t%60].map(n=>String(Math.floor(n)).padStart(2,'0')).join(':')
+ b.append(time,names[i]);b.onclick=()=>{film.currentTime=t;film.play().catch(()=>{});highlight()};nav.append(b)
+}
+}
+chapters();film.ontimeupdate=highlight;highlight()
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||e.repeat)return
+ if(/^[1-9]$/.test(e.key))nav.children[+e.key-1]?.click()
+ if(e.key==='0')nav.children[9]?.click()
+ if(e.key.toLowerCase()==='r'&&nav.children.length===15)nav.lastElementChild.click()
+ if(e.key.toLowerCase()==='f'){if(document.fullscreenElement)document.exitFullscreen();else film.requestFullscreen()}
+})
+</script>
+</html>

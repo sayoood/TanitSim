@@ -1,0 +1,37 @@
+"""Paths and helpers of the real-drive pipeline. Working data stays outside the project (REAL_WORK), only results are copied to public/real."""
+import os, json, numpy as np
+WORK=os.environ.get('REAL_WORK','C:/Users/Admin/AppData/Local/Temp/claude/s/977782174111/scratchpad/rd')+'/'
+CLIPS={'city':dict(start=74,length=46,step=3),'village':dict(start=80,length=38,step=3)}
+W,H=1920,1080
+def times(c): return np.loadtxt(WORK+c+'/times.txt')
+def keys(c):
+    """numbers (from 1) of the pictures used for the reconstruction: ten per second"""
+    return list(range(1,len(times(c))+1,CLIPS[c]['step']))
+def frame(c,i): return f'{WORK}{c}/f/{i:05d}.jpg'
+# tracks that the detector took for people but that belong to the street: signs, posters, bushes, a parked scooter
+FIXED={'city':[58,63,76,81,96],'village':[26,48]}
+# ---- review by eye (contact sheet of every road user): what is parked, what is no road user at all, what is the same vehicle under two numbers, and which
+# vehicle type it is (length, width, height of the type as sold). skip: too short or mixed up, only left out of the still world. The programs measure the rest.
+REVIEW={'village':dict(
+    parked=[8,11,12,13,14,15,17,20,21,29,35,36,37,38,42,43,46],
+    none=[9,10,19,22,25,27,28,30,31,44],
+    same={34:39,47:45},
+    kind={6:'truck',24:'truck',11:'van',35:'van'},
+    size={1:(7.6,2.50,3.45),2:(4.53,1.83,1.66),3:(4.42,1.81,1.51),4:(5.40,1.95,1.92),5:(4.55,1.84,1.68),6:(8.2,2.50,3.35),7:(4.40,1.82,1.62),24:(8.6,2.50,3.40),32:(4.71,1.85,1.41),39:(4.69,1.83,1.47),45:(3.97,1.68,1.46),11:(4.90,1.90,1.97),8:(2.70,1.56,1.54),35:(4.40,1.85,1.84)}),
+ 'city':dict(
+    parked=[13,21,23,70,71,73,77,78,80,84,97,115,126, 87,89,90,93],  # the last four: people who wait at the left bus stop
+    # far parked cars and the group at the right bus stop (their tracks change places): they stand still, so they are simply part of the street
+    none=[8,20,22,29,33,40,51,54,62,65,66,82,85,86,103,106,107,117, 3,12,14,17,18,19,27,28,30,31,92,98,101,111,116,118,119,121,124,128,130, 99,100,102,105,108,109,120],
+    skip=[6,26,32,37,44,47,48,52,53,56,72,83,94],
+    same={4:10,25:15,50:35,64:35,67:35,74:90,79:89},
+    kind={35:'bike',15:'bike',24:'bike',49:'van',104:'van',70:'van',12:'van'},
+    size={1:(4.32,1.80,1.43),7:(4.48,1.85,1.61),16:(4.77,1.85,1.38),104:(5.14,1.93,1.91),71:(4.58,1.85,1.64),80:(4.06,1.78,1.44),78:(4.20,1.71,1.50),73:(4.94,1.89,1.46),84:(4.65,1.88,1.62),77:(5.07,1.93,1.41),97:(3.47,1.62,1.47),70:(4.96,1.92,1.90),13:(4.65,1.88,1.62),12:(4.89,1.90,1.97),35:(1.78,.62,1.72),15:(1.78,.62,1.78),24:(1.78,.62,1.78)})}
+def label(c,k):
+    """outline picture of one frame after the review: 0 = still world, else the number of the road user"""
+    import cv2
+    a=cv2.imread(f'{WORK}{c}/um/{int(k):05d}.png',-1); r=REVIEW[c]; t=np.arange(int(max(a.max(),1))+1,dtype=a.dtype)
+    for q in r['none']+FIXED[c]:
+        if q<len(t): t[q]=0
+    for q,p in r['same'].items():
+        if q<len(t): t[q]=p
+    return t[a]

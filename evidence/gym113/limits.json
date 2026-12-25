@@ -1,0 +1,221 @@
+{
+ "size": [
+  {
+   "seconds": 30.0,
+   "steps": 10700000.0,
+   "rate": 357787,
+   "memory": 24,
+   "robots": 256
+  },
+  {
+   "seconds": 30.0,
+   "steps": 13300000.0,
+   "rate": 443528,
+   "memory": 42,
+   "robots": 1024
+  },
+  {
+   "seconds": 30.1,
+   "steps": 14600000.0,
+   "rate": 486051,
+   "memory": 116,
+   "robots": 4096
+  },
+  {
+   "seconds": 31.2,
+   "steps": 14900000.0,
+   "rate": 479325,
+   "memory": 408,
+   "robots": 16384
+  },
+  {
+   "seconds": 31.3,
+   "steps": 15700000.0,
+   "rate": 502930,
+   "memory": 1580,
+   "robots": 65536
+  },
+  {
+   "seconds": 31.6,
+   "steps": 15700000.0,
+   "rate": 497546,
+   "memory": 3142,
+   "robots": 131072
+  }
+ ],
+ "threads": [
+  {
+   "seconds": 30.9,
+   "steps": 3100000.0,
+   "rate": 101847,
+   "memory": 105,
+   "threads": 1
+  },
+  {
+   "seconds": 30.4,
+   "steps": 6100000.0,
+   "rate": 200225,
+   "memory": 107,
+   "threads": 2
+  },
+  {
+   "seconds": 30.3,
+   "steps": 11300000.0,
+   "rate": 373400,
+   "memory": 110,
+   "threads": 4
+  },
+  {
+   "seconds": 30.5,
+   "steps": 15300000.0,
+   "rate": 502452,
+   "memory": 116,
+   "threads": 8
+  },
+  {
+   "seconds": 30.2,
+   "steps": 11700000.0,
+   "rate": 387215,
+   "memory": 128,
+   "threads": 16
+  },
+  {
+   "seconds": 30.2,
+   "steps": 11700000.0,
+   "rate": 386602,
+   "memory": 142,
+   "threads": 24
+  }
+ ],
+ "seeds": [
+  {
+   "robots": 2048,
+   "seed": 1,
+   "solved": 75.74,
+   "steps": 28753920,
+   "end": {
+    "steer": 0.96,
+    "thr": 0.0406,
+    "brk": 0.0495
+   },
+   "rate": 377949
+  },
+  {
+   "robots": 2048,
+   "seed": 2,
+   "solved": 60.02,
+   "steps": 23592960,
+   "end": {
+    "steer": 0.765,
+    "thr": 0.0312,
+    "brk": 0.0396
+   },
+   "rate": 378253
+  },
+  {
+   "robots": 2048,
+   "seed": 3,
+   "solved": 57.82,
+   "steps": 20643840,
+   "end": {
+    "steer": 0.997,
+    "thr": 0.0527,
+    "brk": 0.0342
+   },
+   "rate": 366550
+  },
+  {
+   "robots": 4096,
+   "seed": 1,
+   "solved": 67.44,
+   "steps": 26542080,
+   "end": {
+    "steer": 2.476,
+    "thr": 0.0374,
+    "brk": 0.0308
+   },
+   "rate": 396522
+  },
+  {
+   "robots": 4096,
+   "seed": 2,
+   "solved": 95.99,
+   "steps": 37355520,
+   "end": {
+    "steer": 1.823,
+    "thr": 0.0344,
+    "brk": 0.0295
+   },
+   "rate": 389463
+  },
+  {
+   "robots": 4096,
+   "seed": 3,
+   "solved": 74.99,
+   "steps": 28016640,
+   "end": {
+    "steer": 1.639,
+    "thr": 0.0297,
+    "brk": 0.0426
+   },
+   "rate": 370968
+  }
+ ],
+ "mujoco": [
+  {
+   "step_ms": 1.0,
+   "threads": 1,
+   "physics_steps": 15784.316197894903,
+   "control_steps": 789.2158098947452,
+   "finite": true,
+   "contacts": 18
+  },
+  {
+   "step_ms": 1.0,
+   "threads": 24,
+   "physics_steps": 228368.38630814178,
+   "control_steps": 11418.419315407089,
+   "finite": true,
+   "contacts": 18
+  },
+  {
+   "step_ms": 5.0,
+   "threads": 1,
+   "physics_steps": 14420.353878379748,
+   "control_steps": 3605.088469594937,
+   "finite": true,
+   "contacts": 18
+  },
+  {
+   "step_ms": 5.0,
+   "threads": 24,
+   "physics_steps": 210364.99559371948,
+   "control_steps": 52591.24889842987,
+   "finite": true,
+   "contacts": 18
+  }
+ ],
+ "warp": [
+  {
+   "robots": 1024,
+   "physics_steps": 403959.92510391085,
+   "control_steps": 100989.98127597771,
+   "device": "cuda:0",
+   "finite": true
+  },
+  {
+   "robots": 4096,
+   "physics_steps": 451444.56978477404,
+   "control_steps": 112861.14244619351,
+   "device": "cuda:0",
+   "finite": true
+  },
+  {
+   "robots": 8192,
+   "physics_steps": 430265.4972033937,
+   "control_steps": 107566.37430084843,
+   "device": "cuda:0",
+   "finite": true
+  }
+ ]
+}

@@ -1,0 +1,3 @@
+[{"id":"fir_a","trunk":"trunk_a","bark":"bark","tint":[0.40,0.48,0.44],"scale":1.2},
+ {"id":"fir_b","trunk":"trunk_b","bark":"bark","tint":[0.40,0.48,0.44],"scale":1.35},
+ {"id":"bl_a","broad":true,"trunk":"ts_trunk","bark":"ts_branch","tint":[0.62,0.70,0.5],"scale":2.0,"cut":0.45,"thin":1.0,"pool":48}]
