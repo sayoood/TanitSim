@@ -12,7 +12,9 @@ This changes the order in [decisions.md](decisions.md), which has the depot as h
 
 New files only: `truck.html`, `src/truck-*.js`, `src/truck.css`, `public/truck-*`, `gym/tools/truck-*`, `tests/truck*.test.mjs`, `docs/notes-truck/`, and this file.
 
-New physics in shared engine files stands behind the switch `TRUCK`. Without it, results stay the same to the last bit; I check this with a short run before and after each change.
+New physics in shared engine files stands behind the switch `HALL5` (`TRUCK` is already a kind of road user in the engine). Without it, results stay the same to the last bit. I check this with three short trainings after each change: looking brain, body in live traffic, body in all parts. The body in live traffic gives the same result twice only with `threads=1`, also in the old program, because the threads share a counter.
+
+Shared files changed so far, only behind the switch or with equal values: `car_env.h`, `carmain.cpp`, `look_env.h`, `lookmain.cpp`. Concept, sources and assumptions: [concept.md](../notes-truck/concept.md).
 
 ## Baseline before any change (commit `1fd353c`, laptop: Ryzen 5 4500U, 6 threads)
 
@@ -40,3 +42,5 @@ The three failed tests:
 ## Log
 
 - 2026-12-25: tools installed, repository cloned, private files copied with `clone-setup.mjs` (19 of 19), engine built, baseline measured. Nothing deleted. Line endings in the clone restored with a fresh checkout; there were no changes of mine in it.
+- 2026-12-25: **mistake of mine, repaired.** A failed build let a test start with wrong arguments. It wrote a file named `-` (1,187,220 bytes, a policy file of my own program) into the project folder on the Drive, where I must not write. I checked that it was mine and deleted it. Nothing else in the folder was touched. Since then every command of mine starts in `C:\work`.
+- 2026-12-25: truck, trailer, mirrors and 17 vehicles between car and truck in the engine; nine driver places built. Halls 1 to 4 checked: same results to the last bit.
