@@ -1,0 +1,12 @@
+"""The measured ground reaches 45 m beyond the film; new streets go farther. python land.py <clip>  ->  <work>/<clip>/ground-wide.npz: the same ground, larger, with the height of the new streets"""
+import sys, numpy as np
+from quilt import *
+from scipy.spatial import cKDTree
+def land(c,reach=dict(west=135,nord=105)):
+    D=WORK+c+'/'; g=dict(np.load(D+'ground.npz')); S=float(g['step']); x0,y0=float(g['x0']),float(g['y0']); H=g['height']; h,w=H.shape; N={q:plan(c,q)[2] for q in STREETS[c]}; P=np.concatenate([n['nodes'][:int(reach.get(q,100)/.25)] for q,n in N.items()]); half=np.concatenate([np.full(int(min(len(n['nodes']),reach.get(q,100)/.25)),HALF[STREETS[c][q]['half']]) for q,n in N.items()]); s=np.concatenate([np.arange(int(min(len(n['nodes']),reach.get(q,100)/.25)))*.25 for q,n in N.items()]); start=np.concatenate([np.full(int(min(len(n['nodes']),reach.get(q,100)/.25)),STREETS[c][q]['start2']) for q,n in N.items()])
+    m=40; a=max(0,int(np.ceil((x0-P[:,0].min()+m)/S))); b=max(0,int(np.ceil((P[:,0].max()+m-x0)/S))-w); d=max(0,int(np.ceil((y0-P[:,1].min()+m)/S))); e=max(0,int(np.ceil((P[:,1].max()+m-y0)/S))-h); out={}
+    for k,v in g.items():
+        if v.ndim==2: out[k]=np.pad(v,((d,e),(a,b)),mode='edge' if v.dtype!=bool and k.startswith('height') else 'constant')
+        else: out[k]=v
+    out['x0'],out['y0']=np.float64(x0-a*S),np.float64(y0-d*S); y,x=np.mgrid[0:h+d+e,0:w+a+b]; X=np.stack([x*S+out['x0'],y*S+out['y0']],-1).reshape(-1,2); q,i=cKDTree(P[:,:2]).query(X,workers=8); fresh=np.ones((h+d+e,w+a+b),bool); fresh[d:d+h,a:a+w]=False; f=lambda a_,b_,v: (lambda t: t*t*(3-2*t))(np.clip((v-a_)/(b_-a_),0,1)); k=(1-f(6,14,q))*f(start[i]-6,start[i]+2,s[i]); deep=np.maximum(np.maximum(d-y,y-(d+h-1)),np.maximum(a-x,x-(a+w-1))).ravel()*S; k=np.where(fresh.ravel(),np.maximum(f(0,25,deep),1-f(6,20,q)),k); Z=out['height'].ravel(); out['height']=(Z*(1-k)+P[i,2]*k).astype(H.dtype).reshape(fresh.shape); on=(q<half[i]+.2)&(s[i]>start[i]-4); M=out['mask2' if 'mask2' in out else 'mask']; M|=on.reshape(M.shape); np.savez_compressed(D+'ground-wide.npz',**out); print(c,'ground',(h,w),'->',M.shape,'x from',round(float(out['x0']),1),'y to',round(float(out['y0'])+M.shape[0]*S,1),'new road',int(on.sum()*S*S),'m2, steepest step near the road',round(float(max(np.abs(np.diff(out['height'],axis=0)).ravel()[(q<9).reshape(M.shape)[1:].ravel()].max(),np.abs(np.diff(out['height'],axis=1)).ravel()[(q<9).reshape(M.shape)[:,1:].ravel()].max())),3))
+if __name__=='__main__': land(sys.argv[1])

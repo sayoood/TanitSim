@@ -45,6 +45,9 @@ def zones(eye,zone,G):
     import torch
     if zone is None or G is None or not len(G): return 1.
     o=torch.cat([torch.ones(1,device=eye.device),opening(eye,G.to(eye.device).float())]); z=zone.to(eye.device).long(); k=o[z.abs()]; return torch.where(z<0,1-k,k)
+def groundfile(c):
+    """the ground of the page: larger than the measured one when new streets go beyond it (land.py)"""
+    f=WORK+c+'/ground-wide.npz'; return f if os.path.exists(f) else WORK+c+'/ground.npz'
 def limit(X,V,L):
     """0 to 1: how much of a point is drawn from this camera, after its limits (dir, cone, near; written by growgl.py, same rule in src/real-splats.js).
     cone: widest angle between the direction to the camera and dir; near: smallest distance. Points without limits: cone above 3.1, near 0."""

@@ -21,6 +21,7 @@ Set `WORK` in `common.py` to the working folder. `<clip>` is `village` or `city`
 | 8 | `train.py` | G | the still street as 3D Gaussians |
 | 9 | `actors.py` | G | the moving road users as 3D Gaussians |
 | 10 | first once `dots.py <clip>` (regular dots of a reflection in the windscreen, `dots.npy`); then `plan.py`, `grow.py` (starts `growgl.py`, uses `film.py` and `houses.py`) | T + G | the street beyond the film, view by view: known parts stay; what the film pictures show from the new side is fetched from them (`film.py`: real walls and windows, only stretched) and cleaned by a picture model, which also fills the rest after the ground plan, new parts become points with a side. `extend.py` is the older way (whole views in one go), kept for comparison |
+| 10b | new side streets, see *A new street from the filmed one* below | T + G | whole streets of about 100 m, with shapes from the film |
 | 11 | `cut.py` | T | parked cars become objects of their own, with clean road below |
 | 12 | `styles.py` | T, G | sun, evening, night, rain, snow, autumn |
 | 13 | `shell.py`, `solids.py` | G, T | solid street for LiDAR and collisions |
@@ -31,6 +32,25 @@ Set `WORK` in `common.py` to the working folder. `<clip>` is `village` or `city`
 `train.py` and `actors.py` write a save point every 1500 to 2000 steps. Start the same command again and they go on.
 
 `common.py` holds the review by eye (`REVIEW`): which track is parked, which is no road user, which two tracks are the same car, and the vehicle type. All other numbers are measured by the programs.
+
+## A new street from the filmed one
+
+For whole streets the film never entered. The painter is C++ (`cpp/street.cpp`), built with
+`zig c++ -std=c++20 -O3 -ffast-math -march=native -DSTREET_LIBRARY -shared cpp/street.cpp -o street.dll`.
+
+| Step | Program | What it does |
+|---|---|---|
+| a | `quilt.py` | sews the new street from 3D pieces of the filmed one, two sides, way there and way back |
+| b | `gates.py`, `land.py` | where the new points replace the filmed ones; road surface beyond the measured area |
+| c | `photo.py <clip> <world> pictures` | film pictures without road users, in one tone, with distances |
+| d | `Photo.real` in `photo.py` | draws any view of the new street with real film pixels |
+| e | a picture model (optional), then `fit2d.py`, `mix.py` | paints what the film never saw; every picture is measured and moved back if the model shifted it; real pixels stay |
+| f | `viewdepth.py`, `fitdepth.py`, `bend.py` | distances of the finished pictures in metres |
+| g | `dense.py` | an agreeing picture every 2.5 m; every place has one owner picture |
+| h | `build.py start`, `fitstreet.py` | the 3D world learned from all these pictures; the filmed way stays as it was |
+| i | `painters.py`, `drawat.py` | compares painters, and draws the world at places nobody painted |
+
+`dense.py ... loo` predicts every finished picture from its neighbours. Use it to judge a change of the distances: more blocks within 2 pixels is better.
 
 ## Rules that cost time to find
 

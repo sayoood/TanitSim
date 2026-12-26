@@ -4,7 +4,7 @@ import sys, os, json, math, numpy as np, cv2
 from scipy.ndimage import gaussian_filter1d, gaussian_filter
 from common import *
 c=sys.argv[1]; D=WORK+c+'/'; OUT='G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/'; os.makedirs(OUT,exist_ok=True)
-z=np.load(D+'scene.npz'); g=np.load(D+'ground.npz'); O=json.load(open(D+'objects.json')); M=json.load(open(os.path.dirname(os.path.abspath(__file__))+'/streets.json',encoding='utf8'))[c]; ox,oz=M.get('origin',[0,0]); t=z['time']; T0=t[0]; t=t-T0; R,C=z['R'],z['C']; h=float(g['camera']); S=float(g['step'])
+z=np.load(D+'scene.npz'); g=np.load(groundfile(c)); O=json.load(open(D+'objects.json')); M=json.load(open(os.path.dirname(os.path.abspath(__file__))+'/streets.json',encoding='utf8'))[c]; ox,oz=M.get('origin',[0,0]); t=z['time']; T0=t[0]; t=t-T0; R,C=z['R'],z['C']; h=float(g['camera']); S=float(g['step'])
 def gz(x,y): i=np.clip((np.asarray(x)-g['x0'])/S,0,g['height'].shape[1]-1.001); j=np.clip((np.asarray(y)-g['y0'])/S,0,g['height'].shape[0]-1.001); a,b=np.floor(i).astype(int),np.floor(j).astype(int); u,v=i-a,j-b; H=g['height']; return H[b,a]*(1-u)*(1-v)+H[b,a+1]*u*(1-v)+H[b+1,a]*(1-u)*v+H[b+1,a+1]*u*v
 # ---- the car: the camera sits FWD in front of its middle; direction of travel gives the turn of the phone in the car
 FWD=.52; f=R[:,2]; yaw=np.unwrap(np.arctan2(f[:,1],f[:,0])); P=np.c_[[gaussian_filter1d(C[:,a],1.2) for a in range(3)]].T; vel=np.gradient(P,t,axis=0); sp=np.linalg.norm(vel[:,:2],axis=1); trav=np.unwrap(np.arctan2(vel[:,1],vel[:,0])); rate=np.gradient(gaussian_filter1d(yaw,2),t)

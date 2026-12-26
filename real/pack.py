@@ -7,7 +7,7 @@ from common import *
 from export import write, from_torch, quat_mul
 c,world,actors=sys.argv[1:4]; o=dict(cut=.02,cap=1800000); 
 for a in sys.argv[4:]: k,v=a.split('='); o[k]=type(o[k])(float(v))
-D=WORK+c+'/'; OUT='G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/'; W0=torch.load(D+world+'/world.pt',map_location='cpu',weights_only=False); g=np.load(D+'ground.npz'); z=np.load(D+'scene.npz')
+D=WORK+c+'/'; OUT='G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/'; W0=torch.load(D+world+'/world.pt',map_location='cpu',weights_only=False); g=np.load(groundfile(c)); z=np.load(D+'scene.npz')
 s=W0['splats']; op=torch.sigmoid(s['opacities']).numpy(); keep=op>o['cut']
 if W0.get('limit'): keep&=W0['limit']['cone'].numpy()>.02  # no camera ever saw these
 # camera places as measured again during the training, for the replay (scene.py)

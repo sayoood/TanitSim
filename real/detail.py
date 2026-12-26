@@ -35,6 +35,7 @@ if o.get('extra'):
     E=o['extra']; lens=float(S['camera']['f'])
     def painted(v):
         f=f"{E}/{v['name']}"; im=cv2.imread(v['picture'])[...,::-1].astype(np.float32)/255; k=lens/v['f']; M_=np.array([[k,0,W/2-v['cx']*k],[0,k,H/2-v['cy']*k]],np.float32); I=cv2.warpAffine(im,M_,(W,H),flags=cv2.INTER_CUBIC); there=cv2.warpAffine(np.ones(im.shape[:2],np.uint8),M_,(W,H),flags=cv2.INTER_NEAREST)>0; there=cv2.erode(there.astype(np.uint8),np.ones((9,9),np.uint8))>0
+        if v.get('sure'): q=np.load(v['sure']); s=np.maximum(q['real'].astype(np.float32),q['film'].astype(np.float32) if 'film' in q else 0); there&=cv2.warpAffine(s,M_,(W,H),flags=cv2.INTER_LINEAR)>.6
         base=cv2.imread(f+'.png')[...,::-1].astype(np.float32)/255; r=np.clip(I-base,-.5,.5); mp=np.fromfile(f+'.map',np.uint8).reshape(216,384,2).copy(); mp[~there[2::5,2::5]]=0; ok=cv2.resize((mp[...,0]>0).astype(np.uint8),(W,H),interpolation=cv2.INTER_NEAREST); r[cv2.dilate(ok,np.ones((11,11),np.uint8))==0]=0
         im8=np.clip(np.round(r*255+128),0,255).astype(np.uint8)[:h]; e,b=cv2.imencode('.webp',im8[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,o['quality']]); z_=zlib.compressobj(9,zlib.DEFLATED,-15); return v['m'],b.tobytes(),z_.compress(mp[:mh].tobytes())+z_.flush()
     with ThreadPoolExecutor(8) as ex: more=list(ex.map(painted,json.load(open(E+'/extra.json'))))
