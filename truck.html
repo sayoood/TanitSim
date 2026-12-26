@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TanitRLGym · Hall 5: From car to truck</title>
+<link rel="icon" href="public/mark.svg">
+<link rel="stylesheet" href="src/gym.css"><link rel="stylesheet" href="src/rig.css"><link rel="stylesheet" href="src/look.css"><link rel="stylesheet" href="src/truck.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head><body>
+<canvas id="hall" aria-label="Hall with robots in vehicles from a car to a truck, each with its own street around it. Drag to look around, click a robot to see through its eyes."></canvas>
+<header class="top">
+ <a class="brand" href="index.html" title="Back to the driving simulator"><img alt="" src="public/mark.svg">TanitRLGym</a>
+ <div class="halls" role="navigation" aria-label="Halls"><a href="gym.html">Hall 1: Driving</a><a href="rig.html?hall=2">Hall 2: Car door</a><a href="rig.html?hall=3">Hall 3: Integration</a><a href="look.html">Hall 4: Eyes</a><a href="truck.html" class="on" aria-current="page">Hall 5: Truck</a></div>
+ <span id="hallInfo"></span>
+ <div class="end">
+  <button id="openLibrary">Library</button>
+  <label>Robots <select id="count"><option>12</option><option>36</option><option>72</option></select></label>
+  <label>Picture <select id="quality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
+  <button id="pause" aria-pressed="false">Pause</button><span id="fps"></span>
+ </div>
+</header>
+<section id="train" class="glass" aria-label="Training">
+ <h2>Robots in the hall</h2>
+ <div class="tabs" role="group" aria-label="Policy of the robots in the hall"><button data-stage="car">Car driver</button><button data-stage="beginner" title="A driver who started from zero, after a few minutes of training">First tries</button><button data-stage="trained">Trained</button><button data-stage="own" disabled>My training</button></div>
+ <label class="pick"><span>Vehicle</span><select id="vehicle"></select></label>
+ <label class="pick"><span>Situation</span><select id="cases"></select></label>
+ <label class="pick"><span>Weather</span><select id="sky"></select></label>
+ <details id="cam"><summary>Camera in the eyes</summary>
+  <label class="pick"><span>Camera</span><select id="camera"></select><small id="cameraNote"></small></label>
+  <label class="range"><span>Noise</span><output id="v_noise"></output><input id="c_noise" type="range" min="0" max="3" step="0.1"></label>
+  <label class="range"><span>Lens distortion</span><output id="v_lens"></output><input id="c_lens" type="range" min="0" max="2" step="0.1"></label>
+  <label class="range"><span>Colour fringe</span><output id="v_fringe"></output><input id="c_fringe" type="range" min="0" max="3" step="0.1"></label>
+  <label class="range"><span>Blur</span><output id="v_blur"></output><input id="c_blur" type="range" min="0" max="3" step="0.1"></label>
+  <button id="cameraReset" class="quiet">Back to the robot eye</button>
+ </details>
+ <h2>Train them yourself</h2>
+ <label class="pick"><span>Practise</span><select id="task"></select></label>
+ <label class="pick"><span>Head</span><select id="head"></select><small id="headNote"></small></label>
+ <label class="range"><span>Drivers that learn</span><output id="learnV"></output><input id="learn" type="range" min="7" max="12" step="1" value="10"></label>
+ <label class="range"><span>Processor threads</span><output id="threadsV"></output><input id="threads" type="range" min="1" max="16" step="1"></label>
+ <label class="check"><input id="grow" type="checkbox" checked>The vehicle grows while they learn</label>
+ <button id="go" class="main">Start training</button>
+ <div class="pair"><button id="again" class="quiet" hidden>Start again from zero</button><button id="further" class="quiet">Continue from the shown policy</button></div>
+ <label class="check"><input id="explore" type="checkbox">Show trial and error while training</label>
+ <div class="pair"><button id="savePolicy" class="quiet">Save policy</button><button id="loadPolicy" class="quiet">Load policy</button><input id="file" type="file" accept=".bin" hidden></div>
+ <p id="message" role="status" hidden></p>
+</section>
+<section id="results" class="glass" aria-label="Results of the training">
+ <h2>Your training</h2>
+ <div class="keys"><div><strong id="kRight">–</strong><span>done right</span></div><div><strong id="kBad">–</strong><span>dangerous</span></div><div><strong id="kLate">–</strong><span>did not go</span></div></div>
+ <p class="eyes"><strong id="kEyes">–</strong> of the time the eyes of the robots in the hall are not on the road</p>
+ <figure><figcaption>Situations done right, percent</figcaption><canvas id="cRight"></canvas></figure>
+ <figure><figcaption>Crash, cutting off, red light, percent</figcaption><canvas id="cBad"></canvas></figure>
+ <figure><figcaption>Time looking away from the road, percent</figcaption><canvas id="cAway"></canvas></figure>
+ <figure><figcaption>Did not go in time, percent</figcaption><canvas id="cLate"></canvas></figure>
+ <h2>Computer</h2>
+ <dl><dt>Speed</dt><dd id="kSpeed">–</dd><dt></dt><dd id="kReal">–</dd><dt>Memory</dt><dd id="kMem">–</dd><dt>Time</dt><dd id="kTime">–</dd><dt>Practice</dt><dd id="kSteps">–</dd><dt>Vehicle</dt><dd id="kVehicle">–</dd></dl>
+ <button id="saveLog" class="quiet" disabled>Save table (CSV)</button>
+</section>
+<section id="seen" aria-label="What one robot sees and thinks">
+ <div id="eye"><span id="eName"></span><span id="ePlace"></span><button id="eBig" aria-pressed="false" title="Larger picture">⤢</button></div>
+ <div id="robot" class="glass">
+  <div class="head"><strong id="rDoing"></strong><button id="rClose" aria-label="Release this robot" title="Release this robot">×</button></div>
+  <p id="rCase"></p>
+  <div id="gaze" role="img" aria-label="Where the robot looks"></div>
+  <div class="will"><span>Go</span><i><u id="rWill"></u></i></div>
+  <dl><dt>Speed</dt><dd id="rSpeed"></dd><dt>Steering wheel</dt><dd id="rWheel"></dd><dt>Trailer turned</dt><dd id="rTrailer"></dd><dt>Remembers</dt><dd id="rMem"></dd><dt>So far</dt><dd id="rCount"></dd></dl>
+  <p id="dNote"></p>
+ </div>
+</section>
+<nav class="glass" aria-label="Camera"><button data-view="hall">Hall</button><button data-view="family">Family</button><button data-view="wall">Wall</button><button data-view="row">Row</button><button data-view="robot">Robot</button><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="face">Face</button><button data-view="seat">Seat</button><button data-view="top">Top</button><button id="tour">Tour</button></nav>
+<dialog id="library" aria-label="Library of models"><div class="lib"><div class="libhead"><h1>Library</h1><p>Looking brains of this hall, and how each one did in the same test.</p><button id="closeLibrary" aria-label="Close">×</button></div><div id="cards"></div></div></dialog>
+<div id="loading"><img src="public/mark.svg" alt=""><span id="loadText">Loading robots…</span></div>
+<script type="module" src="src/truck-main.js"></script>
+</body></html>

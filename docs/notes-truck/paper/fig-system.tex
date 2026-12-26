@@ -1,0 +1,25 @@
+\begin{tikzpicture}[font=\small,>={Stealth[length=2.2mm]},
+ box/.style={draw=#1,line width=.8pt,rounded corners=2.5pt,fill=#1!7,align=center,inner sep=5pt,text=ink,minimum height=15mm},
+ num/.style={font=\scriptsize,text=mut,align=center},
+ flow/.style={->,line width=.9pt,draw=ink!75}]
+\node[box=simc,minimum width=29mm] (world) {\textbf{Traffic}\\[1pt]\scriptsize 11 situations, up to 16\\[-1pt]\scriptsize road users that react};
+\node[box=lookc,right=16mm of world,minimum width=30mm] (eye) {\textbf{Eye and map}\\[1pt]\scriptsize misses and errors of a real\\[-1pt]\scriptsize detector, Kalman filters};
+\node[box=lookc,right=14mm of eye,minimum width=31mm,fill=lookc!16] (look) {\textbf{Looking brain}\\[1pt]\scriptsize 243\,--\,256\,--\,160\,--\,8\\[-1pt]\scriptsize learned, 10 per second};
+\node[box=mut,right=16mm of look,minimum width=27mm] (path) {\textbf{Path follower}\\[1pt]\scriptsize wanted wheel and pedals\\[-1pt]\scriptsize for the next 0.9\,s};
+\node[box=bodyc,right=14mm of path,minimum width=31mm,fill=bodyc!16] (body) {\textbf{Body policy}\\[1pt]\scriptsize 248\,--\,256\,--\,192\,--\,31\\[-1pt]\scriptsize learned, 50 per second};
+\node[box=bodyc,below=11mm of body,minimum width=31mm] (robot) {\textbf{Robot in its seat}\\[1pt]\scriptsize 29 joints, two hands,\\[-1pt]\scriptsize contacts at 200\,Hz};
+\node[box=simc,below=11mm of path,minimum width=27mm] (cab) {\textbf{Wheel and pedals}\\[1pt]\scriptsize inertia, friction,\\[-1pt]\scriptsize springs, mirrors};
+\node[box=simc,below=11mm of look,minimum width=31mm] (veh) {\textbf{Vehicle}\\[1pt]\scriptsize tractor and trailer,\\[-1pt]\scriptsize air brake, tipping limit};
+\node[draw=ink,line width=.8pt,dashed,rounded corners=2.5pt,below=11mm of eye,align=center,minimum width=30mm,minimum height=15mm,text=ink] (lam) {\textbf{$\lambda$: car \dots{} road train}\\[1pt]\scriptsize one number sets vehicle,\\[-1pt]\scriptsize driver place and mirrors};
+\draw[flow] (world) -- node[num,above]{seen or\\not seen} (eye);
+\draw[flow] (eye) -- node[num,above]{map} (look);
+\draw[flow] (look) -- node[num,above]{go,\\slower} (path);
+\draw[flow] (path) -- node[num,above]{wanted} (body);
+\draw[flow] (body) -- node[num,right]{joint\\angles} (robot);
+\draw[flow] (robot) -- node[num,above]{forces} (cab);
+\draw[flow] (cab) -- node[num,above]{real\\angles} (veh);
+\draw[flow] (veh.south) -- ++(0,-5mm) -| node[num,pos=.25,above]{outline of tractor and trailer moves through the traffic} (world.south);
+\draw[flow] (look.north) -- ++(0,5mm) -| node[num,pos=.25,above]{where to look: road, windows, mirrors} (eye.north);
+\draw[flow,dashed] (lam) -- node[num,above]{sets} (veh);
+\draw[flow,dashed] (lam.north east) -- node[num,pos=.42,right,xshift=1mm,yshift=-1mm]{16 numbers} (look.south west);
+\end{tikzpicture}

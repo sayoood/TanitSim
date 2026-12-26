@@ -5,6 +5,12 @@
 #pragma once
 #include "body.h"
 namespace car {
+// Hall 5 (-DHALL5): the same body in other cabs. NVE numbers more tell the policy which wheel and pedals it holds; they are 0 in the car
+#ifdef HALL5
+enum { NVE = 10 };
+#else
+enum { NVE = 0 };
+#endif
 static constexpr float CDT = .02f; enum { SUB = 4, NK = 18, NBIN = 20, NF0 = 53,
 #ifdef SERVICE
   NF = 64, NSV = 32, PARTS = 4 };
@@ -26,12 +32,18 @@ INL vf vatan2(vf y, vf x) { vf ax = vabs(x), ay = vabs(y), mx = vmax(ax, ay) + 1
 INL int joint(int i) { return i < 22 ? i : i + 7; }                       // body motor i (29) -> joint (43)
 enum { FL = 6, FR = 12, TORSO = 15, HL = 22, HR = 36 };
 struct Env {
-  enum { NV = 5, NA = 31, NO0 = 9 + 29 * 4 + NA + 12 + 12 + 6 + 9 + 5 + 5 + 7 + 2 + 9 + 3 * NV, NO = NO0 + NSV, NP = 10, NC = NO + NP, NS = 20 + (NSV ? 6 : 0) };
+  enum { NV = 5, NA = 31, NO0 = 9 + 29 * 4 + NA + 12 + 12 + 6 + 9 + 5 + 5 + 7 + 2 + 9 + 3 * NV, NO = NO0 + NSV + NVE, NP = 10, NC = NO + NP, NS = 20 + (NSV ? 6 : 0) };
   struct Block { State s; Ctrl u; Touch tc; Rng rng; vf a[NA]; vf ref[NF], nxt[NF], far[NF], key[NK]; vf ph, dir, rate; vi plan; vf t, ret, len, err[4], bad, mu, df, str, easy, pushT, dev[3]; V3 push; vf rew, part[8], stuck, hold, dr[NV][3], t0, amp, tamp, dt, dT, ffb, slip[2], spd, lost, limpT; vi tr, good, limp, stages, film, seen, drove; int id;
 #ifdef SERVICE
     vf soc, gap, load, stand; vi stop, dropped;      // battery (0..1), distance between plug and the hand that should hold it, charging was ended at the display, load on both feet one step ago (-1: just started), the same as a mean of the last 0.2 s
 #endif
   };      // film: number of the drive on the screen in front of this car + 1 (only in the hall)
+#ifdef HALL5
+  int veh = 0; float cab[10] = {}, heavy = 0; const uint8_t *blob = nullptr;      // heavy: 0 wheel and pedals of the car, 1 those of the truck
+  // What the wheel gives back, car and truck: share of the self aligning torque at rest, growth with the speed (s/m), how fast it levels off with the angle (1/rad). With the spring and the friction of the cab this follows the curves
+  // measured in a Volvo FH and in a Volvo tractor; gym/tools/truck-real.py compares them. BRAKE_AT: the pedal of an air brake gets stiffer up to this angle, there it has twice the stiffness of its start
+  static constexpr float WHEEL[6] = {.4f, .9f, .06f, .0227f, 1.25f, 3.57f}, BRAKE_AT = .33f;
+#endif
   Model M; Sim sim; Plans P; Drives D; Weights G; int mode = 0; float scale[NA], dscale[NA], phi0[2] = {0, 0}; void (*world)(Env &, Block &) = nullptr, (*traffic)(Env &, Block &) = nullptr; float bins[PARTS][NBIN], hz[3], hi[3], po[3], start = -1, clock = 0; int only = 0, want = -1; bool live = false;      // mode 0 training, 1 one part from its start, 2 show: everything in a loop, 3 test of the whole chain; only: 0 all, 1 enter, -1 leave, 2 drive; want: number of the plan (-1: any); world: another simulator that moves the robot for 20 ms (check against MuJoCo)
 #ifdef SERVICE
   Plans V[2]; bool service = false;                                          // plans of the parts 2 and 3
@@ -52,7 +64,12 @@ struct Env {
     float w = 1 + R[0] + R[4] + R[8]; if (w > .1f) { w = .5f * ssqrt(w); o[3] = w; o[4] = (R[7] - R[5]) / (4 * w); o[5] = (R[2] - R[6]) / (4 * w); o[6] = (R[3] - R[1]) / (4 * w); } else if (R[0] >= R[4] && R[0] >= R[8]) { float x = .5f * ssqrt(1 + R[0] - R[4] - R[8]); o[4] = x; o[3] = (R[7] - R[5]) / (4 * x); o[5] = (R[1] + R[3]) / (4 * x); o[6] = (R[2] + R[6]) / (4 * x); } else if (R[4] >= R[8]) { float x = .5f * ssqrt(1 + R[4] - R[0] - R[8]); o[5] = x; o[3] = (R[2] - R[6]) / (4 * x); o[4] = (R[1] + R[3]) / (4 * x); o[6] = (R[5] + R[7]) / (4 * x); } else { float x = .5f * ssqrt(1 + R[8] - R[0] - R[4]); o[6] = x; o[3] = (R[3] - R[1]) / (4 * x); o[4] = (R[2] + R[6]) / (4 * x); o[5] = (R[5] + R[7]) / (4 * x); } }
 #endif
   void init(const uint8_t *blob) {
-    M.load(blob); sim.m = &M; sim.h = .005f; for (int i = 0; i < 29; i++) { int d = joint(i) + 6; scale[i] = .25f * M.tl[d] / M.kp[d]; } scale[29] = scale[30] = .5f; for (int d = 0; d < PARTS; d++) for (int b = 0; b < NBIN; b++) bins[d][b] = 1.f / NBIN;
+#ifdef HALL5
+    M.load(blob); this->blob = blob; { const float q[10] = {(M.wR - .135f) * 40, (M.wtilt - .2443461f) * 2.7f, (M.wc[0] - .345f) * 17, (M.wc[2] - .7881f) * 50, (M.wI - .022f) * 60, (M.wk - .22f) * 1.7f, (M.wd - .045f) * 18, M.tk - 7.f, (M.bk - 15.55f) * .034f, veh / 16.f}; heavy = M.wk > .2205f ? (M.wk - .22f) / .58f : 0; for (int i = 0; i < 10; i++) cab[i] = q[i] > -.002f && q[i] < .002f ? 0 : q[i]; }
+#else
+    M.load(blob);
+#endif
+   sim.m = &M; sim.h = .005f; for (int i = 0; i < 29; i++) { int d = joint(i) + 6; scale[i] = .25f * M.tl[d] / M.kp[d]; } scale[29] = scale[30] = .5f; for (int d = 0; d < PARTS; d++) for (int b = 0; b < NBIN; b++) bins[d][b] = 1.f / NBIN;
     for (int i = 0; i < M.np; i++) { const Prim &q = M.prim[i]; if (q.grip == 1 || q.grip == 2) for (int k = 0; k < 3; k++) (q.grip == 1 ? hz : hi)[k] = q.c[k]; } po[0] = -.305f; po[1] = .311f; po[2] = 1.01f;
 #ifdef SERVICE
     if (M.S.mass > 0) seated(0, rest + 1), seated(0, endAt[0]), seated(1, endAt[1]); else M.S.mass = 1, M.S.Ip = .01f, M.S.I = .01f, M.S.axis[2] = 1, M.S.depth = .045f;
@@ -136,6 +153,9 @@ struct Env {
     for (int i = 0; i < 2; i++) o[n++] = vmin(b.tc.foot[i] * .005f, (vf)3.f); for (int i = 0; i < 2; i++) o[n++] = vmin(b.tc.hand[i] * .03f, (vf)3.f); o[n++] = vmin(b.tc.seat * .004f, (vf)3.f); o[n++] = b.ref[51]; o[n++] = b.ref[52]; o[n++] = b.nxt[51] - b.ref[51]; o[n++] = b.rate;
     auto on = [&](vf x) { o[n++] = sel(dv, x, (vf)0.f); }; on((vf)1.f); on(b.s.dq[0]); on(b.s.dv[0] * .1f); for (int k = 1; k < 3; k++) { on(b.s.dq[k] * 2.3f); on(b.s.dv[k] * .2f); } on(b.slip[0] * 2.f); on(b.slip[1] * 2.f); on((b.dr[0][0] - b.s.dq[0]) * 3.f); for (int c = 1; c < 3; c++) on((b.dr[0][c] - b.s.dq[c] * 2.2936f) * 2.f);      // the error itself. It made no difference to the learning curve, see docs/notes-114/gym.md, section 5
     for (int k = 1; k < NV; k++) { on((b.dr[k][0] - b.dr[0][0]) * 2.f); for (int c = 1; c < 3; c++) on(b.dr[k][c]); }
+#ifdef HALL5
+    for (int i = 0; i < NVE; i++) o[n++] = (vf)cab[i];
+#endif
 #ifdef SERVICE
     { const vi sv = serving(b); if (!any(sv)) for (int i = 0; i < NSV; i++) o[n++] = (vf)0.f; else { auto os = [&](vf x) { o[n++] = sel(sv, vclamp(x, (vf)-5.f, (vf)5.f), (vf)0.f); }; auto ov = [&](V3 v, float f) { os(v.x * f); os(v.y * f); os(v.z * f); }; const State &s = b.s; const Service &C = M.S; vf Q[9], Qr[9]; Sim::rot(s.pQ, Q); vf qr[4], nn = (vf)0.f; for (int i = 0; i < 4; i++) { qr[i] = b.ref[PLUGQ + i]; nn += qr[i] * qr[i]; } nn = 1.f / vsqrt(nn + 1e-9f); for (int i = 0; i < 4; i++) qr[i] *= nn;
       V3 pl = {s.pp[0], s.pp[1], s.pp[2]}, hl = {k[6], k[7], k[8]}, hr = {k[9], k[10], k[11]}, tip = {pl.x + Q[0] * C.tip[0] + Q[1] * C.tip[1] + Q[2] * C.tip[2], pl.y + Q[3] * C.tip[0] + Q[4] * C.tip[1] + Q[5] * C.tip[2], pl.z + Q[6] * C.tip[0] + Q[7] * C.tip[1] + Q[8] * C.tip[2]};
@@ -153,6 +173,9 @@ struct Env {
       for (int k = 0; k < 7; k++) c.target[6 + (h ? 36 : 22) + k] = P.closed[h * 7 + k] * g * 1.35f; }
     if (any(b.limp)) for (int j = 6; j < 49; j++) c.target[j] = sel(b.limp, b.s.q[j], c.target[j]);      // after a fall the motors only brake
     c.mu = b.mu; c.fric = b.df; c.ffb = sel(dv, b.ffb * vmin(.4f + b.spd * .06f, (vf)1.4f) / (1.f + vabs(b.s.dq[0]) * 1.25f), (vf).5f);      // the self aligning torque levels off at about 4 N m, as with power steering
+#ifdef HALL5
+    if (heavy > 0) { const float h = heavy, *w = WHEEL; c.ffb = sel(dv, b.ffb * vmin(w[0] + (w[1] - w[0]) * h + b.spd * (w[2] + (w[3] - w[2]) * h), (vf)1.4f) / (1.f + vabs(b.s.dq[0]) * (w[4] + (w[5] - w[4]) * h)), (vf).5f); c.pk = 1.f + h * vmin(b.s.dq[2] * b.s.dq[2] * (1 / (BRAKE_AT * BRAKE_AT)), one); }
+#endif
     vi sit = b.s.latched & (b.tc.seat > 80.f) & (b.s.p[1] < .2f); b.easy = vclamp(b.easy + sel(sit, (vf)(-CDT / .9f), (vf)(CDT / .9f)), z, one); c.easy = b.easy;
     b.pushT -= CDT; vi kick = b.pushT < 0.f; if (any(kick) && G.push > 0) { vf r1, r2; b.rng.normal(r1, r2); vi on = b.pushT < -.15f; b.push.x = sel(kick, sel(b.push.x == 0.f, r1 * (25.f * G.push), b.push.x), b.push.x); b.push.y = sel(kick, sel(b.push.y == 0.f, r2 * (25.f * G.push), b.push.y), b.push.y); b.push.x = sel(on, z, b.push.x); b.push.y = sel(on, z, b.push.y); b.pushT = sel(on, b.rng.range(1.5f, 5.f), b.pushT); } c.push = b.push;
     const vi sv = serving(b);
@@ -216,7 +239,7 @@ struct Env {
       vf es = b.s.dq[0] - b.dr[0][0], et = b.s.dq[1] * 2.2936f - b.dr[0][1], eb = b.s.dq[2] * 2.2936f - b.dr[0][2]; auto two = [](vf e, float f, float g) { vf a = e * f, h = e * g; return .5f * vexp(-a * a) + .3f * vexp(-h * h) + .2f / (1.f + h * h * .25f); };
       vf q = two(es, 12.f, 2.5f) + .6f * two(et, 12.f, 3.f) + .6f * two(eb, 12.f, 3.f) - .24f * vabs(et) - .72f * vabs(eb) - .3f * vmin(vabs(es), (vf)1.5f);
       // both hands hold the rim at the point they gripped; this point turns with the wheel. Until build 0.114 nothing asked for this, and one hand hung in the air
-      vf away = z; for (int h = 0; h < 2; h++) { V3 g = V3{k[6 + 3 * h], k[7 + 3 * h], k[8 + 3 * h]} - v3(M.wc); vf x = dot(g, v3(M.wa)); V3 u = g - v3(M.wa) * x; vf y = vsqrt(dot(u, u) + 1e-12f) - .125f; away = vmax(away, vsqrt(x * x + y * y + 1e-12f)); q += .22f * vexp(eh[h] * -300.f) + .22f * vexp(eh[h] * -3000.f) + .14f * vmin(rim[h] * .05f, one); }
+      vf away = z; for (int h = 0; h < 2; h++) { V3 g = V3{k[6 + 3 * h], k[7 + 3 * h], k[8 + 3 * h]} - v3(M.wc); vf x = dot(g, v3(M.wa)); V3 u = g - v3(M.wa) * x; vf y = vsqrt(dot(u, u) + 1e-12f) - (NVE ? M.wR - .01f : .125f); away = vmax(away, vsqrt(x * x + y * y + 1e-12f)); q += .22f * vexp(eh[h] * -300.f) + .22f * vexp(eh[h] * -3000.f) + .14f * vmin(rim[h] * .05f, one); }
       q += .2f * vexp(ec * -20.f);
       vf wy = sel((b.dr[2][2] > .03f) | ((b.dr[3][2] > .03f) & (b.dr[0][1] < .05f)), (vf)M.by, (vf)M.ty), dy = sim.p[FR].y - wy; const vf *Q = sim.R[FR]; float ex = M.fh[2] - .055f, hx = M.face[0] + M.fts * ex, hzz = M.face[2] + M.ftc * ex; vi br = wy > (vf)(.5f * (M.by + M.ty)); vf thp = sel(br, b.dr[0][2], b.dr[0][1]) * .436f, dx = sim.p[FR].x + Q[0] * .085f - Q[2] * .0354f - (M.px + hx + hzz * thp);
       q += .8f * (.5f * vexp(-dy * dy * 1200.f - dx * dx * 500.f) + .5f - 4.f * vmin(vabs(dy), (vf).2f) - 3.f * vmin(vabs(dx), (vf).2f)) - 2.f * vmin(b.s.dq[1], b.s.dq[2]) + .15f * vmin(b.tc.pedal[0] * .02f, one) + .15f * vexp(ep * -60.f) + .1f * vexp(eo * -8.f);
@@ -248,6 +271,14 @@ struct Env {
   // tests count one try of every robot: of a second one the end of the test would show only the early failures
   vi count(Block &b, vi en) { vi c = mode ? en & ~b.seen : en; b.seen |= en; return c; }
   void log(Block &b, vi en, vi d, double *s) { for (int l = 0; l < W; l++) if (en[l]) { s[0] += b.ret[l]; s[1] += b.len[l]; for (int i = 0; i < 4; i++) s[2 + i] += b.err[i][l]; int o = b.dir[l] < 0; if (service_() && b.dir[l] > 1.5f) { int q = 20 + 3 * (b.dir[l] > 2.5f); s[q] += 1; s[q + 1] += b.good[l] != 0; s[q + 2] += b.ph[l] / (set(b.dir[l]).len - 1); } else if (b.dir[l] != 0) { s[6 + o] += b.good[l] != 0; s[8 + o] += 1; } else { s[12] += 1; s[13] += b.good[l] != 0 || !d[l]; s[14] += b.part[6][l] * b.part[6][l]; s[15] += b.part[7][l]; } s[16] += b.stages[l]; s[17] += service ? b.stages[l] >= 5 && b.drove[l] : D.n && G.drive > 0 ? b.stages[l] >= 3 && b.drove[l] : b.stages[l] >= 2; float x = b.ph[l] / (set(b.dir[l]).len - 1); s[10] += o ? 1 - x : x; if (mode && b.dir[l] != 0 && !b.good[l] && b.dir[l] < 1.5f) __atomic_fetch_add(&lostAt[o][(int)(x * 35.99f)], 1, __ATOMIC_RELAXED); if (!mode && b.dir[l] != 0) { int q = (int)(x * NBIN); q = q >= NBIN ? NBIN - 1 : q; float *B = bins[b.dir[l] > 1.5f ? (int)b.dir[l] : o], a = .003f, t = 0; for (int k = 0; k < NBIN; k++) { B[k] = B[k] * (1 - a) + a * (d[l] ? (k == q ? .8f : 0.f) + .2f / NBIN : 1.f / NBIN); t += B[k]; } for (int k = 0; k < NBIN; k++) B[k] /= t; } } }
-  vi teacher(Block &b) { vi t = (vi)(b.dir == 0.f) & 1 & (vi)-(int)(!oneTeacher); if (service_()) t = serving(b) ? ((vi)(b.dir < known) & 1) - 1 : t; return t; } bool oneTeacher = false; float known = 0;                // 0: door and seat, 1: driving, -1: nobody (a part of the service that is new). known: parts of the service below this number belong to the old skills. oneTeacher: one policy knows both
+#ifdef HALL5
+  // Hands and feet are held near those of the car driver (key anchor= with teacher= and bc=). In the car the teacher is always asked, in the truck never, in between with the chance (1 - lam) to the power "anchor": on average a weight that falls from 1 to 0
+  int anchor = 0;
+#endif
+  vi teacher(Block &b) {
+#ifdef HALL5
+    if (anchor > 0) { float w = 1; for (int i = 0; i < anchor; i++) w *= 1 - veh / 16.f; return ~(vi)(b.rng.uni() < w); }
+#endif
+    vi t = (vi)(b.dir == 0.f) & 1 & (vi)-(int)(!oneTeacher); if (service_()) t = serving(b) ? ((vi)(b.dir < known) & 1) - 1 : t; return t; } bool oneTeacher = false; float known = 0;                // 0: door and seat, 1: driving, -1: nobody (a part of the service that is new). known: parts of the service below this number belong to the old skills. oneTeacher: one policy knows both
 };
 }
