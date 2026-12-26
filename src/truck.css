@@ -1,0 +1,3 @@
+/* Hall 5. Everything else comes from gym.css, rig.css and look.css */
+.halls{gap:2px}.halls a{white-space:nowrap}
+@media (max-width:1500px){.top #hallInfo{display:none}}
