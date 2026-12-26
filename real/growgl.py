@@ -56,6 +56,19 @@ def gz(x,y): return F.grid_sample(gh,torch.stack([(x-float(g['x0']))/float(g['st
 # limits now in use, and the bounds below which they may never go. More than 37 degrees beside every film picture that saw it, a filmed point counts as unknown (see known) and is only a smear: it lay like a grey veil over the new parts
 L=dict(dir=Dn,cone=torch.where(idle,torch.zeros_like(wide),torch.where(wide+rad(37)>3.05,torch.full_like(wide,3.2),wide+rad(37))),near=torch.zeros(n0,device=dev)); low=dict(cone=wide+rad(6),near=near*.75)
 flat=((P['means'][:,2]-gz(P['means'][:,0],P['means'][:,1])).abs()<.12); say(ready=True,points=n0,never_seen=int(idle.sum()),widest=round(math.degrees(float(wide[~idle].median())),1),seconds=round(time.time()-t0),memory=round(torch.cuda.max_memory_allocated()/1e9,2))
+from scipy.ndimage import distance_transform_edt
+def lanes():
+    """distance to the middle of the nearest lane, on the grid of the ground"""
+    st=float(g['step']); m=np.ones(g['height'].shape,bool)
+    for p in [z['C'][:,:2]]+[np.array(l['p'])[:,:2] for l in json.load(open(D+'lanes.json'))]: s_=np.r_[0,np.cumsum(np.linalg.norm(np.diff(p,axis=0),axis=1))]; t=np.arange(0,s_[-1],.2); m[np.clip(((np.interp(t,s_,p[:,1])-g['y0'])/st).astype(int),0,m.shape[0]-1),np.clip(((np.interp(t,s_,p[:,0])-g['x0'])/st).astype(int),0,m.shape[1]-1)]=False
+    return torch.tensor(distance_transform_edt(m)*st,dtype=torch.float32,device=dev)
+LANE=lanes()
+def standing(p):
+    """imagined things never stand on the road"""
+    st=float(g['step']); i,j=((p[:,0]-float(g['x0']))/st).long().clamp(0,LANE.shape[1]-1),((p[:,1]-float(g['y0']))/st).long().clamp(0,LANE.shape[0]-1); up=p[:,2]-gz(p[:,0],p[:,1]); return (LANE[j,i]<2.4)&(up>.3)&(up<5)
+def swept():
+    global P,L,low
+    kk=~standing(P['means']); kk[:n0]=True; k_=len(kk)-int(kk.sum()); P={k:v[kk].detach() for k,v in P.items()}; L={k:v[kk] for k,v in L.items()}; low={k:v[kk] for k,v in low.items()}; return k_
 VIEWS=[]; loose=torch.zeros(n0,dtype=torch.bool,device=dev)  # filmed points that stand in the way and may not be hidden: the fit may change them, watched by the film
 def cam(q): return torch.tensor(q['V'],dtype=torch.float32,device=dev),torch.tensor(q['K'],dtype=torch.float32,device=dev),q['w'],q['h']
 @torch.no_grad()
@@ -92,7 +105,7 @@ def state(file,put):
     """keeps all points between two runs, or takes them back"""
     global P,L,low,loose
     if put: torch.save(dict(P=P,L=L,low=low,loose=loose,views=len(VIEWS)),file); say(state=len(P['means']))
-    else: q=torch.load(file,map_location=dev,weights_only=False); P,L,low,loose=q['P'],q['L'],q['low'],q['loose']; say(state=len(P['means']),views=q['views'])
+    else: q=torch.load(file,map_location=dev,weights_only=False); P,L,low,loose=q['P'],q['L'],q['low'],q['loose']; k_=swept(); say(state=len(P['means']),views=q['views'],off_the_road=k_)
 def again(q,file):
     """a view whose points are already there (state): only what it saw is noted"""
     V,K,w,h=cam(q); f=np.load(file); remember(V,K,w,h,f,torch.tensor(f['depth'].astype(np.float32),device=dev),torch.tensor(f['sky'],device=dev)>0); say(again=len(VIEWS))
@@ -117,7 +130,7 @@ def add(q,file,new=True):
             if k['film']:  # rule 3: on a surface that the film shows well, an imagined point is no help for the film: it is there only for the other sides
                 q=j[(zc[j]<dn*1.08+.25)&k['good'][(py[j]*H1).long().clamp(0,H1-1),(px[j]*W1).long().clamp(0,W1-1)]]; e=place(k['V'])-p[q]; de=e.norm(dim=1); t=de<2.5*dm[q]; q=q[t]; shown[q]=True; here[q]=torch.minimum(here[q],torch.acos(((e[t]/de[t][:,None])*me[q]).sum(1).clamp(-1,1)))
             inf=zc[j]<dn*(.94 if k['film'] else .85)-(.15 if k['film'] else .5); j=j[inf&~level[j]]; e=place(k['V'])-p[j]; e=e/e.norm(dim=1,keepdim=True); front_[j]+=1; must[j]|=k['film']; less[j]=torch.minimum(less[j],torch.acos((e*me[j]).sum(1).clamp(-1,1)))
-        clash=front_>0; keep=(~clash|(less>torch.where(must,rad(20),rad(9))))&(~shown|(here>rad(18))); wide_=torch.minimum(torch.where(clash,less*.6,torch.full_like(less,3.2)),torch.where(shown,here-rad(8),torch.full_like(less,3.2))); p,dm,st,m,wide_,me=[a[keep] for a in (p,dm,st,m,wide_,me)]; n=len(p); Nn=N.reshape(-1,3)[m]; cz=cs.reshape(-1)[m]; edge=jump.reshape(-1)[m]; f0=float(K[0,0]); foot=dm*st/f0*.55
+        clash=front_>0; keep=(~clash|(less>torch.where(must,rad(20),rad(9))))&(~shown|(here>rad(18)))&~standing(p); wide_=torch.minimum(torch.where(clash,less*.6,torch.full_like(less,3.2)),torch.where(shown,here-rad(8),torch.full_like(less,3.2))); p,dm,st,m,wide_,me=[a[keep] for a in (p,dm,st,m,wide_,me)]; n=len(p); Nn=N.reshape(-1,3)[m]; cz=cs.reshape(-1)[m]; edge=jump.reshape(-1)[m]; f0=float(K[0,0]); foot=dm*st/f0*.55
         vv=vd.reshape(-1,3)[m]; ref=torch.where(Nn[:,2:].abs()<.9,torch.tensor([0,0,1.],device=dev).expand(n,3),torch.tensor([1.,0,0],device=dev).expand(n,3)); t1=torch.cross(ref,Nn,dim=1); t0_=vv-(vv*Nn).sum(1,keepdim=True)*Nn; t1=torch.where(t0_.norm(dim=1,keepdim=True)>.05,t0_,t1); t1=t1/t1.norm(dim=1,keepdim=True).clamp(min=1e-9); t2=torch.cross(Nn,t1,dim=1);  # long side along the view: a flat road has wide gaps between two picture rows
         A=torch.stack([t1,t2,Nn],2); edge=edge|~torch.isfinite(A).all(2).all(1)|(Nn.norm(dim=1)<.5)|(torch.linalg.det(torch.nan_to_num(A))<.5); A[edge]=torch.eye(3,device=dev)
         s1,s2=[torch.minimum(foot/(1-(vv*q).sum(1)**2).clamp(min=.0015).sqrt(),(foot*4).clamp(min=1.2)) for q in (t1,t2)]; s3=foot*.12; Sc=torch.stack([torch.where(edge,foot,s1),torch.where(edge,foot,s2),torch.where(edge,foot,s3)],1)
@@ -130,7 +143,7 @@ def add(q,file,new=True):
 def clear():
     """after a fit points have moved and grown: those that still show in a film picture where the filmed points are good get a narrower limit; the film stays as it was"""
     global P,L,low
-    n=len(P['means']); was=0; made=low['near'][n0:]/.6
+    swept(); n=len(P['means']); was=0; made=low['near'][n0:]/.6
     for q in range(2):
         for i,k in zip(SEE,[k for k in CAM if k['film']]):
             go=F.interpolate(k['good'].float()[None,None],(h2,w2),mode='nearest')[0,0]; wa,wg=share(P,FV[i],K2,w2,h2,[full,go]); _,an,di=allowed(place(FV[i]),P['means'],L); b=(wg[n0:]>.02)&(wg[n0:]>.5*wa[n0:])&(di[n0:]<2.5*made); j=n0+b.nonzero()[:,0]; was+=len(j) if q==0 else 0; L['cone'][j]=torch.minimum(L['cone'][j],an[j]-rad(8))
