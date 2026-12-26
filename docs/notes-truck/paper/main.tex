@@ -1,4 +1,4 @@
-\documentclass[10pt,journal,twocolumn]{IEEEtran}
+\documentclass[10pt,journal,twocolumn,a4paper]{IEEEtran}
 \usepackage[T1]{fontenc}
 \usepackage{newtxtext}
 \usepackage{amsmath,graphicx,booktabs,xcolor,microtype,multirow,array,pifont}
@@ -11,6 +11,7 @@
 \definecolor{ink}{HTML}{1F2A30}\definecolor{mut}{HTML}{5F6E75}\definecolor{lookc}{HTML}{2A78D6}\definecolor{bodyc}{HTML}{EB6834}\definecolor{simc}{HTML}{1BAF7A}
 \graphicspath{{figures/}}
 \input{numbers.tex}
+\input{values.tex}
 \newcommand{\best}[1]{\textbf{#1}}
 \begin{document}
 \title{From Car to Road Train: Growing One Learned\\Humanoid Driver into a 40-Tonne Truck}
@@ -121,10 +122,10 @@ Let $\pi_0$ be the car driver and $k$ the vehicle that a robot sits in. We add t
 \end{equation}
 where $D$ is the squared distance of the mean actions, and for the choice of the place to look at the divergence $\mathrm{KL}(\pi_0\,\|\,\pi)$. For the body policy the teacher is asked with probability $1-k/16$, which is the same in the mean. In the road train there is no hold at all.
 
-The reason is a failure. Without the hold, the body policy steered the truck very well and lost the wheel in the \emph{car} (Sec.~\ref{sec:ablation}). To pass a parked van, the car needs $260^\circ$ of wheel in half a second. Late in the training only about 5\,\% of the practice happens in the car, and such moments are rare even there.
+The reason is a failure. Without the hold, the body policy steered the truck very well and lost the wheel in the \emph{car} (Sec.~\ref{sec:ablation}). To pass a parked van, the wheel of the car turns with more than $600^\circ/$s in the fastest moments. Late in the training only about 5\,\% of the practice happens in the car, and such moments are rare even there.
 
 \subsection{Practice that contains the hard moments}
-Three details of the simulation decided more than any parameter of the learner. (i)~\emph{Long tries.} A road train needs up to 58\,s for one situation. Practice drives of 25\,s ended before the turn and showed a success that was not there. We use 75\,s and a discount of 0.995 at ten decisions per second. (ii)~\emph{Hand-over.} When a situation ends, the next one begins on a straight road. The wheel, however, may still be turned by $140^\circ$. We hand it over: with the old angle $c$, the wanted angle gets the extra term
+The body policy practises in traffic. A looking brain from an earlier training of the family, the same one in all trainings, makes the decisions. In 60\,\% of the drives not the own vehicle but a random one of the 17 answers to the wheel and the pedals, so that hands meet slow and quick steering in every driver place. The four test vehicles are not among them. Three details of the simulation decided more than any parameter of the learner. (i)~\emph{Long tries.} A road train needs up to 58\,s for one situation. Practice drives of 25\,s ended before the turn and showed a success that was not there. We use 75\,s and a discount of 0.995 at ten decisions per second. (ii)~\emph{Hand-over.} When a situation ends, the next one begins on a straight road. The wheel, however, may still be turned by $140^\circ$. We hand it over: with the old angle $c$, the wanted angle gets the extra term
 \begin{equation}
 h(t)=c\,(1-3u^2+2u^3),\quad u=\frac{t}{0.3\,\mathrm{s}+|c|/2.2\,\mathrm{s^{-1}}},
 \end{equation}
@@ -133,9 +134,9 @@ while the vehicle already drives straight. The wanted angle also never moves fas
 \section{Experiments}
 \label{sec:experiments}
 \subsection{Protocol}
-\textbf{Ways of learning.} All get the same number of decisions. \emph{Car driver}: the widened network without training. \emph{From zero}: the same network with random weights, trained in the road train. \emph{Truck at once}: starts as the car driver, trained in the road train only. \emph{Growing} is our proposal, \emph{growing without hold} sets $\beta=0$. Each is trained with three seeds.
+\textbf{Ways of learning.} All get the same number of decisions. \emph{Car driver}: the widened network without training. \emph{From zero}: the same network with random weights, trained in the road train. \emph{Truck at once}: starts as the car driver, trained in the road train only; its body policy sits only in the driver place of the truck, with the same random 60\,\% of other vehicles behind the wheel as all body policies. \emph{Growing} is our proposal, \emph{growing without hold} sets $\beta=0$. Each is trained with three seeds.
 
-\textbf{Vehicles.} We test nine vehicles: five of the family and four strangers that no training contains, a delivery van, a 12\,m city bus, the tractor without trailer, and a trailer that is 1.3\,m longer (17.8\,m in total).
+\textbf{Vehicles.} We test nine vehicles: five of the family and four strangers that no training contains, a delivery van, a 12\,m city bus with the wheelbase and the turning circle of a data sheet~\cite{citaro}, the tractor without trailer, and a trailer that is 1.3\,m longer (17.8\,m in total).
 
 \textbf{Numbers.} Tests are deterministic, with \vTries{} tries per vehicle and seed. We give the mean of the seeds and the range. For the looking brain, delay and errors of hands and feet are modelled during training; Sec.~\ref{sec:whole} tests both networks together with full physics.
 

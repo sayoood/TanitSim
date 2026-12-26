@@ -165,6 +165,12 @@ def values(R, X):
         for k in ('right', 'crash', 'cut', 'red', 'never'): V[f'turn/{w}/{k}'] = f1(q[k])
         V[f'turn/{w}/tries'] = f"{int(q['tries']):,}".replace(',', '{,}')
     for v, q in X.get('best', {}).items(): V[f'best/{v}'] = f1(q)
+    M = R.get('mujoco') or []; share = lambda q, k: 100*sum(r['end'] == 'done' for r in q)/max(1, len(q))
+    if M:
+        for v in ('all', *sorted({r['vehicle'] for r in M})):
+            q = [r for r in M if v in ('all', r['vehicle'])]; o = [r['own'] for r in q]
+            for n, L in (('mj', q), ('own', o)): V[f'{n}/{v}/done'] = str(sum(r['end'] == 'done' for r in L)); V[f'{n}/{v}/share'] = f0(share(L, 'end')); V[f'{n}/{v}/wheel'] = f1(math.sqrt(sum(r['wheel']**2*r['time'] for r in L)/sum(r['time'] for r in L))); V[f'{n}/{v}/pedals'] = f1(sum(r['pedals'] for r in L)/len(L))
+            V[f'mj/{v}/drives'] = str(len(q)); V[f'mj/{v}/deep'] = f1(max(r['deep'] for r in q))
     for k, q in X.get('single', {}).items(): V[k] = str(q)
     write('values.tex', ['% written by gym/tools/truck-paper.py from the test results', r'\makeatletter', r'\newcommand{\val}[1]{\@ifundefined{v:#1}{\textcolor{red}{\textbf{[#1]}}}{\csname v:#1\endcsname}}']+[r'\@namedef{v:'+k+'}{'+v+'}' for k, v in V.items()]+[r'\makeatother', ''])
 def whole(X):
@@ -178,11 +184,22 @@ def whole(X):
         for i, w in enumerate(ways):
             for j, v in enumerate(vs): q = at(W[w], v); r = q['runs' if k == 'right' else 'fallRuns']; u = pos[j]+(i-(n-1)/2)*.19; x.plot([u, u], [min(r), max(r)], color=COL[w], lw=.8); x.plot([u], [q[k]], 'o', ms=3.4, color=COL[w], mfc='white' if w == 'free' else COL[w], mew=.8, label=NAME[w] if j == 0 and k == 'right' else None)
     a.set_ylabel('done right (%)'); b.set_ylabel('lost wheels\nper hour'); b.set_ylim(bottom=-.6); b.set_xticks(pos); b.set_xticklabels([{0: 'car', 16: 'road\ntrain', 17: 'van', 18: 'bus', 19: 'tractor', 20: 'longer'}.get(v, f'{v/16:g}'.lstrip('0')) for v in vs], fontsize=6.6); a.legend(loc='lower center', bbox_to_anchor=(.5, 1.0), ncol=4, frameon=False, fontsize=6.6, handletextpad=.1, columnspacing=1.); save(f, 'fig-whole.pdf')
+def tableWhole(X, R):
+    W = X.get('whole')
+    if W:
+        ways = [w for w in ('zero', 'plain', 'free', 'morph') if w in W]; vs = [v for v in (0, 4, 8, 12, 16, 17, 18, 19, 20) if at(W[ways[0]], v)]; head = {0: 'car', 4: '.25', 8: '.5', 12: '.75', 16: 'road train', 17: 'van', 18: 'bus', 19: 'tractor', 20: 'longer'}; top = {v: max(at(W[w], v)['right'] for w in ways) for v in vs}
+        cell = lambda w, v: (lambda q: (r'\best{%.1f}' if q['right'] > top[v]-.05 else '%.1f') % q['right']+r' {\scriptsize('+f"{q['falls']:.1f}"+')}')(at(W[w], v)); write('tab-whole.tex', [r'\begin{table*}[t]', r'\centering\small', r'\caption{Both networks together with full physics: situations done right (\%), in brackets lost wheels per hour of driving. A try in which the wheel is lost counts as wrong. Mean of three seeds.}', r'\label{tab:whole}', r'\setlength{\tabcolsep}{4.5pt}\begin{tabular}{@{}l'+'c'*len(vs)+'@{}}', r'\toprule', ' & '+' & '.join(head[v] for v in vs)+r'\\', r'\midrule']+[NAME[w].capitalize()+' & '+' & '.join(cell(w, v) for v in vs)+r'\\' for w in ways]+[r'\bottomrule', r'\end{tabular}', r'\end{table*}', ''])
+    M = R.get('mujoco')
+    if M:
+        t = [r'\begin{table}[t]', r'\centering\small', r'\caption{The growing body policy in MuJoCo, nothing trained again, and in our engine with the same traffic: drives of 75\,s finished, steering error, pedal error, and the deepest contact of hands and feet.}', r'\label{tab:mujoco}', r'\setlength{\tabcolsep}{3.2pt}\begin{tabular}{@{}lcccccc@{}}', r'\toprule', r' & \multicolumn{4}{c}{MuJoCo} & \multicolumn{2}{c}{our engine}\\', r' & done & wheel & pedals & depth & done & wheel\\', r'\midrule']
+        for v in sorted({r['vehicle'] for r in M}):
+            q = [r for r in M if r['vehicle'] == v]; o = [r['own'] for r in q]; done = lambda L: f"{sum(r['end'] == 'done' for r in L)}/{len(L)}"; e = lambda L: math.sqrt(sum(r['wheel']**2*r['time'] for r in L)/sum(r['time'] for r in L)); t.append((r'$\lambda=.5$' if v == 8 else LONG[v].capitalize())+f" & {done(q)} & {e(q):.1f}$^\\circ$ & {sum(r['pedals'] for r in q)/len(q):.1f}\\,\\% & {max(r['deep'] for r in q):.1f}\\,mm & {done(o)} & {e(o):.1f}$^\\circ$"+r'\\')
+        write('tab-mujoco.tex', t+[r'\bottomrule', r'\end{tabular}', r'\end{table}', ''])
 def write(n, t): open(os.path.join(OUT, n), 'w', encoding='utf8', newline='\n').write('\n'.join(t))
 if __name__ == '__main__':
     p = argparse.ArgumentParser(); p.add_argument('--exe', required=True); p.add_argument('--cabs', required=True); p.add_argument('--results'); p.add_argument('--extra'); p.add_argument('--shots'); p.add_argument('--out', default=OUT); A = p.parse_args(); OUT = os.path.abspath(A.out); FIG = os.path.join(OUT, 'figures'); os.makedirs(FIG, exist_ok=True); F = fleet(os.path.abspath(A.exe)); family(F); C = familyTable(F, A.cabs); X = json.load(open(A.extra)) if A.extra else {}; numbers(C, X, json.load(open(A.results)).get('tries', 4224) if A.results else 4224); print('family done')
     if A.shots: rig(A.shots); print('rig done')
     if A.results:
-        R = json.load(open(A.results)); vehicles(R, X.get('best')); gaze(R); tables(R, X); values(R, X); whole(X)
+        R = json.load(open(A.results)); vehicles(R, X.get('best')); gaze(R); tables(R, X); values(R, X); whole(X); tableWhole(X, R)
         if R.get('front'): frontier(R, X.get('seed', sorted(R['front'])[0]))
         print('results done')

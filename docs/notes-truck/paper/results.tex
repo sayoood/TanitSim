@@ -1,0 +1,43 @@
+\subsection{The eyes transfer, the hands do not}
+\begin{figure*}[t]\centering\includegraphics[width=\textwidth]{fig-vehicles.pdf}\caption{Looking brain: situations done right along the family and in vehicles that no training contains. Lines at the points show the range of three seeds, for the car driver one standard error.}\label{fig:vehicles}\end{figure*}
+\input{tab-look.tex}
+Table~\ref{tab:look} and Fig.~\ref{fig:vehicles} show the looking brain alone. The first result surprised us: without any training, the brain of the car does \val{look/zero/16}\,\% of the situations right in the road train, close to the \val{look/zero/0}\,\% in its own car. A likely reason is that much of the truck is handled around the network. The path follower knows the wheelbase, the time that a turn needs comes from the stored geometry of the vehicle, and the map in the head of the robot is in metres and seconds in every vehicle.
+
+Training still helps, but by little. Growing reaches \val{look/morph/16}\,\% in the road train, truck at once \val{look/plain/16}\,\%. The yardstick is \val{best/16}\,\%. The two ways differ in what is left of the car: \val{look/morph/0}\,\% after growing, \val{look/plain/0}\,\% after the truck at once. In the four strangers they reach \val{look/morph/new}\,\% and \val{look/plain/new}\,\% in the mean, the untrained car driver \val{look/zero/new}\,\%: for vehicles outside of the family, this training of the looking brain brings nothing. Training from zero shows what the skill of the car is worth: with the same number of decisions it reaches \val{look/scratch/16}\,\% in the road train, the only vehicle it has seen, and \val{look/scratch/0}\,\% in the car.
+
+Hands and feet are the opposite case (Table~\ref{tab:body}). The body policy of the car finishes \val{body/zero/0}\,\% of the drives in the car and \val{body/zero/8}\,\% in the truck, and its pedal error rises from \val{body/zero/0/pedals} to \val{body/zero/8/pedals}\,\%. A flat, wide wheel and stiff pedals are new to the joints, and no map can hide them.
+\input{tab-body.tex}
+
+\subsection{Both networks together}
+\label{sec:whole}
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{fig-whole.pdf}\caption{Both networks together with full physics. Above: situations done right. Below: how often the robot loses the wheel. Lines show the range of the seeds.}\label{fig:whole}\end{figure}
+\input{tab-whole.tex}
+Now the wheel turns only as far as the hands turn it (Table~\ref{tab:whole}, Fig.~\ref{fig:whole}). The untrained car driver does \val{whole/zero/0}\,\% right in the car and \val{whole/zero/16}\,\% in the road train, where it loses the wheel \val{falls/zero/16} times per hour. The grown driver does \val{whole/morph/16}\,\% right there and \val{whole/morph/0}\,\% in the car. The driver who learned the truck at once does \val{whole/plain/16}\,\% in the road train but only \val{whole/plain/0}\,\% in the car, with \val{falls/plain/0} lost wheels per hour. In the four vehicles that no training contains, the mean is \val{whole/morph/new}\,\% after growing, \val{whole/plain/new}\,\% after the truck at once, and \val{whole/zero/new}\,\% for the car driver.
+
+Which network does the work? We exchange only one of them. In the road train, the grown looking brain with the old hands and feet reaches \val{mixed/look/16}\,\%, the old looking brain with the grown hands and feet \val{mixed/body/16}\,\%. Almost all of the gain comes from the body policy.
+
+\subsection{What the parts are worth}
+\label{sec:ablation}
+\textbf{The small steps.} Without them, the car is lost: the body policy that learned the truck at once finishes \val{body/plain/0}\,\% of the drives in the car, the growing one \val{body/morph/0}\,\%. There is a price. In the truck itself the direct way is better, \val{body/plain/8}\,\% against \val{body/morph/8}\,\% of the drives. We think that the budget is the reason: the direct way spends all of it there, the growing one arrives after at most half of it. Who needs only a truck driver should train in the truck.
+
+\textbf{The hold.} Without the hold, the growing body policy finishes \val{body/free/0}\,\% in the car and \val{body/free/8}\,\% in the truck, with the hold \val{body/morph/0}\,\% and \val{body/morph/8}\,\%. For the looking brain it is \val{look/free/0}\,\% and \val{look/free/16}\,\% without, \val{look/morph/0}\,\% and \val{look/morph/16}\,\% with the hold.
+
+\textbf{Mirrors.} We cover the wide-angle, the front and the kerb mirrors during the test only. The grown brain falls from \val{cover/morph/16/open}\,\% to \val{cover/morph/16}\,\% in the road train. The situations of this simulator hardly need these mirrors. In real traffic they are there for people close to the cab, which we did not test separately. We do not conclude that a truck needs no such mirrors.
+
+\textbf{The sharp eye.} With the eye of the car, the grown brain reaches \val{sharp/morph/16}\,\% instead of \val{sharp/morph/16/open}\,\%, the untrained one \val{sharp/zero/16}\,\% instead of \val{sharp/zero/16/open}\,\%. This was measured with brains that had learned with the sharp eye.
+
+\subsection{Where it looks}
+\begin{figure*}[t]\centering\includegraphics[width=\textwidth]{fig-gaze.pdf}\caption{Where the grown brain looked in the three seconds before it started, in per cent of the tries. Nothing in the reward says where to look.}\label{fig:gaze}\end{figure*}
+\input{tab-situations.tex}
+Fig.~\ref{fig:gaze} shows the last three seconds before a manoeuvre. No rule and no reward says where to look; there is only a price for time with the eyes off the road. For a change to the right lane, the road-train driver uses the right mirrors in \val{gaze/morph/16/right/rmir}\,\% of the tries, in the car in \val{gaze/morph/0/right/rmir}\,\%. Before a right turn it is \val{gaze/morph/16/turn/rmir}\,\% and \val{gaze/morph/0/turn/rmir}\,\%.
+
+The right turn past cyclists is the situation that we watch most closely. In \val{turn/morph/tries} right turns of the road train, the grown brain is right in \val{turn/morph/right}\,\%, hits somebody in \val{turn/morph/crash}\,\% and forces somebody to brake hard in \val{turn/morph/cut}\,\%; the untrained car driver \val{turn/zero/right}, \val{turn/zero/crash} and \val{turn/zero/cut}\,\%. The cyclists of the simulator brake for a truck that cuts their way. Real ones may not see it, so the third number matters as much as the second. It is far too high for a road.
+
+\subsection{How the training walks through the family}
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{fig-frontier.pdf}\caption{One training of the growing looking brain. Every row is a vehicle; it appears when the frontier reaches it. The values are those of the training, in which the robot still tries things out.}\label{fig:frontier}\end{figure}
+Fig.~\ref{fig:frontier} shows one training. The frontier reaches the road train after 60\,\% of the decisions, and the earlier vehicles do not fade while the later ones are learned. A looking brain needs about one hour, a body policy about half an hour, with two or three trainings side by side on a laptop processor with six threads.
+
+\subsection{A second simulator}
+\label{sec:mujoco}
+\input{tab-mujoco.tex}
+Policies often use the errors of the simulator that trained them. We rebuilt the driver place in MuJoCo~\cite{mujoco} with steps of 1\,ms, its own contact solver, and the same wheel, pedals and motors; only the soft seat is a force law of our own. Traffic and vehicle run in our engine and get the wheel and pedals from MuJoCo. Nothing was trained again. Table~\ref{tab:mujoco} shows \val{mj/all/done} of \val{mj/all/drives} drives finished, with a steering error of \val{mj/all/wheel}$^\circ$ compared with \val{own/all/wheel}$^\circ$ in our engine. The deepest contact of hands and feet is \val{mj/all/deep}\,mm.
