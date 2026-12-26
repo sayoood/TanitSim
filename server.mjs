@@ -8,12 +8,12 @@ export function serve(port=4173){
  const server=http.createServer(async(req,res)=>{
   const raw=req.url.split('?')[0],path=raw==='/'?'/index.html':raw
   if(req.method==='POST'&&raw==='/photo-pass')return photoPass(req,res)
-  if(req.method!=='GET'||!/^\/(?:index\.html|gym\.html|rig\.html|look\.html|(?:src|public|vendor)\/[A-Za-z0-9_.-]+\.(?:png|jpg|hdr|css|js|svg|woff2|glb|wasm|bin|webm)|public\/real\/[a-z0-9-]+\/[A-Za-z0-9_-]+\.(?:json|bin|tsr|jpg))$/.test(path)){
+  if(req.method!=='GET'||!/^\/(?:index\.html|gym\.html|rig\.html|look\.html|truck\.html|(?:src|public|vendor)\/[A-Za-z0-9_.-]+\.(?:png|jpg|hdr|css|js|svg|woff2|glb|wasm|bin|webm)|public\/real\/[a-z0-9-]+\/[A-Za-z0-9_-]+\.(?:json|bin|tsr|jpg))$/.test(path)){
    res.writeHead(404).end();return
   }
   try{
    const data=await readFile(new URL('.'+path,import.meta.url))
-   res.writeHead(200,{'Cache-Control':'no-cache','Content-Type':types[path.split('.').at(-1)],'X-Content-Type-Options':'nosniff',...(/^\/(?:(?:gym|rig|look)\.html|src\/(?:gym|rig|look)-[a-z-]+\.js)$/.test(path)?{'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'}:{}),'Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: http://127.0.0.1:8787 ws://127.0.0.1:8795 ws://localhost:8795; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"})
+   res.writeHead(200,{'Cache-Control':'no-cache','Content-Type':types[path.split('.').at(-1)],'X-Content-Type-Options':'nosniff',...(/^\/(?:(?:gym|rig|look|truck)\.html|src\/(?:gym|rig|look|truck)-[a-z-]+\.js)$/.test(path)?{'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'}:{}),'Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: http://127.0.0.1:8787 ws://127.0.0.1:8795 ws://localhost:8795; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"})
    res.end(data)
   }catch{res.writeHead(404).end()}
  })

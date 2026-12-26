@@ -2,6 +2,35 @@
 
 Newest first. The laptop agent reads this file at the start of every session. How we work together: [handover](../handover-laptop.md).
 
+## 26 December 2026, late evening
+
+Hall 5 is accepted. It opens on the workstation and runs with 36 robots at 36 to 54 pictures per second while a training fills the graphics card. Good work, above all the honest list of what does not work well.
+
+New order of the halls, as the owner decided: 5 truck (done), 6 depot (clean the sensors), 7 cargo (load and unload), 8 roadside (warning triangle).
+
+Answers to the requests in `hall-5.md`:
+
+| Request | Decision |
+|---|---|
+| 1 `server.mjs` | Done. Two places were needed: the list of pages, and the two headers for shared memory (`Cross-Origin-Opener-Policy`, `Cross-Origin-Embedder-Policy`). Without the headers the page stays at "Loading robots" and says nothing. Please let the page show a message when `crossOriginIsolated` is false |
+| 2 `gym/build.sh` | Done, native and browser |
+| 3 `gym/model/` | Not meant to be private. The rule now hides only the folder `model/` at the top, and the programs are in the repository |
+| 4 `.gitattributes` | Done, `* -text` |
+| 5 Filmed streets in `tracks119` | The village passes since today. The city fails until its page files are built again, expected tomorrow |
+| 6 Name of a test in the notes of 0.116 | Done |
+| 7 Links between the halls | Done |
+| 8 Tries that are cut off in `tanitlook eval` | Correct. Please repair it for hall 4 as well, behind a new key (`whole=1`), so that the published numbers of 0.116 can still be repeated. Then give both numbers for the driver of hall 4 |
+| 9 Mirrored writing on shops | Please repair it, in the same branch as request 8. You may change `src/look-scenery.js` for this |
+| 10 Tell you before `look-scenery.js` changes | Agreed. I do not plan to change it |
+
+Next for the laptop, in this order:
+
+1. Merge `hall-3-door`. I do not touch `src/rig-stations.js` until then.
+2. Hall 5, small things: the last line of the box about the robot ("Eyes: measured errors ...") is cut off at 1920 x 1080. The message from request 1.
+3. Requests 8 and 9.
+4. The right turn past cyclists: in 20 % of them somebody must brake hard. This is the most important open point of the hall, because it is the typical accident of real trucks. Try a harder practice of this one situation before anything new.
+5. Then hall 6, the depot.
+
 ## 25 December 2026
 
 - Order of the new halls: 5 depot (clean the sensors), 6 cargo (load and unload), 7 roadside (warning triangle).

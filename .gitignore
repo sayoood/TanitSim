@@ -1,7 +1,7 @@
 Keys.txt
 keys.txt
 .env*
-model/
+/model/
 node_modules/
 __pycache__/
 *.pyc
