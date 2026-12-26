@@ -62,6 +62,8 @@ export function startReal(sim){
  sim.site.real={t,start:t,replay:cfg.replay!==false,edits:cfg}
  const p=atTime(scene.ego,t);return {x:p.x,z:p.z,h:p.h,v:p.v}
 }
+// people in clothes for the season of the films
+const WINTER=['male-adult-10','female-adult-12','business-female-02','male-adult-12','male-adult-17','business-male-01','male-adult-05']
 const KIND={van:'car',motorbike:'cyclist',bike:'cyclist',person:'person',car:'car',truck:'truck',bus:'bus'}
 function appear(sim,a){
  const e=sim.site.real.edits.actors?.[a.id]??{},walker=a.kind==='person',o=walker?{id:BASE+a.id,kind:'person'}:size({id:BASE+a.id,kind:KIND[a.kind]??'car'})
@@ -148,7 +150,7 @@ function own(sim,dt){
  list.forEach((o,i)=>{
   const id=OWN+i;if(o.done||R.t<(o.at??0))return
   if(o.kind==='person'){
-   let a=sim.people.find(p=>p.id===id);if(!a){if(o.gone)return;a={id,kind:'person',x:o.x,z:o.z,h:o.h,v:0,walk:0,dir:1,off:0,scripted:true,pinned:true,ground:g.height(o.x,o.z)+.018,way:0,added:true};sim.people.push(a)}
+   let a=sim.people.find(p=>p.id===id);if(!a){if(o.gone)return;a={id,kind:'person',avatar:WINTER[(Math.abs(Math.round(o.x*7+o.z*13))+id)%WINTER.length],x:o.x,z:o.z,h:o.h,v:0,walk:0,dir:1,off:0,scripted:true,pinned:true,ground:g.height(o.x,o.z)+.018,way:0,added:true};sim.people.push(a)}
    if(a.fall||a.way>(o.far??9))return
    // looks at the car and waits when it comes too fast
    const e=sim.ego,d=hypot(e.x-a.x,e.z-a.z),want=o.brave!==false||d>e.v*3+4||e.v<.5?1.35:0;a.v+=clamp(want-a.v,-3*dt,2*dt);a.way+=a.v*dt;a.x+=a.v*sin(a.h)*dt;a.z-=a.v*cos(a.h)*dt;a.ground=g.height(a.x,a.z)+.018;a.walk+=a.v*dt;a.moving=a.v>.15;if(a.way>(o.far??9))a.v=0
