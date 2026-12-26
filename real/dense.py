@@ -1,5 +1,5 @@
 """Many consistent pictures of a new street from a few finished ones: every 2 metres one, sometimes a little left or right of the lane (photo.py: sources, between).
-python dense.py <clip> <world of the film> <joined points> <folder with views.json and *-new.npz (distances)> <painted pictures> <out folder> [step=2] [test] [film]   film: only real film pixels (Photo.real), no finished pictures"""
+python dense.py <clip> <world of the film> <joined points> <folder with views.json and *-new.npz (distances)> <painted pictures> <out folder> [step=2] [h= cy=] [only=wf,nb] [test] [film]   film: only real film pixels (Photo.real), no finished pictures; then instead of the folder: way:<street>,f2,r6,b-2 (see along)"""
 import sys, os, json, time, numpy as np, cv2
 from photo import *
 def turnfit(a,b,f): u,_,w=np.linalg.svd(np.asarray(a,float)*(1-f)+np.asarray(b,float)*f); return u@w
@@ -11,8 +11,16 @@ def load(folder,pics,v):
     i=1/np.maximum(d,.3); e=(cv2.dilate(i,np.ones((3,3)))-cv2.erode(i,np.ones((3,3))))*d>.16; e|=cv2.dilate(sky.astype(np.uint8),np.ones((3,3)))>cv2.erode(sky.astype(np.uint8),np.ones((3,3))); m=cv2.imread(f"{pics}/{v['name']}-inside.png",0) if os.path.exists(f"{pics}/{v['name']}-inside.png") else None  # a moved picture has an empty strip
     if m is not None: e|=cv2.erode((cv2.resize(m,(w,h),interpolation=cv2.INTER_NEAREST)>250).astype(np.uint8),np.ones((9,9)),borderValue=1)==0
     return dict(v,im=im,depth=d,sky=sky,bad=e)
+def along(c,s):
+    """camera places without finished pictures: 'ost,f2,r6,b-2' = street, then ways: letter and metres to the right of the middle of the road (less than 0: against the direction)"""
+    from quilt import plan,view
+    street,*ways=s.split(','); N=plan(c,street)[2]; r=[]; end=STREETS[c][street]['length']
+    for a in ways:
+        o=float(a[1:]); t=0 if o>0 else 180; at=np.arange(-2,end-14,5.) if o>0 else np.arange(end-8,6,-5.)
+        for k,x in enumerate(at): M,X=view(N,x,o,t,-2.); r.append(dict(name=f'{street[0]}{a[0]}{k:02d}',street=street,M=np.asarray(M).tolist(),X=np.asarray(X).tolist(),f=850.,cy=.46,w=1344,h=576))
+    return r
 if __name__=='__main__':
-    c,world,pts,folder,pics,out,*rest=sys.argv[1:]; o=dict(step=2.); [o.__setitem__(*(lambda k,x:(k,float(x)))(*a.split('='))) for a in rest if '=' in a and a[:5]!='only=']; ONLY=next((a[5:].split(',') for a in rest if a[:5]=='only='),None); D=WORK+c+'/'; Q=json.load(open(f'{D}{folder}/views.json')); P=Photo(c,world,D+pts,list(STREETS[c])); os.makedirs(f'{D}{out}',exist_ok=True); r=[]; t=time.time(); G={}
+    c,world,pts,folder,pics,out,*rest=sys.argv[1:]; o=dict(step=2.); [o.__setitem__(*(lambda k,x:(k,float(x)))(*a.split('='))) for a in rest if '=' in a and a[:5]!='only=']; ONLY=next((a[5:].split(',') for a in rest if a[:5]=='only='),None); D=WORK+c+'/'; Q=json.load(open(f'{D}{folder}/views.json')) if folder[:4]!='way:' else along(c,folder[4:]); P=Photo(c,world,D+pts,list(STREETS[c])); os.makedirs(f'{D}{out}',exist_ok=True); r=[]; t=time.time(); G={}
     for v in Q: G.setdefault((v['street'],v['name'][1]),[]).append(v)
     for (street,way),g in G.items():
         if ONLY and street[0]+way not in ONLY: continue  # only=wf,nb: parts for several programs side by side

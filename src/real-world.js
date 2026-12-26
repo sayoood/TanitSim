@@ -177,7 +177,7 @@ export function replayEgo(sim,dt){
  return e
 }
 // Hand the wheel over: from here the car drives with physics.
-export function takeOver(sim,ground){const R=sim.site.real;if(!R?.replay)return false;R.replay=false;const v=sim.ego.v,steer=sim.ego.steer;startBody(sim.ego,ground);sim.ego.steer=steer;sim.ego.v=v;return true}
+export function takeOver(sim,ground){const R=sim.site.real;if(!R?.replay)return false;R.replay=false;R.taken=R.t;const v=sim.ego.v,steer=sim.ego.steer;startBody(sim.ego,ground);sim.ego.steer=steer;sim.ego.v=v;return true}
 /** A random but repeatable variation of a filmed drive: the same number gives the same changes. looks: names of the looks this street has. */
 export const PAINTS=[[.93,.94,.95],[.07,.07,.08],[.72,.05,.06],[.06,.18,.55],[.10,.38,.20],[.95,.72,.06],[.93,.38,.05],[.68,.70,.72]]
 export function vary(sim,seed,looks=['filmed']){

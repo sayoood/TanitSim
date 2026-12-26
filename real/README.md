@@ -37,6 +37,7 @@ Set `WORK` in `common.py` to the working folder. `<clip>` is `village` or `city`
 
 For whole streets the film never entered. The painter is C++ (`cpp/street.cpp`), built with
 `zig c++ -std=c++20 -O3 -ffast-math -march=native -DSTREET_LIBRARY -shared cpp/street.cpp -o street.dll`.
+The sorter of the page is C++ too (`cpp/order.cpp`); `PY=<python with ziglang> bash wasm.sh` turns it into `src/real-order-wasm.js`.
 
 | Step | Program | What it does |
 |---|---|---|

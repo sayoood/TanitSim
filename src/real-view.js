@@ -78,7 +78,8 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
   const D=dome.material.uniforms;D.a.value=skies.filmed;D.b.value=skies[L.style]??skies.filmed;D.k.value=skies[L.style]?k:0
   // light of the camera: brighter or darker, warmer or cooler
   const ev=2**(R.light??0),warm=R.warm??0;for(const u of [U,D]){u.gain.value.set(ev*(1+.16*warm),ev,ev*(1-.18*warm));u.lift.value.set(0,0,0)}
-  if(filming&&film&&!R.neutral){const t=sim.site.real.t,g=[0,1,2,3,4,5].map(i=>valueAt({t:film.t,v:film.look.map(r=>r[i])},t));for(const u of [U,D]){u.gain.value.multiply(v.set(exp(g[0]),exp(g[1]),exp(g[2])));u.lift.value.set(g[3],g[4],g[5])}}
+  // exposure and white balance of the phone at this moment of the film; they fade out when somebody else drives, because the camera then looks at something else
+  const F=sim.site.real,own=F.replay?1:max(0,1-(F.t-(F.taken??-9))/2);if(filming&&film&&!R.neutral&&own>0){const t=F.t,g=[0,1,2,3,4,5].map(i=>own*valueAt({t:film.t,v:film.look.map(r=>r[i])},t));for(const u of [U,D]){u.gain.value.multiply(v.set(exp(g[0]),exp(g[1]),exp(g[2])));u.lift.value.set(g[3],g[4],g[5])}}
   const haze=(L.haze??0)*k+(w.fog??0)*(R.follow?.05:0)+(R.haze??0)*.05,hue=L.hazeHue??(L.dark?[.06,.07,.09]:[.74,.77,.80]);U.haze.value.set(...hue,haze);D.haze.value.set(...hue,1-exp(-haze*160))
   U.wetness.value=clamp((L.wet??0)*k+(R.wet??0),0,1);U.snow.value=clamp((R.snow??0),0,1);U.ripple.value=(L.rain??0)*k+(R.rain??0)
   // dark places below everything that stands on the road

@@ -1,6 +1,7 @@
 """Streets beyond the film, sewn together from 3D pieces of the filmed street (cpp/street.cpp does the work).
 python quilt.py <clip> <world> <street> <out.bin> [name=value ...]   street: a key of STREETS below
-python quilt.py export <clip> <world> <out.bin>                       all points near the roads in the format of the C++ program"""
+python quilt.py export <clip> <world> <out.bin>                       all points near the roads in the format of the C++ program
+python quilt.py join <clip> <base.bin> <out.bin> <street=points.bin> ...   the old points without what the new pieces replace, plus the pieces (for photo.py)"""
 import sys, os, json, math, struct, subprocess, ctypes, numpy as np
 from common import *
 EXE=os.environ.get('STREET_EXE',WORK+'street.exe'); HALF=dict(main=3.4,small=2.65,ring=6.3,north=3.6,wide=8.)
@@ -57,10 +58,17 @@ def draw(P,cams):
     for c in cams: o=np.empty((int(c[17]),int(c[16]),6),np.float32); lib().street_draw(ptr(P),len(P),ptr(c),ptr(o)); r.append(o)
     return r
 if __name__=='__main__':
-    a=[x for x in sys.argv[1:] if '=' not in x]; o={k:float(v) for k,v in (x.split('=') for x in sys.argv[1:] if '=' in x)}
+    a=[x for x in sys.argv[1:] if '=' not in x]; o_names=dict(x.split('=') for x in sys.argv[1:] if '=' in x); o={} if a[0]=='join' else {k:float(v) for k,v in o_names.items()}
     if a[0]=='export':
         c,w,out=a[1:]; P,W=points(WORK+c+'/'+w+'/world.pt'); import torch; q=torch.load(WORK+c+'/'+w+'/parked.pt',map_location='cpu',weights_only=False); P[np.asarray(q['owner'])>0,28]=2; D=WORK+c+'/'; G=Ground(D); from scipy.spatial import cKDTree
         t=cKDTree(np.concatenate([road(lanes(D,a_,b_),G,3)['nodes'][:,:2] for a_,b_,_ in SOURCES[c]]+[road(lanes(D,*T['lanes']),G,3)['nodes'][:,:2] for T in STREETS[c].values()])); d,_=t.query(P[:,:2],workers=8); k=(d<62)&(P[:,10]>-3.9)&(P[:,2]-G(P[:,:2])<26)&(np.exp(P[:,7:10]).max(1)<4); save(out,P[k]); np.save(out+'.kept.npy',np.flatnonzero(k)); print('points',len(P),'near the roads',int(k.sum()))
+    elif a[0]=='join':
+        from scipy.spatial import cKDTree
+        c,base,out=a[1:]; D=WORK+c+'/'; G=Ground(D); X=read(base).copy(); new=list(o_names.items()); R=[road(lanes(D,a_,b_),G,3)['nodes'] for a_,b_,_ in SOURCES[c]]; N=[plan(c,s)[2]['nodes'] for s,_ in new]; d=np.stack([cKDTree(r[:,:2]).query(X[:,:2],workers=8)[0] for r in R+N],1); near=d.argmin(1); keep=np.ones(len(X),bool); parts=[]
+        for i,(s,f) in enumerate(new):
+            n=N[i]; T=STREETS[c][s]; j=cKDTree(n[:,:2]).query(X[:,:2],workers=8)[1]; ah=((X[:,:2]-n[j,:2])*n[j,3:5]).sum(1)+j*.25; side=(X[:,0]-n[j,0])*n[j,4]-(X[:,1]-n[j,1])*n[j,3]; t1=min(T['start'],T['start2']); lane=np.abs(side)<HALF[T['half']]+.05; me=near==len(R)+i; keep&=~(me&(ah>np.where(lane,t1+3.5,np.where(side>0,T['start2'],T['start']))))
+            m=me&lane&(ah>t1)&(ah<=t1+3.5); q=1/(1+np.exp(-X[m,10]))*np.clip(1-(ah[m]-t1)/3.5,1e-4,1); X[m,10]=np.log(q/(1-q)); q=read(f).copy(); q[:,28]+=1000*(i+1); parts.append(q)
+        J=np.concatenate([X[keep]]+parts); save(out,J); print('old points kept',int(keep.sum()),'of',len(X),'together',len(J))
     else:
         c,w,street,out=a; b,S,N=plan(c,street,**o); open(out+'.plan','wb').write(b); r=subprocess.run([EXE,'quilt',w,out+'.plan',out,out+'.json'],capture_output=True,text=True); print(r.stdout,r.stderr)
         for p in json.load(open(out+'.json'))['pieces']: print(p)

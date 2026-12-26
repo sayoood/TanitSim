@@ -29,3 +29,17 @@ export function order(P,O,n,[ex,ey,ez],pose,out,key,look=null,cut=-1e9,limits=nu
  for(let i=0;i<n;i++){const q=key[i];if(q!==65535)out[count[q]++]=i}
  return live
 }
+/** The same order from C++ (real/cpp/order.cpp) with SIMD instructions, several times faster. Null where the browser has no WebAssembly SIMD: then order() above does the work.
+ *  sort(eye, pose) -> number of drawn points; list(): their numbers, valid until the next call. */
+export async function fastOrder(P,O,n,limits=null){
+ try{
+  const {default:text}=await import('./real-order-wasm.js'),{instance}=await WebAssembly.instantiate(Uint8Array.from(atob(text),c=>c.charCodeAt(0))),e=instance.exports,A=limits?.aim,R=limits?.range,close=[];if(A)for(let i=0;i<n;i++)if(R[i*2+1]&&!O[i])close.push(i)
+  if(!e.room(n,close.length))return null
+  const mem=()=>e.memory.buffer,at=(C,k,m)=>new C(mem(),e.at(k),m),X=at(Float32Array,0,n),Y=at(Float32Array,1,n),Z=at(Float32Array,2,n);for(let i=0,j=0;i<n;i++,j+=3){X[i]=P[j];Y[i]=P[j+1];Z[i]=P[j+2]}
+  at(Uint8Array,7,n).set(O);at(Uint8Array,8,n).fill(0);const W=at(Float32Array,6,n).fill(-2);at(Uint32Array,12,close.length).set(close);at(Float32Array,13,close.length).set(close.map(i=>NEAREST[R[i*2+1]]))
+  if(A){const a=at(Int8Array,3,n),b=at(Int8Array,4,n),c=at(Int8Array,5,n);for(let i=0,j=0;i<n;i++,j+=3){a[i]=A[j];b[i]=A[j+1];c[i]=A[j+2];if(!O[i])W[i]=WIDEST[R[i*2]]}}
+  const gates=limits?.gates?.length?limits.gates:null;if(gates)at(Uint8Array,8,n).set(limits.kind)
+  e.ready();const eye=at(Float32Array,9,3),pose=at(Float32Array,10,256*12).fill(-1e7),skip=at(Uint8Array,11,256).fill(0)
+  return {sort(q,p){eye.set(q);if(p)pose.set(p);if(gates)for(let k=2;k<128;k++){const g=gates[(k>>1&31)-1];skip[k]=g&&(k&64?opening(g,q[0],q[2],-.8)>.999:opening(g,q[0],q[2],.8)<.001)?1:0}const live=e.sort();this.live=live;return live},list(){return new Uint32Array(mem(),e.result(),this.live)},live:0}
+ }catch(x){return null}
+}

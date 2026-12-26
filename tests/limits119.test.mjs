@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {parseWorld} from '../src/real-splats.js'
-import {order,opening} from '../src/real-order.js'
+import {order,opening,fastOrder} from '../src/real-order.js'
 const file='VFNSMUgAAAB7ImNvdW50IjogMywgInNoIjogdHJ1ZSwgImxpbWl0cyI6IHRydWUsICJvYmplY3RzIjogZmFsc2UsICJzdHlsZXMiOiBbXX0AAAAAAAAAAAAAoMAAAIBAAADAQAAAAAAAQACAmZn/////AAAAAAAA//8AAHp6enp6enp6egAAAAAACCAAAAggAAAIIICAgOaAgIDmgICA5gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACBAH8AfwAAAAAAOQCAeQAAAAA='
 test('limits written by the pipeline are read as the page needs them',()=>{
  const w=parseWorld(Uint8Array.from(Buffer.from(file,'base64')).buffer);assert.equal(w.n,3)
@@ -31,4 +31,16 @@ test('a street that the film never entered shows only from inside, and the filme
  assert.deepEqual(drawn([0,1.4,0]),[1,2]);assert.deepEqual(drawn([30,1.4,1.7]),[0,2]);assert.deepEqual(drawn([13,1.4,0]),[0,1,2]);assert.deepEqual(drawn([30,1.4,40]),[1,2])
  assert.equal(opening(gate,0,0),0);assert.equal(opening(gate,30,1.7),1);const half=opening(gate,13.2,0);assert.ok(half>.3&&half<.7);assert.equal(opening(gate,12,14),0)
  const s=fs.readFileSync(new URL('../src/real-splats.js',import.meta.url),'utf8');assert.match(s,/many>=64\?1\.-open\[gate\]:open\[gate\]/)
+})
+test('the C++ sorter draws the same points in the right order',async()=>{
+ let a=7;const r=()=>{a=(a+0x6D2B79F5)>>>0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}
+ for(const n of [1,7,16,20011]){
+  const P=Float32Array.from({length:n*3},()=>(r()-.5)*300),O=Uint8Array.from({length:n},()=>r()<.9?0:1+(r()*3|0)),aim=Int8Array.from({length:n*3},()=>r()*254-127),range=Uint8Array.from({length:n*2},(_,i)=>i%2?(r()<.1?1+r()*200|0:0):(r()<.3?0:1+r()*254|0)),kind=Uint8Array.from({length:n},()=>r()<.7?0:r()<.5?1<<1:(1<<1)|64)
+  const pose=new Float32Array(256*12).fill(-1e7);pose.set([0,0,1,0,1,0,-1,0,0,5,1,-8],12);pose.set([1,0,0,0,1,0,0,0,1,-30,0,60],24) // the third road user stays hidden
+  for(const limits of [null,{aim,range,kind,gates:[]},{aim,range,kind,gates:[{x:0,z:0,dx:1,dz:0,from:-3,to:1}]}]){
+   const F=await fastOrder(P,O,n,limits);assert.ok(F,'WebAssembly with SIMD is there');const out=new Uint32Array(n),key=new Uint16Array(n)
+   for(const eye of [[0,1.5,0],[40,2,-3],[-90,6,70]]){
+    const live=order(P,O,n,eye,pose,out,key,null,-1e9,limits);assert.equal(F.sort(eye,pose),live);const L=F.list();assert.deepEqual(Uint32Array.from(L).sort(),out.slice(0,live).sort())
+    let last=1e9;for(const i of L){let x=P[i*3],y=P[i*3+1],z=P[i*3+2];const o=O[i]*12;if(o){const q=[x,y,z];x=pose[o]*q[0]+pose[o+1]*q[1]+pose[o+2]*q[2]+pose[o+9];y=pose[o+3]*q[0]+pose[o+4]*q[1]+pose[o+5]*q[2]+pose[o+10];z=pose[o+6]*q[0]+pose[o+7]*q[1]+pose[o+8]*q[2]+pose[o+11]}const d=Math.max(.3,Math.hypot(x-eye[0],y-eye[1],z-eye[2]));assert.ok(d<=last*1.0006,'from far to near');last=d}
+   }}}
 })

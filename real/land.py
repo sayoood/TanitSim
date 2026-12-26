@@ -3,7 +3,7 @@ import sys, numpy as np
 from quilt import *
 from scipy.spatial import cKDTree
 def land(c,reach=dict(west=135,nord=105)):
-    D=WORK+c+'/'; g=dict(np.load(D+'ground.npz')); S=float(g['step']); x0,y0=float(g['x0']),float(g['y0']); H=g['height']; h,w=H.shape; N={q:plan(c,q)[2] for q in STREETS[c]}; P=np.concatenate([n['nodes'][:int(reach.get(q,100)/.25)] for q,n in N.items()]); half=np.concatenate([np.full(int(min(len(n['nodes']),reach.get(q,100)/.25)),HALF[STREETS[c][q]['half']]) for q,n in N.items()]); s=np.concatenate([np.arange(int(min(len(n['nodes']),reach.get(q,100)/.25)))*.25 for q,n in N.items()]); start=np.concatenate([np.full(int(min(len(n['nodes']),reach.get(q,100)/.25)),STREETS[c][q]['start2']) for q,n in N.items()])
+    D=WORK+c+'/'; g=dict(np.load(D+'ground.npz')); S=float(g['step']); x0,y0=float(g['x0']),float(g['y0']); H=g['height']; h,w=H.shape; N={q:plan(c,q)[2] for q in STREETS[c]}; P=np.concatenate([n['nodes'][:int(reach.get(q,STREETS[c][q]['length']+10)/.25)] for q,n in N.items()]); half=np.concatenate([np.full(int(min(len(n['nodes']),reach.get(q,STREETS[c][q]['length']+10)/.25)),HALF[STREETS[c][q]['half']]) for q,n in N.items()]); s=np.concatenate([np.arange(int(min(len(n['nodes']),reach.get(q,100)/.25)))*.25 for q,n in N.items()]); start=np.concatenate([np.full(int(min(len(n['nodes']),reach.get(q,100)/.25)),STREETS[c][q]['start2']) for q,n in N.items()])
     m=40; a=max(0,int(np.ceil((x0-P[:,0].min()+m)/S))); b=max(0,int(np.ceil((P[:,0].max()+m-x0)/S))-w); d=max(0,int(np.ceil((y0-P[:,1].min()+m)/S))); e=max(0,int(np.ceil((P[:,1].max()+m-y0)/S))-h); out={}
     for k,v in g.items():
         if v.ndim==2: out[k]=np.pad(v,((d,e),(a,b)),mode='edge' if v.dtype!=bool and k.startswith('height') else 'constant')

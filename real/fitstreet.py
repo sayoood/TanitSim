@@ -31,17 +31,21 @@ def open_sky(im,z,own,v):
     e=cv2.GaussianBlur(cv2.morphologyEx(f.mean(2),cv2.MORPH_GRADIENT,np.ones((3,3))),(0,0),2); q=cv2.GaussianBlur(f,(0,0),2); cand=(q.min(2)>140)&(e<9)&(y<hor+2)&((z>50)|(q[...,2]-q[...,0]>7))&~s; n,lab=cv2.connectedComponents(cand.astype(np.uint8)); near=np.bincount(lab[(cv2.dilate(s.astype(np.uint8),np.ones((9,9)))>0)],minlength=n)>12; near[0]=False; g=near[lab]; s|=g|((cv2.dilate(g.astype(np.uint8),np.ones((7,7)))>0)&(q.min(2)>140)&(y<hor+2)&(q[...,2]-q[...,0]>-2))
     n,lab,st,_=cv2.connectedComponentsWithStats((~s).astype(np.uint8),connectivity=8); small=st[:,4]<260; small[0]=False; s|=small[lab]&(y<hor); return s
 ROAD={q:plan(c,q)[2] for q in STREETS[c]}
-for v in V:
+def prepare(v):
     q=np.load(f"{Q}{v['name']}.npz"); own=np.clip(q['real'].astype(np.float32),-1,1); film=q['film'].astype(np.float32) if 'film' in q else np.zeros_like(own); im=cv2.imread(f"{Q}{v['name']}.png")[...,::-1]; sky=open_sky(im,q['depth'].astype(np.float32),own,v); k=cv2.GaussianBlur(sky.astype(np.float32),(0,0),.8)[...,None]; im=np.uint8(np.clip(im*(1-k)+heaven(v)*k,0,255)); w=np.where(sky,.6,np.clip(np.maximum(own,0)+.7*np.clip(film,0,1),.04,1))
     # the road is known everywhere: its surface gives the distance, and also places that only the points could colour count
     d=q['depth'].astype(np.float32); zg,rd=ground(c,v,ROAD[v['street']],HALF[STREETS[c][v['street']]['half']],.25); rd&=~sky&((np.abs(np.log(np.maximum(d,.1)/zg))<.3)|(w<.3)); d=np.where(rd,zg,d); w=np.where(rd,np.maximum(w,.6),w)
     # road that no picture and no film ever showed: the colour of the road around it, with little weight
     blind=rd&(own<.3)&(film<.3)
     if blind.any():
-        ok=(rd&~cv2.dilate(blind.astype(np.uint8),np.ones((9,9))).astype(bool)).astype(np.float32); f=im.astype(np.float32); fill=np.broadcast_to((f*ok[...,None]).sum((0,1))/max(ok.sum(),1),f.shape).copy()
-        for sg in (160,80,40,20,10): k=cv2.GaussianBlur(ok,(0,0),sg); a=np.clip(k/.3,0,1)[...,None]; fill=fill*(1-a)+cv2.GaussianBlur(f*ok[...,None],(0,0),sg)/np.maximum(k,1e-3)[...,None]*a
+        ok=(rd&~cv2.dilate(blind.astype(np.uint8),np.ones((9,9))).astype(bool)).astype(np.float32); f=im.astype(np.float32); hh,ww=ok.shape; small=lambda q: cv2.resize(q,(ww//8,hh//8),interpolation=cv2.INTER_AREA); fk,ok=small(f*ok[...,None]),small(ok); fill=np.broadcast_to(fk.sum((0,1))/max(ok.sum(),1),fk.shape).copy()
+        for sg in (20,10,5,2.5,1.25): k=cv2.GaussianBlur(ok,(0,0),sg); a=np.clip(k/.3,0,1)[...,None]; fill=fill*(1-a)+cv2.GaussianBlur(fk,(0,0),sg)/np.maximum(k,1e-3)[...,None]*a
+        fill=cv2.resize(np.float32(fill),(ww,hh),interpolation=cv2.INTER_CUBIC)
         k=cv2.GaussianBlur(cv2.dilate(blind.astype(np.float32),np.ones((5,5))),(0,0),3)[...,None]; im=np.where(rd[...,None],np.uint8(np.clip(f*(1-k)+fill*k,0,255)),im); w=np.where(blind,.3,w)
     np.savez(f"{Q}{v['name']}-new.npz",im=im,depth=d.astype(np.float16),hole=(w>.5).astype(np.uint8),sky=sky.astype(np.uint8),w=(w*255).astype(np.uint8)); v['V']=np.eye(4); v['V'][:3,:3]=v['M']; v['V'][:3,3]=-v['V'][:3,:3]@np.array(v['X']); v['K']=[[v['f'],0,v['w']/2],[0,v['f'],v['h']*v['cy']],[0,0,1.]]; v['z']=np.where(sky,300,d)*(w>.3)
+from concurrent.futures import ThreadPoolExecutor
+with ThreadPoolExecutor(6) as ex: list(ex.map(prepare,V))
+print('pictures prepared',round((time.time()-t0)/60,1),'min',flush=True)
 # carving: a piece of the quilt stays only where no picture can say anything about it
 s=torch.load(D+start,map_location='cpu',weights_only=False); M=s['P']['means'].to(dev); zone=s['L']['zone'].to(dev); gone=torch.zeros(len(M),dtype=torch.bool,device=dev)
 for v in V:

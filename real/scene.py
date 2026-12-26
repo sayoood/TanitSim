@@ -30,6 +30,9 @@ def beyond(p,v,back,dist=60):
         if near<14 and 0<w<ES[-1] and abs(along)>.75*np.linalg.norm(v): x=np.interp(w,ES,X); y=np.interp(w,ES,Y); a=np.interp(w,ES,head); out.append([x-off*math.sin(a),y+off*math.cos(a)])
         else: last=np.array(out[-1]) if out else p; out.append(list(last+u*2))
     return np.array(out)
+def soft(a,s):
+    """smooth, with the way going on in its own direction at both ends. The plain filter mirrors it there, and every car braked for a moment where the film first and last saw it"""
+    n=int(4*s+.5); return gaussian_filter1d(np.pad(a,n,mode='reflect',reflect_type='odd'),s)[n:-n] if len(a)>1 else a
 act=[]; AP=None; NUM=json.load(open(D+'numbers.json')) if os.path.exists(D+'numbers.json') else {}
 if len(sys.argv)>2:
     import torch; AP=torch.load(D+sys.argv[2]+'/actors.pt',map_location='cpu',weights_only=False)
@@ -43,9 +46,11 @@ for o in O:
     if o['still']: a.update(p=round(float(np.arctan2(gz(xy[0,0]+o['size'][0]*.4*np.cos(ya[0]),xy[0,1]+o['size'][0]*.4*np.sin(ya[0]))-gz(xy[0,0]-o['size'][0]*.4*np.cos(ya[0]),xy[0,1]-o['size'][0]*.4*np.sin(ya[0])),o['size'][0]*.8)),4) if o['kind']!='person' else 0,x=round(ox+float(xy[0,0]),3),y=round(float(gz(*xy[0])+up[0]),3),z=round(oz-float(xy[0,1]),3),h=round(float(hdg(ya[0])),4))
     else:
         # ten places per second, smooth
-        tt=np.arange(tk[0],tk[-1]+1e-6,.1); x=gaussian_filter1d(np.interp(tt,tk,xy[:,0]),2.); y=gaussian_filter1d(np.interp(tt,tk,xy[:,1]),2.); yy=np.interp(tt,tk,ya); lift=gaussian_filter1d(np.interp(tt,tk,up),3.); v0=np.array([x[min(5,len(x)-1)]-x[0],y[min(5,len(y)-1)]-y[0]])/max(.1,tt[min(5,len(tt)-1)]-tt[0]); v1=np.array([x[-1]-x[max(0,len(x)-6)],y[-1]-y[max(0,len(y)-6)]])/max(.1,tt[-1]-tt[max(0,len(tt)-6)])
+        tt=np.arange(tk[0],tk[-1]+1e-6,.1); x=soft(np.interp(tt,tk,xy[:,0]),2.); y=soft(np.interp(tt,tk,xy[:,1]),2.); yy=np.interp(tt,tk,ya); lift=gaussian_filter1d(np.interp(tt,tk,up),3.); v0=np.array([x[min(5,len(x)-1)]-x[0],y[min(5,len(y)-1)]-y[0]])/max(.1,tt[min(5,len(tt)-1)]-tt[0]); v1=np.array([x[-1]-x[max(0,len(x)-6)],y[-1]-y[max(0,len(y)-6)]])/max(.1,tt[-1]-tt[max(0,len(tt)-6)])
         if o['kind']!='person' and np.linalg.norm(v1)>1.5:
             q=beyond(np.array([x[-1],y[-1]]),v1,False); n=len(q); s=np.linalg.norm(v1); x=np.r_[x,q[:,0]]; y=np.r_[y,q[:,1]]; tt=np.r_[tt,tt[-1]+np.arange(1,n+1)*2/s]; e=np.arctan2(np.gradient(y),np.gradient(x)); yy=np.r_[yy,np.unwrap(np.r_[yy[-1],e[-n:]])[1:]]; lift=np.r_[lift,lift[-1]*np.exp(-np.arange(1,n+1)/8)]
+            # the same ten places per second, and no kink where the filmed way ends
+            u=np.arange(tt[0],tt[-1],.1); x,y,yy,lift=[np.interp(u,tt,q) for q in (x,y,yy,lift)]; tt=u; w=np.clip((u-tk[-1]+.7)/.7,0,1); w=w*w*(3-2*w); x,y,yy=[q*(1-w)+soft(q,4.)*w for q in (x,y,yy)]
         Lh=o['size'][0]*.4; pt=np.arctan2(gz(x+Lh*np.cos(yy),y+Lh*np.sin(yy))-gz(x-Lh*np.cos(yy),y-Lh*np.sin(yy)),2*Lh) if o['kind']!='person' else x*0; a['path']=dict(t=r(tt),x=r(ox+x),y=r(gz(x,y)+lift),z=r(oz-y),h=r(hdg(yy),4),p=r(gaussian_filter1d(pt,2),4))
     act.append(a)
 # ---- road surface on a 40 cm grid: height in 2 mm steps, kind of surface

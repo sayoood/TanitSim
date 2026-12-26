@@ -1,7 +1,7 @@
 // Draws a world made of 3D Gaussians into the normal picture: same depth buffer, so cars, people and the cabin of TaniWorld stand in front of and
 // behind it correctly. One file per world (see real/export.py). Colours are camera colours, so no tone mapping is applied.
 import * as T from 'three'
-import {order as sortNow,opening} from './real-order.js'
+import {order as sortNow,opening,fastOrder} from './real-order.js'
 const {min,max,ceil,floor}=Math,WIDE=2048,LIGHTS=24,CARS=32
 export async function readWorld(url,progress){
  const r=await fetch(url);if(!r.ok)throw Error(`${url}: ${r.status}`)
@@ -118,8 +118,8 @@ void main(){float q=dot(at,at);float a=tint.a*exp(-.5*q);if(a<.0035)discard;vec3
  /** The same points for the plate: filmed colour, distance and road user. */
  const twin=()=>{const m=material.clone();m.uniforms=U;m.defines={PLATE:1};m.name='real-plate';m.depthTest=false;const q=new T.Mesh(geometry,m);q.frustumCulled=false;q.onBeforeRender=(r,s,cam)=>{const v=sizeOf();U.view.value.copy(v);U.focal.value.set(cam.projectionMatrix.elements[0]*v.x/2,cam.projectionMatrix.elements[5]*v.y/2);cam.getWorldPosition(U.eye.value);doors();m.uniformsNeedUpdate=true};return q}
  // ---- order
- const worker=new Worker(new URL('./real-sort.js',import.meta.url),{type:'module'});const gates=world.head.gates??[],limits=aim?{aim,range,kind,gates}:null;worker.postMessage({points,objects:object,limits});let busy=false,spare=null,waiting=[],last=new T.Vector3(1e9,0,0),ready=0,moved=true,keyNow=null,exact=0
- worker.onmessage=({data:m})=>{busy=false;if(exact){spare=m.out;for(const w of waiting.splice(0))w();return}const old=order.array;order.array=m.out;order.needsUpdate=true;geometry.instanceCount=m.live;spare=old;ready++;for(const w of waiting.splice(0))w()}
+ const worker=new Worker(new URL('./real-sort.js',import.meta.url),{type:'module'});const gates=world.head.gates??[],limits=aim?{aim,range,kind,gates}:null;worker.postMessage({points,objects:object,limits});let busy=false,spare=null,waiting=[],last=new T.Vector3(1e9,0,0),ready=0,moved=true,keyNow=null,exact=0,fast=null,took=0,native=false;const upload=live=>{order.clearUpdateRanges();order.addUpdateRange(0,max(1,live));order.needsUpdate=true;geometry.instanceCount=live}
+ worker.onmessage=({data:m})=>{busy=false;if(exact){spare=m.out;for(const w of waiting.splice(0))w();return}const old=order.array;order.array=m.out;upload(m.live);took=m.ms;native=m.fast;spare=old;ready++;for(const w of waiting.splice(0))w()}
  const inv=new T.Matrix4
  function sort(eye,force=false){
   if(busy)return false
@@ -128,7 +128,7 @@ void main(){float q=dot(at,at);float a=tint.a*exp(-.5*q);if(a<.0035)discard;vec3
  }
  const settle=eye=>new Promise(done=>{const go=()=>{last.set(1e9,0,0);sort(eye,true);waiting.push(done)};busy?waiting.push(go):go()})
  /** Order for this eye at once, for pictures that are kept (sensors, films). */
- function sortExact(eye){inv.copy(mesh.matrixWorld).invert();v3.copy(eye).applyMatrix4(inv);if(!moved&&ready&&v3.distanceToSquared(last)<1e-6)return;keyNow??=new Uint16Array(n);last.copy(v3);moved=false;geometry.instanceCount=sortNow(points,object,n,v3.toArray(),flat,order.array,keyNow,null,-1e9,limits);order.needsUpdate=true;ready++}
+ function sortExact(eye){inv.copy(mesh.matrixWorld).invert();v3.copy(eye).applyMatrix4(inv);if(!moved&&ready&&v3.distanceToSquared(last)<1e-6)return;last.copy(v3);moved=false;if(fast===null){fast=0;fastOrder(points,object,n,limits).then(f=>fast=f??0)}let live;if(fast){live=fast.sort(v3.toArray(),flat);order.array.set(fast.list())}else live=sortNow(points,object,n,v3.toArray(),flat,order.array,keyNow??=new Uint16Array(n),null,-1e9,limits);upload(live);ready++}
  /** Paint of an object: colour 0-1 and strength, or null for the filmed paint. */
  function paint(i,c,k=1){const q=i*20+12,v=c?[...c,k]:[0,0,0,0];if(v.some((x,a)=>pose[q+a]!==x)){pose.set(v,q);texP.needsUpdate=true}}
  /** The learned light number of a road user (0 is the mean of the film). */
@@ -139,5 +139,5 @@ void main(){float q=dot(at,at);float a=tint.a*exp(-.5*q);if(a<.0035)discard;vec3
   const e=m.elements;for(let a=0;a<3;a++){for(let b=0;b<3;b++)pose[q+a*4+b]=flat[g+a*3+b]=e[b*4+a];pose[q+a*4+3]=flat[g+9+a]=e[12+a]}texP.needsUpdate=true;moved=true
  }
  for(let i=1;i<256;i++)place(i,null)
- return {mesh,twin,uniforms:U,sort,sortExact,settle,place,paint,lit,world,set exact(v){exact=v?1:0},get ready(){return ready>0},style(a,ka=1,b=null,kb=0){const x=styleOf(a),y=styleOf(b);U.styleA.value=x??blank;U.mixA.value=x?ka:0;U.styleB.value=y??blank;U.mixB.value=y?kb:0},dispose(){worker.terminate();for(const t of [texA,texB,texC,texP,blank,...looks.values()])t.dispose();geometry.dispose();material.dispose()}}
+ return {mesh,twin,uniforms:U,sort,sortExact,settle,place,paint,lit,world,set exact(v){exact=v?1:0},get ready(){return ready>0},get sorting(){return {ms:took,native,drawn:geometry.instanceCount,points:n}},style(a,ka=1,b=null,kb=0){const x=styleOf(a),y=styleOf(b);U.styleA.value=x??blank;U.mixA.value=x?ka:0;U.styleB.value=y??blank;U.mixB.value=y?kb:0},dispose(){worker.terminate();for(const t of [texA,texB,texC,texP,blank,...looks.values()])t.dispose();geometry.dispose();material.dispose()}}
 }
