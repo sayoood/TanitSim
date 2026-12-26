@@ -40,9 +40,14 @@ def share(P,V,K,w,h,masks):
     with torch.enable_grad(): r,_=draw({k:v.detach() for k,v in P.items()},V,K,w,h,'RGB',colour=one); return [torch.autograd.grad((r[...,0]*m).sum(),one,retain_graph=True)[0][:,0] for m in masks]
 # ---- what the film saw of each point: mean direction, widest angle, smallest distance
 t0=time.time(); SEE=list(range(0,len(keys),2)); K2=FK.clone(); K2[:2]*=.5; w2,h2=W//2,H//2; full=torch.ones(h2,w2,device=dev); Dn=torch.zeros(n0,3,device=dev); Wn=torch.zeros(n0,device=dev); vis=[]; near=torch.full((n0,),1e3,device=dev); CAM=[]
+look,GT2,GV2=W0['look'].to(dev).float(),*[F.interpolate(torch.sigmoid(a.to(dev).float()),(h2,w2),mode='bilinear')[0].permute(1,2,0) for a in (W0['glassT'].float()-4,W0['glassV'])]; hood2=torch.tensor(cv2.resize((cv2.imread(D+'uhood.png',0)>0).astype(np.uint8),(w2,h2),interpolation=cv2.INTER_NEAREST),device=dev)>0; bare=W0['sky'].to(dev).float()
+def right(i,r,a):
+    """where the filmed points alone already show this film picture well (135 x 240)"""
+    im=((r[...,:3]+(1-a[...,None])*sky(FV[i],K2,w2,h2,bare)[0].clamp(0,1.2))*torch.exp(look[i,:3])+look[i,3:])*(1-GT2)+GV2; gt=torch.tensor(cv2.resize(cv2.imread(f'{D}u/{keys[i]:05d}.jpg')[...,::-1],(w2,h2),interpolation=cv2.INTER_AREA).copy(),device=dev).float()/255; e=F.avg_pool2d((im-gt).permute(2,0,1)[None],9,1,4)[0].abs().amax(0); hide=hood2|(torch.tensor(cv2.resize(cv2.dilate((label(c,keys[i])>0).astype(np.uint8),np.ones((41,25))),(w2,h2),interpolation=cv2.INTER_NEAREST),device=dev)>0)
+    return F.interpolate(((a>.9)&((e<.06)|hide)).float()[None,None],(135,240),mode='area')[0,0]>.6
 for i in SEE:
     wi,=share(P,FV[i],K2,w2,h2,[full]); u=place(FV[i])-P['means']; d=u.norm(dim=1); u=u/d[:,None]; Dn+=u*wi[:,None]; Wn+=wi; m=wi>.2; near[m]=torch.minimum(near[m],d[m]); vis.append(m.cpu())
-    with torch.no_grad(): r,a=draw(P,FV[i],K2,w2,h2); dz=r[...,3]; dz[a<.5]=1e4; CAM.append(dict(V=FV[i],K=FK,w=W,h=H-60,D=F.interpolate(dz[None,None],(135,240),mode='nearest')[0,0],film=True))
+    with torch.no_grad(): r,a=draw(P,FV[i],K2,w2,h2); dz=r[...,3]; dz[a<.5]=1e4; CAM.append(dict(V=FV[i],K=FK,w=W,h=H-60,D=F.interpolate(dz[None,None],(135,240),mode='nearest')[0,0],film=True,good=right(i,r,a)))
 Dn=Dn/Dn.norm(dim=1,keepdim=True).clamp(min=1e-9); wide=torch.zeros(n0,device=dev)
 for m,i in zip(vis,SEE): m=m.to(dev); u=place(FV[i])-P['means'][m]; u=u/u.norm(dim=1,keepdim=True); wide[m]=torch.maximum(wide[m],torch.acos((u*Dn[m]).sum(1).clamp(-1,1)))
 del vis; idle=near>=1e3
@@ -103,20 +108,31 @@ def add(q,file,new=True):
         R=ray(K,w,h); R=R/R[...,2:]; M=(R*d[...,None])@V[:3,:3]+X; k=2; gx=torch.zeros_like(M); gy=torch.zeros_like(M); gx[:,k:-k]=M[:,2*k:]-M[:,:-2*k]; gy[k:-k]=M[2*k:]-M[:-2*k]; N=torch.cross(gx,gy,dim=-1); N=N/N.norm(dim=-1,keepdim=True).clamp(min=1e-9); vd=(M-X); vd=vd/vd.norm(dim=-1,keepdim=True); cs=(N*vd).sum(-1).abs()
         jump=torch.maximum((gx[...]*V[2,:3]).sum(-1).abs(),(gy*V[2,:3]).sum(-1).abs())/d.clamp(min=.1)>.12; pick&=hole&~sk&(d>.6)&(d<160); m=pick.reshape(-1).nonzero()[:,0]; p=M.reshape(-1,3)[m]; dm=d.reshape(-1)[m]; st=step.reshape(-1)[m]
         # rule 2: never in front of what the film saw; and in front of what an earlier imagined view saw only from another side
-        front_=torch.zeros(len(p),device=dev); less=torch.full((len(p),),9.,device=dev); must=torch.zeros(len(p),dtype=torch.bool,device=dev); me=(X-p); me=me/me.norm(dim=1,keepdim=True)
+        front_=torch.zeros(len(p),device=dev); less=torch.full((len(p),),9.,device=dev); must=torch.zeros(len(p),dtype=torch.bool,device=dev); shown=torch.zeros(len(p),dtype=torch.bool,device=dev); here=torch.full((len(p),),9.,device=dev); me=(X-p); me=me/me.norm(dim=1,keepdim=True)
         for k in CAM:
             x=p@k['V'][:3,:3].T+k['V'][:3,3]; zc=x[:,2]; ok=(zc>.6); px=(x[:,0]/zc.clamp(min=.1)*k['K'][0,0]+k['K'][0,2])/k['w']; py=(x[:,1]/zc.clamp(min=.1)*k['K'][1,1]+k['K'][1,2])/(H if k['film'] else k['h']); ok&=(px>0)&(px<1)&(py>0)&(py<(.93 if k['film'] else 1)); j=ok.nonzero()[:,0]
             if len(j)==0: continue
-            m1=k['D']; H1,W1=m1.shape; dn=m1[(py[j]*H1).long().clamp(0,H1-1),(px[j]*W1).long().clamp(0,W1-1)]; inf=zc[j]<dn*(.94 if k['film'] else .85)-(.15 if k['film'] else .5); j=j[inf]; e=place(k['V'])-p[j]; e=e/e.norm(dim=1,keepdim=True); front_[j]+=1; must[j]|=k['film']; less[j]=torch.minimum(less[j],torch.acos((e*me[j]).sum(1).clamp(-1,1)))
-        clash=front_>0; keep=~clash|(less>torch.where(must,rad(20),rad(9))); p,dm,st,m,clash,less,me=[a[keep] for a in (p,dm,st,m,clash,less,me)]; n=len(p); Nn=N.reshape(-1,3)[m]; cz=cs.reshape(-1)[m]; edge=jump.reshape(-1)[m]; f0=float(K[0,0]); foot=dm*st/f0*.55
+            m1=k['D']; H1,W1=m1.shape; dn=m1[(py[j]*H1).long().clamp(0,H1-1),(px[j]*W1).long().clamp(0,W1-1)]
+            if k['film']:  # rule 3: on a surface that the film shows well, an imagined point is no help for the film: it is there only for the other sides
+                q=j[(zc[j]<dn*1.08+.25)&k['good'][(py[j]*H1).long().clamp(0,H1-1),(px[j]*W1).long().clamp(0,W1-1)]]; e=place(k['V'])-p[q]; de=e.norm(dim=1); t=de<2.5*dm[q]; q=q[t]; shown[q]=True; here[q]=torch.minimum(here[q],torch.acos(((e[t]/de[t][:,None])*me[q]).sum(1).clamp(-1,1)))
+            inf=zc[j]<dn*(.94 if k['film'] else .85)-(.15 if k['film'] else .5); j=j[inf]; e=place(k['V'])-p[j]; e=e/e.norm(dim=1,keepdim=True); front_[j]+=1; must[j]|=k['film']; less[j]=torch.minimum(less[j],torch.acos((e*me[j]).sum(1).clamp(-1,1)))
+        clash=front_>0; keep=(~clash|(less>torch.where(must,rad(20),rad(9))))&(~shown|(here>rad(18))); wide_=torch.minimum(torch.where(clash,less*.6,torch.full_like(less,3.2)),torch.where(shown,here-rad(8),torch.full_like(less,3.2))); p,dm,st,m,wide_,me=[a[keep] for a in (p,dm,st,m,wide_,me)]; n=len(p); Nn=N.reshape(-1,3)[m]; cz=cs.reshape(-1)[m]; edge=jump.reshape(-1)[m]; f0=float(K[0,0]); foot=dm*st/f0*.55
         ref=torch.where(Nn[:,2:].abs()<.9,torch.tensor([0,0,1.],device=dev).expand(n,3),torch.tensor([1.,0,0],device=dev).expand(n,3)); t1=torch.cross(ref,Nn,dim=1); t1=t1/t1.norm(dim=1,keepdim=True).clamp(min=1e-9); t2=torch.cross(Nn,t1,dim=1); A=torch.stack([t1,t2,Nn],2); edge=edge|~torch.isfinite(A).all(2).all(1)|(Nn.norm(dim=1)<.5)|(torch.linalg.det(torch.nan_to_num(A))<.5); A[edge]=torch.eye(3,device=dev)
         vv=vd.reshape(-1,3)[m]; s1,s2=[torch.minimum(foot/(1-(vv*q).sum(1)**2).clamp(min=.0015).sqrt(),(foot*4).clamp(min=1.2)) for q in (t1,t2)]; s3=foot*.12; Sc=torch.stack([torch.where(edge,foot,s1),torch.where(edge,foot,s2),torch.where(edge,foot,s3)],1)
         from scipy.spatial.transform import Rotation; Q=Rotation.from_matrix(A.double().cpu().numpy()).as_quat(); Q=torch.tensor(np.c_[Q[:,3],Q[:,:3]],dtype=torch.float32,device=dev); col=F.avg_pool2d(im.permute(2,0,1)[None],3,1,1)[0].permute(1,2,0).reshape(-1,3)[m]
         P={a:torch.cat([P[a].detach(),b]) for a,b in dict(means=p,quats=Q,scales=torch.log(Sc),opacities=torch.full((n,),3.5,device=dev),sh0=(col-.5)/.28209479).items()}
-        L={a:torch.cat([L[a],b]) for a,b in dict(dir=me,cone=torch.where(clash,less*.6,torch.full((n,),3.2,device=dev)),near=torch.zeros(n,device=dev)).items()}; low={a:torch.cat([low[a],b]) for a,b in dict(cone=torch.full((n,),rad(14),device=dev),near=(p-X).norm(dim=1)*.6).items()}
+        L={a:torch.cat([L[a],b]) for a,b in dict(dir=me,cone=wide_,near=torch.zeros(n,device=dev)).items()}; low={a:torch.cat([low[a],b]) for a,b in dict(cone=torch.full((n,),rad(14),device=dev),near=(p-X).norm(dim=1)*.6).items()}
         if new: remember(V,K,w,h,f,d,sk)
     if not new: return n
     say(new=n,hidden_side=int(side.sum()),hidden_near=int(close.sum()),kept=kept,points=len(P['means']),memory=round(torch.cuda.max_memory_allocated()/1e9,2))
+def clear():
+    """after a fit points have moved and grown: those that still show in a film picture where the filmed points are good get a narrower limit; the film stays as it was"""
+    global P,L,low
+    n=len(P['means']); was=0; made=low['near'][n0:]/.6
+    for q in range(2):
+        for i,k in zip(SEE,[k for k in CAM if k['film']]):
+            go=F.interpolate(k['good'].float()[None,None],(h2,w2),mode='nearest')[0,0]; wa,wg=share(P,FV[i],K2,w2,h2,[full,go]); _,an,di=allowed(place(FV[i]),P['means'],L); b=(wg[n0:]>.02)&(wg[n0:]>.5*wa[n0:])&(di[n0:]<2.5*made); j=n0+b.nonzero()[:,0]; was+=len(j) if q==0 else 0; L['cone'][j]=torch.minimum(L['cone'][j],an[j]-rad(8))
+    kk=L['cone']>rad(9); kk[:n0]=True; P={k:v[kk].detach() for k,v in P.items()}; L={k:v[kk] for k,v in L.items()}; low={k:v[kk] for k,v in low.items()}; say(cleared=was,dropped=n-int(kk.sum()),points=len(P['means']))
 def thin(cap,least=.12):
     """drops imagined points that fill almost nothing in every picture; above cap (all points together) the smallest ones go as well"""
     global P,L,low
@@ -169,17 +185,17 @@ def fit(ids,steps,film=.35,rate=1.):
 def save(out):
     import os; os.makedirs(D+out,exist_ok=True); n=len(P['means'])-n0; kk=(L['cone']>0).cpu(); m0=int(kk[:n0].sum()); q=dict(W0); q['splats']={k:v[kk].clone() for k,v in {**{k:v.detach().cpu() for k,v in P.items()},'shN':torch.cat([sh1.cpu(),torch.zeros(n,3,3)])}.items()}; q['limit']={k:v.detach().cpu()[kk].clone() for k,v in L.items()}; q['filmed']=m0; torch.save(q,D+out+'/world.pt'); say(saved=int(kk.sum()),imagined=n,never_seen_dropped=n0-m0)
 @torch.no_grad()
-def film(step=16):
+def film(step=12):
     """how much the imagined points change the filmed way: picture with them against picture without them"""
     e=[]; A={k:s[k] for k in P};
     for i in range(0,len(keys),step):
         global L; al=L; r,a=draw(P,FV[i],K2,w2,h2,'RGB'); x=r+(1-a[...,None])*sky(FV[i],K2,w2,h2)[0]; L=None; r,a=draw(A,FV[i],K2,w2,h2,'RGB'); y=r+(1-a[...,None])*sky(FV[i],K2,w2,h2)[0]; L=al; q=int(h2*.72); e.append(-10*math.log10(float(((x-y)[:q]**2).mean())+1e-10))
-    say(film_same=round(float(np.median(e)),1),film_worst=round(float(min(e)),1),worst_at=int(np.argmin(e))*step,first=[round(q,1) for q in e[:4]])
+    say(film_same=round(float(np.median(e)),1),film_low=round(float(np.quantile(e,.1)),1),film_worst=round(float(min(e)),1),all=[round(q) for q in e])
 for line in sys.stdin:
     q=json.loads(line); k=q.pop('do')
     try:
         if k=='end': break
-        dict(view=lambda: view(q['cam'],q['out']),add=lambda: add(q['cam'],q['file']),again=lambda: again(q['cam'],q['file']),mend=lambda: mend(q.get('ids') or list(range(len(VIEWS)))),thin=lambda: thin(q['cap']),state=lambda: state(q['file'],q['put']),fit=lambda: fit(q.get('ids') or list(range(len(VIEWS))),q['steps'],q.get('film',.35),q.get('rate',1.)),save=lambda: save(q['out']),film=lambda: film())[k]()
+        dict(view=lambda: view(q['cam'],q['out']),add=lambda: add(q['cam'],q['file']),again=lambda: again(q['cam'],q['file']),mend=lambda: mend(q.get('ids') or list(range(len(VIEWS)))),thin=lambda: thin(q['cap']),clear=lambda: clear(),state=lambda: state(q['file'],q['put']),fit=lambda: fit(q.get('ids') or list(range(len(VIEWS))),q['steps'],q.get('film',.35),q.get('rate',1.)),save=lambda: save(q['out']),film=lambda: film())[k]()
         torch.cuda.empty_cache()
     except Exception as e:
         import traceback; traceback.print_exc(); say(error=repr(e)[:300])

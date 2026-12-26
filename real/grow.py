@@ -8,7 +8,7 @@ from common import *
 from paint import Painter
 from houses import Houses
 from film import Film
-c,world,out,folder=sys.argv[1:5]; o=dict(views=10**6,every=6,steps=240,last=3000,seed=3,far=70.,part=0,cap=3.8e6,wait=4,floor=3)
+c,world,out,folder=sys.argv[1:5]; o=dict(views=10**6,every=6,steps=240,last=3000,seed=3,far=70.,part=0,cap=6e6,wait=4,floor=3)
 for a in sys.argv[5:]: k,v=a.split('='); o[k]=type(o[k])(float(v))
 D=WORK+c+'/'; Q=D+folder+'/'; w,h,FX=1248,704,850.; K=np.array([[FX,0,w/2],[0,FX,h*.44],[0,0,1.]]); z=np.load(D+'scene.npz'); g=np.load(D+'ground.npz'); keys,C,R=z['keys'],z['C'],z['R']; views=json.load(open(Q+'views.json'))[:o['part'] or o['views']]; Hg=g['height']; st=float(g['step']); dev='cuda'
 def gz(x,y): i=np.clip((np.asarray(x)-g['x0'])/st,0,Hg.shape[1]-1.001).astype(np.float32); j=np.clip((np.asarray(y)-g['y0'])/st,0,Hg.shape[0]-1.001).astype(np.float32); return cv2.remap(Hg.astype(np.float32),np.atleast_2d(i),np.atleast_2d(j),cv2.INTER_LINEAR).reshape(np.shape(x))
@@ -101,7 +101,8 @@ for n,v in enumerate(views):
     V,X=cams[n]; N=Q+v['name']; cam=dict(V=V.tolist(),K=K.tolist(),w=w,h=h); f=N+'-new.npz'
     if os.path.exists(f):
         done.append(n); known_=v['name'] in old; gl.ask(do='again' if known_ else 'add',cam=cam,file=f); since+=1
-        if not known_ and since%o['every']==0: gl.ask(do='mend',ids=list(range(max(0,len(done)-3*o['every']),len(done)))); gl.ask(do='fit',steps=o['steps'],ids=list(range(max(0,len(done)-2*o['every']),len(done))))
+        if not known_ and (since%36==0 or n+1<len(views) and not os.path.exists(f"{Q}{views[n+1]['name']}-new.npz") or n+1==len(views)):  # finished views are only added again: one longer training for many
+            r_=list(range(max(0,len(done)-36-o['every']),len(done))); print('again',n+1,gl.ask(do='mend',ids=r_),gl.ask(do='fit',steps=3*o['steps'],ids=r_),flush=True)
         continue
     if os.path.exists(N+'-skip'): continue
     t1=time.time(); a=gl.ask(do='view',cam=cam,out=tmp); raw=dict(np.load(tmp)); im=raw['im']; kn=raw['known'].astype(np.float32)/255; ko=raw['own'].astype(np.float32)/255; cv2.imwrite(N+'-known.png',np.maximum(raw['known'],raw['own']//2)); cv2.imwrite(N+'-raw.jpg',cv2.cvtColor(im,cv2.COLOR_RGB2BGR),[1,90])
@@ -145,11 +146,11 @@ for n,v in enumerate(views):
     for s in (16,60,200): b=cv2.GaussianBlur(cv2.resize(wt,(w//4,h//4),interpolation=cv2.INTER_AREA),(0,0),s/4); q=cv2.GaussianBlur(cv2.resize(np.clip(e,-40,40)*wt[...,None],(w//4,h//4),interpolation=cv2.INTER_AREA),(0,0),s/4)/np.maximum(b,1e-5)[...,None]; kk=cv2.resize(np.clip(b/.2,0,1),(w,h))*(1-have); fld+=cv2.resize(q,(w,h))*kk[...,None]; have+=kk
     j=np.clip(k[...,None]*im+(1-k[...,None])*(p+fld),0,255).astype(np.uint8); j=np.clip((j-lo_)/lg,0,255).astype(np.uint8); Image.fromarray(j).save(N+'-join.png'); k2=np.clip((cv2.GaussianBlur(up(keep|own),(0,0),4)-.5)*2.5,0,1); hole=(k2<.5)&~(low&(ko>.6)&(raw['alpha']>.9)&(np.abs(rd_/np.maximum(zg,.1)-1)<.06)); kp=(k2>.9)&((k>.9)|(raw['alpha']>.9)); d,info=distance(j,V,X,raw,kp,zg,ld,pl,real,fd); sk=(skyof(j,V,raw,np.maximum(kn,ko))|up_)&~hs&~real&((d>14)|(raw['alpha']<.12)&(ko>.6)); fs=cv2.GaussianBlur((cv2.erode(sk.astype(np.uint8),np.ones((3,3)))*(raw['alpha']<.5)).astype(np.float32),(0,0),1.5)[...,None]; j=(j*(1-fs)+raw['sky']*fs).astype(np.uint8); Image.fromarray(j).save(N+'-join.png'); cv2.imwrite(N+'-photo.jpg',cv2.cvtColor(np.clip(j*lg+lo_,0,255).astype(np.uint8),cv2.COLOR_RGB2BGR),[1,93]); np.savez(f,im=j,depth=d.astype(np.float16),hole=hole.astype(np.uint8),sky=sk.astype(np.uint8)); t2=time.time(); b=gl.ask(do='add',cam=cam,file=f); done.append(n); since+=1; print(v['name'],'known',round(float(keep.mean()),2),'rough',round(float(soft.mean()),2),'own',round(float(own.mean()),2),'film',round(float(part.mean()),2),info,{q:b[q] for q in ('new','hidden_side','hidden_near','kept','points')},'seconds: draw',round(ta-t1,1),'paint',round(tb-ta,1),'distance',round(t2-tb,1),'add',round(time.time()-t2,1),'peak',round(torch.cuda.max_memory_reserved()/1e9,1),'GB',flush=True); torch.cuda.reset_peak_memory_stats()
     if since%o['every']==0: print('  ',gl.ask(do='mend',ids=list(range(max(0,len(done)-3*o['every']),len(done)))),gl.ask(do='fit',steps=o['steps'],ids=list(range(max(0,len(done)-3*o['every']),len(done)))),round((time.time()-t0)/60,1),'min',flush=True)
-del painter; torch.cuda.empty_cache(); print(gl.ask(do='thin',cap=1.3e6+18e3*len(done)),keep_state(),flush=True)
+del painter; torch.cuda.empty_cache(); print(gl.ask(do='clear'),gl.ask(do='thin',cap=1.3e6+22e3*len(done)),keep_state(),flush=True)
 if o['part'] and o['part']<len(json.load(open(Q+'views.json'))): print(gl.ask(do='film'),gl.ask(do='save',out=out+'-part'),flush=True); gl.p.stdin.write('{"do":"end"}\n'); gl.p.stdin.flush(); open(f"{Q}part-{o['part']}",'w').close(); print('part ready',round((time.time()-t0)/60,1),'min'); sys.exit()
 if os.path.exists(tmp): os.remove(tmp)
 if o['last']:
-    print(gl.ask(do='mend'),gl.ask(do='fit',steps=o['last']//2),flush=True); print(gl.ask(do='mend'),gl.ask(do='fit',steps=o['last']//2),gl.ask(do='thin',cap=o['cap']),gl.ask(do='fit',steps=o['last']),flush=True)
+    print(gl.ask(do='mend'),gl.ask(do='fit',steps=o['last']//2),flush=True); print(gl.ask(do='mend'),gl.ask(do='fit',steps=o['last']//2),gl.ask(do='clear'),gl.ask(do='thin',cap=o['cap']),gl.ask(do='fit',steps=o['last']),gl.ask(do='clear'),flush=True)
 print(gl.ask(do='film'),flush=True); print(gl.ask(do='save',out=out),flush=True)
 for n in done:
     gl.ask(do='view',cam=dict(V=cams[n][0].tolist(),K=K.tolist(),w=w,h=h),out=tmp); cv2.imwrite(Q+views[n]['name']+'-end.jpg',cv2.cvtColor(np.load(tmp)['im'],cv2.COLOR_RGB2BGR),[1,90])
