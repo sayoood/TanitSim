@@ -142,6 +142,17 @@ def picture(rgb,a,V,i,lk=None):
     if o['look']: im=im*torch.exp(lk[:3])+lk[3:]
     if o['glass']: im=im*(1-F.interpolate(torch.sigmoid(glassT-4),(h,w),mode='bilinear')[0].permute(1,2,0))+F.interpolate(torch.sigmoid(glassV),(h,w),mode='bilinear')[0].permute(1,2,0)
     return im
+from tones import fit, smooth
+def tone(i,base,gt,m):
+    if o['glass']: gt=(gt-F.interpolate(torch.sigmoid(glassV),(h,w),mode='bilinear')[0].permute(1,2,0))/(1-F.interpolate(torch.sigmoid(glassT-4),(h,w),mode='bilinear')[0].permute(1,2,0))
+    q=fit(base,gt,m[...,0]); return look[i].detach().clone() if q is None else q
+@torch.no_grad()
+def tones():
+    """all used pictures at once, then smooth over time"""
+    global under
+    under=torch.full((3,),.4,device=dev); new=look.detach().clone(); old=(look[1:]-look[:-1]).abs().mean().item()
+    for i in train: V=view(i); r,a,_=draw(V); new[i]=tone(i,(r[...,:3]+(1-a)*skyof(V).clamp(0,1.2)),I[i].to(dev).float()/255,M[i].to(dev)[...,None].float())
+    look.data.copy_(smooth(new,train)); print('tones in closed form, mean jump',round(old,4),'->',round((look[1:]-look[:-1]).abs().mean().item(),4),flush=True)
 g1=torch.tensor([math.exp(-(x-5)**2/4.5) for x in range(11)],device=dev); g1=(g1/g1.sum()); 
 def blur(x): q=x.shape[1]; return F.conv2d(F.conv2d(x,g1.view(1,1,1,11).expand(q,1,1,11),padding=(0,5),groups=q),g1.view(1,1,11,1).expand(q,1,11,1),padding=(5,0),groups=q)
 def ssim(a,b): ma,mb=blur(a),blur(b); sa=blur(a*a)-ma*ma; sb=blur(b*b)-mb*mb; sab=blur(a*b)-ma*mb; return ((2*ma*mb+1e-4)*(2*sab+9e-4)/((ma*ma+mb*mb+1e-4)*(sa+sb+9e-4)))
@@ -193,6 +204,9 @@ if os.path.exists(PART):
     for k in list(splats.keys()): splats[k]=torch.nn.Parameter(q['splats'][k]); opt[k]=torch.optim.Adam([{'params':[splats[k]],'lr':lr[k]}],eps=1e-15,betas=(.9,.999)); opt[k].load_state_dict(q['opt'][k])
     for k,v in shared.items(): v.data.copy_(q['shared'][k])
     ol.load_state_dict(q['ol']); begin=q['step']+1; t0=time.time()-q['time']; print('goes on after step',q['step'],flush=True); del q
+if o['look']:
+    ol.param_groups[0]['lr']=0.   # not learned: tones() and tone()
+    if begin>1 or o['init']: tones()
 for s in range(begin,N+1):
     # two of three steps use a picture between: colour only, no distances
     extra=B is not None and s%3!=0
@@ -202,6 +216,8 @@ for s in range(begin,N+1):
     if not extra: i=order.pop(); V=view(i); lk=None; gt,mm=I[i],M[i]
     if o['polish'] and not extra and s in (1 if o['init'] else -1,N*3//10,N*6//10,N*85//100): under=torch.full((3,),.4,device=dev); polish_all(s); V=view(i)
     under=torch.rand(3,device=dev); r,a,info=draw(V,deg=int(o['sh']) if o['init'] else min(int(o['sh']),s//1500),vel=Vel[i]); im=picture(r[...,:3],a,V,i,lk); gt=gt.to(dev,non_blocking=True).float()/255; m=mm.to(dev)[...,None].float()
+    if o['look'] and not extra and s>200:
+        with torch.no_grad(): look.data[i]=look.data[i]*.6+.4*tone(i,(r[...,:3]+(1-a)*skyof(V).clamp(0,1.2)).detach(),gt,m)
     l1=((im-gt).abs()*m).sum()/m.sum()/3; ss=(1-ssim((im*m).permute(2,0,1)[None],(gt*m).permute(2,0,1)[None])).mean(); loss=.8*l1+.2*ss
     if LV is not None and (o['init'] or s>N*.3):
         y0=random.randint(0,max(0,min(h-512,int(h*.27)))); x0=random.choice((0,w-512,random.randint(0,w-512),random.randint(0,w-512))); cut=(slice(y0,y0+512),slice(x0,x0+512)); mc=m[cut]; loss=loss+o['lp']*LV((im[cut]*mc+gt[cut]*(1-mc)).permute(2,0,1)[None]*2-1,gt[cut].permute(2,0,1)[None]*2-1).mean()
@@ -242,10 +258,11 @@ for s in range(begin,N+1):
     if s%500==0: hist.append((s,round(loss.item(),4),len(splats['means']))); 
     if s%2500==0 or s==N: under=torch.full((3,),.4,device=dev); e=check(test[::4] or train[::40],own=not test); print(s,'loss',round(loss.item(),4),'points',len(splats['means']),e,round(time.time()-t0),'s',round(torch.cuda.max_memory_allocated()/2**30,2),'GB',flush=True)
 under=torch.full((3,),.4,device=dev)
+if o['look']: tones()   # also gives the left-out pictures the tone of their neighbours
 if o['polish'] and test:
     # pictures that were left out get their brightness from the neighbours and a measured place; they never change the world
     with torch.no_grad():
-        for i in test: a,b=max(0,i-1),min(n-1,i+1); look[i]=(look[a]+look[b])/2; pose[i]=(pose[a]+pose[b])/2; polish(i); polish(i)
+        for i in test: a,b=max(0,i-1),min(n-1,i+1); pose[i]=(pose[a]+pose[b])/2; polish(i); polish(i)
 torch.save(dict(splats={k:v.detach().cpu() for k,v in splats.items()},look=look.detach().cpu(),pose=pose.detach().cpu(),glassT=glassT.detach().cpu(),glassV=glassV.detach().cpu(),sky=sky.detach().cpu(),rows=rows.detach().cpu(),keys=keys,options=o),out+'world.pt')
 if os.path.exists(PART): os.remove(PART)
 report.update(rows=float(rows),seconds=round(time.time()-t0),points=len(splats['means']),unseen=check(test,save=6) if test else None,seen=check(train[::20],own=True)); json.dump(report,open(out+'report.json','w'),indent=1); print(report)

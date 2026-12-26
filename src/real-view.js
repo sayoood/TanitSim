@@ -5,13 +5,14 @@ import {readWorld,realSplats} from './real-splats.js'
 import {filmed} from './real-world.js'
 import {realSolid} from './real-solid.js'
 import {parseDetail,realDetail,realPlate} from './real-detail.js'
-const {sin,cos,abs,min,max,hypot,exp,PI}=Math,clamp=(v,l,h)=>max(l,min(h,v))
+import {realLight} from './real-light.js'
+const {sin,cos,abs,min,max,hypot,exp,ceil,PI}=Math,clamp=(v,l,h)=>max(l,min(h,v))
 // How much of the film's fine structure fits to a look (1 = all).
-const FINE={filmed:1,sun:.85,evening:.85,night:.7,rain:.8,snow:.35,fog:1,autumn:.7}
+const FINE={snow:.6}
 // look: [colour set and sky, wet road, snow on ground, haze, haze colour, lamps on, falling rain, falling snow, sunlight]
 export const LOOKS={
- filmed:{name:'As filmed'},sun:{name:'Sunny noon',style:'sun',sun:1},evening:{name:'Evening sun',style:'evening',sun:.55,warm:1},night:{name:'Night',style:'night',lamps:1,dark:1},
- rain:{name:'Heavy rain',style:'rain',wet:1,haze:.004,hazeHue:[.43,.46,.51],rain:.85,dim:.6},snow:{name:'Snow',style:'snow',haze:.006,hazeHue:[.88,.9,.93],snow:.7},
+ filmed:{name:'As filmed'},clear:{name:'Clear winter day',sun:1,at:[60,21,.8]},gold:{name:'Low sun',sun:1,at:[240,7,.62]},sun:{name:'Summer noon',style:'sun',sun:1,at:[60,44,.85]},evening:{name:'Evening',style:'evening'},night:{name:'Night',style:'night',lamps:1,dark:1},
+ rain:{name:'Heavy rain',style:'rain',wet:1,haze:.0022,hazeHue:[.47,.49,.53],rain:.85,dim:.6},snow:{name:'Snow',style:'snow',haze:.006,hazeHue:[.88,.9,.93],snow:.7},
  fog:{name:'Dense fog',haze:.045,hazeHue:[.76,.78,.80]},autumn:{name:'Autumn',style:'autumn'}
 }
 const load=url=>new T.TextureLoader().loadAsync(url).then(t=>{t.colorSpace=T.NoColorSpace;t.wrapS=T.RepeatWrapping;t.minFilter=T.LinearFilter;t.generateMipmaps=false;return t})
@@ -29,14 +30,38 @@ export function realStage(renderer,scene){
   vertexShader:'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}',
   fragmentShader:`uniform sampler2D a,b;uniform float k,linear;uniform vec3 gain,lift;uniform vec4 haze;varying vec3 d;
 void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(clamp(e.y,-1.,1.))/3.14159265;vec3 c=mix(textureLod(a,vec2(u,v),0.).rgb,textureLod(b,vec2(u,v),0.).rgb,k);c=max(c*gain+lift,0.);c=mix(c,haze.rgb,clamp(haze.w*exp(-max(e.y,0.)*2.2),0.,1.));if(linear>.5)c=mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));gl_FragColor=vec4(c,1.);}`}))
- dome.frustumCulled=false;dome.renderOrder=-10;root.add(dome);dome.onBeforeRender=r=>{dome.material.uniforms.linear.value=r.getRenderTarget()?1:0;dome.material.uniformsNeedUpdate=true}
+ dome.frustumCulled=false;dome.renderOrder=-10;root.add(dome);dome.onBeforeRender=r=>{dome.material.uniforms.linear.value=r.getRenderTarget()&&!splat?.mesh.userData.encoded?1:0;dome.material.uniformsNeedUpdate=true}
+ // ---- changed light: the filmed picture is drawn aside, then every pixel gets the new light (real-light.js)
+ const relight=realLight(renderer);root.add(relight.quad);let rules=null,lampPlate=null,lampScene=null,filmPlate=null,changed=false,casting=null
+ /** Reads looks.bin: rules of 12 numbers for every look. */
+ function readRules(buf){const h=new Uint32Array(buf,0,2);if(h[0]!==0x534b4f4c)throw Error('No looks');const head=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,8,h[1])));return {...head,at:8+h[1],buf,tables:new Map()}}
+ function table(look){
+  if(!rules?.looks.includes(look))return null;let t=rules.tables.get(look);if(t)return t;const n=rules.count,wd=1536,ht=ceil(n/512),a=new Uint16Array(wd*ht*4);a.set(new Uint16Array(rules.buf,rules.at+rules.looks.indexOf(look)*n*24,n*12));t=new T.DataTexture(a,wd,ht,T.RGBAFormat,T.HalfFloatType);t.internalFormat='RGBA16F';t.minFilter=t.magFilter=T.NearestFilter;t.needsUpdate=true;for(const [k,o] of rules.tables){o.dispose();rules.tables.delete(k)}rules.tables.set(look,t);return t
+ }
+ const target=(t,w,h,o)=>{if(t&&t.width===w&&t.height===h)return t;t?.dispose();return new T.WebGLRenderTarget(w,h,o)}
+ /** What is drawn next: 'plain' the street with its look, 'film' only as filmed (for the light pass), 'pass' the finished picture. */
+ function show(what){
+  const D=dome.material.uniforms,on=what==='pass';splat.mesh.visible=!on;dome.visible=!on;relight.quad.visible=on;if(on&&detail)detail.group.visible=false;splat.mesh.userData.encoded=what==='film';if(detail)detail.group.userData.encoded=what==='film';D.k.value=what==='film'||!changed?0:now.k;heads.visible=what!=='film'&&headsOn;for(const g of [glows])g.visible=what!=='film'
+  const m=what!=='film'&&changed&&now.style?rules?.whole[now.style]:null;splat.rule(m,now.k)
+ }
+ let headsOn=false;const glows=new T.Group();root.add(glows)
+ // ---- burning lamps: street lamps, head lamps and tail lamps, with the glow a camera sees around them
+ // blending adds in the coded colours of the screen, so the picture of the glow has its own colours: nearly white inside, coloured outside
+ const ring=(core,inside,glow)=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),r=g.createRadialGradient(64,64,0,64,64,64),s=(o,q,a)=>r.addColorStop(o,`rgba(${q},${a})`);s(0,inside,1);s(core,inside,1);s(core*1.5,glow,.52);s(core*2.6,glow,.20);s(.55,glow,.05);s(1,glow,0);g.fillStyle=r;g.fillRect(0,0,128,128);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t}
+ const glowMat=[[.06,'255,226,176','255,150,58'],[.09,'255,252,242','225,228,255'],[.13,'255,70,48','255,26,16'],[.17,'255,120,96','255,30,20']].map(q=>new T.SpriteMaterial({map:ring(...q),transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,fog:false})),bulbs=[]
+ function shine(sim,on,e){
+  let n=0;const put=(x,y,z,size,m)=>{let s=bulbs[n];if(!s){s=new T.Sprite(glowMat[0]);s.renderOrder=2;bulbs.push(s);glows.add(s)}s.material=glowMat[m];const far=hypot(x-e.x,y-1.5,z-e.z),t=min(.4,1.4/max(far,.1));s.position.set(x+(e.x-x)*t,y+(1.5-y)*t,z+(e.z-z)*t);s.scale.setScalar(size*(1-t));s.visible=true;n++}
+  if(on){for(const s of data.scene.lamps??[])if(hypot(s.x-e.x,s.z-e.z)<180)put(s.x,s.y,s.z,4.2,0)
+   for(const a of sim.cars){if(a.kind==='cyclist'||a.parked||!natural(a)||hypot(a.x-e.x,a.z-e.z)>120)continue;const sn=sin(a.h),c=cos(a.h),l=(a.l??4.5)/2,w=(a.w??1.8)/2-.22,y=a.ground??0,to=(e.x-a.x)*sn-(e.z-a.z)*c;for(const s of [-1,1])to>0?put(a.x+(l+.05)*sn+s*w*c,y+.68,a.z-(l+.05)*c+s*w*sn,2.6,1):put(a.x-(l+.05)*sn+s*w*c,y+.86,a.z+(l+.05)*c+s*w*sn,a.brake?2.4:1.9,a.brake?3:2)}}
+  for(let i=n;i<bulbs.length;i++)bulbs[i].visible=false
+ }
  // ---- light for meshes: the street around the car, one side per picture
  const cube=new T.WebGLCubeRenderTarget(96,{type:T.HalfFloatType,generateMipmaps:false}),sides=new T.CubeCamera(.4,1500,cube),pmrem=new T.PMREMGenerator(renderer);let env=null,side=0,envAt=new T.Vector3(1e9,0,0),envLook=''
  const wetPlate=new T.WebGLRenderTarget(960,540,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}),mirrorCam=new T.PerspectiveCamera()
  function takeSide(p,all=false){
   sides.position.copy(p);sides.updateMatrixWorld(true)
   if(sides.coordinateSystem!==renderer.coordinateSystem){sides.coordinateSystem=renderer.coordinateSystem;sides.updateCoordinateSystem()}
-  const old=renderer.getRenderTarget(),keep=splat.mesh.geometry.instanceCount,fine=detail?.group.visible;if(detail)detail.group.visible=false
+  const old=renderer.getRenderTarget(),keep=splat.mesh.geometry.instanceCount,fine=detail?.group.visible;show('plain');if(detail)detail.group.visible=false
   for(let i=all?0:side;i<(all?6:side+1);i++){renderer.setRenderTarget(cube,i);renderer.clear();renderer.render(root,sides.children[i])}
   renderer.setRenderTarget(old);splat.mesh.geometry.instanceCount=keep;if(detail)detail.group.visible=fine;side=all?0:(side+1)%6
   if(side===0){const next=pmrem.fromCubemap(cube.texture);env?.dispose();env=next;envAt.copy(p)}
@@ -46,8 +71,10 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
   const real=sim.world.real;if(id===real.id&&splat)return Promise.resolve(true);if(loading?.id===real.id)return loading.task
   const base=new URL('../public/real/'+real.id+'/',import.meta.url).href
   const task=Promise.all([readWorld(base+'world.tsr',progress),load(base+'sky.jpg')]).then(async([world,sky])=>{
-   if(detail){root.remove(detail.group);detail.dispose();detail=null}if(splat){root.remove(splat.mesh);splat.dispose()}for(const t of Object.values(skies))t.dispose();skies={filmed:sky};id=real.id;data=real;data.actorOf=new Map(real.scene.actors.filter(a=>a.n).map(a=>[a.n,a]));splat=realSplats(world,renderer);root.add(splat.mesh);film=null;Promise.all([fetch(base+'film.json').then(r=>r.json()),load(base+'glass.jpg'),load(base+'glass-dark.jpg')]).then(([a,g,d])=>{film={...a,glass:g,dark:d}},()=>{});api.detailReady=fetch(base+'detail.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(!b||id!==real.id)return false;detail=realDetail(renderer,splat,data,parseDetail(b),sim.world.net.origin);root.add(detail.group);return true}).catch(e=>{console.warn('No fine detail',e);return false});fetch(base+'shell.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(id===real.id)bones.load(real.id,b)},()=>{});envAt.set(1e9,0,0)
-   await Promise.all(world.head.styles.map(s=>load(base+'sky-'+s+'.jpg').then(t=>{skies[s]=t},()=>{})));loading=null;return true
+   if(detail){root.remove(detail.group);detail.dispose();detail=null}if(splat){root.remove(splat.mesh);splat.dispose()}for(const t of Object.values(skies))t.dispose();skies={filmed:sky};id=real.id;data=real;data.actorOf=new Map(real.scene.actors.filter(a=>a.n).map(a=>[a.n,a]));splat=realSplats(world,renderer);root.add(splat.mesh);film=null;Promise.all([fetch(base+'film.json').then(r=>r.json()),load(base+'glass.jpg'),load(base+'glass-dark.jpg')]).then(([a,g,d])=>{film={...a,glass:g,dark:d}},()=>{});api.detailReady=fetch(base+'detail.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(!b||id!==real.id)return false;detail=realDetail(renderer,splat,data,parseDetail(b),sim.world.net.origin);root.add(detail.group);return true}).catch(e=>{console.warn('No fine detail',e);return false});fetch(base+'caster.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(id===real.id)relight.load(b)},()=>{});fetch(base+'shell.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(id===real.id)bones.load(real.id,b)},()=>{});envAt.set(1e9,0,0)
+   rules?.tables.forEach(t=>t.dispose());rules=await fetch(base+'looks.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>b?readRules(b):null).catch(e=>{console.warn('No looks',e);return null});if(lampScene){lampScene.children[0].material.dispose();lampScene=null}
+   await Promise.all((rules?.looks??[]).map(s=>load(base+'sky-'+s+'.jpg').then(t=>{skies[s]=t},()=>{})))
+   loading=null;return true
   }).catch(e=>{loading=null;throw e})
   loading={id:real.id,task};return task
  }
@@ -73,13 +100,13 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
    // clean road where a parked vehicle stood
    if(a.patch){const c=actorsNow.get(a.id),gone=!c||c.swap||c.loose||c.fall||hypot(c.x-a.x,c.z-a.z)>.25;if(gone){E.set(a.p??0,-a.h,0);m.compose(v.set(a.x,a.y,a.z),q.setFromEuler(E),one);splat.place(a.patch,m)}else splat.place(a.patch,null)}}
   if(detail){const list=[];for(const a of [...sim.cars,...sim.people]){if(!natural(a)||!(a.real>0))continue;const actor=data.actorOf?.get(a.real);if(actor)list.push({n:a.real,x:a.x,y:a.ground,z:a.z,h:a.h,pitch:a.pitch??0,actor,painted:!!a.paint,soft:!!actor.swing})}
-   detail.set({actors:list,t:min(sim.site.real.t,data.scene.duration),replay:!!sim.site.real.replay,style:L.style?k:0});detail.uniforms.amount.value=R.detail===false?0:1+((FINE[R.look]??1)-1)*k}
-  bones.follow([...sim.cars,...sim.people].filter(natural));splat.style(L.style??null,k)
-  const D=dome.material.uniforms;D.a.value=skies.filmed;D.b.value=skies[L.style]??skies.filmed;D.k.value=skies[L.style]?k:0
+   detail.set({actors:list,t:min(sim.site.real.t,data.scene.duration),replay:!!sim.site.real.replay,style:0});detail.uniforms.amount.value=R.detail===false?0:1+((FINE[R.look]??1)-1)*k}
+  bones.follow([...sim.cars,...sim.people].filter(natural));
+  const D=dome.material.uniforms;D.a.value=skies.filmed;D.b.value=L.at?relight.skyLook:skies[L.style]??skies.filmed
   // light of the camera: brighter or darker, warmer or cooler
   const ev=2**(R.light??0),warm=R.warm??0;for(const u of [U,D]){u.gain.value.set(ev*(1+.16*warm),ev,ev*(1-.18*warm));u.lift.value.set(0,0,0)}
   // exposure and white balance of the phone at this moment of the film; they fade out when somebody else drives, because the camera then looks at something else
-  const F=sim.site.real,own=F.replay?1:max(0,1-(F.t-(F.taken??-9))/2);if(filming&&film&&!R.neutral&&own>0){const t=F.t,g=[0,1,2,3,4,5].map(i=>own*valueAt({t:film.t,v:film.look.map(r=>r[i])},t));for(const u of [U,D]){u.gain.value.multiply(v.set(exp(g[0]),exp(g[1]),exp(g[2])));u.lift.value.set(g[3],g[4],g[5])}}
+  const F=sim.site.real,own=(L.style||L.at?1-k:1)*(F.replay?1:max(0,1-(F.t-(F.taken??-9))/2));if(filming&&film&&!R.neutral&&own>0){const t=F.t,g=[0,1,2,3,4,5].map(i=>own*valueAt({t:film.t,v:film.look.map(r=>r[i])},t));for(const u of [U,D]){u.gain.value.multiply(v.set(exp(g[0]),exp(g[1]),exp(g[2])));u.lift.value.set(g[3],g[4],g[5])}}
   const haze=(L.haze??0)*k+(w.fog??0)*(R.follow?.05:0)+(R.haze??0)*.05,hue=L.hazeHue??(L.dark?[.06,.07,.09]:[.74,.77,.80]);U.haze.value.set(...hue,haze);D.haze.value.set(...hue,1-exp(-haze*160))
   U.wetness.value=clamp((L.wet??0)*k+(R.wet??0),0,1);U.snow.value=clamp((R.snow??0),0,1);U.ripple.value=(L.rain??0)*k+(R.rain??0)
   // dark places below everything that stands on the road
@@ -88,17 +115,31 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
   // lamps: own head lights, head lights of the others, street lamps
   let l=0;const lamp=(x,y,z,reach,dx,dy,dz,cone,r,g,b)=>{if(l>=24)return;const s=1/(hypot(dx,dy,dz)||1);U.lights.value[l].set(x,y,z,reach);U.lightDir.value[l].set(dx*s,dy*s,dz*s,cone);U.lightHue.value[l].set(r,g,b);l++}
   if(R.lamps??(L.lamps?k>.4:false)){
-   const front=(a,y,f,p)=>{for(const s of [-1,1]){const x=a.x+f*sin(a.h)+s*.62*cos(a.h),z=a.z-f*cos(a.h)+s*.62*sin(a.h);lamp(x,y+.68,z,62,sin(a.h)+s*.03*cos(a.h),-.075,-cos(a.h)+s*.03*sin(a.h),.86,p,p*.97,p*.9)}}
-   front(e,e.body?.y??0,2.2,46);for(const s of data.scene.lamps.filter(s=>hypot(s.x-e.x,s.z-e.z)<75).slice(0,8))lamp(s.x,s.y,s.z,26,0,-1,0,.18,30,20,9)
-   for(const a of sim.cars)if(a.kind!=='cyclist'&&!a.parked&&hypot(a.x-e.x,a.z-e.z)<70)front(a,a.ground??0,(a.l??4.5)/2-.1,30)
+   const front=(a,y,f,p)=>{for(const s of [-1,1]){const x=a.x+f*sin(a.h)+s*.62*cos(a.h),z=a.z-f*cos(a.h)+s*.62*sin(a.h);lamp(x,y+.68,z,62,sin(a.h)+s*.03*cos(a.h),-.055,-cos(a.h)+s*.03*sin(a.h),.86,p,p*.93,p*.80)}}
+   front(e,e.body?.y??0,2.9,4.5);for(const s of data.scene.lamps.filter(s=>hypot(s.x-e.x,s.z-e.z)<75).slice(0,8))lamp(s.x,s.y,s.z,30,0,-1,0,.12,20,10.5,3.4)
+   for(const a of sim.cars)if(a.kind!=='cyclist'&&!a.parked&&hypot(a.x-e.x,a.z-e.z)<70)front(a,a.ground??0,(a.l??4.5)/2+.6,9)
   }
-  U.lightCount.value=l;signals(sim);return now
+  shine(sim,(R.lamps??!!L.lamps)&&k>.4,e)
+  U.lightCount.value=l;signals(sim);headsOn=heads.visible
+  // ---- which light: a look with rules, a sun, or lamps
+  const P=relight.uniforms,at=L.at?[R.sunTurn??L.at[0],R.sunHigh??L.at[1],L.at[2]]:null,rule=L.style&&rules?.looks.includes(L.style);changed=k>0&&(!!rule||!!at)&&!!splat.world.styles._light
+  now.fog=U.haze.value.clone();now.sunDir=null
+  if(changed){
+   P.haze.value.copy(U.haze.value);U.haze.value.w=0;D.haze.value.w=0;P.wet.value=U.wetness.value;U.wetness.value=0;P.lightCount.value=l;for(const q of ['lights','lightDir','lightHue'])P[q].value=U[q].value;U.lightCount.value=0;P.time.value=sim.time??0
+   P.gain.value=D.gain.value;P.lift.value=D.lift.value;P.skyA.value=skies.filmed;P.skyB.value=skies[L.style]??skies.filmed;U.glowing.value=L.lamps?1:0;P.mode.value.set(rule?1:0,at?1:0,k,rule&&at?.62:1);U.hasRule.value=rule?1:0;if(rule)U.rules.value=table(L.style)
+   if(at){const s=relight.sun(...at);now.sunDir=s.sun;now.sunHue=s.light.map((v,i)=>v*s.wb[i]*s.e*PI*.6);}
+   {let c=0;const long=now.sunDir?hypot(now.sunDir[0],now.sunDir[2])/max(.05,now.sunDir[1]):0,cast=(x,z,h,wd,ln,y,tall,who)=>{if(c>=32)return;P.cars.value[c].set(x,z,sin(h),cos(h));P.box.value[c].set(wd/2,ln/2,y,ln/2+1+tall*long);P.tall.value[c]=tall;P.who.value[c]=who;c++}
+    cast(e.x,e.z,e.h,1.85,4.6,e.body?.y??0,1.5,0);for(const [,o] of [...sim.cars,...sim.people].map(a=>[hypot(a.x-e.x,a.z-e.z),a]).filter(a=>a[0]<min(far,130)).sort((a,b)=>a[0]-b[0]).slice(0,31)){const man=o.label==='person'||sim.people.includes(o);cast(o.x,o.z,o.h??0,o.w??(man?.45:1.8),o.l??(man?.35:4.5),o.ground??0,o.height??(man?1.75:1.5),natural(o)&&o.real>0?o.real:0)}P.count.value=c}
+  }
+  show('plain')
+  return now
  }
  /** Just before a camera draws. keep: the picture is stored, so the order must be exact. */
  function before(cam,w,width,height,keep=false){
   if(!splat||!root.visible)return
   cam.updateMatrixWorld();v.setFromMatrixPosition(cam.matrixWorld);dome.position.set(0,0,0);if(keep||exact)splat.sortExact(v);else splat.sort(v)
   if(detail)detail.group.visible=false
+  if(changed&&!keepOut){light1(cam,width,height,keep||exact);return}
   const wet=splat.uniforms.wetness.value
   if(wet>.02&&!keepOut){keepOut=true
    // the street upside down, for the wet road
@@ -107,6 +148,16 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
   if(detail&&!keepOut)detail.before(cam,width,height,keep||exact)
  }
  let keepOut=false
+ /** The filmed picture aside, what the light must know next to it, then the pass that puts the new light on every pixel. */
+ function light1(cam,W,H,fine){
+  const K=fine?1:.6,P=relight.uniforms,w=max(2,Math.round(W*K)),h=max(2,Math.round(H*K)),half={type:T.HalfFloatType,format:T.RGBAFormat,depthBuffer:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter}
+  if(!lampScene){lampScene=new T.Scene;lampScene.add(splat.twin(true))}
+  lampPlate=target(lampPlate,w,h,{...half,count:8});const clear=renderer.getClearColor(new T.Color),alpha=renderer.getClearAlpha();renderer.setClearColor(0,0);relight.into(lampPlate,lampScene,cam);renderer.setClearColor(clear,alpha)
+  relight.before(cam,w,h);show('film');if(detail)detail.before(cam,W,H,fine,lampPlate);filmPlate=target(filmPlate,W,H,half);const models=[];for(const o of root.children)if(o!==dome&&o!==splat.mesh&&o!==detail?.group&&o.visible){models.push(o);o.visible=false}
+  relight.into(filmPlate,root,cam);for(const o of models)o.visible=true
+  if(P.wet.value>.02){keepOut=true;show('plain');const y=splat.uniforms.carSize.value[0].z;mirrorCam.copy(cam);mirrorCam.position.setFromMatrixPosition(cam.matrixWorld);mirrorCam.position.y=2*y-mirrorCam.position.y;const r=new T.Euler().setFromQuaternion(cam.getWorldQuaternion(new T.Quaternion),'YXZ');mirrorCam.rotation.set(-r.x,r.y,-r.z,'YXZ');mirrorCam.updateMatrixWorld();const u=splat.uniforms,sh=u.shine.value;u.only.value=2;u.shine.value=0;relight.into(wetPlate,scene,mirrorCam);u.only.value=-1;u.shine.value=sh;P.mirror.value=wetPlate.texture;keepOut=false}
+  const t=lampPlate.textures,e=cam.projectionMatrix.elements;P.film.value=filmPlate.texture;P.plate.value=t[1];P.rule0.value=t[2];P.rule1.value=t[3];P.rule2.value=t[4];P.rule3.value=t[5];P.turn.value=t[6];P.sees.value=t[7];P.toWorld.value.copy(cam.matrixWorld);P.open.value.set(1/e[0],1/e[5]);P.clip.value.set(e[14],-e[10]);show('pass')
+ }
  /** Light for the meshes near the car. */
  function light(sim,look,keep=false){
   if(!splat||!root.visible)return null
@@ -132,6 +183,6 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  let plates=null
  /** Filmed colour, distance and road user for an eye (used to make detail.bin). */
  const plateOf=(cam,W,H)=>(plates??=realPlate(renderer,splat)).draw(cam,W,H)
- const api={root,bones,solid,plateOf,get detail(){return detail},detailReady:Promise.resolve(false),eye,windscreen,get mirrored(){return cube},get filming(){return filming},set filming(x){filming=!!x},prepare,update,before,light,natural,get now(){return now},get splat(){return splat},get data(){return data},get ready(){return !!splat},set exact(x){exact=x;if(splat)splat.exact=x},filmed:t=>filmed(data,t)}
+ const api={root,bones,solid,plateOf,get detail(){return detail},detailReady:Promise.resolve(false),eye,windscreen,get mirrored(){return cube},get filming(){return filming},set filming(x){filming=!!x},prepare,update,before,light,natural,get now(){return now},get looks(){return [...(rules?.looks??[]),...(splat?.world.styles._light?['sun-anywhere']:[])]},lamp:relight,get splat(){return splat},get data(){return data},get ready(){return !!splat},set exact(x){exact=x;if(splat)splat.exact=x},filmed:t=>filmed(data,t)}
  return api
 }

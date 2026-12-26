@@ -375,8 +375,9 @@ export async function makeView(canvas){
   stage.filming=filmView;street=stage.root.visible?stage.update(sim,w,far):null
   if(street){
    drawSky.dome.visible=false;hemi.intensity=0;sun.intensity=(street.sun??0)*street.k*2.6;sun.color.set(street.warm?0xffc58a:0xfff1dc)
-   scene.environment=stage.light(sim,(w.real?.look??'filmed')+(w.real?.mix??1)+(w.real?.light??0),offscreenPicture);scene.environmentIntensity=1;scene.environmentRotation.y=0
-   const h=stage.splat.uniforms.haze.value;scene.fog.density=h.w*.75;scene.fog.color.setRGB(h.x,h.y,h.z,T.SRGBColorSpace)
+   if(street.sunDir){sun.position.copy(sun.target.position).add(new T.Vector3(...street.sunDir).multiplyScalar(110));sun.color.setRGB(...street.sunHue);sun.intensity=street.k}
+   scene.environment=stage.light(sim,(w.real?.look??'filmed')+(w.real?.mix??1)+(w.real?.light??0)+(w.real?.sunHigh??'')+(w.real?.sunTurn??''),offscreenPicture);scene.environmentIntensity=1;scene.environmentRotation.y=0
+   const h=street.fog??stage.splat.uniforms.haze.value;scene.fog.density=h.w*.75;scene.fog.color.setRGB(h.x,h.y,h.z,T.SRGBColorSpace)
    world.illuminance.update(e,w,day,sim.cars,false)
   }else if(sim.site){
    world.treeKit?.update(sim,w,true)

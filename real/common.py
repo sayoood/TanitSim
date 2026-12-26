@@ -48,6 +48,9 @@ def zones(eye,zone,G):
 def groundfile(c):
     """the ground of the page: larger than the measured one when new streets go beyond it (land.py)"""
     f=WORK+c+'/ground-wide.npz'; return f if os.path.exists(f) else WORK+c+'/ground.npz'
+def rawfile(c):
+    """solid surface of the street: from the measured distances of all pictures (solid.py), else from the finished world (shell.py)"""
+    f=WORK+c+'/solid.npz'; return f if os.path.exists(f) else WORK+c+'/shell-raw.npz'
 def limit(X,V,L):
     """0 to 1: how much of a point is drawn from this camera, after its limits (dir, cone, near; written by growgl.py, same rule in src/real-splats.js).
     cone: widest angle between the direction to the camera and dir; near: smallest distance. Points without limits: cone above 3.1, near 0."""

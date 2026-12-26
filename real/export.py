@@ -30,7 +30,7 @@ def write(path,parts,styles=None,meta=None,frame='map'):
         if lim is not None:
             q=lim[o]; c=np.where(q[:,3]>3.1,0,np.clip(np.round(q[:,3]/np.pi*254)+1,1,255)); d=np.where(q[:,4]<=0,0,np.clip(np.round(np.log2(np.maximum(q[:,4],.05)/.25)*24)+1,1,255))
             put(np.clip(np.round(q[:,:3]*127),-127,127).astype(np.int8).tobytes()); put(np.c_[c,d].astype(np.uint8).tobytes())
-        for k in head['styles']: put(np.c_[np.clip(np.round(styles[k][o]*255),0,255),np.full(n,255)].astype(np.uint8).tobytes())
+        for k in head['styles']: put(np.c_[np.clip(np.round(styles[k][o][:,:3]*255),0,255),np.clip(np.round(styles[k][o][:,3]*255),0,255) if styles[k].shape[1]>3 else np.zeros(n)].astype(np.uint8).tobytes())  # fourth number: part of the light that comes straight from the sun
     return n
 def limits(w,n):
     """direction, cone and nearest distance of every point; open where the world has none"""

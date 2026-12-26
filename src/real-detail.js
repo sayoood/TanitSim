@@ -106,7 +106,7 @@ void main(){
  // passes: brighter, brighter again (only for looks), darker
  const pass=(n,sign)=>{const m=new T.ShaderMaterial({...shader,name:'real-detail-'+n,blending:T.CustomBlending}),q=new T.Mesh(tri,m);m.uniforms={...U,sign:{value:sign}};q.frustumCulled=false;q.renderOrder=-4+n*.1;group.add(q);return q}
  const [plus,plus2,minus]=[pass(0,1),pass(1,1),pass(2,-1)]
- for(const q of [plus,plus2,minus])q.onBeforeRender=(r,s,cam)=>{const t=r.getRenderTarget(),v=r.getCurrentViewport(new T.Vector4);U.screen.value.set(t?t.width:v.z,t?t.height:v.w);U.linear.value=t?1:0;q.material.uniformsNeedUpdate=true}
+ for(const q of [plus,plus2,minus])q.onBeforeRender=(r,s,cam)=>{const t=r.getRenderTarget(),v=r.getCurrentViewport(new T.Vector4);U.screen.value.set(t?t.width:v.z,t?t.height:v.w);U.linear.value=t&&!group.userData.encoded?1:0;q.material.uniformsNeedUpdate=true}
  const blend=(m,eq,src,dst)=>{if(m.blendEquation!==eq||m.blendSrc!==src||m.blendDst!==dst){m.blendEquation=eq;m.blendSrc=src;m.blendDst=dst;m.needsUpdate=true}}
  const P=new T.Vector3,F=new T.Vector3,A=new T.Matrix4,B=new T.Matrix4,Qt=new T.Quaternion,Eu=new T.Euler(0,0,0,'YXZ'),one=new T.Vector3(1,1,1);let wanted=[],state={actors:[],t:0,replay:true,style:0}
  const matrix=(m,x,y,z,h,p)=>m.compose(P.set(x,y,z),Qt.setFromEuler(Eu.set(p??0,-h,0)),one)
@@ -118,12 +118,12 @@ void main(){
   for(const q of list){if(slots.some(s=>s.i===q.i))continue;const job=open(q.i);if(!job.done)continue;const s=slots.reduce((a,b)=>b.use<a.use?b:a);if(s.use===clock)continue;s.i=q.i;s.use=clock;s.ready=true;upload(slots.indexOf(s),job.done)}
  }
  /** Prepares the plate and the pictures for this eye; false when the film has nothing to say here. */
- function before(cam,W,H,exact=false){
+ function before(cam,W,H,exact=false,given=null){
   group.visible=false;if(!U.amount.value)return false;const list=select(cam);wanted=list;if(!list.length)return false;fill(list)
   // the next pictures of the way are unpacked early
   if(!exact){const a=list[Math.min(1,list.length-1)].i;if(a<film.length)for(let k=1;k<=3;k++)if(a+k<film.length)open(a+k)}
   const live=list.map(q=>({q,s:slots.findIndex(s=>s.i===q.i&&s.ready)})).filter(o=>o.s>=0);if(!live.length)return false
-  const K=exact?1:.67,plate=plates.draw(cam,Math.round(W*K),Math.round(H*K)),old=renderer.getRenderTarget()
+  const K=exact?1:.67,plate=given??plates.draw(cam,Math.round(W*K),Math.round(H*K)),old=given?null:renderer.getRenderTarget()
   U.colour.value=plate.textures[0];U.depth.value=plate.textures[1];U.toWorld.value.copy(cam.matrixWorld);const e=cam.projectionMatrix.elements;U.open.value.set(1/e[0],1/e[5]);U.clip.value.set(e[14],-e[10])
   // the store has a fixed order; pictures that are not wanted get no weight
   U.count.value=SLOTS;for(let i=0;i<SLOTS;i++){const o=live.find(o=>o.s===i),it=o&&items[o.q.i];if(o){U.cam.value[i].copy(it.view);U.at.value[i].set(it.x,it.y,it.z,o.q.w)}else{U.cam.value[i].set(0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1);U.at.value[i].set(0,0,0,0)}}

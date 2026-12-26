@@ -192,7 +192,9 @@ export function vary(sim,seed,looks=['filmed']){
   if(kind==='broken')add.push({kind:'car',still:true,hazard:true,at,...place(sim,{d:d+8})})
   if(kind==='truck')add.push({kind:'truck',at,...place(sim,{kind:'truck',d:d+12})})
   d+=between(30,45)}
- const edits={actors,add};if(scene.signals?.length&&next()<.4)edits.lights=pick(['red','green']);return {seed,weather,edits}
+ const edits={actors,add};if(scene.signals?.length&&next()<.4)edits.lights=pick(['red','green'])
+ const sun=/^(clear|gold|sun)$/.test(look);weather.sunTurn=sun?Math.round(between(0,360)):undefined;weather.sunHigh=sun?round(look==='gold'?between(4,12):between(15,50)):undefined
+ return {seed,weather,edits}
 }
 // The camera of the phone in the car, for the view "As filmed".
 export function filmed(real,t){const f=real.scene.camera,p=f.path,i=find(p.t,t),u=clamp((t-p.t[i])/((p.t[i+1]-p.t[i])||1),0,1),a=p.m[i],b=p.m[min(i+1,p.m.length-1)];return {i,u,a,b,f:f.f,w:f.w,h:f.h}}

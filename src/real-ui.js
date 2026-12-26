@@ -16,8 +16,9 @@ export function realUI({look,$,panel,add,fields,select,toast,close,get,redraw,re
   panel('Filmed street','<div class="split"><button id="realReplay">Replay the drive</button><button id="realDrive" class="primary">Take the wheel</button></div>')
   select('View',['Follow camera','Eye of the filming phone','Front','Cabin'],Math.max(0,['drone','film','front','cabin'].indexOf(look())),i=>{look(['drone','film','front','cabin'][i]);redraw()}).id='realView'
   $('realReplay').onclick=()=>filmed(0);$('realDrive').onclick=()=>{close();drive()}
-  const keys=Object.keys(LOOKS).filter(k=>!LOOKS[k].style||get().styles().includes(LOOKS[k].style))
-  select('Weather and light',keys.map(k=>LOOKS[k].name),Math.max(0,keys.indexOf(L.look)),i=>{L.look=keys[i];redraw()}).id='realLook'
+  const keys=Object.keys(LOOKS).filter(k=>(!LOOKS[k].style||get().styles().includes(LOOKS[k].style))&&(!LOOKS[k].at||get().styles().includes('sun-anywhere')))
+  select('Weather and light',keys.map(k=>LOOKS[k].name),Math.max(0,keys.indexOf(L.look)),i=>{L.look=keys[i];delete L.sunTurn;delete L.sunHigh;redraw();open()}).id='realLook'
+  const at=LOOKS[L.look]?.at;if(at){const S={turn:L.sunTurn??at[0],high:L.sunHigh??at[1]};fields(S,[['turn','Direction of the sun',0,360,1,'°'],['high','Height of the sun',2,60,.5,'°']],()=>{L.sunTurn=S.turn;L.sunHigh=S.high;redraw()})}
   L.mix??=1;L.wet??=0;L.haze??=0;L.snow??=0;L.light??=0;L.warm??=0
   fields(L,[['mix','Strength of the look',0,1,.01],['wet','Wet road',0,1,.01],['snow','Snow on the ground',0,1,.01],['haze','Haze',0,1,.01],['light','Brightness',-2,2,.05,' EV'],['warm','Warm or cool',-1,1,.02]],redraw)
   select('Fine structure',['From the film','3D points only'],L.detail===false?1:0,j=>{L.detail=j===0;redraw()})

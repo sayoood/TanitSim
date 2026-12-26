@@ -417,7 +417,7 @@ function weatherPanel(){
  select('Cabin wiper',['Automatic','Parked','Intermittent','Low','High'],Math.max(0,wiperModes.indexOf(w.wipers)),i=>w.wipers=wiperModes[i])
  fields(w,[['hour','Time of day',0,23.9,.1,' h'],['sun','Sun intensity',0,2,.05],['azimuth','Sun direction offset',-180,180,1,'°'],['exposure','Exposure',.1,3,.05],['bounce','Façade bounce',0,2,.05],['shafts','Light shafts',0,2,.05],['clouds','Cloud cover',0,1,.01],['rain','Rain',0,1,.01],['snow','Snow',0,1,.01],['wind','Wind',0,22,.5,' m/s'],['fog','Fog',0,1,.01]])
 }
-const film=realUI({look:name=>name?chooseView(name):view,$,panel,add,fields,select,toast,close,redraw:()=>{invalidateDisplay();render()},restart:real=>{filmMode=false;reset(zone,{...sim.cfg,real})},get:()=>({sim,w,styles:()=>v.stage.splat?.world.head.styles??[]})})
+const film=realUI({look:name=>name?chooseView(name):view,$,panel,add,fields,select,toast,close,redraw:()=>{invalidateDisplay();render()},restart:real=>{filmMode=false;reset(zone,{...sim.cfg,real})},get:()=>({sim,w,styles:()=>v.stage.looks})})
 on('film',()=>film.open())
 on('weather',()=>sim.site?.real&&!replay?film.open():weatherPanel())
 function vehiclePicker(){

@@ -28,19 +28,23 @@ export function realSplats(world,renderer){
  const C=new Uint32Array(WIDE*rows*4);{const b=new Int8Array(C.buffer),u=new Uint8Array(C.buffer);for(let i=0;i<n;i++){if(sh)for(let a=0;a<9;a++)b[i*16+a]=sh[i*9+a];u[i*16+9]=kind[i];u[i*16+10]=object[i];if(aim&&object[i]===0){u[i*16+11]=range[i*2+1];b[i*16+12]=aim[i*3];b[i*16+13]=aim[i*3+1];b[i*16+14]=aim[i*3+2];u[i*16+15]=range[i*2]}}}
  const texA=texture(A,WIDE,rows,T.RGBAIntegerFormat,T.UnsignedIntType,'RGBA32UI'),texB=texture(B,WIDE,rows,T.RGIntegerFormat,T.UnsignedIntType,'RG32UI'),texC=texture(C,WIDE,rows,T.RGBAIntegerFormat,T.UnsignedIntType,'RGBA32UI')
  const pose=new Float32Array(256*5*4),texP=texture(pose,5,256,T.RGBAFormat,T.FloatType,'RGBA32F'),flat=new Float32Array(256*12).fill(-1e7);
- const blank=texture(new Uint8Array(4),1,1,T.RGBAFormat,T.UnsignedByteType,'RGBA8'),looks=new Map()
- const styleOf=s=>{if(!s||!world.styles[s])return null;if(!looks.has(s)){const q=new Uint8Array(WIDE*rows*4);q.set(world.styles[s]);looks.set(s,texture(q,WIDE,rows,T.RGBAFormat,T.UnsignedByteType,'RGBA8'))}return looks.get(s)}
+ const blank=texture(new Uint8Array(4),1,1,T.RGBAFormat,T.UnsignedByteType,'RGBA8') // what the light needs to know (real/light.py): turn of the surface, open sky, light under the cloud; and the number of the colour rule of every point (real/looks.py)
+ const wide=(a,format,type,inner)=>{const q=new Uint8Array(WIDE*rows*4);if(a)q.set(a);return texture(type===T.UnsignedByteType?q:new Uint32Array(q.buffer),WIDE,rows,format,type,inner)}
+ let lampT=null,ruleT=null;const prepareLight=()=>{lampT??=world.styles._light?wide(world.styles._light,T.RGBAFormat,T.UnsignedByteType,'RGBA8'):blank;ruleT??=world.styles._rule?wide(world.styles._rule,T.RedIntegerFormat,T.UnsignedIntType,'R32UI'):texture(new Uint32Array(1),1,1,T.RedIntegerFormat,T.UnsignedIntType,'R32UI');U.lampT.value=lampT;U.ruleT.value=ruleT}
  const geometry=new T.InstancedBufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3));geometry.setIndex([0,1,2,0,2,3])
  const order=new T.InstancedBufferAttribute(new Uint32Array(n),1);order.gpuType=T.IntType;order.setUsage(T.DynamicDrawUsage);geometry.setAttribute('which',order);geometry.instanceCount=0
- const U={texA:{value:texA},texB:{value:texB},texC:{value:texC},texP:{value:texP},styleA:{value:blank},styleB:{value:blank},mixA:{value:0},mixB:{value:0},view:{value:new T.Vector2(1,1)},focal:{value:new T.Vector2(1,1)},eye:{value:new T.Vector3},shine:{value:sh?1:0},gain:{value:new T.Vector3(1,1,1)},lift:{value:new T.Vector3},
+ const U={texA:{value:texA},texB:{value:texB},texC:{value:texC},texP:{value:texP},lampT:{value:blank},ruleT:{value:null},rules:{value:blank},hasRule:{value:0},glowing:{value:0},whole:{value:new T.Matrix4},mixA:{value:0},view:{value:new T.Vector2(1,1)},focal:{value:new T.Vector2(1,1)},eye:{value:new T.Vector3},shine:{value:sh?1:0},gain:{value:new T.Vector3(1,1,1)},lift:{value:new T.Vector3},
   haze:{value:new T.Vector4(.7,.75,.8,0)},wetness:{value:0},snow:{value:0},lights:{value:Array.from({length:LIGHTS},()=>new T.Vector4)},lightDir:{value:Array.from({length:LIGHTS},()=>new T.Vector4(0,-1,0,-2))},lightHue:{value:Array.from({length:LIGHTS},()=>new T.Vector3)},lightCount:{value:0},open:{value:new Float32Array(9)},cars:{value:Array.from({length:CARS},()=>new T.Vector4)},carSize:{value:Array.from({length:CARS},()=>new T.Vector4)},carCount:{value:0},sunShadow:{value:new T.Vector3},linear:{value:0},grow:{value:1},only:{value:-1},mirror:{value:blank},ripple:{value:0}}
  const material=new T.ShaderMaterial({name:'real-world',glslVersion:T.GLSL3,uniforms:U,transparent:true,depthTest:true,depthWrite:false,toneMapped:false,fog:false,lights:false,premultipliedAlpha:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendEquation:T.AddEquation,
   vertexShader:`precision highp float;precision highp int;precision highp usampler2D;precision highp sampler2D;
-in uint which;uniform usampler2D texA,texB,texC;uniform sampler2D texP,styleA,styleB;uniform vec2 view,focal;uniform vec3 eye,gain,lift,sunShadow;uniform vec4 haze;uniform float shine,mixA,mixB,wetness,snow,grow;uniform int lightCount,carCount,only;uniform float open[9];
+in uint which;uniform usampler2D texA,texB,texC;uniform sampler2D texP,lampT;uniform highp sampler2D rules;uniform mat4 whole;uniform vec2 view,focal;uniform vec3 eye,gain,lift,sunShadow;uniform vec4 haze;uniform float shine,mixA,wetness,snow,grow;uniform int hasRule,lightCount,carCount,only;uniform float open[9];
 uniform vec4 lights[${LIGHTS}],lightDir[${LIGHTS}],cars[${CARS}],carSize[${CARS}];uniform vec3 lightHue[${LIGHTS}];
 out vec4 tint;out vec2 at;out float wetGround;
 #ifdef PLATE
 out vec2 where;
+#endif
+#ifdef LAMP
+uniform usampler2D ruleT;uniform float glowing;out vec3 r0,r1,r2,r3,turnN,seeE;
 #endif
 vec3 lin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
 vec3 enc(vec3 c){return mix(c*12.92,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));}
@@ -54,12 +58,12 @@ void main(){
  vec4 u=big==0?vec4(r,s3):big==1?vec4(s3.x,r,s3.yz):big==2?vec4(s3.xy,r,s3.z):vec4(s3,r);
  float w=u.x,x=u.y,y=u.z,z=u.w;mat3 R=mat3(1.-2.*(y*y+z*z),2.*(x*y+w*z),2.*(x*z-w*y),2.*(x*y-w*z),1.-2.*(x*x+z*z),2.*(y*z+w*x),2.*(x*z+w*y),2.*(y*z-w*x),1.-2.*(x*x+y*y));
  vec3 S=exp(vec3(b.y&255u,b.y>>8u&255u,b.y>>16u&255u)/255.*14.-9.);
- mat3 M=mat3(modelMatrix);vec4 paint=vec4(0.);float lit=0.;
+ mat3 M=mat3(modelMatrix),Qn=mat3(1.);vec4 paint=vec4(0.);float lit=0.;
  #define BY(v,s) float(int(v<<(24-s))>>24)
  if(obj>0){vec4 p0=texelFetch(texP,ivec2(0,obj),0),p1=texelFetch(texP,ivec2(1,obj),0),p2=texelFetch(texP,ivec2(2,obj),0);if(p0.w<-1e6)return;vec4 now=texelFetch(texP,ivec2(4,obj),0);lit=now.x;
   // people and cyclists: arms and legs swing as filmed
   p+=(now.y*vec3(BY(e.x,24),BY(e.y,0),BY(e.y,8))+now.z*vec3(BY(e.y,16),BY(e.y,24),BY(e.z,0)))*(.5/127.);
-  mat3 Q=transpose(mat3(p0.xyz,p1.xyz,p2.xyz));p=Q*p+vec3(p0.w,p1.w,p2.w);R=Q*R;paint=texelFetch(texP,ivec2(3,obj),0);}
+  mat3 Q=transpose(mat3(p0.xyz,p1.xyz,p2.xyz));p=Q*p+vec3(p0.w,p1.w,p2.w);R=Q*R;Qn=Q;paint=texelFetch(texP,ivec2(3,obj),0);}
  vec4 world=modelMatrix*vec4(p,1.);vec4 c=viewMatrix*world;float d=-c.z;if(d<.12)return;
  vec4 clip=projectionMatrix*c;float edge=1.35*clip.w;if(abs(clip.x)>edge||abs(clip.y)>edge)return;
  // streets that the film never entered: what stands there shows only from inside, and what the film saw of them from far away only from outside
@@ -80,18 +84,24 @@ void main(){
  vec2 px=(at.x*ax+at.y*ay)*grow;gl_Position=vec4(clip.xy+px*2./view*clip.w,clip.z,clip.w);
  vec3 rgb=col.rgb;
 #ifndef PLATE
- if(mixA>0.)rgb=mix(rgb,texelFetch(styleA,t,0).rgb,mixA);
- if(mixB>0.)rgb=mix(rgb,texelFetch(styleB,t,0).rgb,mixB);
+ // mirrors and the light for meshes take one rule for the whole street
+ if(mixA>0.)rgb=mix(rgb,clamp((whole*vec4(rgb,1.)).rgb,0.,1.),mixA);
 #endif
  // brake lights, indicators and shade of a road user change with one number
- if(obj>0&&lit!=0.&&max(mixA,mixB)<.99)rgb+=lit*vec3(BY(e.x,0),BY(e.x,8),BY(e.x,16))/127.;
+ if(obj>0&&lit!=0.)rgb+=lit*vec3(BY(e.x,0),BY(e.x,8),BY(e.x,16))/127.;
  // new paint for a real car: keeps light and shade, leaves tyres, glass and lamps alone
  if(paint.a>0.){float l=dot(rgb,vec3(.3,.59,.11)),top=max(rgb.r,max(rgb.g,rgb.b)),low=min(rgb.r,min(rgb.g,rgb.b));float lamp=smoothstep(.12,.3,rgb.r-max(rgb.g,rgb.b))*step(paint.a,1.5);float body=smoothstep(.10,.22,l)*(1.-lamp);rgb=mix(rgb,clamp(paint.rgb*(.35+1.3*l),0.,1.),min(paint.a,1.)*body);}
  vec3 dir=normalize(world.xyz-eye);
  if(shine>0.&&obj==0){ivec3 g=ivec3(e.xyz);vec3 dl=transpose(M)*dir;
-  vec3 sy=vec3(BY(g.x,0),BY(g.x,8),BY(g.x,16)),sz=vec3(BY(g.x,24),BY(g.y,0),BY(g.y,8)),sx=vec3(BY(g.y,16),BY(g.y,24),BY(g.z,0));rgb+=shine*(1.-max(mixA,mixB)*.7)*(-dl.y*sy+dl.z*sz-dl.x*sx)*(.4886025/127.);}
+  vec3 sy=vec3(BY(g.x,0),BY(g.x,8),BY(g.x,16)),sz=vec3(BY(g.x,24),BY(g.y,0),BY(g.y,8)),sx=vec3(BY(g.y,16),BY(g.y,24),BY(g.z,0));rgb+=shine*(-dl.y*sy+dl.z*sz-dl.x*sx)*(.4886025/127.);}
 #ifdef PLATE
- where=vec2(d,float(obj)/255.);wetGround=0.;tint=vec4(max(rgb,0.),al);return;
+ where=vec2(d,float(obj)/255.);wetGround=0.;tint=vec4(max(rgb,0.),al);
+#ifdef LAMP
+ vec4 lm=texelFetch(lampT,t,0);turnN=vec3(0.);if(lm.x+lm.y>0.){vec2 e2=(lm.xy*255.-1.)/127.-1.;vec3 n3=vec3(e2,1.-abs(e2.x)-abs(e2.y));if(n3.z<0.)n3.xy=(1.-abs(n3.yx))*vec2(n3.x>=0.?1.:-1.,n3.y>=0.?1.:-1.);turnN=M*(Qn*normalize(n3));}
+ seeE=vec3(lm.z,lm.w,kind==1?1.:0.);r0=vec3(1.,0.,0.);r1=r0.yxy;r2=r0.yyx;r3=vec3(0.);
+ if(hasRule>0){uint rg=texelFetch(ruleT,t,0).r;int ri=int(rg&0x3ffffffu);ivec2 ra=ivec2((ri%512)*3,ri/512);vec4 k0=texelFetch(rules,ra,0),k1=texelFetch(rules,ra+ivec2(1,0),0),k2=texelFetch(rules,ra+ivec2(2,0),0);r0=k0.xyz;r1=vec3(k0.w,k1.xy);r2=vec3(k1.zw,k2.x);r3=k2.yzw+glowing*float(rg>>26)/63.*vec3(1.,.70,.36);}
+#endif
+ return;
 #endif
  rgb=max(rgb*gain+lift,0.);
  vec3 N=M*R*(S.x<S.y?(S.x<S.z?vec3(1.,0.,0.):vec3(0.,0.,1.)):(S.y<S.z?vec3(0.,1.,0.):vec3(0.,0.,1.)));if(dot(N,dir)>0.)N=-N;
@@ -105,7 +115,14 @@ void main(){
   fragmentShader:`precision highp float;in vec4 tint;in vec2 at;in float wetGround;
 #ifdef PLATE
 in vec2 where;layout(location=0) out vec4 colour;layout(location=1) out vec4 place;
-void main(){float q=dot(at,at);float a=tint.a*exp(-.5*q);if(a<.0035)discard;colour=vec4(tint.rgb*a,a);place=vec4(where.x*a,where.y>.001?a:0.,where.y*a,a);}
+#ifdef LAMP
+in vec3 r0,r1,r2,r3,turnN,seeE;layout(location=2) out vec4 o2;layout(location=3) out vec4 o3;layout(location=4) out vec4 o4;layout(location=5) out vec4 o5;layout(location=6) out vec4 o6;layout(location=7) out vec4 o7;
+#endif
+void main(){float q=dot(at,at);float a=tint.a*exp(-.5*q);if(a<.0035)discard;colour=vec4(tint.rgb*a,a);place=vec4(where.x*a,where.y>.001?a:0.,where.y*a,a);
+#ifdef LAMP
+ o2=vec4(r0*a,a);o3=vec4(r1*a,a);o4=vec4(r2*a,a);o5=vec4(r3*a,a);o6=vec4(turnN*a,a);o7=vec4(seeE*a,a);
+#endif
+}
 #else
 out vec4 colour;uniform float linear;uniform sampler2D mirror;uniform vec2 view;uniform float ripple;
 void main(){float q=dot(at,at);float a=tint.a*exp(-.5*q);if(a<.0035)discard;vec3 c=tint.rgb;
@@ -114,9 +131,9 @@ void main(){float q=dot(at,at);float a=tint.a*exp(-.5*q);if(a<.0035)discard;vec3
  const doors=()=>{const g=world.head.gates;if(!g?.length)return;const e=v4.copy(U.eye.value).applyMatrix4(inv2.copy(mesh.matrixWorld).invert());g.forEach((q,i)=>U.open.value[i+1]=opening(q,e.x,e.z))},v4=new T.Vector3,inv2=new T.Matrix4
  const mesh=new T.Mesh(geometry,material);mesh.frustumCulled=false;mesh.renderOrder=-5;mesh.name='real-world'
  const v2=new T.Vector2,v3=new T.Vector3,sizeOf=()=>{const t=renderer.getRenderTarget();if(t)return v2.set(t.width,t.height);const v=renderer.getCurrentViewport(new T.Vector4);return v2.set(v.z,v.w)}
- mesh.onBeforeRender=(r,s,cam)=>{const v=sizeOf();U.view.value.copy(v);U.focal.value.set(cam.projectionMatrix.elements[0]*v.x/2,cam.projectionMatrix.elements[5]*v.y/2);cam.getWorldPosition(U.eye.value);doors();U.linear.value=r.getRenderTarget()?1:0;material.uniformsNeedUpdate=true}
+ mesh.onBeforeRender=(r,s,cam)=>{const v=sizeOf();U.view.value.copy(v);U.focal.value.set(cam.projectionMatrix.elements[0]*v.x/2,cam.projectionMatrix.elements[5]*v.y/2);cam.getWorldPosition(U.eye.value);doors();U.linear.value=r.getRenderTarget()&&!mesh.userData.encoded?1:0;material.uniformsNeedUpdate=true}
  /** The same points for the plate: filmed colour, distance and road user. */
- const twin=()=>{const m=material.clone();m.uniforms=U;m.defines={PLATE:1};m.name='real-plate';m.depthTest=false;const q=new T.Mesh(geometry,m);q.frustumCulled=false;q.onBeforeRender=(r,s,cam)=>{const v=sizeOf();U.view.value.copy(v);U.focal.value.set(cam.projectionMatrix.elements[0]*v.x/2,cam.projectionMatrix.elements[5]*v.y/2);cam.getWorldPosition(U.eye.value);doors();m.uniformsNeedUpdate=true};return q}
+ const twin=(lamp=false)=>{if(lamp)prepareLight();const m=material.clone();m.uniforms=U;m.defines=lamp?{PLATE:1,LAMP:1}:{PLATE:1};m.name='real-plate';m.depthTest=false;const q=new T.Mesh(geometry,m);q.frustumCulled=false;q.onBeforeRender=(r,s,cam)=>{const v=sizeOf();U.view.value.copy(v);U.focal.value.set(cam.projectionMatrix.elements[0]*v.x/2,cam.projectionMatrix.elements[5]*v.y/2);cam.getWorldPosition(U.eye.value);doors();m.uniformsNeedUpdate=true};return q}
  // ---- order
  const worker=new Worker(new URL('./real-sort.js',import.meta.url),{type:'module'});const gates=world.head.gates??[],limits=aim?{aim,range,kind,gates}:null;worker.postMessage({points,objects:object,limits});let busy=false,spare=null,waiting=[],last=new T.Vector3(1e9,0,0),ready=0,moved=true,keyNow=null,exact=0,fast=null,took=0,native=false;const upload=live=>{order.clearUpdateRanges();order.addUpdateRange(0,max(1,live));order.needsUpdate=true;geometry.instanceCount=live}
  worker.onmessage=({data:m})=>{busy=false;if(exact){spare=m.out;for(const w of waiting.splice(0))w();return}const old=order.array;order.array=m.out;upload(m.live);took=m.ms;native=m.fast;spare=old;ready++;for(const w of waiting.splice(0))w()}
@@ -139,5 +156,6 @@ void main(){float q=dot(at,at);float a=tint.a*exp(-.5*q);if(a<.0035)discard;vec3
   const e=m.elements;for(let a=0;a<3;a++){for(let b=0;b<3;b++)pose[q+a*4+b]=flat[g+a*3+b]=e[b*4+a];pose[q+a*4+3]=flat[g+9+a]=e[12+a]}texP.needsUpdate=true;moved=true
  }
  for(let i=1;i<256;i++)place(i,null)
- return {mesh,twin,uniforms:U,sort,sortExact,settle,place,paint,lit,world,set exact(v){exact=v?1:0},get ready(){return ready>0},get sorting(){return {ms:took,native,drawn:geometry.instanceCount,points:n}},style(a,ka=1,b=null,kb=0){const x=styleOf(a),y=styleOf(b);U.styleA.value=x??blank;U.mixA.value=x?ka:0;U.styleB.value=y??blank;U.mixB.value=y?kb:0},dispose(){worker.terminate();for(const t of [texA,texB,texC,texP,blank,...looks.values()])t.dispose();geometry.dispose();material.dispose()}}
+ return {mesh,twin,uniforms:U,sort,sortExact,settle,place,paint,lit,world,set exact(v){exact=v?1:0},get ready(){return ready>0},get sorting(){return {ms:took,native,drawn:geometry.instanceCount,points:n}},/** One rule for the whole street, for mirrors (12 numbers, strength). */
+  rule(m,k){U.mixA.value=m?k:0;if(m)U.whole.value.set(m[0],m[3],m[6],m[9],m[1],m[4],m[7],m[10],m[2],m[5],m[8],m[11],0,0,0,1)},dispose(){worker.terminate();for(const t of [texA,texB,texC,texP,blank,lampT,ruleT])t?.dispose();geometry.dispose();material.dispose()}}
 }

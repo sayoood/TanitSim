@@ -35,7 +35,16 @@ if actors!='-':
 else:
     from scipy.spatial.transform import Rotation
     B=np.array([[0,-1,0],[0,0,1],[-1,0,0.]]); r=Rotation.from_matrix(B).as_quat(); QB=np.array([r[3],r[0],r[1],r[2]])
-for k,v in S.items(): styles[k]=[v['world'].numpy()[keep]]+([v['users'].numpy()[k2]] if actors!='-' else [])
+# what a sun must know (light.py): turn of the surface in two bytes (0,0: none), open sky, light under the cloud
+def turned(n): n=n/np.maximum(np.abs(n).sum(1,keepdims=True),1e-6); a=n[:,:2]; b=(1-np.abs(n[:,[1,0]]))*np.where(a>=0,1,-1); return np.where(n[:,2:]>=0,a,b)
+def lamp(n,op,cl): none=np.abs(n).sum(1)<.5; e=(1+np.round(254*(turned(n)*.5+.5)))/255; e[none]=0; return np.c_[e,np.clip(op,0,1),np.clip(cl/1.25,0,1)].astype(np.float32)
+LL=S.pop('_light',None); UP=np.array([[1,0,0],[0,0,-1],[0,1,0.]])  # map (east, north, up) -> page (x, y up, z south), rows times this
+if LL is not None: LN,LO,LC=[LL[k].numpy() for k in ('normal','open','cloud')]; S['_light']=dict(world4=lamp(LN@UP,LO,LC),users4=lamp(LL['users_normal'].numpy()@np.array([[0,-1,0],[0,0,1],[-1,0,0.]]).T,LL['users_open'].numpy(),LL['users_cloud'].numpy()) if actors!='-' else None)
+# the number of the colour rule of every point (looks.py), as four bytes
+four=lambda i: (i.numpy().astype('<u4').view(np.uint8).reshape(-1,4)/255).astype(np.float32)
+RL=S.pop('_rule',None); skies={k:v['sky'] for k,v in S.items() if 'sky' in v}; READY={k for k,v in S.items() if v.get('full')}; S={k:v for k,v in S.items() if k=='_light'}  # the old way, one colour per point and look, was softer and spotted: only the skies are left of it
+if RL is not None: S['_rule']=dict(world4=four(RL['world']),users4=four(RL['users']) if RL['users'] is not None else None)
+for k,v in S.items(): styles[k]=[v['world4'][keep]]+([v['users4'][k2]] if actors!='-' else [])
 if CUT is not None:
     St=float(g['step']); Hg=g['height']
     def gz(x,y): i=np.clip((np.asarray(x)-g['x0'])/St,0,Hg.shape[1]-1.001); j=np.clip((np.asarray(y)-g['y0'])/St,0,Hg.shape[0]-1.001); a,b=np.floor(i).astype(int),np.floor(j).astype(int); u,v=i-a,j-b; return Hg[b,a]*(1-u)*(1-v)+Hg[b,a+1]*u*(1-v)+Hg[b+1,a]*(1-u)*v+Hg[b+1,a+1]*u*v
@@ -50,20 +59,20 @@ if CUT is not None:
             # shine depends on the side; the vehicle keeps the shine it had from the driven lane
             if whole['sh'] is not None: h=whole['sh'][i]; rgb=rgb+.4886025*(-d[:,1:2]*h[:,0]+d[:,2:3]*h[:,1]-d[:,0:1]*h[:,2])
             parts.append(dict(means=p,quats=q,scales=whole['scales'][i],opacities=whole['opacities'][i],rgb=rgb,sh=np.zeros((len(i),3,3),np.float32),limit=np.tile(np.float32([0,0,0,4,0]),(len(i),1)),kind=np.zeros(len(i),np.uint8),object=np.full(len(i),n0+j+1,np.uint8))); num['n']=n0+j+1
-            for k,v in S.items(): styles[k].append(v['world'].numpy()[i])
-        elif len(i): parts.append({k:(v[i] if v is not None else None) for k,v in whole.items()}); [styles[k].append(v['world'].numpy()[i]) for k,v in S.items()]
+            for k,v in S.items(): styles[k].append(v['world4'][i] if k!='_light' else lamp(LN[i]@LB,LO[i],LC[i]))
+        elif len(i): parts.append({k:(v[i] if v is not None else None) for k,v in whole.items()}); [styles[k].append(v['world4'][i]) for k,v in S.items()]
         t=CUT['patches'][j]
         if t is not None and 'n' in num:
             p,q=local(t['means'],np.tile([1.,0,0,0],(len(t['means']),1))); parts.append(dict(means=p,quats=q,scales=t['scales'],opacities=t['opacities'],rgb=t['rgb'],sh=np.zeros((len(p),3,3),np.float32),limit=np.tile(np.float32([0,0,0,4,0]),(len(p),1)),kind=np.ones(len(p),np.uint8),object=np.full(len(p),n0+m0+j+1,np.uint8))); num['patch']=n0+m0+j+1
-            for k,v in S.items(): styles[k].append((v['world'].numpy()[t['near']]*t['weight'][...,None]).sum(1).astype(np.float32))
+            for k,v in S.items(): styles[k].append(v['world4'][t['near'][:,0]] if k!='_light' else lamp(np.tile([[0,1.,0]],(len(p),1)),(LO[t['near']]*t['weight']).sum(1),(LC[t['near']]*t['weight']).sum(1)))
         if num: number[int(b['id'])]=num
 json.dump(number,open(D+'numbers.json','w')); styles={k:np.concatenate(v) for k,v in styles.items()}
 os.makedirs(OUT,exist_ok=True); n=write(OUT+'world.tsr',parts,styles,dict(clip=c,filmed=int(W0.get('filmed',len(op))),gates=[dict(zip(('x','z','dx','dz','from','to'),[round(float(v),4) for v in (r[0],-r[1],r[2],-r[3],r[4],r[5])])) for r in (GT if GT is not None else [])])); print('points',n,'file',round(os.path.getsize(OUT+'world.tsr')/1e6,1),'MB, looks',list(styles))
 from sky import fill, seen_sky
 seen=seen_sky(c,z)
-def save(sky,name): cv2.imwrite(OUT+name,cv2.cvtColor((np.clip(cv2.resize(fill(sky,seen),(4096,1024),interpolation=cv2.INTER_CUBIC),0,1)*255).astype(np.uint8),cv2.COLOR_RGB2BGR),[1,93])
+def save(sky,name,full=False): cv2.imwrite(OUT+name,cv2.cvtColor((np.clip(cv2.resize(sky[0].permute(1,2,0).numpy() if full else fill(sky,seen),(4096,1024),interpolation=cv2.INTER_CUBIC),0,1)*255).astype(np.uint8),cv2.COLOR_RGB2BGR),[1,93])
 save(W0['sky'],'sky.jpg')
-for k,v in S.items(): save(v['sky'],f'sky-{k}.jpg')
+for k,v in skies.items(): save(v,f'sky-{k}.jpg',k in READY)
 # ---- what the camera of the phone added: brightness over time and the reflection in the windscreen
 T=torch.sigmoid(W0['glassT']-4)[0,0].numpy(); V=torch.sigmoid(W0['glassV'])[0].permute(1,2,0).numpy(); G=np.dstack([V,cv2.resize(T,(V.shape[1],V.shape[0]))]); cv2.imwrite(OUT+'glass.jpg',cv2.cvtColor((np.clip(V,0,1)*255).astype(np.uint8),cv2.COLOR_RGB2BGR),[1,96]); cv2.imwrite(OUT+'glass-dark.jpg',(np.clip(T,0,1)*255*4).clip(0,255).astype(np.uint8),[1,96])
 t=z['time']; json.dump(dict(t=[round(float(v-t[0]),3) for v in t],look=[[round(float(q),4) for q in r] for r in W0['look']]),open(OUT+'film.json','w'),separators=(',',':'))

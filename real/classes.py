@@ -1,6 +1,6 @@
 """What is what in a filmed street: every fifth picture is asked for houses, walls, trees, poles, signs ... (Grounding DINO finds, SAM 2.1 outlines); the answers
 of all pictures vote for each corner of the solid surface. Numbers are those of the Cityscapes label table, as in src/semantic-classes.js.
-python classes.py <clip> [every=5]  ->  <work>/<clip>/classes/<picture>.png, <work>/<clip>/shell-class.npy (one number per corner of shell-raw.npz)"""
+python classes.py <clip> [every=5]  ->  <work>/<clip>/classes/<picture>.png, <work>/<clip>/shell-class.npy (one number per corner of solid.npz)"""
 import sys, os, json, time, numpy as np, torch, cv2
 from PIL import Image
 from common import *
@@ -31,8 +31,8 @@ for i in range(0,len(K),every):
     sky=cv2.resize((np.load(f'{D}depth/{k:05d}.npz')['sky']>.5).astype(np.uint8),(W//2,H//2),interpolation=cv2.INTER_NEAREST)>0; out[sky]=23; lab=cv2.resize(label(c,k),(W//2,H//2),interpolation=cv2.INTER_NEAREST); out[(lab>0)|hood[::2,::2]]=255; cv2.imwrite(f'{D}classes/{k:05d}.png',out); used.append(i)
     if len(used)%20==0: print(len(used),'pictures',round(time.time()-t0),'s',flush=True)
 del net,sam; torch.cuda.empty_cache()
-if os.path.exists(D+'shell-raw.npz'):
-    q=np.load(D+'shell-raw.npz'); V=torch.tensor(q['v'],device=dev); votes=torch.zeros(len(V),35,device=dev); f=float(z['K'][0,0])
+if os.path.exists(rawfile(c)):
+    q=np.load(rawfile(c)); V=torch.tensor(q['v'],device=dev); votes=torch.zeros(len(V),35,device=dev); f=float(z['K'][0,0])
     for i in used:
         k=int(K[i]); m=torch.tensor(cv2.imread(f'{D}classes/{k:05d}.png',0),device=dev); d=torch.tensor(np.load(f'{D}depth/{k:05d}.npz')['depth'].astype(np.float32),device=dev); R=torch.tensor(z['R'][i],dtype=torch.float32,device=dev); p=V@R.T+torch.tensor(z['t'][i],dtype=torch.float32,device=dev); zc=p[:,2]; u=(p[:,0]/zc*f+W/2)/2; v=(p[:,1]/zc*f+H/2)/2; ok=((zc>1)&(zc<70)&(u>=0)&(u<W//2)&(v>=0)&(v<H//2)).nonzero()[:,0]; a,b=v[ok].long(),u[ok].long(); dv=d[(a*d.shape[0]//(H//2)),(b*d.shape[1]//(W//2))]; near=(dv/zc[ok]-1).abs()<.08; ok,a,b=ok[near],a[near],b[near]; n=m[a,b].long(); g=(n>0)&(n<35)&(n!=23); votes.index_put_((ok[g],n[g]),1/(1+zc[ok[g]]/15),accumulate=True)
     s,n=votes.max(1); n[s==0]=0; np.save(D+'shell-class.npy',n.cpu().numpy().astype(np.uint8)); print('corners with a name',round(float((n>0).float().mean()),3),{int(a):int((n==a).sum()) for a in n.unique()})

@@ -8,7 +8,8 @@ Places and brightness of a test picture are interpolated from its neighbours; no
 import sys, os, json, math, numpy as np, torch, cv2, torch.nn.functional as F, lpips
 from gsplat import rasterization
 from common import *
-c,ours,*rest=sys.argv[1:]; o=dict(q.split('=') for q in rest); parts=o.pop('part','left,between').split(','); out=o.pop('out',WORK+c+'/bench.json'); PLAIN=o.pop('plain','0')=='1'; worlds={'ours':ours,**o}; dev='cuda'; D=WORK+c+'/'; z=np.load(D+'scene.npz'); keys=z['keys']; n=len(keys); C=z['C']; test=[i for i in range(n) if i%16==4 and i+1<n]; PARK=np.array(REVIEW[c]['parked']+[q['id'] for q in json.load(open(D+'objects.json')) if q['still'] and q['kind']!='person'])
+from tones import fit, smooth
+c,ours,*rest=sys.argv[1:]; o=dict(q.split('=') for q in rest); parts=o.pop('part','left,between').split(','); out=o.pop('out',WORK+c+'/bench.json'); PLAIN=o.pop('plain','0')=='1'; TONES=o.pop('tones','1')=='1'; worlds={'ours':ours,**o}; dev='cuda'; D=WORK+c+'/'; z=np.load(D+'scene.npz'); keys=z['keys']; n=len(keys); C=z['C']; test=[i for i in range(n) if i%16==4 and i+1<n]; PARK=np.array(REVIEW[c]['parked']+[q['id'] for q in json.load(open(D+'objects.json')) if q['still'] and q['kind']!='person'])
 K=torch.tensor(z['K'],dtype=torch.float32,device=dev); hood=torch.tensor(cv2.imread(D+'uhood.png',0)>0,device=dev); LP=lpips.LPIPS(net='alex',verbose=False).to(dev); yy,xx=torch.meshgrid(torch.arange(H,device=dev)+.5,torch.arange(W,device=dev)+.5,indexing='ij'); ray=torch.stack([(xx-K[0,2])/K[0,0],(yy-K[1,2])/K[1,1],torch.ones_like(xx)],-1); ray=ray/ray.norm(dim=-1,keepdim=True)
 g1=torch.exp(-(torch.arange(11,device=dev)-5.)**2/4.5); g1=g1/g1.sum(); blur=lambda x: F.conv2d(F.conv2d(x,g1.view(1,1,1,11).expand(3,1,1,11),padding=(0,5),groups=3),g1.view(1,1,11,1).expand(3,1,11,1),padding=(5,0),groups=3)
 def ssim(a,b): ma,mb=blur(a),blur(b); return ((2*ma*mb+1e-4)*(2*(blur(a*b)-ma*mb)+9e-4)/((ma*ma+mb*mb+1e-4)*(blur(a*a)-ma*ma+blur(b*b)-mb*mb+9e-4)))
@@ -20,6 +21,13 @@ class World:
     def __init__(s,name):
         q=torch.load(D+name+'/world.pt',map_location=dev,weights_only=False); s.s=q['splats']; s.lim={k:v.to(dev) for k,v in q['limit'].items()} if q.get('limit') else None; s.rule=name not in ('gs','mcmc') and not PLAIN; s.sky=q['sky']; s.look=q['look'].clone(); s.pose=q['pose'].clone(); s.deg=int(round(math.sqrt(s.s['shN'].shape[1]+1)))-1; s.T=F.interpolate(torch.sigmoid(q['glassT']-4),(H,W),mode='bilinear')[0].permute(1,2,0); s.G=F.interpolate(torch.sigmoid(q['glassV']),(H,W),mode='bilinear')[0].permute(1,2,0); s.cache={}
         for i in test: s.look[i]=(s.look[i-1]+s.look[i+1])/2; s.pose[i]=(s.pose[i-1]+s.pose[i+1])/2
+        # brightness of the phone in closed form from the used pictures, for every method in the same way
+        if TONES:
+            used=[i for i in range(n) if i not in test]; new=s.look.clone()
+            for i in used:
+                q=fit(s.draw(s.view(i))[0],(film(i)-s.G)/(1-s.T),free(i))
+                if q is not None: new[i]=q
+            s.look=smooth(new,used)
     def cam(s,R,t,p): r=rod(p[:3]); V=torch.eye(4,device=dev); V[:3,:3]=r@torch.tensor(R,dtype=torch.float32,device=dev); V[:3,3]=r@torch.tensor(t,dtype=torch.float32,device=dev)+p[3:]*20; return V
     def view(s,i): return s.cam(z['R'][i],z['t'][i],s.pose[i])
     def draw(s,V,rule=None):
