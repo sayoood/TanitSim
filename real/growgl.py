@@ -60,7 +60,7 @@ from scipy.ndimage import distance_transform_edt
 def lanes():
     """distance to the middle of the nearest lane, on the grid of the ground"""
     st=float(g['step']); m=np.ones(g['height'].shape,bool)
-    for p in [z['C'][:,:2]]+[np.array(l['p'])[:,:2] for l in json.load(open(D+'lanes.json'))]: s_=np.r_[0,np.cumsum(np.linalg.norm(np.diff(p,axis=0),axis=1))]; t=np.arange(0,s_[-1],.2); m[np.clip(((np.interp(t,s_,p[:,1])-g['y0'])/st).astype(int),0,m.shape[0]-1),np.clip(((np.interp(t,s_,p[:,0])-g['x0'])/st).astype(int),0,m.shape[1]-1)]=False
+    for p in [z['C'][:,:2]]+[np.array(l['p'])[:,:2] for l in json.load(open(D+('lanes-plan.json' if os.path.exists(D+'lanes-plan.json') else 'lanes.json')))]: s_=np.r_[0,np.cumsum(np.linalg.norm(np.diff(p,axis=0),axis=1))]; t=np.arange(0,s_[-1],.2); m[np.clip(((np.interp(t,s_,p[:,1])-g['y0'])/st).astype(int),0,m.shape[0]-1),np.clip(((np.interp(t,s_,p[:,0])-g['x0'])/st).astype(int),0,m.shape[1]-1)]=False
     return torch.tensor(distance_transform_edt(m)*st,dtype=torch.float32,device=dev)
 LANE=lanes()
 def standing(p):

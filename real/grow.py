@@ -17,7 +17,7 @@ def camera(v):
 cams=[camera(v) for v in views]
 # distance to the middle of the nearest lane, for the height of the road
 from scipy.ndimage import distance_transform_edt
-L=[C[:,:2]]+[np.array(l['p'])[:,:2] for l in json.load(open(D+'lanes.json'))]; m=np.ones(Hg.shape,bool)
+L=[C[:,:2]]+[np.array(l['p'])[:,:2] for l in json.load(open(D+('lanes-plan.json' if os.path.exists(D+'lanes-plan.json') else 'lanes.json')))]; m=np.ones(Hg.shape,bool)
 for p in L:
     s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(p,axis=0),axis=1))]; t=np.arange(0,s[-1],.2); m[np.clip(((np.interp(t,s,p[:,1])-g['y0'])/st).astype(int),0,Hg.shape[0]-1),np.clip(((np.interp(t,s,p[:,0])-g['x0'])/st).astype(int),0,Hg.shape[1]-1)]=False
 lane=(distance_transform_edt(m)*st).astype(np.float32)
@@ -94,18 +94,22 @@ def skyof(im,V,raw,kn):
     s[max(0,int(hor)-8):]=False; s=cv2.morphologyEx(s.astype(np.uint8),cv2.MORPH_CLOSE,np.ones((3,3)))>0; return s|(own&(e<6))
 np.savez(D+'ground.npz',**{**dict(g),'mask2':(edge<0)|(side_<1.9)&~g['mask']})  # road and pavement outside the film, for scene.py and pack.py
 t0=time.time(); since=0; old=json.load(open(Q+'state.json')) if os.path.exists(Q+'state.json') and os.path.exists(Q+'state.pt') else []
-if old and old==[v['name'] for v in views if os.path.exists(Q+v['name']+'-new.npz')][:len(old)]: print('state',gl.ask(do='state',file=Q+'state.pt',put=False),flush=True)
+if old and old==[v['name'] for v in views if os.path.exists(Q+v['name']+'-new.npz') and not os.path.exists(Q+v['name']+'-skip')][:len(old)]: print('state',gl.ask(do='state',file=Q+'state.pt',put=False),flush=True)
 else: old=[]
+def ready(i):
+    """is every view from here to the next painted one finished or left out?"""
+    while i<len(views) and os.path.exists(Q+views[i]['name']+'-skip'): i+=1
+    return i<len(views) and os.path.exists(Q+views[i]['name']+'-new.npz')
 def keep_state(): a=gl.ask(do='state',file=Q+'state.pt',put=True); json.dump([views[i]['name'] for i in done],open(Q+'state.json','w')); return a
 for n,v in enumerate(views):
     V,X=cams[n]; N=Q+v['name']; cam=dict(V=V.tolist(),K=K.tolist(),w=w,h=h); f=N+'-new.npz'
+    if os.path.exists(N+'-skip'): continue
     if os.path.exists(f):
         done.append(n); known_=v['name'] in old; gl.ask(do='again' if known_ else 'add',cam=cam,file=f); since+=1
-        if not known_ and (since%36==0 or n+1<len(views) and not os.path.exists(f"{Q}{views[n+1]['name']}-new.npz") or n+1==len(views)):  # finished views are only added again: one longer training for many
+        if not known_ and (since%36==0 or n+1<len(views) and not ready(n+1) or n+1==len(views)):  # finished views are only added again: one longer training for many
             r_=list(range(max(0,len(done)-36-o['every']),len(done))); print('again',n+1,gl.ask(do='mend',ids=r_),gl.ask(do='fit',steps=3*o['steps'],ids=r_),flush=True)
-            if n+1<len(views) and not os.path.exists(f"{Q}{views[n+1]['name']}-new.npz"): keep_state()  # a new start from here is quick
+            if n+1<len(views) and not ready(n+1): keep_state()  # a new start from here is quick
         film.add(f,V,X,K,w,h); continue
-    if os.path.exists(N+'-skip'): continue
     t1=time.time(); a=gl.ask(do='view',cam=cam,out=tmp); raw=dict(np.load(tmp)); im=raw['im']; kn=raw['known'].astype(np.float32)/255; ko=raw['own'].astype(np.float32)/255; cv2.imwrite(N+'-known.png',np.maximum(raw['known'],raw['own']//2)); cv2.imwrite(N+'-raw.jpg',cv2.cvtColor(im,cv2.COLOR_RGB2BGR),[1,90])
     if (np.maximum(kn,ko)>.6).mean()>.985: open(N+'-skip','w').close(); print(v['name'],'known already',flush=True); continue
     if painter is None: painter=Painter(); houses=Houses()
