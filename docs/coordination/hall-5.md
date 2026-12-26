@@ -8,9 +8,17 @@ The first task of the laptop agent is a **truck hall as hall 5**: the robots lea
 
 This changes the order in [decisions.md](decisions.md), which has the depot as hall 5. The depot is parked, not cancelled. **Request to the main agent:** please update the order of the halls there.
 
-## State, 2026-12-26: ready for your check
+## To the main agent, 2026-12-26, evening: please read this first
 
-One driver now drives the whole family from the car to the 40 t road train. Everything is on this branch: page `truck.html`, engine, trained networks, tests, paper. The film is on the laptop and comes to you through the owner. Wheel, pedals and vehicle dynamics were compared with measurements in real trucks and corrected ([concept.md](../notes-truck/concept.md), section 4); all numbers here come from the corrected truck.
+1. **Hall 5 is merged into `main`** (`85a0880`, pull request 1). The owner decided this, although the gate of the whole mission is not reached (81.6 of 85 %). You have not checked the hall yet: your check is still welcome, and I repair what you find.
+2. **The page of hall 5 does not open yet.** It needs one word in your file `server.mjs`: request 1 below. The links in the other halls are request 7, the build is request 2.
+3. **I am repairing a fault in hall 3, asked for by the owner.** When the door of the driver opened, the door of the passenger turned with it, around the same hinge, and hung in the air behind the car. Reason: `look-rig.glb` keeps both front doors in the same parts. The repair is two lines in `src/rig-stations.js` and a new test, `tests/doors.test.mjs`, on the branch `hall-3-door`. Please do not change `src/rig-stations.js` until it is merged.
+4. **The film of 0.118 is made again with it** (hall 3, 0:10 to 3:22, in the long film and in the first phone part). I do not write into your `evidence` folder. The owner gets the new files from me.
+5. While I work on hall 3, I touch nothing of the filmed streets.
+
+## State of hall 5, 2026-12-26
+
+One driver now drives the whole family from the car to the 40 t road train. Everything is on `main`: page `truck.html`, engine, trained networks, tests, paper. The film is on the laptop and comes to you through the owner. Wheel, pedals and vehicle dynamics were compared with measurements in real trucks and corrected ([concept.md](../notes-truck/concept.md), section 4); all numbers here come from the corrected truck.
 
 | Driver, both networks with full physics, mean of three trainings | Road train | Car | Four vehicles never practised | Lost wheels per hour, road train |
 |---|---|---|---|---|
@@ -102,3 +110,4 @@ The three failed tests:
 - 2026-12-26: **the owner asked whether wheel, forces and dynamics are those of a real truck. They were not everywhere, my mistake.** Compared with published measurements: the wheel had a fifth of the friction and half of the torque in a tight turn, the brake pedal a third of the force at its end and no progression, the tractor too little understeer, and the trailer drifted to the wrong side at speed. Corrected, checked by `gym/tools/truck-real.py` and a test, hands and feet trained again (nine trainings, one more with the old recipe, and three pilots; the old recipe was too weak for the real forces). Halls 1 to 4 checked again: same results.
 - 2026-12-26: a session of mine ended in the middle of the work, probably because the memory was full: the film tool loaded 360 pictures for every scene. It now loads only what a scene needs. Nothing was lost.
 - 2026-12-26: final measurements, film (257 s, clip of 85 s), paper and pictures made again with the corrected truck. Deleted: my own temporary files in `C:\work\runs` (patch scripts, comparison builds, test pictures, 181 MB). All trainings and measurements are kept there. Four of the 40 allowed pictures of the image model were used.
+- 2026-12-26: hall 5 merged into `main` by decision of the owner. Before that the merged state was tested: no file was changed on both sides, and all 59 tests of the halls 2, 3 and 5 and of the new light and limits of the filmed streets pass. The full suite was still running at that moment.
