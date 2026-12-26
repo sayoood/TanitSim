@@ -63,14 +63,20 @@ def distance(im,V,X,raw,keep,zg,ld,pl,real,fd):
     # inverse distance: factor and shift from the known parts and the measured road, without outliers
     sel=np.flatnonzero((ok|G).ravel()); A_,B_=1.,0.
     if len(sel)>800:
-        sel=sel[::max(1,len(sel)//40000)]; tr=np.where(ok,r,zg).ravel()[sel]; di=d.ravel()[sel]; pw=np.where(ok.ravel()[sel],2.,1.); A_=float(np.median(di/tr)); 
-        for it in range(12): e=tr*(A_/di+B_)-1; wt=pw/(1+(e/.08)**2); u1,u2=tr/di,tr; M=np.array([[np.sum(wt*u1*u1),np.sum(wt*u1*u2)],[np.sum(wt*u1*u2),np.sum(wt*u2*u2)+1e-3*wt.sum()*900]]); A_,B_=np.linalg.solve(M,[np.sum(wt*u1),np.sum(wt*u2)])
-        if A_<=0: A_,B_=float(np.median(di/tr)),0.
+        sel=sel[::max(1,len(sel)//40000)]; tr=np.where(ok,r,zg).ravel()[sel]; di=d.ravel()[sel]; pw=np.where(ok.ravel()[sel],2.,1.); A_=A0=float(np.median(di/tr)); fits=lambda a,b: float((pw*(np.abs(tr*(a/di+b)-1)<.15)).sum()); 
+        for wd in np.geomspace(.6,.08,12): e=tr*(A_/di+B_)-1; wt=pw/(1+(e/wd)**2); u1,u2=tr/di,tr; M=np.array([[np.sum(wt*u1*u1),np.sum(wt*u1*u2)],[np.sum(wt*u1*u2),np.sum(wt*u2*u2)+1e-3*wt.sum()*900]]); A_,B_=np.linalg.solve(M,[np.sum(wt*u1),np.sum(wt*u2)])
+        if A_<=.05*A0 or fits(A_,B_)<fits(A0,0.): A_,B_=A0,0.  # one view once ran away to a factor of 20000 and vanished
     d1=1/np.clip(A_/np.maximum(d,.05)+B_,1/250,2.); y=np.log(np.maximum(r,.1)/d1); yg=np.log(np.maximum(zg,.1)/d1)
     a1=ok&(np.abs(y)<.6); a2=G&(np.abs(yg)<.35); e=np.where(a1,y,np.where(a2,yg,0)).astype(np.float32); wt=np.where(a1,1,np.where(a2,.7,0)).astype(np.float32); f=np.zeros((h,w),np.float32); have=np.zeros((h,w),np.float32); sm=lambda a,s: cv2.resize(cv2.GaussianBlur(cv2.resize(a,(w//4,h//4),interpolation=cv2.INTER_AREA),(0,0),s/4),(w,h))
     for s in (10,30,90): n=sm(wt,s); q_=sm(e*wt,s)/np.maximum(n,1e-6); k=np.clip(n/.15,0,1)*(1-have); f+=q_*k; have+=k
     d2=d1*np.exp(f); up=(X[2]+(ray0@V[:3,:3])[...,2]*d2)-(X[2]+(ray0@V[:3,:3])[...,2]*zg); road=np.maximum(np.maximum(np.clip((3.4-ld)/1.,0,1),(pl==1)|(pl==2))*np.clip((.4-np.abs(up))/.2,0,1),(pl==3)*np.clip((.3-np.abs(up))/.15,0,1))*(zg<60);  # road, pavement and lawn lie in the measured ground
     d2=np.exp(np.log(d2)*(1-road)+np.log(np.maximum(zg,.1))*road); d2=np.where(keep&(raw['alpha']>.9)&~real,r,d2); rest=float(np.median(np.abs(np.log(r[ok]/d1[ok])))) if ok.any() else None; return d2.astype(np.float32),dict(factor=round(float(1/A_),3),shift=round(float(B_),4),known_differs=None if rest is None else round(rest,3),anchors=[round(float(a1.mean()),2),round(float(a2.mean()),2)])
+def spots(im,m):
+    """places on the road that differ from the asphalt around them: dirt, leaves and grass that wrong distances of earlier views have put there"""
+    s=4; hs,ws=h//s,w//s; a=cv2.GaussianBlur(im.astype(np.float32),(0,0),1.6); b=cv2.resize(a,(ws,hs),interpolation=cv2.INTER_AREA); k=cv2.resize(cv2.erode(m.astype(np.uint8),np.ones((5,5))),(ws,hs),interpolation=cv2.INTER_NEAREST)>0
+    if k.sum()<200: return m&False
+    t=np.where(k[...,None],b,np.median(b[k],0)); t=np.dstack([cv2.medianBlur(np.clip(t[...,i],0,255).astype(np.uint8),41) for i in range(3)]).astype(np.float32); q=a-cv2.resize(t,(w,h)); q=((np.abs(q).max(2)>13)|(np.abs(q-q.mean(2,keepdims=True)).max(2)>4.5))&m
+    return (cv2.dilate(cv2.morphologyEx(q.astype(np.uint8),cv2.MORPH_OPEN,np.ones((3,3))),cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(17,17)))>0)&m
 def around(im,have):
     """fills everything outside have with the colours around it, near ones first"""
     a=have.astype(np.float32); f=None; s4=lambda q: cv2.resize(q,(w//4,h//4),interpolation=cv2.INTER_AREA)
@@ -140,6 +146,8 @@ for n,v in enumerate(views):
     # beyond the film nothing tells the painter where the road runs, and it put grass islands into it: road, pavement and kerb are laid out after the ground plan, in the colours around them
     for q_,rgb in FILMED.items(): s_=solid&(pl==q_); im=np.where((gr_&~own_&(pl==q_))[...,None],around(np.where(s_[...,None],im,0),s_) if s_.mean()>.006 else np.array(rgb,np.float32),im)
     im=np.where((kerb&gr_&~own_)[...,None],np.float32([134,132,126]),im); rn=np.random.RandomState(n+7); im=im+((rn.normal(0,3.,(h,w))+cv2.resize(rn.normal(0,2.,(h//6+1,w//6+1)),(w,h)))*gr_*~own_)[...,None]  # grain of asphalt
+    m_=(pl==1)&low&(kn<.72)&~(real&~gr_&(sh_<=.5))&~(cv2.dilate(kerb.astype(np.uint8),np.ones((7,7)))>0); q_=spots(im,m_)  # only what earlier views brought; manholes and lines of the film stay
+    if q_.any(): im=np.where(q_[...,None],around(np.where((m_&~q_)[...,None],im,0).astype(np.float32),m_&~q_),im); gr_=gr_|q_; real&=~q_
     fd=np.where(gr_,zg,fd); real=real|gr_; im=np.clip(im,0,255).astype(np.uint8); cv2.imwrite(N+'-film.jpg',cv2.cvtColor(im,cv2.COLOR_RGB2BGR),[1,90])
     guide=np.array(TONE,np.float32)[pl]; guide=np.where(kerb[...,None],np.float32([176,174,168]),guide); guide+=np.random.RandomState(n).normal(0,3,guide.shape[:2])[...,None]*(pl>0)[...,None]; p,keep,soft,own,part=painter.fill(im,kn,'grow-'+c,None if (real|mine|(kn>.72)).mean()>.72 else ref,o['seed'],steps=6,first=1,free=4,guide=guide,plan=pl,late=mine,real=np.where(real,np.where((pl>0)&(np.abs(fd/np.maximum(zg,.1)-1)<.12)&~gr_,o['floor'],np.where(gr_,o['lay'],np.where((sh_>.5)&(ftr>.6),2,o['wait']))),0)); torch.cuda.empty_cache(); tb=time.time(); up=lambda a: cv2.resize(a.astype(np.float32),(w,h),interpolation=cv2.INTER_LINEAR)
     # the painter likes bright pictures: one gain per colour for everything but the sky, measured on the parts from the film
