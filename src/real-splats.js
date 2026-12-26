@@ -1,7 +1,7 @@
 // Draws a world made of 3D Gaussians into the normal picture: same depth buffer, so cars, people and the cabin of TaniWorld stand in front of and
 // behind it correctly. One file per world (see real/export.py). Colours are camera colours, so no tone mapping is applied.
 import * as T from 'three'
-import {order as sortNow} from './real-order.js'
+import {order as sortNow,opening} from './real-order.js'
 const {min,max,ceil,floor}=Math,WIDE=2048,LIGHTS=24,CARS=32
 export async function readWorld(url,progress){
  const r=await fetch(url);if(!r.ok)throw Error(`${url}: ${r.status}`)
@@ -33,10 +33,10 @@ export function realSplats(world,renderer){
  const geometry=new T.InstancedBufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3));geometry.setIndex([0,1,2,0,2,3])
  const order=new T.InstancedBufferAttribute(new Uint32Array(n),1);order.gpuType=T.IntType;order.setUsage(T.DynamicDrawUsage);geometry.setAttribute('which',order);geometry.instanceCount=0
  const U={texA:{value:texA},texB:{value:texB},texC:{value:texC},texP:{value:texP},styleA:{value:blank},styleB:{value:blank},mixA:{value:0},mixB:{value:0},view:{value:new T.Vector2(1,1)},focal:{value:new T.Vector2(1,1)},eye:{value:new T.Vector3},shine:{value:sh?1:0},gain:{value:new T.Vector3(1,1,1)},lift:{value:new T.Vector3},
-  haze:{value:new T.Vector4(.7,.75,.8,0)},wetness:{value:0},snow:{value:0},lights:{value:Array.from({length:LIGHTS},()=>new T.Vector4)},lightDir:{value:Array.from({length:LIGHTS},()=>new T.Vector4(0,-1,0,-2))},lightHue:{value:Array.from({length:LIGHTS},()=>new T.Vector3)},lightCount:{value:0},cars:{value:Array.from({length:CARS},()=>new T.Vector4)},carSize:{value:Array.from({length:CARS},()=>new T.Vector4)},carCount:{value:0},sunShadow:{value:new T.Vector3},linear:{value:0},grow:{value:1},only:{value:-1},mirror:{value:blank},ripple:{value:0}}
+  haze:{value:new T.Vector4(.7,.75,.8,0)},wetness:{value:0},snow:{value:0},lights:{value:Array.from({length:LIGHTS},()=>new T.Vector4)},lightDir:{value:Array.from({length:LIGHTS},()=>new T.Vector4(0,-1,0,-2))},lightHue:{value:Array.from({length:LIGHTS},()=>new T.Vector3)},lightCount:{value:0},open:{value:new Float32Array(9)},cars:{value:Array.from({length:CARS},()=>new T.Vector4)},carSize:{value:Array.from({length:CARS},()=>new T.Vector4)},carCount:{value:0},sunShadow:{value:new T.Vector3},linear:{value:0},grow:{value:1},only:{value:-1},mirror:{value:blank},ripple:{value:0}}
  const material=new T.ShaderMaterial({name:'real-world',glslVersion:T.GLSL3,uniforms:U,transparent:true,depthTest:true,depthWrite:false,toneMapped:false,fog:false,lights:false,premultipliedAlpha:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendEquation:T.AddEquation,
   vertexShader:`precision highp float;precision highp int;precision highp usampler2D;precision highp sampler2D;
-in uint which;uniform usampler2D texA,texB,texC;uniform sampler2D texP,styleA,styleB;uniform vec2 view,focal;uniform vec3 eye,gain,lift,sunShadow;uniform vec4 haze;uniform float shine,mixA,mixB,wetness,snow,grow;uniform int lightCount,carCount,only;
+in uint which;uniform usampler2D texA,texB,texC;uniform sampler2D texP,styleA,styleB;uniform vec2 view,focal;uniform vec3 eye,gain,lift,sunShadow;uniform vec4 haze;uniform float shine,mixA,mixB,wetness,snow,grow;uniform int lightCount,carCount,only;uniform float open[9];
 uniform vec4 lights[${LIGHTS}],lightDir[${LIGHTS}],cars[${CARS}],carSize[${CARS}];uniform vec3 lightHue[${LIGHTS}];
 out vec4 tint;out vec2 at;out float wetGround;
 #ifdef PLATE
@@ -46,7 +46,7 @@ vec3 lin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c)
 vec3 enc(vec3 c){return mix(c*12.92,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));}
 void main(){
  ivec2 t=ivec2(int(which)%${WIDE},int(which)/${WIDE});uvec4 a=texelFetch(texA,t,0);uvec2 b=texelFetch(texB,t,0).xy;uvec4 e=texelFetch(texC,t,0);
- int kind=int(e.z>>8u&255u),obj=int(e.z>>16u&255u);gl_Position=vec4(0.,0.,2.,1.);if(only==2&&kind==1)return;
+ int many=int(e.z>>8u&255u),kind=many&1,gate=many>>1&31,obj=int(e.z>>16u&255u);gl_Position=vec4(0.,0.,2.,1.);if(only==2&&kind==1)return;
  vec3 p=uintBitsToFloat(a.xyz);vec4 col=vec4(a.w&255u,a.w>>8u&255u,a.w>>16u&255u,a.w>>24u)/255.;
  gl_Position=vec4(0.,0.,2.,1.);
  // turn: smallest three, ten bits each
@@ -62,6 +62,8 @@ void main(){
   mat3 Q=transpose(mat3(p0.xyz,p1.xyz,p2.xyz));p=Q*p+vec3(p0.w,p1.w,p2.w);R=Q*R;paint=texelFetch(texP,ivec2(3,obj),0);}
  vec4 world=modelMatrix*vec4(p,1.);vec4 c=viewMatrix*world;float d=-c.z;if(d<.12)return;
  vec4 clip=projectionMatrix*c;float edge=1.35*clip.w;if(abs(clip.x)>edge||abs(clip.y)>edge)return;
+ // streets that the film never entered: what stands there shows only from inside, and what the film saw of them from far away only from outside
+ if(obj==0&&gate>0){col.a*=many>=64?1.-open[gate]:open[gate];if(col.a<.004)return;}
  // a filmed point can be wrong seen from a side the film never saw, and an imagined one seen from where another picture took over (real/growgl.py)
  if(obj==0&&((e.w>>24u)>0u||(e.z>>24u)>0u)){vec3 to=transpose(M)*(eye-world.xyz);float far=length(to);if((e.w>>24u)>0u){float cone=(float(e.w>>24u)-1.)/254.*3.14159265;vec3 aim=vec3(BY(e.w,0),BY(e.w,8),BY(e.w,16));col.a*=1.-smoothstep(cone-.0698,cone+.0698,acos(clamp(dot(to,aim)/max(far*length(aim),1e-6),-1.,1.)));}
   if((e.z>>24u)>0u)col.a*=smoothstep(.85,1.1,far/(.25*exp2((float(e.z>>24u)-1.)/24.)));if(col.a<.004)return;}
@@ -109,13 +111,14 @@ out vec4 colour;uniform float linear;uniform sampler2D mirror;uniform vec2 view;
 void main(){float q=dot(at,at);float a=tint.a*exp(-.5*q);if(a<.0035)discard;vec3 c=tint.rgb;
  if(wetGround>.01){vec2 s=gl_FragCoord.xy/view;vec3 m=textureLod(mirror,vec2(s.x,s.y)+ripple*vec2(sin(gl_FragCoord.y*.9),sin(gl_FragCoord.x*.23+gl_FragCoord.y*.61))*.0015,1.5).rgb;m=mix(m*12.92,1.055*pow(max(m,0.),vec3(1./2.4))-.055,step(.0031308,m));c=mix(c,m,wetGround*.62);}if(linear>.5)c=mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));colour=vec4(c*a,a);}
 #endif`})
+ const doors=()=>{const g=world.head.gates;if(!g?.length)return;const e=v4.copy(U.eye.value).applyMatrix4(inv2.copy(mesh.matrixWorld).invert());g.forEach((q,i)=>U.open.value[i+1]=opening(q,e.x,e.z))},v4=new T.Vector3,inv2=new T.Matrix4
  const mesh=new T.Mesh(geometry,material);mesh.frustumCulled=false;mesh.renderOrder=-5;mesh.name='real-world'
  const v2=new T.Vector2,v3=new T.Vector3,sizeOf=()=>{const t=renderer.getRenderTarget();if(t)return v2.set(t.width,t.height);const v=renderer.getCurrentViewport(new T.Vector4);return v2.set(v.z,v.w)}
- mesh.onBeforeRender=(r,s,cam)=>{const v=sizeOf();U.view.value.copy(v);U.focal.value.set(cam.projectionMatrix.elements[0]*v.x/2,cam.projectionMatrix.elements[5]*v.y/2);cam.getWorldPosition(U.eye.value);U.linear.value=r.getRenderTarget()?1:0;material.uniformsNeedUpdate=true}
+ mesh.onBeforeRender=(r,s,cam)=>{const v=sizeOf();U.view.value.copy(v);U.focal.value.set(cam.projectionMatrix.elements[0]*v.x/2,cam.projectionMatrix.elements[5]*v.y/2);cam.getWorldPosition(U.eye.value);doors();U.linear.value=r.getRenderTarget()?1:0;material.uniformsNeedUpdate=true}
  /** The same points for the plate: filmed colour, distance and road user. */
- const twin=()=>{const m=material.clone();m.uniforms=U;m.defines={PLATE:1};m.name='real-plate';m.depthTest=false;const q=new T.Mesh(geometry,m);q.frustumCulled=false;q.onBeforeRender=(r,s,cam)=>{const v=sizeOf();U.view.value.copy(v);U.focal.value.set(cam.projectionMatrix.elements[0]*v.x/2,cam.projectionMatrix.elements[5]*v.y/2);cam.getWorldPosition(U.eye.value);m.uniformsNeedUpdate=true};return q}
+ const twin=()=>{const m=material.clone();m.uniforms=U;m.defines={PLATE:1};m.name='real-plate';m.depthTest=false;const q=new T.Mesh(geometry,m);q.frustumCulled=false;q.onBeforeRender=(r,s,cam)=>{const v=sizeOf();U.view.value.copy(v);U.focal.value.set(cam.projectionMatrix.elements[0]*v.x/2,cam.projectionMatrix.elements[5]*v.y/2);cam.getWorldPosition(U.eye.value);doors();m.uniformsNeedUpdate=true};return q}
  // ---- order
- const worker=new Worker(new URL('./real-sort.js',import.meta.url),{type:'module'});const limits=aim?{aim,range}:null;worker.postMessage({points,objects:object,limits});let busy=false,spare=null,waiting=[],last=new T.Vector3(1e9,0,0),ready=0,moved=true,keyNow=null,exact=0
+ const worker=new Worker(new URL('./real-sort.js',import.meta.url),{type:'module'});const gates=world.head.gates??[],limits=aim?{aim,range,kind,gates}:null;worker.postMessage({points,objects:object,limits});let busy=false,spare=null,waiting=[],last=new T.Vector3(1e9,0,0),ready=0,moved=true,keyNow=null,exact=0
  worker.onmessage=({data:m})=>{busy=false;if(exact){spare=m.out;for(const w of waiting.splice(0))w();return}const old=order.array;order.array=m.out;order.needsUpdate=true;geometry.instanceCount=m.live;spare=old;ready++;for(const w of waiting.splice(0))w()}
  const inv=new T.Matrix4
  function sort(eye,force=false){

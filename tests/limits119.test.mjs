@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {parseWorld} from '../src/real-splats.js'
-import {order} from '../src/real-order.js'
+import {order,opening} from '../src/real-order.js'
 const file='VFNSMUgAAAB7ImNvdW50IjogMywgInNoIjogdHJ1ZSwgImxpbWl0cyI6IHRydWUsICJvYmplY3RzIjogZmFsc2UsICJzdHlsZXMiOiBbXX0AAAAAAAAAAAAAoMAAAIBAAADAQAAAAAAAQACAmZn/////AAAAAAAA//8AAHp6enp6enp6egAAAAAACCAAAAggAAAIIICAgOaAgIDmgICA5gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACBAH8AfwAAAAAAOQCAeQAAAAA='
 test('limits written by the pipeline are read as the page needs them',()=>{
  const w=parseWorld(Uint8Array.from(Buffer.from(file,'base64')).buffer);assert.equal(w.n,3)
@@ -24,4 +24,11 @@ test('the sorting leaves out only what the shader would hide anyway',()=>{
  for(let i=0;i<n;i++){let k=1;const to=[0,1,2].map(a=>eye[a]-P[i*3+a]),far=Math.hypot(...to);if(!O[i]&&range[i*2]){const c=(range[i*2]-1)/254*Math.PI,A=[...aim.subarray(i*3,i*3+3)];k*=1-smooth(c-.0698,c+.0698,Math.acos(Math.max(-1,Math.min(1,(to[0]*A[0]+to[1]*A[1]+to[2]*A[2])/(far*Math.hypot(...A))))))}
   if(!O[i]&&range[i*2+1])k*=smooth(.85,1.1,far/(.25*2**((range[i*2+1]-1)/24)));if(k>.004){shown++;assert.ok(drawn.has(i),'point '+i+' is missing')}else if(drawn.has(i))kept++}
  assert.ok(shown>5000&&kept<n*.06,`${shown} shown, ${kept} kept without need`);assert.equal(order(P,O,n,eye,pose,out,key),n)
+})
+test('a street that the film never entered shows only from inside, and the filmed way stays as it was',()=>{
+ const gate={x:10,z:0,dx:1,dz:0,from:.5,to:6},n=3,P=new Float32Array([40,1,0, 60,1,2, 0,1,5]),O=new Uint8Array(n),kind=new Uint8Array([1<<1,1<<1|64,0]),aim=new Int8Array(n*3),range=new Uint8Array(n*2),out=new Uint32Array(n),key=new Uint16Array(n)
+ const drawn=eye=>[...out.subarray(0,order(P,O,n,eye,null,out,key,null,-1e9,{aim,range,kind,gates:[gate]}))].sort()
+ assert.deepEqual(drawn([0,1.4,0]),[1,2]);assert.deepEqual(drawn([30,1.4,1.7]),[0,2]);assert.deepEqual(drawn([13,1.4,0]),[0,1,2]);assert.deepEqual(drawn([30,1.4,40]),[1,2])
+ assert.equal(opening(gate,0,0),0);assert.equal(opening(gate,30,1.7),1);const half=opening(gate,13.2,0);assert.ok(half>.3&&half<.7);assert.equal(opening(gate,12,14),0)
+ const s=fs.readFileSync(new URL('../src/real-splats.js',import.meta.url),'utf8');assert.match(s,/many>=64\?1\.-open\[gate\]:open\[gate\]/)
 })

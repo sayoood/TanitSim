@@ -40,4 +40,4 @@ def from_torch(w,ground=None,cut=.02):
     s={k:v.numpy() for k,v in w['splats'].items()}; op=1/(1+np.exp(-s['opacities'])); keep=op>cut; P=s['means'][keep]; rgb=s['sh0'][keep]*.28209479+.5; kind=np.zeros(len(P),np.uint8)
     if ground is not None:
         g=ground; i=np.clip((P[:,0]-g['x0'])/g['step'],0,g['height'].shape[1]-1).astype(int); j=np.clip((P[:,1]-g['y0'])/g['step'],0,g['height'].shape[0]-1).astype(int); kind[(np.abs(P[:,2]-g['height'][j,i])<.12)&(g['mask']|g['mask2'] if 'mask2' in g else g['mask'])[j,i]]=1
-    return dict(means=P,quats=s['quats'][keep],scales=np.exp(s['scales'][keep]),opacities=op[keep],rgb=rgb,sh=s['shN'][keep] if s['shN'].shape[1]==3 else None,kind=kind,object=np.zeros(len(P),np.uint8),limit=limits(w,len(op))[keep])
+    return dict(means=P,quats=s['quats'][keep],scales=np.exp(s['scales'][keep]),opacities=op[keep],rgb=rgb,sh=s['shN'][keep] if s['shN'].shape[1]==3 else None,kind=kind,object=np.zeros(len(P),np.uint8),limit=limits(w,len(op))[keep])  # the number of a gate is written into the kind, see pack.py

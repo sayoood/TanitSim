@@ -16,7 +16,9 @@ pw=W0['pose'].numpy().astype(np.float64); Rm_=Turn.from_rotvec(pw[:,:3]).as_matr
 # what hardly shows goes first when there are too many points
 if keep.sum()>o['cap']: size=np.sort(np.exp(s['scales'].numpy()),1)[:,1:].prod(1)**.5; v=op*np.minimum(size/.02,1); keep&=v>=np.sort(v[keep])[-int(o['cap'])]
 CUT=torch.load(D+world+'/parked.pt',map_location='cpu',weights_only=False) if os.path.exists(D+world+'/parked.pt') else None; owner=CUT['owner'].numpy() if CUT is not None else np.zeros(len(op),np.int32); own=keep&(owner>0); keep&=owner==0; number={}
-part=from_torch(W0,g,-1.); whole=part; part={k:(v[keep] if v is not None else None) for k,v in part.items()}; parts=[part]; styles={}; S=torch.load(D+world+'/styles.pt') if os.path.exists(D+world+'/styles.pt') else {}
+part=from_torch(W0,g,-1.); zone=W0['limit'].get('zone') if W0.get('limit') else None; GT=W0['limit'].get('gates') if W0.get('limit') else None
+if zone is not None: q=zone.numpy().astype(int); part['kind']=(part['kind'].astype(int)|(np.abs(q)<<1)|((q<0)<<6)).astype(np.uint8)
+whole=part; part={k:(v[keep] if v is not None else None) for k,v in part.items()}; parts=[part]; styles={}; S=torch.load(D+world+'/styles.pt') if os.path.exists(D+world+'/styles.pt') else {}
 if actors!='-':
     A=torch.load(D+actors+'/actors.pt',map_location='cpu',weights_only=False); a=A['splats']; ao=torch.sigmoid(a['opacities']).numpy(); k2=ao>.03; m=a['means'].numpy()[k2]; q=a['quats'].numpy()[k2]; q=q/np.linalg.norm(q,axis=1,keepdims=True); n=len(m)
     # forward, left, up -> right, up, back
@@ -52,7 +54,7 @@ if CUT is not None:
             for k,v in S.items(): styles[k].append((v['world'].numpy()[t['near']]*t['weight'][...,None]).sum(1).astype(np.float32))
         if num: number[int(b['id'])]=num
 json.dump(number,open(D+'numbers.json','w')); styles={k:np.concatenate(v) for k,v in styles.items()}
-os.makedirs(OUT,exist_ok=True); n=write(OUT+'world.tsr',parts,styles,dict(clip=c,filmed=int(W0.get('filmed',len(op))))); print('points',n,'file',round(os.path.getsize(OUT+'world.tsr')/1e6,1),'MB, looks',list(styles))
+os.makedirs(OUT,exist_ok=True); n=write(OUT+'world.tsr',parts,styles,dict(clip=c,filmed=int(W0.get('filmed',len(op))),gates=[dict(zip(('x','z','dx','dz','from','to'),[round(float(v),4) for v in (r[0],-r[1],r[2],-r[3],r[4],r[5])])) for r in (GT if GT is not None else [])])); print('points',n,'file',round(os.path.getsize(OUT+'world.tsr')/1e6,1),'MB, looks',list(styles))
 from sky import fill, seen_sky
 seen=seen_sky(c,z)
 def save(sky,name): cv2.imwrite(OUT+name,cv2.cvtColor((np.clip(cv2.resize(fill(sky,seen),(4096,1024),interpolation=cv2.INTER_CUBIC),0,1)*255).astype(np.uint8),cv2.COLOR_RGB2BGR),[1,93])

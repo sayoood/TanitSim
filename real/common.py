@@ -35,12 +35,22 @@ def label(c,k):
     for q,p in r['same'].items():
         if q<len(t): t[q]=p
     return t[a]
+def opening(eye,G):
+    """how far each gate is open for an eye, 0 to 1 (same rule in src/real-order.js). A gate stands at the entrance of a street that the film never entered: closed on the
+    filmed way, open inside. G: one row per gate (x, y, direction x, y, from, to)"""
+    import torch
+    f=lambda a,b,x: (lambda t: t*t*(3-2*t))(((x-a)/(b-a)).clamp(0,1)); d=eye[:2]-G[:,:2]; s=(d*G[:,2:4]).sum(1); l=(d[:,0]*G[:,3]-d[:,1]*G[:,2]).abs(); w=8+.3*s.clamp(min=0); return f(G[:,4],G[:,5],s)*(1-f(w,w+3,l))
+def zones(eye,zone,G):
+    """zone k > 0: the point shows only while gate k is open; zone -k: only while it is closed; 0: always"""
+    import torch
+    if zone is None or G is None or not len(G): return 1.
+    o=torch.cat([torch.ones(1,device=eye.device),opening(eye,G.to(eye.device).float())]); z=zone.to(eye.device).long(); k=o[z.abs()]; return torch.where(z<0,1-k,k)
 def limit(X,V,L):
     """0 to 1: how much of a point is drawn from this camera, after its limits (dir, cone, near; written by growgl.py, same rule in src/real-splats.js).
     cone: widest angle between the direction to the camera and dir; near: smallest distance. Points without limits: cone above 3.1, near 0."""
     import torch
     if L is None: return 1.
-    e=-V[:3,:3].T@V[:3,3]-X.detach(); d=e.norm(dim=1); a=torch.acos(((e/d[:,None].clamp(min=1e-6))*L['dir']).sum(1).clamp(-1,1)); f=lambda a,b,x: (lambda t: t*t*(3-2*t))(((x-a)/(b-a)).clamp(0,1)); q=.0698; return (1-f(L['cone']-q,L['cone']+q,a)*(L['cone']<3.1))*torch.where(L['near']>0,f(.85,1.1,d/L['near'].clamp(min=1e-3)),torch.ones_like(d))
+    eye=-V[:3,:3].T@V[:3,3]; e=eye-X.detach(); d=e.norm(dim=1); a=torch.acos(((e/d[:,None].clamp(min=1e-6))*L['dir']).sum(1).clamp(-1,1)); f=lambda a,b,x: (lambda t: t*t*(3-2*t))(((x-a)/(b-a)).clamp(0,1)); q=.0698; return (1-f(L['cone']-q,L['cone']+q,a)*(L['cone']<3.1))*torch.where(L['near']>0,f(.85,1.1,d/L['near'].clamp(min=1e-3)),torch.ones_like(d))*zones(eye,L.get('zone'),L.get('gates'))
 def front(X,V,K,w,h):
     """1 for points that the page draws in this view, 0 for the others (same rule as in src/real-splats.js). Without it a point beside the lens, a few centimetres
     in front of its plane, is smeared over the whole picture: the drawing library treats every point as if it were small and near the middle."""
