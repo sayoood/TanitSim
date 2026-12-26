@@ -5,7 +5,7 @@
 //  4 chip     electrons behind the colour filters, several exposures, noise that is missing against the source, steps of the converter
 //  5 develop  colours for every pixel, white balance, colour matrix, tone curve, sharpening
 // Pictures lie in the textures with their first row at the top. Mathematics: convert-core.js; numbers of a pair of cameras: convert-setup.js
-export const LEVELS=4,KNEES=8,GRID=.35,TAPS=8
+export const LEVELS=4,KNEES=36,GRID=.35,TAPS=8
 const V='#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}'
 export const HEAD='#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;\n'
 export const cl='ivec2 lim(ivec2 p,ivec2 s){return clamp(p,ivec2(0),s-1);}\n'
@@ -19,15 +19,19 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec3 c;
 // Reading between pixels: a Gaussian with variance GRID does it smoothly but costs contrast. This filter gives the contrast back beforehand: together they are flat up to about 0.35 cycles per pixel
 SH.grid=HEAD+cl+`uniform sampler2D s;uniform ivec2 step_;out vec4 o;const float w[TAPS]=float[TAPS](WEIGHTS);void main(){ivec2 p=ivec2(gl_FragCoord.xy),z=textureSize(s,0);vec4 a=texelFetch(s,p,0);vec3 c=a.rgb*W0;for(int i=1;i<=TAPS;i++)c+=(texelFetch(s,lim(p+step_*i,z),0).rgb+texelFetch(s,lim(p-step_*i,z),0).rgb)*w[i-1];o=vec4(c,a.a);}`
 SH.half=HEAD+cl+`uniform sampler2D s;out vec4 o;void main(){ivec2 p=ivec2(gl_FragCoord.xy)*2,z=textureSize(s,0);vec4 c=vec4(0.);const float w[4]=float[4](.125,.375,.375,.125);for(int j=0;j<4;j++)for(int i=0;i<4;i++)c+=w[i]*w[j]*texelFetch(s,lim(p+ivec2(i-1,j-1),z),0);o=c;}`
-SH.lens=HEAD+cl+`uniform sampler2D s0,s1,s2,s3,map,flow;uniform vec2 centre,from,size;uniform float reach,mapN;uniform vec4 spreads,noise;uniform vec4 time;uniform vec2 fringe;uniform vec3 motion;uniform int useFlow;uniform vec2 scale;
+SH.lens=HEAD+cl+`uniform sampler2D s0,s1,s2,s3,map,flow,gains,fast;uniform vec2 centre,from,size;uniform float reach,mapN;uniform vec4 spreads,noise;uniform vec4 time;uniform vec2 fringe;uniform vec3 motion;uniform int useFlow;uniform vec2 scale;
 layout(location=0) out vec4 o;layout(location=1) out vec4 q;
-// spreads: target middle, target edge, source middle, source edge (variance, own pixels). time: shift of the picture and per row of the target, per row of the source, all in source periods. motion: open time of target and source in source periods, squared; on
+// spreads: target middle, target edge, source middle, source edge (variance, own pixels). time: shift of the picture and over all rows of the target, over all rows of the source, all in source periods; 1: the target reads columns. motion: open time of target and source in source periods, squared; on
 vec4 at(float r){float x=min(mapN-1.001,r/reach*(mapN-1.));int i=int(x);return mix(texelFetch(map,ivec2(i,0),0),texelFetch(map,ivec2(i+1,0),0),x-float(i));}
 vec3 get(int l,ivec2 p,out float c){vec4 a=l==0?texelFetch(s0,p,0):l==1?texelFetch(s1,p,0):l==2?texelFetch(s2,p,0):texelFetch(s3,p,0);c=a.a;return a.rgb;}
-float gain(float v){float s=sqrt(max(v,1e-6)),x=3.14159265*s,a=x*x,e=sqrt(1.-exp(-a*(1.2732395+.147*a)/(1.+.147*a)));return min(1.,e/(3.5449077*s));}
+// how much noise of the video is left after an added spread v, one direction: table from gains()
+float gain(float v){float x=min(sqrt(max(v,0.))*32.,254.);int i=int(x);return mix(texelFetch(gains,ivec2(i,0),0).r,texelFetch(gains,ivec2(i+1,0),0).r,x-float(i));}
+vec2 go(vec2 c,float dt){vec4 f=texture(flow,c/size);return dt>=0.?f.xy:-f.zw;}
 void main(){
  vec2 p=(gl_FragCoord.xy)*scale,d=p-centre;float r=length(d);vec2 e=r>1e-4?d/r:vec2(1.,0.);vec4 m=at(r);vec2 c=from+e*m.x,mv=vec2(0.);float far=0.;
- if(useFlow>0){for(int k=0;k<2;k++){float dt=time.x+time.y*(p.y/float(HT)-.5)-time.z*(c.y/size.y-.5);vec4 f=texture(flow,c/size);vec2 g=dt>=0.?f.xy:-f.zw;mv=g;c=from+e*m.x-g*dt;far=dt;}}
+ // where was this point at the moment of the source row? The place that says "I moved to here" is looked for in three steps. A faster answer that agrees with itself wins: near things cover far ones
+ if(useFlow>0){vec2 c0=c;float dt=0.;for(int k=0;k<3;k++){dt=time.x+time.y*((time.w>.5?p.x/full.x:p.y/full.y)-.5)-time.z*(c.y/size.y-.5);mv=go(c,dt);c=c0-mv*dt;}
+  vec4 F=texture(fast,c0/size);vec2 g=dt>=0.?F.xy:-F.zw;if(length(g)>1.15*length(mv)+1.){vec2 c1=c0-g*dt;float d1=dt;for(int k=0;k<2;k++){d1=time.x+time.y*((time.w>.5?p.x/full.x:p.y/full.y)-.5)-time.z*(c1.y/size.y-.5);g=go(c1,d1);c1=c0-g*d1;}if(length(g)>1.15*length(mv)+1.&&length(go(c1,d1)-g)<.12*length(g)+.5){mv=g;c=c1;dt=d1;}}far=dt;}
  bool in_=c.x>=0.&&c.y>=0.&&c.x<=size.x&&c.y<=size.y&&m.w<.5;float rr=r/reach,R=length(c-from)/length(size)*2.;
  float vt=mix(spreads.x,spreads.y,rr*rr),vs=mix(spreads.z,spreads.w,R*R),a=vt*m.y*m.y*scale.x*scale.x,b=vt*m.z*m.z*scale.x*scale.x;vec2 n=vec2(-e.y,e.x);
  // missing spread: target (turned into the source picture) minus source. Movement is an even streak: K places in a row, and the way between two of them as spread. The second moment is exact
@@ -42,7 +46,7 @@ void main(){
   vec3 k;if(fringe.x!=0.||fringe.y!=0.){vec2 k1=vec2(dot(y-o1,ax),dot(y-o1,vec2(-ax.y,ax.x))),k2=vec2(dot(y-o2,ax),dot(y-o2,vec2(-ax.y,ax.x)));k=vec3(k1.x*k1.x/A+k1.y*k1.y/B,k0.x*k0.x/A+k0.y*k0.y/B,k2.x*k2.x/A+k2.y*k2.y/B);}else k=vec3(k0.x*k0.x/A+k0.y*k0.y/B);
   if(min(k.x,min(k.y,k.z))>11.)continue;vec3 u=exp(-.5*k);sum+=u*get(l,lim(t,z),cc);full+=u.g*cc;W+=u;}}
  vec3 col=max(vec3(0.),sum/max(W,vec3(1e-9)));full/=max(W.g,1e-9);
- float lm=len*len/12.;float ng=gain(big+lm+noise.w)*gain(small+noise.w)/(gain(noise.w)*gain(noise.w));
+ float lm=len*len/12.;float ng=gain(big+lm)*gain(small);
  o=vec4(in_?col:vec3(0.),in_?1.:0.);q=vec4(ng,full,miss/max(1e-6,.5*(a+b)),far);}`
 const RANDOM=`uvec4 pcg(uvec4 v){v=v*1664525u+1013904223u;v.x+=v.y*v.w;v.y+=v.z*v.x;v.z+=v.x*v.y;v.w+=v.y*v.z;v^=v>>16u;v.x+=v.y*v.w;v.y+=v.z*v.x;v.z+=v.x*v.y;v.w+=v.y*v.z;return v;}
 vec4 uni(uvec4 k){return (vec4(pcg(k)>>8u)+.5)/16777216.;}
@@ -54,7 +58,7 @@ SH.chip=HEAD+cl+RANDOM+`uniform sampler2D s,t;uniform mat4x3 rows;uniform ivec4 
 // rows: how each filter sees red, green, blue of the video. per: electrons at white behind each filter. sensor: prnu, dsnu, dark electrons, step. nLow, nHigh: noise of the video at eight brightnesses. The result is the combined number of electrons of the longest exposure
 float own(float x){float q=sqrt(clamp(x,0.,1.))*7.;int i=min(6,int(q));float a=i<4?nLow[i]:nHigh[i-4],b=i+1<4?nLow[i+1]:nHigh[i-3];return mix(a,b,q-float(i));}
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=texelFetch(s,p,0),a=texelFetch(t,p,0);int k=cells[(p.x&1)+2*(p.y&1)];vec3 w=rows[k];vec2 d=vec2(p)+.5-centre;float r=dot(d,d)*fall.x,shade=1.+r*(fall.y+r*(fall.z+r*fall.w));
- float x=max(0.,dot(w,c.rgb)),e=x*per[k]*shade;vec3 sd=vec3(own(c.r),own(c.g),own(c.b))*w;float have=dot(sd,sd)*a.x*per[k]*per[k]*shade*shade;
+ float x=max(0.,dot(w,c.rgb)),e=x*per[k]*shade;vec3 sd=vec3(own(c.r),own(c.g),own(c.b))*w;float have=mix(dot(sd,sd),pow(sd.r+sd.g+sd.b,2.),more.x)*a.x*per[k]*per[k]*shade*shade;
  vec4 fix=normal(uvec4(p,4711u,seed));float eM=max(0.,e*(1.+sensor.x*fix.x))+sensor.z,all=0.,left=1.,want=0.,out_=0.;
  for(int i=0;i<captures;i++){float m=eM*shares[i],full=wells[i];vec4 u=uni(uvec4(p,frame,seed+uint(i)*7u+1u)),g=normal(uvec4(p,frame,seed+uint(i)*7u+2u));
   float n=poisson(m,u.x,g.x)+reads[i]*g.y+sensor.y*fix.y;n=min(n,full);if(sensor.w>0.)n=floor(n/sensor.w+.5)*sensor.w;float use=i==captures-1?1.:1.-clamp((n/full-.75)/.17,0.,1.),z=left*use;left*=1.-use;all+=z*(n-sensor.z*shares[i])/shares[i];want+=z*z*(min(m,full)+reads[i]*reads[i]+sensor.w*sensor.w/12.)/(shares[i]*shares[i]);}
@@ -63,7 +67,10 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=texelFetch(s,p,0),a=texelFetch
  float part=on>.5?sqrt(max(0.,1.-have/max(want,1e-6))):0.,top=wells[captures-1]/shares[captures-1];out_=min(top,mix(min(e,top),all,1.));if(part<1.)out_=min(top,e+(all-e)*part);if(e>=top)out_=all;
  o=vec4(c.a>.5?out_:0.,want,have,c.a);}`
 // raw numbers: black level and knees
-SH.raw=HEAD+`uniform sampler2D s;uniform vec2 knees[KN];uniform int count;uniform float unit;out highp uvec4 o;void main(){float x=max(0.,floor(texelFetch(s,ivec2(gl_FragCoord.xy),0).r/unit+.5)),y=knees[count-1].y;for(int i=1;i<count;i++)if(x<=knees[i].x){y=knees[i-1].y+(x-knees[i-1].x)*(knees[i].y-knees[i-1].y)/(knees[i].x-knees[i-1].x);break;}o=uvec4(uint(y+.5),0u,0u,1u);}`
+SH.raw=HEAD+`uniform sampler2D s;uniform vec2 knees[KN];uniform int count;uniform float unit;out highp uvec4 o;
+// a * b / c, rounded, without leaving 32 bits: a and c below 2^25, b below 2^16, digit by digit
+uint ratio(uint a,uint b,uint c){uint q=0u,r=0u;for(int i=4;i>=0;i--){uint t=((a>>uint(5*i))&31u)*b;q=q*32u+t/c;r=r*32u+t%c;q+=r/c;r%=c;}return q+(2u*r>=c?1u:0u);}
+void main(){uint x=uint(clamp(floor(texelFetch(s,ivec2(gl_FragCoord.xy),0).r/unit+.5),0.,knees[count-1].x)),y=uint(knees[count-1].y);for(int i=1;i<count;i++)if(x<=uint(knees[i].x)){uint a=uint(knees[i-1].x),b=uint(knees[i].x),A=uint(knees[i-1].y),B=uint(knees[i].y);y=A+ratio(x-a,B-A,b-a);break;}o=uvec4(y,0u,0u,1u);}`
 SH.colour=HEAD+cl+`uniform sampler2D s;uniform ivec4 cells;uniform vec4 per;uniform vec2 centre;uniform vec4 fall;uniform mat4x3 back;uniform int kind;uniform float unshade;out vec4 o;
 // kind 0: two of four pixels have the main filter (RGGB, RCCB, RCCG, RYYCy); 1: three of four (RCCC); 2: all (mono). Interpolation after Malvar, He and Cutler (ICASSP 2004), on values that are balanced first
 float g(ivec2 p){ivec2 z=textureSize(s,0);p=abs(p);p=min(p,2*(z-1)-p);int k=cells[(p.x&1)+2*(p.y&1)];return texelFetch(s,p,0).r/per[k];}
@@ -96,11 +103,16 @@ export function gridWeights(v=GRID,n=TAPS){
  const sum=out[0]+2*out.slice(1).reduce((a,b)=>a+b);return out.map(x=>x/sum)
 }
 
+// Noise of the video after the way through step 3, as variance against before: integral over all frequencies of (small filter x Gaussian)^2 x spectrum of the noise. spread: the noise of a compressed video is itself soft
+export function gains(spread=0,n=256){
+ const w=gridWeights(),M=600,out=new Float32Array(n),P=f=>w[0]+2*w.slice(1).reduce((a,x,k)=>a+x*Math.cos(2*Math.PI*(k+1)*f),0),box=f=>Math.abs(Math.cos(Math.PI*f)**3),N=f=>{f-=Math.round(f);return Math.exp(-4*Math.PI**2*spread*f*f)};let all=0;for(let i=0;i<200;i++)all+=N((i+.5)/400)/200
+ for(let k=0;k<n;k++){const v=(k/32)**2;let l=0,vk=0;for(let q=1;q<LEVELS;q++){const x=.25*(4**q-1);if((v-x)/4**q>=.3){l=q;vk=x}}const top=Math.min(2.5,2/Math.sqrt(v+GRID)),A=v-vk+(l?0:GRID);let sum=0;for(let i=0;i<M;i++){const f=top*(i+.5)/M;let h=Math.exp(-2*Math.PI**2*A*f*f);if(l)for(let q=0;q<l;q++)h*=box(f*2**q);else h*=P(f);sum+=h*h*N(f)}out[k]=2*sum*top/M/all}return out
+}
 export function converter(gl){
  if(!gl.getExtension('EXT_color_buffer_float'))throw Error('This graphics card cannot draw into pictures with decimals (EXT_color_buffer_float).');gl.getExtension('OES_texture_float_linear')
  const w=gridWeights(),defs={W0:w[0].toFixed(9),WEIGHTS:w.slice(1).map(x=>x.toFixed(9)).join(','),LV:LEVELS,KN:KNEES,GRID:GRID.toFixed(3),TAPS},prog={},tex={},fb=gl.createFramebuffer(),vao=gl.createVertexArray();let size={},cam=null,slot=0;const at=l=>'s'+l+(slot?'b':'')
  const compile=(type,code)=>{const s=gl.createShader(type);gl.shaderSource(s,code);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s)+code.split('\n').map((l,i)=>i+1+' '+l).slice(0,6).join('\n'));return s}
- const program=name=>prog[name]??=(()=>{let code=SH[name];for(const k in defs)code=code.replaceAll(new RegExp('\\b'+k+'\\b','g'),defs[k]);code=code.replaceAll('float(HT)','full.y').replace('uniform vec2 centre,from,size;','uniform vec2 centre,from,size,full;')
+ const program=name=>prog[name]??=(()=>{let code=SH[name];for(const k in defs)code=code.replaceAll(new RegExp('\\b'+k+'\\b','g'),defs[k]);code=code.replace('uniform vec2 centre,from,size;','uniform vec2 centre,from,size,full;')
   const p=gl.createProgram();gl.attachShader(p,compile(gl.VERTEX_SHADER,V));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,code));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(name+': '+gl.getProgramInfoLog(p));const at={};for(let i=0,n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i<n;i++){const a=gl.getActiveUniform(p,i),k=a.name.replace('[0]','');at[k]={at:gl.getUniformLocation(p,a.name),type:a.type,size:a.size}}return {p,at}})()
  const F={r32:[gl.R32F,gl.RED,gl.FLOAT],rgba16:[gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT],rgba32:[gl.RGBA32F,gl.RGBA,gl.FLOAT],rgba8:[gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE],r8:[gl.R8,gl.RED,gl.UNSIGNED_BYTE],rg8:[gl.RG8,gl.RG,gl.UNSIGNED_BYTE],r16:[gl.R16UI,gl.RED_INTEGER,gl.UNSIGNED_SHORT]}
  function texture(name,W,H,format,filter=gl.NEAREST){const t=tex[name];if(t&&t.W===W&&t.H===H&&t.format===format)return t;if(t)gl.deleteTexture(t.id);const id=gl.createTexture(),f=F[format];gl.bindTexture(gl.TEXTURE_2D,id);gl.texStorage2D(gl.TEXTURE_2D,1,f[0],W,H);for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,filter],[gl.TEXTURE_MAG_FILTER,filter],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);return tex[name]={id,W,H,format}}
@@ -115,7 +127,7 @@ export function converter(gl){
  }
  fill('none',1,1,'rgba32',new Float32Array(4))
  // cam: result of setup() in convert-setup.js
- function use(c){cam=c;fill('table',1024,1,'r32',c.table);fill('map',c.map.n,1,'rgba32',c.map.data)}
+ function use(c){cam=c;fill('gains',256,1,'r32',gains(c.src.noiseSpread??0));fill('table',1024,1,'r32',c.table);fill('map',c.map.n,1,'rgba32',c.map.data)}
  const matrices={bt601:[1.402,.344136,.714136,1.772],bt709:[1.5748,.187324,.468124,1.8556],bt2020:[1.4746,.164553,.571353,1.8814]}
  // a picture of the video. planes from WebCodecs ({format:'I420'|'NV12'|'I420P10', width, height, y:{data, stride}, ...}) or anything a browser can draw
  function load(im,to=0){slot=to;
@@ -137,13 +149,13 @@ export function converter(gl){
  function convert(shot,{noise=true,seed=1,from=slot}={}){slot=from;
   const {src:S,dst:D}=cam,W=D.width,H=D.height,q=shot.scale??1,w=Math.round(W/q),h=Math.round(H/q)
   for(const k of ['lens','info'])texture(k,w,h,'rgba16',k==='info'?gl.LINEAR:gl.NEAREST)
-  pass('lens',{s0:at(0),s1:at(1),s2:at(2),s3:at(3),map:'map',flow:'flow'},{centre:[D.cx,D.cy],from:[S.cx,S.cy],size:[S.width,S.height],full:[W,H],reach:cam.map.R,mapN:cam.map.n,spreads:cam.spreads,noise:[0,0,0,S.noiseSpread??0],time:[shot.shift??0,(D.scan??0)*S.fps,(S.scan??0)*S.fps,0],fringe:cam.fringe??[0,0],motion:[(shot.t*S.fps)**2,((S.t??0)*S.fps)**2,shot.flow?1:0],useFlow:shot.flow?1:0,scale:[W/w,H/h]},['lens','info'],w,h)
-  texture('chip',w,h,'rgba32');const C=D.captures;pass('chip',{s:'lens',t:'info'},{rows:flat(cam.colour.to),cells:cam.cells,per:pad(shot.white),shares:pad(C.map(c=>c.share)),wells:pad(C.map(c=>c.well)),reads:pad(C.map(c=>c.read)),sensor:[D.prnu,D.dsnu,(D.dark??0)*shot.t,D.step??0],nLow:S.noiseTable.slice(0,4),nHigh:S.noiseTable.slice(4,8),captures:C.length,frame:shot.frame>>>0,seed:seed>>>0,centre:[w/2,h/2],fall:[D.fall[0]*q*q,...D.fall.slice(1)],on:noise?1:0},'chip',w,h)
+  pass('lens',{s0:at(0),s1:at(1),s2:at(2),s3:at(3),map:'map',flow:'flow',gains:'gains',fast:'fast'},{centre:[D.cx,D.cy],from:[S.cx,S.cy],size:[S.width,S.height],full:[W,H],reach:cam.map.R,mapN:cam.map.n,spreads:cam.spreads,noise:[0,0,0,S.noiseSpread??0],time:[shot.shift??0,(D.scan??0)*S.fps,(S.scan??0)*S.fps,D.sideways?1:0],fringe:cam.fringe??[0,0],motion:[(shot.t*S.fps)**2,((S.t??0)*S.fps)**2,shot.flow?1:0],useFlow:shot.flow?1:0,scale:[W/w,H/h]},['lens','info'],w,h)
+  texture('chip',w,h,'rgba32');const C=D.captures,q2=q*q;pass('chip',{s:'lens',t:'info'},{rows:flat(cam.colour.to),cells:cam.cells,per:pad(shot.white.map(x=>x*q2)),shares:pad(C.map(c=>c.share)),wells:pad(C.map(c=>c.well*q2)),reads:pad(C.map(c=>c.read*q)),sensor:[D.prnu,D.dsnu,(D.dark??0)*shot.t*q2,(D.step??0)*q2],nLow:S.noiseTable.slice(0,4),nHigh:S.noiseTable.slice(4,8),captures:C.length,frame:shot.frame>>>0,seed:seed>>>0,centre:[w/2,h/2],fall:[D.fall[0]*q*q,...D.fall.slice(1)],on:noise?1:0,more:[S.noiseCommon??0,0,0,0]},'chip',w,h)
   size={w,h};return size
  }
  function raw(){const {w,h}=size,D=cam.dst;texture('rawInt',w,h,'r16');const k=new Float32Array(KNEES*2);D.knees.slice(0,KNEES).forEach((p,i)=>k.set(p,2*i));pass('raw',{s:'chip'},{knees:k,count:D.knees.length,unit:D.unit},'rawInt',w,h);const d=new Uint32Array(w*h*4);gl.readBuffer(gl.COLOR_ATTACHMENT0);gl.readPixels(0,0,w,h,gl.RGBA_INTEGER,gl.UNSIGNED_INT,d);return Uint16Array.from({length:w*h},(_,i)=>d[4*i])}
  function develop(o={}){const {w,h}=size,D=cam.dst,n=cam.colour.back[0].length,b=new Float32Array(12);for(let j=0;j<n;j++)for(let i=0;i<3;i++)b[3*j+i]=cam.colour.back[i][j];texture('rgb1',w,h,'rgba16',gl.LINEAR);texture('out',w,h,'rgba8',gl.LINEAR)
-  pass('colour',{s:'chip'},{cells:cam.cells,per:pad(o.white,4,1),centre:[w/2,h/2],fall:[D.fall[0]*(D.width/w)**2,...D.fall.slice(1)],back:b,kind:cam.kind,unshade:o.unshade??.5},'rgb1',w,h)
+  pass('colour',{s:'chip'},{cells:cam.cells,per:pad(o.white.map(x=>x*(D.width/w)**2),4,1),centre:[w/2,h/2],fall:[D.fall[0]*(D.width/w)**2,...D.fall.slice(1)],back:b,kind:cam.kind,unshade:o.unshade??.5},'rgb1',w,h)
   pass('develop',{s:'rgb1'},{tone:[o.brightness??1,o.shoulder??4,o.contrast??.12,o.colour??1],sharp:o.sharp??D.sharp??0,grey:cam.kind===2?1:0,style:o.style??0},'out',w,h);return size}
  const read=(name,type='u8')=>{const t=tex[name],d=type==='u8'?new Uint8Array(t.W*t.H*4):new Float32Array(t.W*t.H*4);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t.id,0);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,null,0);gl.readBuffer(gl.COLOR_ATTACHMENT0);gl.readPixels(0,0,t.W,t.H,gl.RGBA,type==='u8'?gl.UNSIGNED_BYTE:gl.FLOAT,d);return {width:t.W,height:t.H,data:d}}
  return {gl,at,use,load,loadLinear,meter,convert,raw,develop,read,pass,texture,fill,tex,get size(){return size},get cam(){return cam},dispose(){for(const k in tex)gl.deleteTexture(tex[k].id)}}
