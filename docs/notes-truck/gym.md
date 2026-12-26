@@ -60,18 +60,19 @@ node gym/tools/truck-film.mjs pictures --shots=truck-pictures.mjs --still=0.5 --
 
 The graphics chip of the laptop draws one to two film pictures per second. 30 pictures per second instead of 60 halve the time.
 
-A round of the looking brain (three ways side by side, 60 million decisions each) takes a bit more than an hour on a laptop with 6 threads, a round of hands and feet (two ways, 2000 steps) about 35.
+A round of the looking brain (three ways side by side, 60 million decisions each) takes a bit more than an hour on a laptop with 6 threads, a round of hands and feet (two ways, 2000 steps) 35 to 45 minutes.
 
 ## 4. Things that cost us time
 
 - **Hands and feet are the hard part, not the eyes.** The car's looking brain does fairly well in the truck without any training. Its hands lose the wheel.
-- **Compare the forces with a real truck before the training.** We did it after. The wheel had a fifth of the real friction and half of the torque in a tight turn, the brake a third of the force at its end, and the trailer drifted to the wrong side at speed. The old hands and feet lost 7 to 14 of 100 drives more in the corrected place, and all trainings of the body had to be done again. The looking brain did not notice the difference.
+- **Compare the forces with a real truck before the training.** We did it after. The wheel had a fifth of the real friction and half of the torque in a tight turn, the brake a third of the force at its end, and the trailer drifted to the wrong side at speed. The old hands and feet lost 10 to 15 of 100 drives more in the corrected place, and all trainings of the body had to be done again. The looking brain did not notice the difference.
 - **The truck needs most of the practice.** With the real forces the growing way got only 94 % in the truck and 90 % in the place before it. Two changes helped together: the frontier reaches the truck after 35 % of the practice instead of half (`late=.35`), and the hold falls with the third power (`anchor=3`). The hold itself is still needed: without it the pedal error in the car is about ten times as large.
 - **Practise the whole drive.** With tries of 25 s the truck never reached the turn itself, and the success in the log was false. 75 s for hands and feet, `gamma=.995` for the looking brain.
 - **The cut between two situations must be possible for hands.** The wheel is handed over at a human speed (`hand` in `car_env.h`). Before, the wanted angle jumped.
 - **Wheel speed belongs to the wheel.** The limit (`WR` in `truck.h`) once hung on the length of the vehicle. The tractor without trailer has the big wheel but is short; it asked for the speed of a van, and the robot let go.
 - **Check a test vehicle, too.** Our city bus had a turning circle of 26 m and did not get through the roundabout. A real one has 23 m.
-- **New vehicles need the old ones.** In our first trainings without the hold, hands and feet finished only 83 % of the drives in the car afterwards. With the final recipe they finish them, but both networks together do only 60 % right in the car instead of 80 %.
+- **New vehicles need the old ones.** In our first trainings without the hold, hands and feet finished only 83 % of the drives in the car afterwards. With the final recipe they finish 95 %, but both networks together do only 47 % right in the car instead of 77 %, and 71 instead of 82 % in the road train.
+- **Finished drives are not enough.** Practice in the truck alone finishes 99 % of the drives, the growing way 98 %. With both networks together the growing way is nine points ahead, because its feet are more exact (pedal error 2 instead of 6 %). Always run `truck-test.mjs` before you choose a recipe.
 - **Same input, same scale.** `still=1` keeps the scales of the old inputs. If they follow the data, the car driver sees his own car with other numbers.
 - **`truck-test.mjs` pairs its lists.** Two bodies with one looking brain need that brain twice: `look=a,a body=x,y`.
 - **Contacts have two partners.** MuJoCo takes the larger friction and the mean of the hardness of both. We had set wheel and pedals and forgotten the robot, whose spheres kept the soft default: 78 of 120 drives finished, fingers 20 mm deep. Set both sides. The numbers after the repair are in the paper.

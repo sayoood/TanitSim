@@ -1,6 +1,6 @@
 \begin{table}[t]
 \centering\small
-\caption{The family of vehicles, five of 17 steps. Upper part in real size, lower part at the scale of the robot (78\,\%).}
+\caption{The family of vehicles, five of 17 steps. Upper part in real size, lower part at the scale of the robot (78\,\%, forces $\times0.47$, torques $\times0.37$).}
 \label{tab:family}
 \setlength{\tabcolsep}{3.6pt}\begin{tabular}{@{}lccccc@{}}
 \toprule
@@ -18,10 +18,12 @@ Mirrors & 3 & 4 & 5 & 5 & 5\\
 \midrule
 Wheel, outside (mm) & 300 & 313 & 326 & 338 & 351\\
 Tilt of the wheel ($^\circ$) & 14 & 19 & 24 & 30 & 35\\
-Wheel inertia (g\,m$^2$) & 22 & 30 & 38 & 47 & 55\\
-Wheel friction (mN\,m) & 25 & 39 & 53 & 66 & 80\\
-Throttle (N\,m/rad) & 7.0 & 8.0 & 9.0 & 10.0 & 11.0\\
-Brake (N\,m/rad) & 15.6 & 20.2 & 24.8 & 29.4 & 34.0\\
+Wheel inertia (g\,m$^2$) & 22 & 26 & 30 & 34 & 38\\
+Wheel friction (mN\,m) & 25 & 129 & 232 & 336 & 440\\
+Wheel spring (N\,m/rad) & 0.22 & 0.36 & 0.51 & 0.66 & 0.80\\
+Throttle (N\,m/rad) & 7.0 & 7.2 & 7.5 & 7.8 & 8.0\\
+Brake, start (N\,m/rad) & 15.6 & 22.9 & 30.3 & 37.6 & 45.0\\
+Brake, end (N\,m/rad) & 15.6 & 28.6 & 45.4 & 65.9 & 90.0\\
 \bottomrule
 \end{tabular}
 \\[2pt]\footnotesize $^*$\,Metres of a right turn during which some part of the vehicle covers the cycle path.

@@ -10,33 +10,35 @@ This changes the order in [decisions.md](decisions.md), which has the depot as h
 
 ## State, 2026-12-26: ready for your check
 
-One driver now drives the whole family from the car to the 40 t road train. Everything is on this branch: page `truck.html`, engine, trained networks, tests, paper. The film is on the laptop and comes to you through the owner.
+One driver now drives the whole family from the car to the 40 t road train. Everything is on this branch: page `truck.html`, engine, trained networks, tests, paper. The film is on the laptop and comes to you through the owner. Wheel, pedals and vehicle dynamics were compared with measurements in real trucks and corrected ([concept.md](../notes-truck/concept.md), section 4); all numbers here come from the corrected truck.
 
 | Driver, both networks with full physics, mean of three trainings | Road train | Car | Four vehicles never practised | Lost wheels per hour, road train |
 |---|---|---|---|---|
-| Car driver of hall 4, untrained | 47.7 % | 79.7 % | 56.7 % | 7.3 |
-| Trained in the truck at once | 75.2 % | 45.7 % | 64.8 % | 3.2 |
-| Growing vehicle, without the hold | 79.1 % | 59.8 % | 72.6 % | 0.9 |
-| **Growing vehicle with the hold (in the hall)** | **79.9 %** | **80.4 %** | **77.1 %** | **0.5** |
+| Car driver of hall 4, untrained | 44.1 % | 79.7 % | 51.2 % | 14.1 |
+| Trained in the truck at once | 72.7 % | 32.1 % | 65.7 % | 0.6 |
+| Growing vehicle, without the hold | 71.4 % | 46.9 % | 67.5 % | 2.4 |
+| **Growing vehicle with the hold (in the hall)** | **81.6 %** | **76.5 %** | **77.5 %** | **0.3** |
 
 Gates of the handover, section 6:
 
 | Gate | Limit | Result |
 |---|---|---|
-| Each skill, with noise, pushes and friction | 95 % | **passed**: hands and feet finish 95.7, 98.0 and 97.5 % of 1056 drives of 75 s in the truck, 99.7 to 99.9 % in the car |
-| Whole mission (all eleven situations, both networks) | 85 % | **not passed**: 79.9 % in the road train. The car driver of hall 4 reaches 79.7 % in its own car in the same test. A driver that looks into the future reaches 90.9 % |
-| MuJoCo | report, 70 % | @MJ@ |
+| Each skill, with noise, pushes and friction | 95 % | **passed**: hands and feet finish 99.1, 98.4 and 97.3 % of 1056 drives of 75 s in the truck, 99.6, 99.8 and 99.9 % in the car. Lowest value of all places in between: 94.0 % (training 3, place 6 of 8) |
+| Whole mission (all eleven situations, both networks) | 85 % | **not passed**: 81.6 % in the road train. The car driver of hall 4 reaches 79.7 % in its own car in the same test. A driver that looks into the future reaches 91.0 % |
+| MuJoCo | report, 70 % | 119 of 120 drives finished (99 %), nothing trained again |
 | Seeds | 3 | 3 for every way, all numbers in the paper |
-| Contact | 5 mm | @DEEP@ |
-| Old halls | unchanged | same results to the last bit, table below. No page or engine file of halls 1 to 4 was changed |
-| Tests | no new failure | @TESTS@ |
-| Page | no error in the console | @PAGE@ 60 pictures per second on the workstation: please measure |
+| Contact | 5 mm | **passed**: deepest contact of hands and feet 1.1 mm in MuJoCo |
+| Old halls | unchanged | same results to the last bit, table below. No page and no built engine of halls 1 to 4 was changed |
+| Tests | no new failure | full suite of 784: 778 pass, 4 skipped, 2 fail. The two are the filmed streets (`tracks119`, village and city) that also fail on `main`. One speed test of hall 4 failed while the film was rendered beside it and passed alone |
+| Page | no error in the console | no errors in Chrome: all drivers, all 21 vehicles, library and training on the page used. In a browser that cannot start a worker inside a worker (the built-in one of the Claude app) the training stops with a message; the same holds for hall 4. The graphics chip of the laptop draws about 4 pictures per second with 36 robots, as in hall 4 with 48. 60 pictures per second on the workstation: please measure |
 
 What does not work well, so that nobody finds it by surprise:
 
-- **Right turns past cyclists.** In 20.8 % of them the road train forces somebody to brake hard (untrained car driver: 18.6 %), in 0.1 % it hits somebody. The training did not make this safer.
-- **Tractor without trailer.** The robot loses the wheel there 4.9 times per hour.
-- **The looking brain gains little.** Almost everything comes from hands and feet: the old looking brain with the new hands and feet reaches 78.7 % in the road train.
+- **A little of the car is lost.** 76.5 % instead of 79.7 % with both networks: the feet have become less exact in the car (pedal error 7.8 instead of 3.1 %). Halls 3 and 4 keep their own driver and are not touched.
+- **Right turns past cyclists.** In 20.1 % of them the road train forces somebody to brake hard (untrained car driver: 17.7 %), in 0.1 % it hits somebody. The training did not make this safer.
+- **Tractor without trailer.** The robot loses the wheel there 2.4 times per hour.
+- **The looking brain gains little.** Almost everything comes from hands and feet: the old looking brain with the new hands and feet reaches 79.2 % in the road train.
+- **The looking brains learned before the last correction of the vehicle** (understeer, trailer). They were only measured again: 81.3 % before, 81.2 % after, less than the spread between trainings.
 
 Seed 1 is the driver in the hall. This was fixed before seeds 2 and 3 were finished.
 
@@ -48,13 +50,13 @@ New physics in shared engine files stands behind the switch `HALL5` (`TRUCK` is 
 
 Shared files changed, only behind the switch or with equal values: `car_env.h`, `carmain.cpp`, `learn.h`, `look_env.h`, `lookmain.cpp`, `lookwasm.cpp`. `gym/tools/film-gym.py` got a fifth piece of music (`FILM_SONG=5`), the other four are unchanged, and the setting `FILM_FPS` (60 without it, as before). `docs/assets.md` got a section at its end. Concept, sources and assumptions: [concept.md](../notes-truck/concept.md). For the next developer: [gym.md](../notes-truck/gym.md).
 
-### Proof that halls 1 to 4 stay the same (2026-12-26, against `main` at `1fd353c`)
+### Proof that halls 1 to 4 stay the same (2026-12-26, against `main` at `1fd353c`, repeated after the correction of the truck)
 
 | Part | How | Result |
 |---|---|---|
 | Browser engines of halls 1, 2 and 3 (`wasm.cpp`, `carwasm.cpp`, the same with `SERVICE`) | built from `main` and from this branch | the same bytes |
 | Browser engine of hall 4 (`lookwasm.cpp`) | 16 robots for 20 s, and learning: 9,536,000 and 573,890 numbers compared | 0 different |
-| Training of the looking brain, 0.6 million decisions | policy file afterwards | the same bytes |
+| Training of the looking brain, 0.3 million decisions | policy file afterwards | the same bytes |
 | Training of hands and feet, in live traffic and in all parts | policy file afterwards | the same bytes |
 | Training in the charging hall (`SERVICE`), 6 steps | policy file afterwards | the same bytes |
 
@@ -97,3 +99,6 @@ The three failed tests:
 - 2026-12-26: **fault in my MuJoCo rebuild, repaired.** The contact points of the robot had the soft default values. Only 78 of 120 drives finished, below the limit of 70 %, so I looked for the reason first. With the hardness and friction of our engine on both sides all 120 drives were measured again; both results are in the paper. One run in between was lost because the laptop had no memory left; the tool now saves every drive.
 - 2026-12-26: inner loop of the MuJoCo check rewritten in C (3.5 times as fast), compared with the version in Python: same forces. The table comes from the fast version only.
 - 2026-12-26: black teeth beside the windscreen of the simplified van model repaired.
+- 2026-12-26: **the owner asked whether wheel, forces and dynamics are those of a real truck. They were not everywhere, my mistake.** Compared with published measurements: the wheel had a fifth of the friction and half of the torque in a tight turn, the brake pedal a third of the force at its end and no progression, the tractor too little understeer, and the trailer drifted to the wrong side at speed. Corrected, checked by `gym/tools/truck-real.py` and a test, hands and feet trained again (nine trainings, one more with the old recipe, and three pilots; the old recipe was too weak for the real forces). Halls 1 to 4 checked again: same results.
+- 2026-12-26: a session of mine ended in the middle of the work, probably because the memory was full: the film tool loaded 360 pictures for every scene. It now loads only what a scene needs. Nothing was lost.
+- 2026-12-26: final measurements, film (257 s, clip of 85 s), paper and pictures made again with the corrected truck. Deleted: my own temporary files in `C:\work\runs` (patch scripts, comparison builds, test pictures, 181 MB). All trainings and measurements are kept there. Four of the 40 allowed pictures of the image model were used.

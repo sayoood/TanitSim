@@ -133,7 +133,7 @@ Let $\pi_0$ be the car driver and $k$ the vehicle that a robot sits in. We add t
 \end{equation}
 where $D$ is the squared distance of the mean actions, and for the choice of the place to look at the divergence $\mathrm{KL}(\pi_0\,\|\,\pi)$. For the body policy the teacher is asked with probability $(1-k/16)^3$. With heavy, realistic pedals, the feet of the car driver are a bad example already in a van, and a hold that falls more slowly kept the skill of the truck down (Sec.~\ref{sec:ablation}). In the road train there is no hold at all.
 
-The reason is a failure. In an earlier version of the training, the body policy without the hold steered the truck very well and lost the wheel in the \emph{car}: it finished only 83\,\% of the drives there. In the final training it finishes them, but the skill of the car still suffers without the hold (Sec.~\ref{sec:ablation}). To pass a parked van, the wheel of the car turns with more than $600^\circ/$s in the fastest moments. Late in the training only about 5\,\% of the practice happens in the car, and such moments are rare even there.
+The reason is a failure. In an earlier version of the training, the body policy without the hold steered the truck very well and lost the wheel in the \emph{car}: it finished only 83\,\% of the drives there. In the final training it finishes \val{body/free/0}\,\%, but the skill of the car still suffers without the hold (Sec.~\ref{sec:ablation}). To pass a parked van, the wheel of the car turns with more than $600^\circ/$s in the fastest moments. Late in the training only about 5\,\% of the practice happens in the car, and such moments are rare even there.
 
 \subsection{Practice that contains the hard moments}
 \label{sec:practice}
