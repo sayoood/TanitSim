@@ -171,6 +171,7 @@ def values(R, X):
             q = [r for r in M if v in ('all', r['vehicle'])]; o = [r['own'] for r in q]
             for n, L in (('mj', q), ('own', o)): V[f'{n}/{v}/done'] = str(sum(r['end'] == 'done' for r in L)); V[f'{n}/{v}/share'] = f0(share(L, 'end')); V[f'{n}/{v}/wheel'] = f1(math.sqrt(sum(r['wheel']**2*r['time'] for r in L)/sum(r['time'] for r in L))); V[f'{n}/{v}/pedals'] = f1(sum(r['pedals'] for r in L)/len(L))
             V[f'mj/{v}/drives'] = str(len(q)); V[f'mj/{v}/deep'] = f1(max(r['deep'] for r in q))
+    if A.soft: Q = json.load(open(A.soft)); V['soft/done'], V['soft/drives'], V['soft/deep'], V['soft/pedals'] = str(sum(r['end'] == 'done' for r in Q)), str(len(Q)), f1(max(r['deep'] for r in Q)), f1(sum(r['pedals'] for r in Q)/len(Q))
     for k, q in X.get('single', {}).items(): V[k] = str(q)
     write('values.tex', ['% written by gym/tools/truck-paper.py from the test results', r'\makeatletter', r'\newcommand{\val}[1]{\@ifundefined{v:#1}{\textcolor{red}{\textbf{[#1]}}}{\csname v:#1\endcsname}}']+[r'\@namedef{v:'+k+'}{'+v+'}' for k, v in V.items()]+[r'\makeatother', ''])
 def whole(X):
@@ -197,7 +198,7 @@ def tableWhole(X, R):
         write('tab-mujoco.tex', t+[r'\bottomrule', r'\end{tabular}', r'\end{table}', ''])
 def write(n, t): open(os.path.join(OUT, n), 'w', encoding='utf8', newline='\n').write('\n'.join(t))
 if __name__ == '__main__':
-    p = argparse.ArgumentParser(); p.add_argument('--exe', required=True); p.add_argument('--cabs', required=True); p.add_argument('--results'); p.add_argument('--extra'); p.add_argument('--shots'); p.add_argument('--out', default=OUT); A = p.parse_args(); OUT = os.path.abspath(A.out); FIG = os.path.join(OUT, 'figures'); os.makedirs(FIG, exist_ok=True); F = fleet(os.path.abspath(A.exe)); family(F); C = familyTable(F, A.cabs); X = json.load(open(A.extra)) if A.extra else {}; numbers(C, X, json.load(open(A.results)).get('tries', 4224) if A.results else 4224); print('family done')
+    p = argparse.ArgumentParser(); p.add_argument('--exe', required=True); p.add_argument('--cabs', required=True); p.add_argument('--results'); p.add_argument('--extra'); p.add_argument('--shots'); p.add_argument('--soft', help='MuJoCo drives of the first rebuild with soft contacts'); p.add_argument('--out', default=OUT); A = p.parse_args(); OUT = os.path.abspath(A.out); FIG = os.path.join(OUT, 'figures'); os.makedirs(FIG, exist_ok=True); F = fleet(os.path.abspath(A.exe)); family(F); C = familyTable(F, A.cabs); X = json.load(open(A.extra)) if A.extra else {}; numbers(C, X, json.load(open(A.results)).get('tries', 4224) if A.results else 4224); print('family done')
     if A.shots: rig(A.shots); print('rig done')
     if A.results:
         R = json.load(open(A.results)); vehicles(R, X.get('best')); gaze(R); tables(R, X); values(R, X); whole(X); tableWhole(X, R)

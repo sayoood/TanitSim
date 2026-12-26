@@ -1,0 +1,22 @@
+\begin{table}[t]
+\centering\small
+\caption{Road train, by situation (\% right). Last column: the growing driver in the car.}
+\label{tab:situations}
+\setlength{\tabcolsep}{3.6pt}\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & \shortstack{car\\driver} & \shortstack{from\\zero} & \shortstack{truck\\at once} & \shortstack{growing} & \shortstack{growing,\\in the car}\\
+\midrule
+Follow & 96 & 90 & 95 & \best{98} & 97\\
+Lane left & \best{91} & 77 & 87 & 88 & 83\\
+Lane right & 75 & 74 & \best{81} & 78 & 84\\
+Merge & 87 & 73 & 86 & \best{89} & 85\\
+Cross & \best{74} & 66 & 70 & 70 & 71\\
+Turn right & 73 & 62 & 73 & \best{75} & 72\\
+Turn left & 69 & 71 & 74 & \best{75} & 72\\
+Zebra & \best{99} & 98 & 97 & 98 & 94\\
+Pass & 53 & 57 & \best{58} & 56 & 67\\
+Roundabout & 87 & 87 & \best{90} & \best{90} & 73\\
+Ambulance & 73 & 58 & \best{81} & 80 & 82\\
+\bottomrule
+\end{tabular}
+\end{table}

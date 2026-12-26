@@ -1,0 +1,17 @@
+\begin{table}[t]
+\centering\small
+\caption{The growing body policy in MuJoCo, nothing trained again, and in our engine with the same traffic: drives of 75\,s finished, steering error, pedal error, and the deepest contact of hands and feet.}
+\label{tab:mujoco}
+\setlength{\tabcolsep}{3.2pt}\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{4}{c}{MuJoCo} & \multicolumn{2}{c}{our engine}\\
+ & done & wheel & pedals & depth & done & wheel\\
+\midrule
+Car & 15/24 & 2.7$^\circ$ & 11.5\,\% & 15.2\,mm & 24/24 & 1.2$^\circ$\\
+$\lambda=.5$ & 17/24 & 2.3$^\circ$ & 15.0\,\% & 14.0\,mm & 24/24 & 1.9$^\circ$\\
+Road train & 15/24 & 3.5$^\circ$ & 18.0\,\% & 11.1\,mm & 24/24 & 1.9$^\circ$\\
+City bus & 18/24 & 2.5$^\circ$ & 16.0\,\% & 11.5\,mm & 24/24 & 2.4$^\circ$\\
+Tractor alone & 13/24 & 4.3$^\circ$ & 10.7\,\% & 19.9\,mm & 24/24 & 2.7$^\circ$\\
+\bottomrule
+\end{tabular}
+\end{table}

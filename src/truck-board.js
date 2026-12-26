@@ -4,7 +4,7 @@
 import * as T from 'three'
 import {Dashboards,text,box,ground,ink,clamp,clock} from './gym-board.js'
 import {trained,family,whole,curves} from './truck-log.js'
-import {cabAt,cabOf,lamOf,eyeOf,glassOf,K as SCALE} from './truck-geometry.js'
+import {cabAt,cabOf,lamOf,eyeOf,glassOf,extOf,kerbOf,K as SCALE} from './truck-geometry.js'
 import {situations,rules,places,view,zone,weather,INFO,LOOK,CARS,MEM,PLACES,VEHICLES,FAMILY,nameOf,short} from './truck-core.js'
 import {LOOKPX} from './truck-street.js'
 const {PI,min,max,abs,sin,cos,round,floor,sqrt,ceil}=Math
@@ -46,7 +46,7 @@ function mind(g,d,o){
  g.save();g.translate(X,Y);g.rotate(v.psi);const road=(x0,y0,x1,y1,c)=>{g.fillStyle=c;g.fillRect(-(y1-v.y)*S,-(x1-v.x)*S,(y1-y0)*S,(x1-x0)*S)},line=(x0,y0,x1,y1,dash)=>{g.setLineDash(dash?[3*S,3*S]:[]);g.strokeStyle='rgba(255,255,255,.34)';g.lineWidth=3;g.beginPath();g.moveTo(-(y0-v.y)*S,-(x0-v.x)*S);g.lineTo(-(y1-v.y)*S,-(x1-v.x)*S);g.stroke();g.setLineDash([])},disc=(x,y,m,c)=>{g.fillStyle=c;g.beginPath();g.arc(-(y-v.y)*S,-(x-v.x)*S,m*S,0,7);g.fill()},A=v.x-90,B=v.x+90,l=v.line>-900?v.line:1e4,ground_='#1b2529',path='#3c1f1b'
  if(v.nav<4||v.nav===10){const e=v.nav===3&&v.laneEnd>-900?v.laneEnd:1e4;road(A,-1.75,B,5.25,ground_);road(A,-5.25,min(B,e),-1.75,ground_);line(A,5.2,B,5.2);line(A,1.75,B,1.75,1);line(A,-1.75,min(B,e),-1.75,1);line(A,-5.2,min(B,e),-5.2);if(e<B)line(e,-5.2,e+6,-1.75)}
  else if(v.nav===9){const cx=l+15.9,cy=1.75;road(A,-1.9,cx,5.25,ground_);road(cx,-1.9,B,5.25,ground_);road(cx-3.6,-90,cx+3.6,90,ground_);disc(cx,cy,15,ground_);disc(cx,cy,8,'#16301f');line(A,1.75,l,1.75,1);line(cx+17,1.75,B,1.75,1);g.strokeStyle='rgba(255,255,255,.34)';g.lineWidth=3;g.beginPath();g.arc(-(cy-v.y)*S,-(cx-v.x)*S,15*S,0,7);g.stroke();line(l,-1.75,l,1.6)}
- else{const side=v.nav<7;road(A,-1.9,B,5.25,ground_);if(side){road(l+3,-90,l+10,90,ground_);road(A,-3.45,l+3,-2.05,path);road(l+10,-3.45,B,-2.05,path);line(A,1.75,l,1.75,1);line(l+13,1.75,B,1.75,1)}else line(A,1.75,B,1.75,1);if(v.nav===7){g.fillStyle='rgba(255,255,255,.42)';for(let y=-1.7;y<5.1;y+=1)g.fillRect(-(y+.5-v.y)*S,-(l+4-v.x)*S,.5*S,3*S)}if(side&&(v.rule===1||v.rule===3||v.rule===4)){g.strokeStyle='#fff';g.lineWidth=6;g.setLineDash(v.rule===1?[8,7]:[]);g.beginPath();g.moveTo(-(1.6-v.y)*S,-(l-v.x)*S);g.lineTo(-(-1.75-v.y)*S,-(l-v.x)*S);g.stroke();g.setLineDash([])}}
+ else{const side=v.nav<7,E=v.nav===5||v.nav===6?extOf(v.which):0;road(A,-1.9,B,5.25,ground_);if(side){road(l+3+E,-90,l+10+E,90,ground_);road(A,-3.45,l+3+E,-2.05,path);road(l+10+E,-3.45,B,-2.05,path);if(E)for(const far of [0,1])for(const left of [0,1]){const R=kerbOf(E,far,left),x=far?l+10+E:l+3+E,y=left?5.25:-1.9,a=far?1:-1,b=left?1:-1,P=(p,q)=>[-(q-v.y)*S,-(p-v.x)*S];g.fillStyle=ground_;g.beginPath();g.moveTo(...P(x,y));g.lineTo(...P(x+a*R,y));for(let i=1;i<=16;i++){const t=i/16*PI/2;g.lineTo(...P(x+a*R*(1-Math.sin(t)),y+b*R*(1-Math.cos(t))))}g.closePath();g.fill()}line(A,1.75,l,1.75,1);line(l+13+E,1.75,B,1.75,1)}else line(A,1.75,B,1.75,1);if(v.nav===7){g.fillStyle='rgba(255,255,255,.42)';for(let y=-1.7;y<5.1;y+=1)g.fillRect(-(y+.5-v.y)*S,-(l+4-v.x)*S,.5*S,3*S)}if(side&&(v.rule===1||v.rule===3||v.rule===4)){g.strokeStyle='#fff';g.lineWidth=6;g.setLineDash(v.rule===1?[8,7]:[]);g.beginPath();g.moveTo(-(1.6-v.y)*S,-(l-v.x)*S);g.lineTo(-(-1.75-v.y)*S,-(l-v.x)*S);g.stroke();g.setLineDash([])}}
  g.restore()
  // what the eyes and the three mirrors cover
  const fan=(a,w,x,y,len,c)=>{const [px,py]=f(x,y);const k=g.createRadialGradient(px,py,0,px,py,len);k.addColorStop(0,c+',.42)');k.addColorStop(1,c+',0)');g.fillStyle=k;g.beginPath();g.moveTo(px,py);g.arc(px,py,len,-PI/2-a-w,-PI/2-a+w);g.closePath();g.fill()};fan(v.yaw,.61,.1,.4,560,'rgba(87,224,189');const see=a=>abs(v.yaw-a)<.61,glass='rgba(127,180,255';if(see(.878))fan(PI-.17,.227,.6+1.97*max(0,v.lam),1+.45*max(0,v.lam),560,glass);if(see(-1.216))fan(PI+.131,.183,.6+1.97*max(0,v.lam),-1-.45*max(0,v.lam),560,glass);if(v.lam>=0&&v.lam<.3&&see(-.735))fan(PI,.16,.58,-.05,620,glass)
@@ -81,7 +81,7 @@ function results(g,d,o){
 }
 // ---------------------------------------------------------------- success over the whole family: the aim of this hall
 // colours of the ways to train, checked for colour-blind readers on this ground; every line also has its name at its end
-export const ways={morph:['Growing vehicle','#1fae8a'],plain:['Truck at once','#3987e5'],scratch:['From zero','#c98500'],zero:['Car brain, untrained','#8b989e']}
+export const ways={morph:['Growing vehicle','#1fae8a'],plain:['Truck at once','#3987e5'],scratch:['From zero','#c98500'],zero:['Car driver, untrained','#8b989e']}
 const axis=(g,x,y,w,h,lo,hi,step)=>{for(let v=lo;v<=hi;v+=step){const q=y+h*(1-(v-lo)/(hi-lo));g.strokeStyle=grid;g.lineWidth=2;g.beginPath();g.moveTo(x,q);g.lineTo(x+w,q);g.stroke();text(g,v+' %',x-16,q+11,31,{c:soft,w:500,a:'right'})}}
 // names at the ends of the lines, moved apart when they would touch
 const ends=(g,L,x,gap,o)=>{L.sort((a,b)=>a.y-b.y);for(let i=1;i<L.length;i++)L[i].y=max(L[i].y,L[i-1].y+gap);for(const q of L){box(g,x,q.y-13,26,8,4,q.c);text(g,q.n,x+38,q.y,31,{c:mid,w:560,fit:o})}}

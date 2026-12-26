@@ -157,4 +157,4 @@ No model, picture or sound was downloaded for the hall. Tools and their licences
 
 Vehicle 0 of the family is the car front of hall 4 (`public/look-rig.glb`). The rule for it stays the same: **no licence is on record for this model, see above**. Names on the truck are our own; no maker is shown. Sizes come from published data sheets, see [concept.md](notes-truck/concept.md).
 
-One picture in the film and four pictures of the first idea were made with the image model of the project (`tools/nano112.py`) from text only. They are marked as "Idea" and are not used in the hall.
+One picture in the film and four pictures of the first idea were made with the image model of the project (`tools/nano112.py`) from text only. They are marked as "Idea" and are not used in the hall. The pictures in `docs/notes-truck/pictures/` and the figures of the paper come from the page and from our own programs.

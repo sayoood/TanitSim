@@ -69,7 +69,7 @@ for s, at in zip(shots, starts):
 k = int(2.2*R); mix[-k:] *= np.linspace(1, 0, k)[:, None]; y = np.tanh(mix*1.25)/1.25; y *= .89/max(1e-6, np.abs(y).max()); a = os.path.join(folder, 'mix.wav')
 with wave.open(a, 'wb') as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(R); w.writeframes((y[:int(total*R)]*32767).astype(np.int16).tobytes())
 extra = sys.argv[3:] or ['-c:v', 'copy']
-p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-r', '60', '-f', 'h264', '-i', 'pipe:0', '-i', a, '-map', '0:v', '-map', '1:a', *extra, '-af', 'loudnorm=I=-16:TP=-1.5:LRA=9', '-ar', '48000', '-c:a', 'aac', '-b:a', '224k', '-metadata', 'title='+os.environ.get('FILM_TITLE', 'TanitRLGym in TaniWorld 0.113'), '-movflags', '+faststart', out], stdin=subprocess.PIPE)
+p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-r', os.environ.get('FILM_FPS', '60'), '-f', 'h264', '-i', 'pipe:0', '-i', a, '-map', '0:v', '-map', '1:a', *extra, '-af', 'loudnorm=I=-16:TP=-1.5:LRA=9', '-ar', '48000', '-c:a', 'aac', '-b:a', '224k', '-metadata', 'title='+os.environ.get('FILM_TITLE', 'TanitRLGym in TaniWorld 0.113'), '-movflags', '+faststart', out], stdin=subprocess.PIPE)
 for s in shots:
     with open(os.path.join(folder, s['id']+'.h264'), 'rb') as f:
         while b := f.read(1 << 22): p.stdin.write(b)

@@ -9,8 +9,38 @@ import * as T from 'three'
 import {CARS,INFO,LOOK} from './truck-core.js'
 import {scenery as scenery4,sceneOf} from './look-scenery.js'
 // on streets without a side road the shop signs before the zebra crossing would read backwards
-const turned='if(alongX==((B.y<900.)==(B.w>900.)))fu=1.-fu;',scenery=scenery4.replace(turned,()=>turned+'if(alongX&&B.y>900.&&B.x<-900.&&p.x<s.line+3.)fu=1.-fu;')
+const turned='if(alongX==((B.y<900.)==(B.w>900.)))fu=1.-fu;'
+// The crossing of a long vehicle. At a turn the engine puts the side road and the houses deeper (EXT, up to 5.4 m), because a trailer needs the room. Hall 4 knows only the small crossing, so its text gets a second one here.
+// ext 0 (car, and everything that is not a turn) runs through the old lines. The sign stands before the wide kerb, the traffic light hangs on a wire: at their old places the trailer would drive over them
+const wide=`
+float kerb(float E,bool far,bool left){return 3.+(far?left?4.2*E:.3*E*E:(left?.1:.73)*E*E);}
+vec3 crossing(vec2 p,vec2 q,float x,float e,vec3 road,vec3 walk,vec3 lawn,vec3 white,Scene s){
+ float E=s.ext;bool up=p.y>1.7,far=x>6.5+E;float kx=far?x-10.-E:3.+E-x,ky=up?p.y-5.25:-1.9-p.y,R=kerb(E,far,up);vec2 a=vec2(R-kx,R-ky);
+ float sd=min(a.x,a.y)>0.?length(a)-R:max(a.x,a.y)-R;bool way=sd>0.;vec3 c=way?road:walk;float dash=smoothstep(1.,6.,e),band=step(-3.45,p.y)*step(p.y,-2.05);vec3 red=vec3(.36,.13,.10)*(.85+.25*n2(q*3.));
+ if(!way&&E>1.5&&kx>2.6){float b=up?p.y-6.3:-4.5-p.y;if(b>0.&&b<E-.9&&sd<-1.)c=lawn;c=mix(c,vec3(.50),(ln(b,.05,e)+ln(b-E+.9,.05,e))*step(sd,-1.)*step(-.1,b)*step(b,E-.8));}
+ if(band>.5)c=way?mix(c,red,.8):mix(red,c,.12);else c=mix(c,vec3(.52),ln(sd,.07,e));
+ bool main_=ky<0.;if(main_&&(x<0.||x>13.+E))c=mix(c,white,ln(p.y-1.75,.06,e)*mix(step(mod(q.x,9.),3.),.33,dash));if(main_&&(x<3.+E-R||x>10.+E+R))c=mix(c,white*.9,ln(p.y+1.85,.05,e));
+ if(way&&(p.y>8.+E||p.y<-7.4-E)&&kx<0.)c=mix(c,white,ln(x-6.5-E,.06,e)*mix(step(mod(p.y,9.),3.),.33,dash));
+ if(way&&!main_){float y0=isNav(s,5.)?-5.9-E:6.6+E,on=step(mod(x,.9),.55);c=mix(c,white,(ln(p.y-y0-1.,.07,e)+ln(p.y-y0+1.,.07,e))*on);c=mix(c,white,(ln(p.y+3.5,.06,e)+ln(p.y+2.,.06,e))*on);}
+ if(p.y>-1.75&&p.y<1.6){if(s.rule>.5&&s.rule<1.5)c=mix(c,white,step(abs(x-.25),.25+e*.3)*step(mod(p.y+1.75,.95),.58));if(s.rule>2.5&&s.rule<4.5)c=mix(c,white,ln(x-.2,.24,e));}
+ return c;}
+`,wire=`
+ // traffic light of a wide crossing: it hangs on a wire between two posts on the pavement
+ if(town(s)&&s.ext>0.&&s.rule>2.5&&s.rule<4.5){vec2 N=vec2(.70710678);float q=dot(d.xy,N),n=dot(vec2(s.line+11.,0.)-o.xy,N)/q;if(abs(q)>.02&&n>0.&&n<t){vec3 p=o+d*n;float D=max(9.5-s.ext,4.+s.ext),e=pix*n,w=abs(p.y)/D;
+  float on=step(abs(p.z-5.35-.5*w*w),.02+e*.4)*step(w,1.)+step(abs(abs(p.y)-D)*1.414,.08+e*.3)*step(p.z,6.);if(on>.5&&p.z>0.){c=vec3(.33,.34,.35)*(onWall(vec3(-1.,0.,0.),L)*1.1+vec3(.10));t=n;}}}
+`
+const swap=(text,...pairs)=>pairs.reduce((t,[a,b])=>{if(t.split(a).length!==2)throw Error('look-scenery.js has changed: '+a.slice(0,60));return t.replace(a,()=>b)},text)
+const scenery=swap(scenery4,[turned,turned+'if(alongX&&B.y>900.&&B.x<-900.&&p.x<s.line+3.)fu=1.-fu;'],
+ ['struct Scene{float nav,rule,line,end,scene;};','struct Scene{float nav,rule,line,end,scene,ext;};'],
+ ['// the ground at place p;',wide+'// the ground at place p;'],
+ [' float side=step(3.,x)*step(x,10.),',' if(s.ext>0.)return crossing(p,q,x,e,road,walk,lawn,white,s);\n float side=step(3.,x)*step(x,10.),'],
+ ['return vec4(fr?-1e3:L+11.5,fr?L-3.6:1e3,le?7.5:-1e3,le?1e3:-6.5);','float E=s.ext;return vec4(fr?-1e3:L+11.5+1.5*E,fr?L-3.6:1e3,le?7.5+(fr?E:2.2*E):-1e3,le?1e3:-6.5-E);'],
+ ['s.line+(zeb?-.4:.5);','s.line+(zeb?-.4:.5)-1.75*s.ext;'],
+ ['float pole=light&&k==0?','float pole=light&&k==0&&s.ext>0.?step(abs(p.y),.03)*step(p.z,5.35)*step(5.1,p.z):light&&k==0?'],
+ [' return vec4(c,t);}',wire+' return vec4(c,t);}'])
+const sceneAt=at=>swap(sceneOf(at),['return Scene(a.z,a.w,b.z,b.w,c.w);','return Scene(a.z,a.w,b.z,b.w,c.w,abs(a.z-5.5)<.7?extOf(whichOf(r)):0.);'])
 import {K,EYE} from './look-geometry.js'
+import {extOf,kerbOf} from './truck-geometry.js'
 export {K}
 export const NB=44,ROWPX=NB*2+(INFO+LOOK+CARS*8+48)/4,LOOKPX=NB*2+INFO/4,CARPX=LOOKPX+LOOK/4
 export const skies=['Day','Dusk','Night','Rain','Fog']
@@ -29,6 +59,8 @@ vec4 carAt(int i,int r){vec4 a=raw(poseA,${CARPX}+2*i,r),b=raw(poseB,${CARPX}+2*
 vec2 rot(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(c*p.x-s*p.y,s*p.x+c*p.y);}
 // 0 eye, 1 left mirror, 2 right mirror, 3 mirror in the cabin: place in the own car
 float whichOf(int r){return raw(poseB,${LOOKPX+11},r).x;}
+// how much deeper the side road lies at a turn; the same as in truck-geometry.js
+float extOf(float w){return w<16.5?5.*w/16.:w<17.5?.75:w<18.5?4.:w<19.5?2.:5.4;}
 // which windows and mirrors the vehicle of this robot has (0 car .. 1 truck), and how much further ahead its driver sits (bus); the same as truck-geometry.js
 vec2 glassOf(int r){float w=whichOf(r);return vec2(w<16.5?w/16.:w<17.5?.3:w<18.5?.7:1.,w>17.5&&w<18.5?3.:0.);}
 // 4, 5: wide angle mirrors at the same place as 1, 2. 6: front mirror
@@ -225,7 +257,7 @@ export class Street{
   // background: one rectangle per tile, or the whole picture of the eye
   const bg=new T.InstancedBufferGeometry();bg.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));bg.setIndex([0,1,2,0,2,3]);this.bgTile=new T.InstancedBufferAttribute(new Float32Array(2*n+8),1);bg.setAttribute('aTile',this.bgTile);bg.instanceCount=n
   const back=keep(mk(`attribute float aTile;flat varying float vRow,vSeat;varying vec4 vE;flat varying vec4 vB;uniform mat4 inv;
-void main(){vRow=rowOf(aTile);vSeat=seatOf(aTile);vTile=position.xy*.5+.5;vE=vec4(0.);if(eyeMode>.5){vRect=vec4(0.,0.,1.,1.);vB=vec4(0.);vE=inv*vec4(position.xy,1.,1.);gl_Position=vec4(position.xy,.99999,1.);}else{int t=int(aTile+.5);vRect=texelFetch(tiles,ivec2(0,t),0);vB=texelFetch(tiles,ivec2(1,t),0);gl_Position=vec4((vRect.xy+vTile*vRect.zw)*2.-1.,.9999,1.);}}`,scenery+sceneOf(LOOKPX)+`
+void main(){vRow=rowOf(aTile);vSeat=seatOf(aTile);vTile=position.xy*.5+.5;vE=vec4(0.);if(eyeMode>.5){vRect=vec4(0.,0.,1.,1.);vB=vec4(0.);vE=inv*vec4(position.xy,1.,1.);gl_Position=vec4(position.xy,.99999,1.);}else{int t=int(aTile+.5);vRect=texelFetch(tiles,ivec2(0,t),0);vB=texelFetch(tiles,ivec2(1,t),0);gl_Position=vec4((vRect.xy+vTile*vRect.zw)*2.-1.,.9999,1.);}}`,scenery+sceneAt(LOOKPX)+`
 flat varying float vRow,vSeat;varying vec4 vE;flat varying vec4 vB;uniform vec3 eyeAt;uniform float pix;uniform mat4 projectionMatrix;
 void main(){int r=int(vRow+.5),wx=skyOf(r);Light L=lightOf(wx);vec4 me=val(${LOOKPX},r);vec3 d,at=eyeMode>.5?eyeAt:seat(vSeat,r);float px=pix;
  if(eyeMode>.5){vec3 q=vE.xyz/vE.w;d=normalize(vec3(-q.z,-q.x,q.y));}else{float a=vB.x-vTile.x*vB.y;d=normalize(vec3(cos(a),sin(a),vB.z+vTile.y*vB.w));px=vB.y/(vRect.z*pix);}
@@ -258,7 +290,9 @@ void main(){int r=int(vRow+.5),wx=skyOf(r);Light L=lightOf(wx);vec4 me=val(${LOO
   for(const [row,tile] of tiles){
    for(let i=0;i<CARS;i++){const o=row*w+(CARPX+2*i)*4,kind=d[o+4];if(!kind)continue;const c=this.byName.get(meshOf(kind,d[o+5])+(fine?1:0)),j=c.g.instanceCount;if(4*j+3<c.a.array.length){c.a.array.set([row,i,tile,c.stand],4*j);c.g.instanceCount++}if(4*n+3<S.length)S.set([row,i,tile,0],4*n++)}
    const L=row*w+LOOKPX*4,nav=d[L+6],line=d[L+10],x0=d[L],sc=d[L+15];if(nav<3.5||nav>9.5)continue;const [trees,lamps]=this.things,ring=nav===9,free=x=>ring?x<line-11||x>line+44:nav>6.5?Math.abs(x-line-2)>7:x<line-9||x>line+17
-   for(let k=Math.floor((x0-line-26)/14);k<=Math.floor((x0-line+90)/14);k++){const x=line+k*14;if(free(x)){if(k&1)put(lamps,x,nav>6.5&&!ring?-4.6:-4.9,1,0,row,tile);else put(lamps,x,6.2,-1,0,row,tile)}const h=Math.abs(Math.sin(sc*7.7+k*12.99)*43758.5)%1;if(h>.25&&free(x+7))put(trees,x+7,k&1?6.3:-5.3,6.4+2.6*h,h,row,tile)}
+   // at the deeper crossing of a long vehicle: at least 0.7 m behind the kerb
+   const E=nav===5||nav===6?extOf(d[L+44]):0,off=(x,y)=>{if(!E)return true;const left=y>0,far=x>line+6.5+E,R=kerbOf(E,far,left),a=R-(far?x-line-10-E:line+3+E-x),b=R-(left?y-5.25:-1.9-y);return (a>0&&b>0?Math.hypot(a,b):Math.max(a,b))<R-.7}
+   for(let k=Math.floor((x0-line-26)/14);k<=Math.floor((x0-line+90)/14);k++){const x=line+k*14;if(free(x)){if(k&1){if(off(x,-4.9))put(lamps,x,nav>6.5&&!ring?-4.6:-4.9,1,0,row,tile)}else if(off(x,6.2))put(lamps,x,6.2,-1,0,row,tile)}const h=Math.abs(Math.sin(sc*7.7+k*12.99)*43758.5)%1;if(h>.25&&free(x+7)&&off(x+7,k&1?6.3:-5.3))put(trees,x+7,k&1?6.3:-5.3,6.4+2.6*h,h,row,tile)}
    if(ring)for(let k=0;k<4;k++){const a=k*1.9+sc,h=(k*.37+.2)%1;put(trees,line+15.9+Math.cos(a)*(k?2.6:0),1.75+Math.sin(a)*(k?2.6:0),6.2+2*h,h,row,tile)}}
   for(const c of this.cars){const on=c.g.instanceCount>0;if(on){c.a.clearUpdateRanges();c.a.addUpdateRange(0,4*c.g.instanceCount);c.a.needsUpdate=true}c.o.visible=on}for(const t of this.things){const on=t.g.instanceCount>0;t.o.visible=on;if(on)t.at.needsUpdate=t.who.needsUpdate=true}
   this.shade.geometry.instanceCount=this.halo.geometry.instanceCount=n;this.shade.visible=this.halo.visible=n>0;this.shadeList.needsUpdate=true;tiles.forEach(([row,tile],i)=>this.ownList.array.set([row,0,tile,0],4*i));this.ownList.needsUpdate=true;for(const o of this.own)o.geometry.instanceCount=tiles.length;return n

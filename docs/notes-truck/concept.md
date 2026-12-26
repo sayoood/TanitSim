@@ -1,6 +1,6 @@
 # Hall 5, the truck hall: concept
 
-State: 2026-12-26. Written before the final trainings. Results are in `gym.md`, not here.
+State: 2026-12-26. Written before the final trainings. The results are in [the paper](paper/main.pdf), a short table is in [hall-5.md](../coordination/hall-5.md).
 
 ## 1. The question
 
@@ -54,9 +54,9 @@ If the proposal does not win, the paper says so.
 | Success in a truck looked better than it was | Tests of 25 s ended before the turn | Drives of 75 s, up to 58 s for one situation, discount .995 instead of .99 |
 | Mirrors of the truck showed nothing | Objects look up to five times smaller in them, and the detector got the picture at 366 pixels per radian | In a mirror the detector also gets the part around the glass three times finer. The camera of the robot has about 1400 |
 | Robots lost the wheel | At the cut between two situations the wheel was still turned far | The wheel is handed over: it goes back at a human speed while the next situation already runs. The same rule for all vehicles |
-| Robots lost the wheel again, only in the car | In late training 5 % of the practice was in the car, and passing a van there needs 260 degrees in half a second | Anchor to the car driver for hands and feet, too |
-| Robots lost the wheel in the tractor without trailer, which nobody had trained (10 to 30 times per hour) | Two reasons. Its wheel is the large one of the road train, but it was turned as fast as in a van. And hands and feet had practised little with vehicles that answer quicker than their seat suggests | The fastest turn now belongs to the wheel, not to the length of the vehicle. In 60 % of the practice (before: 30 %) another vehicle of the family answers to the same wheel and pedals. Now 2 per hour |
-| Robots lost the wheel in the city bus, also never trained (21 per hour) | **Our bus was wrong.** Its front wheels turned by 34 degrees at most, a turning circle of 26 m. In the roundabout it stood at the end stop and swung to the other one | Turning circle as in the data sheet of a real 12 m bus. Now 0.6 per hour. The bus is only used in tests, so no training was touched; every way of learning is measured with the corrected bus |
+| Robots lost the wheel again, only in the car | In late training 5 % of the practice was in the car, and passing a van there turns the wheel with more than 600 degrees per second in the fastest moments | Anchor to the car driver for hands and feet, too |
+| Robots lost the wheel in the tractor without trailer, which nobody had trained (10 to 30 times per hour) | Two reasons. Its wheel is the large one of the road train, but it was turned as fast as in a van. And hands and feet had practised little with vehicles that answer quicker than their seat suggests | The fastest turn now belongs to the wheel, not to the length of the vehicle. In 60 % of the practice (before: 30 %) another vehicle of the family answers to the same wheel and pedals. Better, but not solved: 4.9 per hour in the final test of three trainings |
+| Robots lost the wheel in the city bus, also never trained (21 per hour) | **Our bus was wrong.** Its front wheels turned by 34 degrees at most, a turning circle of 26 m. In the roundabout it stood at the end stop and swung to the other one | Turning circle as in the data sheet of a real 12 m bus. 1.7 per hour in the final test. The bus is only used in tests, so no training was touched; every way of learning is measured with the corrected bus |
 
 ## 4. Numbers and sources
 

@@ -4,6 +4,8 @@ export const K=.78,EYE_RIG=[-.035,0,1.],CABS=9
 const L=(a,b,l)=>a+(b-a)*l,unit=v=>{const n=Math.hypot(...v);return v.map(x=>x/n)}
 // 17 vehicles of the family, then van, bus, tractor alone, longer trailer. lamOf: which driver place; glassOf: which windows and mirrors
 export const lamOf=k=>k<17?k/16:[.3,.8,1,1][k-17],glassOf=k=>k<17?k/16:[.3,.7,1,1][k-17],cabOf=k=>Math.floor(lamOf(k)*(CABS-1)+.5),styleOf=k=>{const c=cabOf(k);return c<2?'car':c<5?'van':'truck'}
+// at a turn the side road of a long vehicle lies this much deeper (EXT in truck.h). Radius of the four kerbs: near or far corner of the side road, on the left or on the right. No wheel of any vehicle runs over them (swept path of cab and trailer)
+export const extOf=k=>k<17?5*k/16:[.75,4,2,5.4][k-17],kerbOf=(E,far,left)=>3+(far?left?4.2*E:.3*E*E:(left?.1:.73)*E*E)
 // eye and mirrors (0 left, 1 right, 2 cabin, 3 left wide, 4 right wide, 5 front) in the axes of the real vehicle; bus: the driver sits 3 m further ahead
 const ahead=k=>k===18?3:0
 export const eyeOf=k=>{const l=glassOf(k);return [L(.09,1.92,l)+ahead(k),L(.385,.62,l),L(1.28,2.45,l)]}

@@ -1,5 +1,5 @@
 // The evidence film of hall 5. Every picture is computed for its exact time: physics of all robots, traffic, camera, text.
-//   node gym/tools/truck-film.mjs <out folder> [--only=shot,shot] [--w=2560 --h=1440 --fps=60] [--still=0.2/0.8] [--audition=12] [--pics=<folder with one folder per picture list>] [--data=<film.json>] [--snaps=<folder of name.bin>]
+//   node gym/tools/truck-film.mjs <out folder> [--only=shot,shot] [--w=2560 --h=1440 --fps=60] [--still=0.2/0.8] [--audition=12] [--pics=<folder with one folder per picture list>] [--data=<film.json>] [--snaps=<folder of name.bin>] [--shots=truck-pictures.mjs]
 // The cut and the music: gym/tools/film-gym.py <out folder> <film.mp4>. From film-gym.mjs of the other halls; own server, because server.mjs does not know truck.html yet
 import http from 'node:http'
 import {createRequire} from 'node:module'
@@ -10,7 +10,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url'
 const here=path.dirname(fileURLToPath(import.meta.url)),root=path.resolve(here,'../..'),[,,out]=process.argv,arg=(k,d)=>process.argv.find(a=>a.startsWith('--'+k+'='))?.slice(k.length+3)??d
 const {chromium}=createRequire(path.join(root,'x.js'))('playwright-core');mkdirSync(out,{recursive:true})
 const W=+arg('w',2560),H=+arg('h',1440),fps=+arg('fps',60),only=arg('only',''),still=arg('still',''),pics=arg('pics',''),snaps=arg('snaps',''),picks=path.join(out,'picks.json'),pick=existsSync(picks)?JSON.parse(readFileSync(picks,'utf8')):{}
-const data=arg('data','')?JSON.parse(readFileSync(arg('data',''),'utf8')):{},{shots:all}=await import(pathToFileURL(path.join(here,'truck-film-shots.mjs')).href),shots=all(pick,data),list=shots.filter(s=>!only||only.split(',').includes(s.id))
+const data=arg('data','')?JSON.parse(readFileSync(arg('data',''),'utf8')):{},{shots:all}=await import(pathToFileURL(path.join(here,arg('shots','truck-film-shots.mjs'))).href),shots=all(pick,data),list=shots.filter(s=>!only||only.split(',').includes(s.id))
 const types={html:'text/html',js:'text/javascript',css:'text/css',png:'image/png',jpg:'image/jpeg',svg:'image/svg+xml',woff2:'font/woff2',wasm:'application/wasm',json:'application/json'}
 const server=http.createServer(async(q,s)=>{const p=decodeURIComponent(q.url.split('?')[0]);if(!/^\/(?:truck\.html|(?:src|public|vendor)\/[A-Za-z0-9_.\/-]+)$/.test(p)||p.includes('..')){s.writeHead(404).end();return}
  try{const d=await readFile(path.join(root,p));s.writeHead(200,{'Cache-Control':'no-cache','Content-Type':types[p.split('.').at(-1)]??'application/octet-stream','Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'}).end(d)}catch{s.writeHead(404).end()}}).listen(0,'127.0.0.1')

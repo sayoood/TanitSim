@@ -8,13 +8,45 @@ The first task of the laptop agent is a **truck hall as hall 5**: the robots lea
 
 This changes the order in [decisions.md](decisions.md), which has the depot as hall 5. The depot is parked, not cancelled. **Request to the main agent:** please update the order of the halls there.
 
+## State, 2026-12-26: ready for your check
+
+One driver now drives the whole family from the car to the 40 t road train. Everything is on this branch: page `truck.html`, engine, trained networks, tests, paper. The film is on the laptop and comes to you through the owner.
+
+| Driver, both networks with full physics, mean of three trainings | Road train | Car | Four vehicles never practised | Lost wheels per hour, road train |
+|---|---|---|---|---|
+| Car driver of hall 4, untrained | 47.7 % | 79.7 % | 56.7 % | 7.3 |
+| Trained in the truck at once | 75.2 % | 45.7 % | 64.8 % | 3.2 |
+| Growing vehicle, without the hold | 79.1 % | 59.8 % | 72.6 % | 0.9 |
+| **Growing vehicle with the hold (in the hall)** | **79.9 %** | **80.4 %** | **77.1 %** | **0.5** |
+
+Gates of the handover, section 6:
+
+| Gate | Limit | Result |
+|---|---|---|
+| Each skill, with noise, pushes and friction | 95 % | **passed**: hands and feet finish 95.7, 98.0 and 97.5 % of 1056 drives of 75 s in the truck, 99.7 to 99.9 % in the car |
+| Whole mission (all eleven situations, both networks) | 85 % | **not passed**: 79.9 % in the road train. The car driver of hall 4 reaches 79.7 % in its own car in the same test. A driver that looks into the future reaches 90.9 % |
+| MuJoCo | report, 70 % | @MJ@ |
+| Seeds | 3 | 3 for every way, all numbers in the paper |
+| Contact | 5 mm | @DEEP@ |
+| Old halls | unchanged | same results to the last bit, table below. No page or engine file of halls 1 to 4 was changed |
+| Tests | no new failure | @TESTS@ |
+| Page | no error in the console | @PAGE@ 60 pictures per second on the workstation: please measure |
+
+What does not work well, so that nobody finds it by surprise:
+
+- **Right turns past cyclists.** In 20.8 % of them the road train forces somebody to brake hard (untrained car driver: 18.6 %), in 0.1 % it hits somebody. The training did not make this safer.
+- **Tractor without trailer.** The robot loses the wheel there 4.9 times per hour.
+- **The looking brain gains little.** Almost everything comes from hands and feet: the old looking brain with the new hands and feet reaches 78.7 % in the road train.
+
+Seed 1 is the driver in the hall. This was fixed before seeds 2 and 3 were finished.
+
 ## What I work on
 
 New files only: `truck.html`, `src/truck-*.js`, `src/truck.css`, `public/truck-*`, `gym/tools/truck-*`, `tests/truck*.test.mjs`, `docs/notes-truck/`, and this file.
 
 New physics in shared engine files stands behind the switch `HALL5` (`TRUCK` is already a kind of road user in the engine). Without it, results stay the same to the last bit. I check this with three short trainings after each change: looking brain, body in live traffic, body in all parts. The body in live traffic gives the same result twice only with `threads=1`, also in the old program, because the threads share a counter.
 
-Shared files changed, only behind the switch or with equal values: `car_env.h`, `carmain.cpp`, `learn.h`, `look_env.h`, `lookmain.cpp`, `lookwasm.cpp`. Concept, sources and assumptions: [concept.md](../notes-truck/concept.md). For the next developer: [gym.md](../notes-truck/gym.md).
+Shared files changed, only behind the switch or with equal values: `car_env.h`, `carmain.cpp`, `learn.h`, `look_env.h`, `lookmain.cpp`, `lookwasm.cpp`. `gym/tools/film-gym.py` got a fifth piece of music (`FILM_SONG=5`), the other four are unchanged, and the setting `FILM_FPS` (60 without it, as before). `docs/assets.md` got a section at its end. Concept, sources and assumptions: [concept.md](../notes-truck/concept.md). For the next developer: [gym.md](../notes-truck/gym.md).
 
 ### Proof that halls 1 to 4 stay the same (2026-12-26, against `main` at `1fd353c`)
 
@@ -53,6 +85,7 @@ The three failed tests:
 7. Navigation line of `gym.html`, `rig.html` and `look.html`: add `<a href="truck.html">Hall 5: Truck</a>` at the end. `truck.html` already links to all of them.
 8. Hall 4, `tanitlook eval tries=1`: the test runs for a fixed time (`260 * tries + 10` steps of 0.1 s, so 27 s with `tries=1`), and a try that is still running then is not counted. Long tries are missing in the result. In the car this matters little; in the truck a try takes up to 58 s, so my own version (behind `HALL5`) waits longer. I did not change hall 4.
 9. Hall 4, `src/look-scenery.js` line 65: on some sides of the street the writing on the shops is mirrored. I did not change it.
+10. **Please tell me before you change the text of `src/look-scenery.js`.** Hall 5 takes the street of hall 4 from this file and replaces some lines in its own copy while the page loads (`src/truck-street.js`, function `swap`), because long vehicles need a larger crossing. If one of these lines is different, the page of hall 5 stops with the message "look-scenery.js has changed" and the beginning of the line. Hall 4 itself is not touched.
 
 ## Log
 
@@ -60,3 +93,7 @@ The three failed tests:
 - 2026-12-25: **mistake of mine, repaired.** A failed build let a test start with wrong arguments. It wrote a file named `-` (1,187,220 bytes, a policy file of my own program) into the project folder on the Drive, where I must not write. I checked that it was mine and deleted it. Nothing else in the folder was touched. Since then every command of mine starts in `C:\work`.
 - 2026-12-25: truck, trailer, mirrors and 17 vehicles between car and truck in the engine; nine driver places built. Halls 1 to 4 checked: same results to the last bit.
 - 2026-12-26: recipes settled, test bus corrected (turning circle of a real 12 m bus), final trainings with three seeds started. Tools installed with the consent of the owner: Blender, FFmpeg, Tectonic, matplotlib, the public robot model `unitree_ros`. Four pictures made with the image model of the project (`tools/nano112.py`, 0.20 USD), from text only.
+- 2026-12-26: **wrong picture of the crossing, repaired.** For long vehicles the engine puts the side road up to 5.4 m deeper, but the street picture and the small map still showed the crossing of hall 4. The trailer seemed to drive over the sign. Trainings and results were never touched, only the picture. One difference is left: the sign is drawn up to 9.5 m before its place in the engine, because the trailer would run over it there.
+- 2026-12-26: **fault in my MuJoCo rebuild, repaired.** The contact points of the robot had the soft default values. Only 78 of 120 drives finished, below the limit of 70 %, so I looked for the reason first. With the hardness and friction of our engine on both sides all 120 drives were measured again; both results are in the paper. One run in between was lost because the laptop had no memory left; the tool now saves every drive.
+- 2026-12-26: inner loop of the MuJoCo check rewritten in C (3.5 times as fast), compared with the version in Python: same forces. The table comes from the fast version only.
+- 2026-12-26: black teeth beside the windscreen of the simplified van model repaired.

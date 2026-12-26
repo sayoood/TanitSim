@@ -37,7 +37,7 @@ else:
 print(f'{O.style}: half width {W:.3f}, middle {MID:.3f}, ground {-LIFT:.3f}, tyre {RW:.3f}')
 AR = RW+(.062 if TRUCK else .045); archO = [(arch[0]+AR*np.cos(t), arch[1]+AR*np.sin(t)) for t in np.linspace(np.pi+.35, -.35, 26)]; archC = [(archO[0][0], LO-.06)]+archO+[(archO[-1][0], LO-.06)]      # archC: the cut goes on below the cab, or a thin strip stays under the arch
 # ================================================================ skin with its openings
-THICK = .016; V, F = sh.solid(.075 if LOW else .040, THICK, *solid); cutters = [S.cube((-2, -4, -3), (REAR, 4, 3)), S.cube((-3, -4, -3), (3, 4, LO)), S.prism(screen, 'front', .15, 2.2, MID), S.prism(door, 'side', MID+.40, MID+2), S.prism(glassR, 'side', MID-2, MID-.40), S.prism(archC, 'side', MID-2, MID+2)]
+THICK = .016; V, F = sh.solid((.075 if TRUCK else .055) if LOW else .040, THICK, *solid); cutters = [S.cube((-2, -4, -3), (REAR, 4, 3)), S.cube((-3, -4, -3), (3, 4, LO)), S.prism(screen, 'front', .15, 2.2, MID), S.prism(door, 'side', MID+.40, MID+2), S.prism(glassR, 'side', MID-2, MID-.40), S.prism(archC, 'side', MID-2, MID+2)]
 if TRUCK:
     grille = S.round_poly([(-.60, .06), (-.68, .50), (.68, .50), (.60, .06)], .05); lower = S.round_poly([(-.50, -.36), (-.56, -.05), (.56, -.05), (.50, -.36)], .04); lamp = S.round_poly([(.605, -.345), (.655, -.150), (.955, -.110), (.945, -.300)], [.03, .04, .03, .05]); wells = [((.300, .775, -.575), (.655, 1.3, -.320)), ((.315, .800, -.235), (.655, 1.3, .070))]
 else:
@@ -46,7 +46,9 @@ cutters += [S.prism(q, 'front', .5, 2.2, MID) for q in (grille, lower, lamp, lam
 for lo, hi in wells: cutters += [S.cube((lo[0], Y(lo[1]), lo[2]), (hi[0], Y(hi[1]), hi[2])), S.cube((lo[0], Y(-hi[1]), lo[2]), (hi[0], Y(-lo[1]), hi[2]))]
 DX = .72 if TRUCK else .70
 V, F = S.cut(S.obj(V, F), cutters, [((0, 0, SPLIT), (0, 0, 1)), ((0, 0, DARK), (0, 0, 1)), ((DX, 0, 0), (1, 0, 0)), ((0, 0, .78), (0, 0, 1))])
-d = sh.f(V); out = d[F].min(1) > -.3*THICK; ins = d[F].max(1) < -.7*THICK; c = V[F].mean(1); cutf = (np.abs(V[F][:, :, 0]-REAR) < 2e-4).all(1); wall = ~(out | ins | cutf); dark = (c[:, 2] < SPLIT) | ((c[:, 2] < DARK) & (c[:, 0] < DX))
+d = sh.f(V); out = d[F].min(1) > -.3*THICK; ins = d[F].max(1) < -.7*THICK; c = V[F].mean(1); cutf = (np.abs(V[F][:, :, 0]-REAR) < 2e-4).all(1); fn = np.cross(V[F[:, 1]]-V[F[:, 0]], V[F[:, 2]]-V[F[:, 0]]); fn /= np.maximum(np.linalg.norm(fn, axis=1), 1e-12)[:, None]; to = (fn*sh.n(c)).sum(1)
+out |= ~cutf & ~ins & (to > .7); ins |= ~cutf & ~out & (to < -.7)      # flat triangles of the simplified model cut the round corners and lie deeper than the limit. Their direction shows that they are skin and not a cut edge; without this the vans had black teeth beside the windscreen
+wall = ~(out | ins | cutf); dark = (c[:, 2] < SPLIT) | ((c[:, 2] < DARK) & (c[:, 0] < DX))
 def skin(mask, sign):
     f = F[mask]; u, i = np.unique(f, return_inverse=True); v = V[u]; return v, sign*sh.n(v), i.reshape(-1, 3)
 add('cab', 'paint', skin(out & ~dark, 1)); add('cab', 'plastic', skin(out & dark, 1)); add('cab', 'lining', skin(ins & (c[:, 2] > .78), -1)); add('cab', 'soft', skin(ins & (c[:, 2] <= .78), -1)); add('cab', 'black', S.smooth(V, F[wall]))
