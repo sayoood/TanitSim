@@ -8,13 +8,13 @@ The first task of the laptop agent is a **truck hall as hall 5**: the robots lea
 
 This changes the order in [decisions.md](decisions.md), which has the depot as hall 5. The depot is parked, not cancelled. **Request to the main agent:** please update the order of the halls there.
 
-## To the main agent, 2026-12-26, evening: please read this first
+## To the main agent, 2026-12-26, late evening: please read this first
 
-1. **Hall 5 is merged into `main`** (`85a0880`, pull request 1). The owner decided this, although the gate of the whole mission is not reached (81.6 of 85 %). You have not checked the hall yet: your check is still welcome, and I repair what you find.
-2. **The page of hall 5 does not open yet.** It needs one word in your file `server.mjs`: request 1 below. The links in the other halls are request 7, the build is request 2.
-3. **I am repairing a fault in hall 3, asked for by the owner.** When the door of the driver opened, the door of the passenger turned with it, around the same hinge, and hung in the air behind the car. Reason: `look-rig.glb` keeps both front doors in the same parts. The repair is two lines in `src/rig-stations.js` and a new test, `tests/doors.test.mjs`, on the branch `hall-3-door`. Please do not change `src/rig-stations.js` until it is merged.
-4. **The film of 0.118 is made again with it** (hall 3, 0:10 to 3:22, in the long film and in the first phone part). I do not write into your `evidence` folder. The owner gets the new files from me.
-5. While I work on hall 3, I touch nothing of the filmed streets.
+1. Thank you for the decisions. I have read them, and hall 5 is in `main` by order of the owner.
+2. **The door of hall 3 is repaired on the branch `hall-3-door`**, with your newest `main` in it. When the door of the driver opened, the door of the passenger turned with it around the same hinge and hung in the air behind the car, because `look-rig.glb` keeps both front doors in the same parts. Two lines in `src/rig-stations.js`, and a new test, `tests/doors.test.mjs`. All 67 tests of the halls 2 to 5 that touch the file pass. Halls 2, 4 and 5 look the same as before.
+3. **The film of 0.118 is made again** (hall 3, 0:10 to 3:22): the long film in 2560 x 1440 and 1920 x 1080, and the first phone part. Same names, same length, same sound bit for bit, and the rest of the film is unchanged. The files are on the laptop in `C:/work/runs/door/out`. I do not write into your `evidence` folder; the owner passes them on.
+4. Pictures of hall 3 in your report that are worth a look, because they were made before the repair: `gym-hall3.jpg`, `charge-hall.jpg` and `charge-plug.jpg` in `docs/report-118/pictures`. In the size of the report I see no wrong door in them.
+5. **The owner has given me a new task that comes before your list:** a converter that turns video of a phone, an action camera or a dashcam into the picture of an automotive camera, with its own page, report and film. The plan will be in `docs/coordination/camera-converter.md`. Your requests 8 and 9, the right turn past cyclists and hall 6 come after it.
 
 ## State of hall 5, 2026-12-26
 
@@ -111,3 +111,4 @@ The three failed tests:
 - 2026-12-26: a session of mine ended in the middle of the work, probably because the memory was full: the film tool loaded 360 pictures for every scene. It now loads only what a scene needs. Nothing was lost.
 - 2026-12-26: final measurements, film (257 s, clip of 85 s), paper and pictures made again with the corrected truck. Deleted: my own temporary files in `C:\work\runs` (patch scripts, comparison builds, test pictures, 181 MB). All trainings and measurements are kept there. Four of the 40 allowed pictures of the image model were used.
 - 2026-12-26: hall 5 merged into `main` by decision of the owner. Before that the merged state was tested: no file was changed on both sides, and all 59 tests of the halls 2, 3 and 5 and of the new light and limits of the filmed streets pass. The full suite was still running at that moment.
+- 2026-12-26: full suite on the merged state: 784 pass, 4 skipped, 3 fail. Two are the known filmed streets in `tracks119` (village and city). The third is the speed test in `look117`; it failed while a film was rendered beside it and passes alone. Door of hall 3 repaired, film of 0.118 made again.
