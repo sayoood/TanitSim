@@ -101,6 +101,8 @@ def ready(i):
     while i<len(views) and os.path.exists(Q+views[i]['name']+'-skip'): i+=1
     return i<len(views) and os.path.exists(Q+views[i]['name']+'-new.npz')
 def keep_state(): a=gl.ask(do='state',file=Q+'state.pt',put=True); json.dump([views[i]['name'] for i in done],open(Q+'state.json','w')); return a
+for n,v in enumerate(views):  # a view that is painted again must fit to its finished neighbours, also to later ones
+    if ready(n) and not os.path.exists(Q+v['name']+'-skip'): film.add(Q+v['name']+'-new.npz',*cams[n],K,w,h)
 for n,v in enumerate(views):
     V,X=cams[n]; N=Q+v['name']; cam=dict(V=V.tolist(),K=K.tolist(),w=w,h=h); f=N+'-new.npz'
     if os.path.exists(N+'-skip'): continue
@@ -109,7 +111,7 @@ for n,v in enumerate(views):
         if not known_ and (since%36==0 or n+1<len(views) and not ready(n+1) or n+1==len(views)):  # finished views are only added again: one longer training for many
             r_=list(range(max(0,len(done)-36-o['every']),len(done))); print('again',n+1,gl.ask(do='mend',ids=r_),gl.ask(do='fit',steps=3*o['steps'],ids=r_),flush=True)
             if n+1<len(views) and not ready(n+1): keep_state()  # a new start from here is quick
-        film.add(f,V,X,K,w,h); continue
+        continue
     t1=time.time(); a=gl.ask(do='view',cam=cam,out=tmp); raw=dict(np.load(tmp)); im=raw['im']; kn=raw['known'].astype(np.float32)/255; ko=raw['own'].astype(np.float32)/255; cv2.imwrite(N+'-known.png',np.maximum(raw['known'],raw['own']//2)); cv2.imwrite(N+'-raw.jpg',cv2.cvtColor(im,cv2.COLOR_RGB2BGR),[1,90])
     if (np.maximum(kn,ko)>.6).mean()>.985: open(N+'-skip','w').close(); print(v['name'],'known already',flush=True); continue
     if painter is None: painter=Painter(); houses=Houses()
@@ -128,7 +130,8 @@ for n,v in enumerate(views):
     # small gaps between filmed parts are closed with what lies around them
     gap=(cv2.morphologyEx(real.astype(np.uint8),cv2.MORPH_CLOSE,np.ones((33,33)))>0)&~(real&(fd>0))&(kn<.72)&~mine; have_=(real&(fd>0)).astype(np.float32)
     for s_ in (3,8,16): b_=cv2.GaussianBlur(have_,(0,0),s_); q=gap&(b_>.15); fim[q]=(cv2.GaussianBlur(fim*have_[...,None],(0,0),s_)/np.maximum(b_,1e-3)[...,None])[q]; fd[q]=1/np.maximum(cv2.GaussianBlur(np.where(have_>0,1/np.maximum(fd,.3),0).astype(np.float32),(0,0),s_)/np.maximum(b_,1e-3),1e-3)[q]; real|=q; gap&=~q
-    real&=(fd>0)&(kn<.72); t_=cv2.GaussianBlur(fim*film.light(X)[0]+film.light(X)[1],(0,0),6).astype(np.float32); real&=~((sh_>.5)&(pl==1)&low&((np.abs(t_-np.array(FILMED[1],np.float32)).max(2)>24)|(t_[...,1]-t_[...,[0,2]].mean(2)>5))); im=np.where(real[...,None],fim,im.astype(np.float32))  # hard border: a soft one mixed the bright sky behind into the edge
+    real&=(fd>0)&(kn<.72); t_=cv2.GaussianBlur(fim*film.light(X)[0]+film.light(X)[1],(0,0),4).astype(np.float32); q_=t_-np.array(FILMED[1],np.float32); q_=((q_.min(2)<-24)|(t_[...,1]-t_[...,[0,2]].mean(2)>5)|(sh_>.5)&(q_.max(2)>24))&(pl==1)&low; real&=~(cv2.dilate(q_.astype(np.uint8),np.ones((9,9)))>0);  # earth, grass and shadow on the road are leftovers; white lines of the film stay
+    im=np.where(real[...,None],fim,im.astype(np.float32))  # hard border: a soft one mixed the bright sky behind into the edge
     # ground of earlier views and the ground around filmed ground: one kind with it, so that no borders show in the road
     own_=low&~real&(kn<.72)&(ko>.5); im=np.where((own_)[...,None],raw['im'].astype(np.float32),im)
     # painted in the exposure of the film; unknown parts start from the colours around them, not from the sky behind
