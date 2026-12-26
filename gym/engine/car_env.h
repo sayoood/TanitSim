@@ -265,6 +265,14 @@ struct Env {
   // tests count one try of every robot: of a second one the end of the test would show only the early failures
   vi count(Block &b, vi en) { vi c = mode ? en & ~b.seen : en; b.seen |= en; return c; }
   void log(Block &b, vi en, vi d, double *s) { for (int l = 0; l < W; l++) if (en[l]) { s[0] += b.ret[l]; s[1] += b.len[l]; for (int i = 0; i < 4; i++) s[2 + i] += b.err[i][l]; int o = b.dir[l] < 0; if (service_() && b.dir[l] > 1.5f) { int q = 20 + 3 * (b.dir[l] > 2.5f); s[q] += 1; s[q + 1] += b.good[l] != 0; s[q + 2] += b.ph[l] / (set(b.dir[l]).len - 1); } else if (b.dir[l] != 0) { s[6 + o] += b.good[l] != 0; s[8 + o] += 1; } else { s[12] += 1; s[13] += b.good[l] != 0 || !d[l]; s[14] += b.part[6][l] * b.part[6][l]; s[15] += b.part[7][l]; } s[16] += b.stages[l]; s[17] += service ? b.stages[l] >= 5 && b.drove[l] : D.n && G.drive > 0 ? b.stages[l] >= 3 && b.drove[l] : b.stages[l] >= 2; float x = b.ph[l] / (set(b.dir[l]).len - 1); s[10] += o ? 1 - x : x; if (mode && b.dir[l] != 0 && !b.good[l] && b.dir[l] < 1.5f) __atomic_fetch_add(&lostAt[o][(int)(x * 35.99f)], 1, __ATOMIC_RELAXED); if (!mode && b.dir[l] != 0) { int q = (int)(x * NBIN); q = q >= NBIN ? NBIN - 1 : q; float *B = bins[b.dir[l] > 1.5f ? (int)b.dir[l] : o], a = .003f, t = 0; for (int k = 0; k < NBIN; k++) { B[k] = B[k] * (1 - a) + a * (d[l] ? (k == q ? .8f : 0.f) + .2f / NBIN : 1.f / NBIN); t += B[k]; } for (int k = 0; k < NBIN; k++) B[k] /= t; } } }
-  vi teacher(Block &b) { vi t = (vi)(b.dir == 0.f) & 1 & (vi)-(int)(!oneTeacher); if (service_()) t = serving(b) ? ((vi)(b.dir < known) & 1) - 1 : t; return t; } bool oneTeacher = false; float known = 0;                // 0: door and seat, 1: driving, -1: nobody (a part of the service that is new). known: parts of the service below this number belong to the old skills. oneTeacher: one policy knows both
+#ifdef HALL5
+  // Hands and feet are held near those of the car driver (key anchor=1 with teacher= and bc=). In the car the teacher is always asked, in the truck never, in between with a falling chance: on average a weight that falls from 1 to 0
+  bool anchor = false;
+#endif
+  vi teacher(Block &b) {
+#ifdef HALL5
+    if (anchor) return ~(vi)(b.rng.uni() < 1 - veh / 16.f);
+#endif
+    vi t = (vi)(b.dir == 0.f) & 1 & (vi)-(int)(!oneTeacher); if (service_()) t = serving(b) ? ((vi)(b.dir < known) & 1) - 1 : t; return t; } bool oneTeacher = false; float known = 0;                // 0: door and seat, 1: driving, -1: nobody (a part of the service that is new). known: parts of the service below this number belong to the old skills. oneTeacher: one policy knows both
 };
 }

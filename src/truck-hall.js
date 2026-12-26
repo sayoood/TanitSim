@@ -27,6 +27,11 @@ export class TruckHall extends LookHall{
   this.eyes=new TruckStations(this.assets,{st:[{x:0,z:0,i:0,group:0}]},{solo:true,share:this.share,fleet:[0]});this.eyes.root.traverse(o=>{if(o.isMesh)o.layers.set(0)});this.eyeScene.add(this.eyes.root);this.eyeStyle=null
   const E=this.eyes.ringU;E.eyeOnly.value=1;E.all.value=this.share.ringU.all.value;E.tiles.value=this.share.ringU.tiles.value;E.heroMap.value=this.share.ringU.heroMap.value;E.heroTiles.value=this.share.ringU.heroTiles.value;this.line_()
  }
+ // light of the hall as in hall 1, but finer and softened by one pixel: on the large flat front of a truck the edges of the lamps were reflected as steps
+ bake(){
+  const r=this.renderer,P=new T.PMREMGenerator(r),S=this.scene,hide=[];this.root.traverse(o=>{if(o.isMesh&&o.geometry.isInstancedBufferGeometry){hide.push(o);o.visible=false}});const amb=new T.AmbientLight('#fff8ee',1.5),position=new T.Vector3(1.3,1.1,0);S.add(amb);this.FU.mirrorOn.value=0;this.sun.visible=false;S.environment=null
+  const first=P.fromScene(S,0,.1,250,{position});S.remove(amb);S.environment=first.texture;const env=P.fromScene(S,.0045,.1,250,{position,size:512});first.dispose();this.env?.dispose();this.env=env;S.environment=env.texture;P.dispose();for(const o of hide)o.visible=true;this.sun.visible=true
+ }
  // one line of light behind every row links the vehicles: the family is one task, not nine
  line_(){
   if(!this.lineMesh||this.lineMesh.parent!==this.root){const L=this.layout,x0=L.st[0].x-1.4,x1=L.st.at(-1).x+2.2,p=[],u=[],ix=[];for(const z of new Set(L.st.map(s=>s.z)))for(const [w,h] of [[.03,1],[.22,0]]){const k=p.length/3;p.push(x0,.011,z+1.62-w,x1,.011,z+1.62-w,x1,.011,z+1.62+w,x0,.011,z+1.62+w);u.push(0,-1,h,1,-1,h,1,1,h,0,1,h);ix.push(k,k+2,k+1,k,k+3,k+2)}

@@ -143,3 +143,18 @@ One download: the fine robot meshes of the maker. Everything else is own work or
 | `public/charge-policy-1.bin`, `charge-policy-2.bin`, `look-policy*.bin` | own policies, trained only in this simulator | `gym/engine/` |
 
 The numbers of real cameras in the camera presets come from published data sheets and one published EMVA 1288 measurement. Sources: [automotive cameras](notes-117/automotive-cameras.md).
+
+## New files of hall 5 (truck hall)
+
+No model, picture or sound was downloaded for the hall. Tools and their licences: [Blender](https://www.blender.org/about/license/) (GPL, a tool and not part of the page), robot model for the computation of the postures: [unitree_ros](https://github.com/unitreerobotics/unitree_ros) (BSD 3-Clause).
+
+| File | Made from | By |
+|---|---|---|
+| `public/truck-rig.bin` | cabs of van and truck, seats, dashboard, wheel, mirrors, chassis: **own work**, built from curves by a program | `gym/tools/truck-rig.py`, `truck-shape.py`, `truck-pack.py` |
+| `public/truck-cabs.bin` | nine driver places: sizes, forces, postures of the robot, computed | `gym/tools/truck-family.py`, `truck-pack.py` |
+| `public/truck-policy*.bin`, `truck-body.bin` | own policies, trained only in this simulator. They begin with the policies of hall 4 | `gym/tools/truck-train.ps1`, `truck-body.ps1` |
+| `public/truck-engine.wasm`, `truck-engine-base.wasm` | own engine with the switch `HALL5` | `gym/tools/truck-build.ps1` |
+
+Vehicle 0 of the family is the car front of hall 4 (`public/look-rig.glb`). The rule for it stays the same: **no licence is on record for this model, see above**. Names on the truck are our own; no maker is shown. Sizes come from published data sheets, see [concept.md](notes-truck/concept.md).
+
+One picture in the film and four pictures of the first idea were made with the image model of the project (`tools/nano112.py`) from text only. They are marked as "Idea" and are not used in the hall.

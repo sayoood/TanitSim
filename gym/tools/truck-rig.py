@@ -135,7 +135,9 @@ for y in ((-.45, -.59) if near else ()): add('cab', 'black', S.lathe([(-.03, .03
 def dash(y):
     k = lambda c, w: np.exp(-((y-c)/w)**2); mid = 1/(1+np.exp(-(y+.735)/.022))*1/(1+np.exp((y+.285)/.022)); drv = 1/(1+np.exp(-(y+.27)/.02)); f = .575-.165*mid*(1+.55*(y+.51))-.055*drv; top = .795+.030*mid+.060*k(0, .20); bot = .60-.16*mid+.02*drv; b = (.80 if TRUCK else .90)-.10*(abs(y-MID)/W)**3
     return S.round_poly([(b, .60), (.64, bot-.01 if mid > .3 else bot), (f+.030, bot), (f, bot+.05), (f+.028, top-.045), (f+.065, top), (b, .80 if TRUCK else .775)], [0, .03, .025, .03, .03, .03, 0], 3, True)
-ys = np.linspace(Y(-W+.035), Y(W-.035), 34 if LOW else 90); D = np.array([[(x, y, z) for x, z in dash(y)] for y in ys]); add('cab', 'soft', S.loft(D, angle=50))
+ys = np.linspace(Y(-W+.035), Y(W-.035), 34 if LOW else 90); D = np.array([[(x, y, z) for x, z in dash(y)] for y in ys])
+for _ in range(4): q = D.reshape(-1, 3); D = (q-sh.n(q)*np.maximum(0, sh.f(q)+THICK+.008)[:, None]).reshape(D.shape)      # the ends stay inside the round corners of the cab
+add('cab', 'soft', S.loft(D, angle=50)); print(f'dashboard: {-sh.f(D.reshape(-1, 3)).max()*1000:.0f} mm below the outer skin')
 def face(y, u):
     """point and turn on the front of the dashboard: u 0 lower edge, 1 upper edge"""
     q = lambda yy: (lambda P: P[(P[:, 0] < .64)][:])(dash(yy)); a = dash(y); i = a[:, 0].argmin(); lo = A(a[:, 0].min(), .60-.0, 0); f = a[:, 0].min(); bot = a[(a[:, 0] < f+.004), 1].min(); top = a[:, 1].max()-.045; z = bot+(top-bot)*u; x = f+.028*u; dy = (dash(y+.01)[:, 0].min()-dash(y-.01)[:, 0].min())/.02; n = unit(A(-1, dy, .028/max(top-bot, .05))); return A(x, y, z), S.frame(n)

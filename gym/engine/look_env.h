@@ -125,7 +125,7 @@ struct World VEHICLE {
     }
     gf = gw = drag(v) / push(v); bf = bw = pz = 0; gas = gf; brk = 0; if (!begin) gf = kg, bf = kb, pz = kz, gas = k0, brk = k1, wh = k2;
 #ifdef HALL5
-    straight(psi, rx, ry); bp = brk; eg = gas; hand = kh; wp = 0; cut = WR < 1e8f ? kh : 0; if (cut != 0) wh = 0;
+    straight(psi, rx, ry); bp = brk; eg = gas; hand = kh; wp = 0; cut = kh; if (cut != 0) wh = 0;
 #endif
     if (!own_) see(tb); else roll();
   }
@@ -153,7 +153,7 @@ struct World VEHICLE {
 #endif
     for (int k = 0; k < NV; k++) { const Car &o = c[k]; if (!o.on) continue; for (int m = 0; m < VIEWS; m++) { const float *P = m ? MIR[m - 1] : EYE; float wx = x + P[0] * cs - P[1] * sn, wy = y + P[0] * sn + P[1] * cs, dx = o.x - wx, dy = o.y - wy, d2 = dx * dx + dy * dy; if (d2 > 150 * 150.f || d2 < .3f) continue; float d = ssqrt(d2), b = wrap(atn2(dy, dx) - psi), a = b;
 #ifdef HALL5
-        float show = 1, far = d; if (m && !has[m - 1]) continue; if (m == 6) { const float qx = o.x - x, qy = o.y - y; if (!corner(qx * cs + qy * sn, -qx * sn + qy * cs)) continue; a = MA[5]; far = ssqrt(d2 + 4.8f); } else if (m) { if (!mirror(m - 1, b, a)) continue; } else if ((show = over(a, d, o.top)) < .15f) continue;      // the front mirror hangs 2.5 m above the road
+        float show = 1, far = d; if (m && (!has[m - 1] || (COVERED >> (m - 1) & 1))) continue; if (m == 6) { const float qx = o.x - x, qy = o.y - y; if (!corner(qx * cs + qy * sn, -qx * sn + qy * cs)) continue; a = MA[5]; far = ssqrt(d2 + 4.8f); } else if (m) { if (!mirror(m - 1, b, a)) continue; } else if ((show = over(a, d, o.top)) < .15f) continue;      // the front mirror hangs 2.5 m above the road
 #else
         constexpr float show = 1; const float far = d; if (m && !mirror(m - 1, b, a)) continue;
 #endif
@@ -229,14 +229,14 @@ struct World VEHICLE {
   void want(const Tables &tb, float ahead, float *o) const {
     float px, py, ph, pk, sn, cs; ref(tb, sp, px, py, ph, pk); sc(ph, sn, cs); float e = -(rx - px) * sn + (ry - py) * cs, ep = wrap(psi - ph), vv = maxf(v, 3), w = 1.15f, fb = -(w * w / (vv * vv)) * e - 1.8f * w / vv * ep, k2; ref(tb, sp + v * (ahead + .06f), px, py, ph, k2); o[0] = clampf(wheelFor(k2 + clampf(fb, -.08f, .08f) * (1 - .5f * minf(ahead, 1))), -2.5f, 2.5f);
 #ifdef HALL5
-    if (WR < 1e8f) { const float lim = WR * (ahead + TICK); o[0] = clampf(wp + clampf(o[0] - wp, -lim, lim) + handover(t + ahead), -2.5f, 2.5f); }
+    { const float lim = WR * (ahead + TICK); o[0] = clampf(wp + clampf(o[0] - wp, -lim, lim) + handover(t + ahead), -2.5f, 2.5f); }
 #endif
     float g = gf, b = bf, z = pz; for (int i = (int)(ahead * 50 + .5f); i > 0; i--) foot(g, b, z, gw, bw); o[1] = g; o[2] = b; }
   float turnSpeed() const { return nav == TURN ? VTURN : nav == TURNL ? VTURNL : nav == ROUND ? VROUND : nav == PASS ? VPASS : vref; }      // how fast the car may be on the way through this situation
   // speed that the car should have now; called every 20 ms
   void tick(const Tables &tb, float wheel, float throttle, float brake) {
 #ifdef HALL5
-    hand = wheel; if (WR < 1e8f) { float q[3]; want(tb, 0, q); wp = q[0] - handover(t); wheel -= handover(t); }
+    hand = wheel; { float q[3]; want(tb, 0, q); wp = q[0] - handover(t); wheel -= handover(t); }
 #endif
     wh = wheel; gas = throttle; brk = brake; float vt = vref; if (town() && !done && rx > line - 27 - ROOM) vt = minf(vt, turnSpeed()); float stop = go || done || free_() ? 1e9f : (nav == MERGE ? laneEnd - x - 6 : line - x - HL - .6f) - EASET * v; if (stop < 1e8f) vt = minf(vt, ssqrt(EASE2 * maxf(stop, 0)));
     vt *= 1 - slow; float want = clampf((vt - v) * 2.f, -CALM, PULL), d = drag(v), h = vt < .3f && v < .4f ? .25f : 0; float n = want + d; gw = n > .06f ? clampf(n / push(v), 0, 1) : 0; bw = n < -.22f ? clampf(-n / BMAX, 0, 1) : 0; if (h > 0) gw = 0, bw = maxf(bw, h); foot(gf, bf, pz, gw, bw);

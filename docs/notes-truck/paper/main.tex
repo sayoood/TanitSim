@@ -1,0 +1,162 @@
+\documentclass[10pt,journal,twocolumn]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext}
+\usepackage{amsmath,graphicx,booktabs,xcolor,microtype,multirow,array,pifont}
+\usepackage{newtxmath}
+\usepackage[scaled=.9]{helvet}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cite}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{ink}{HTML}{1F2A30}\definecolor{mut}{HTML}{5F6E75}\definecolor{lookc}{HTML}{2A78D6}\definecolor{bodyc}{HTML}{EB6834}\definecolor{simc}{HTML}{1BAF7A}
+\graphicspath{{figures/}}
+\input{numbers.tex}
+\newcommand{\best}[1]{\textbf{#1}}
+\begin{document}
+\title{From Car to Road Train: Growing One Learned\\Humanoid Driver into a 40-Tonne Truck}
+\author{The TanitSim Project%
+\thanks{Software, experiments and text were made with the help of an AI system (Claude, Anthropic). The project is responsible for the content.}%
+\thanks{Preprint, December 2026. Not peer reviewed.}}
+\maketitle
+
+\begin{abstract}
+\input{abstract.tex}
+\end{abstract}
+
+\begin{IEEEkeywords}
+Humanoid robots, reinforcement learning, transfer learning, heavy vehicles, active perception.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\IEEEPARstart{A}{} person who can drive a car does not start from zero in a truck. Traffic rules, the feeling for gaps and the habit of looking before moving remain. What must be learned is the vehicle: a trailer that cuts the corner, a brake that answers late, a larger and flatter wheel, no view to the rear through the cabin, and mirrors that must be read together. We ask whether a learned humanoid driver can take the same way.
+
+Our starting point is a driver that was trained in a simulated car. It consists of two networks. A \emph{looking brain} decides ten times per second where to look, when to start a manoeuvre and how much to slow down. A \emph{body policy} moves 29 joints and both hands of a Unitree G1 robot 50 times per second, so that hands and feet turn a wheel and press two pedals under full contact physics. The robot is not connected to the vehicle in any other way: when a hand slips, the vehicle leaves its lane.
+
+A tractor with semi-trailer changes everything around this driver at once. Its outline bends. The time gap that was safe in the car is too short. Objects in its main mirrors look up to \vShrink{} times smaller than in direct view, in the wide-angle mirrors up to \vShrinkWide{} times. The wheel is \vWheelTruck{}\,mm instead of \vWheelCar{}\,mm wide at the scale of the robot, lies flat, and is heavier. A driver who is put into this seat directly must learn all of this together, and nothing asks for the car again.
+
+We therefore let the vehicle grow. One number $\lambda$ describes a family from the car ($\lambda=0$) to the road train ($\lambda=1$), in which size, mass, delays, mirrors, wheel and pedals change together. Training follows a frontier through this family. Our contributions are:
+\begin{itemize}
+\item \textbf{A family of vehicles as a curriculum} (Sec.~\ref{sec:family}, \ref{sec:learning}). Continuous paths between two \emph{robots} are known~\cite{revolver,herd,metaevolve}. We grow what the robot \emph{operates}, and for two networks that work together: one for eyes and decisions, one for hands and feet.
+\item \textbf{An exact start and a fading hold.} The widened networks reproduce the car driver exactly at the first step. A pull towards it, full in the car and zero in the road train, keeps rare and fast movements that late training hardly visits (Sec.~\ref{sec:anchor}).
+\item \textbf{A driver place with real contacts}: wheel, pedals, six mirrors computed with rays on curved glass, an articulated vehicle with air brake and tipping limit, and road users that react to the whole outline, the trailer included (Sec.~\ref{sec:place}).
+\item \textbf{Tests that can hurt us.} We compare with the untrained car driver, with training from zero and with training in the truck only, over three seeds. We test the old car, four vehicles that were never trained, the whole system with both networks, and the body policy in a second simulator (Sec.~\ref{sec:experiments}). We also report where a simple rival does as well as we do.
+\end{itemize}
+
+\begin{figure*}[t]\centering\includegraphics[width=\textwidth]{fig-family.pdf}\caption{The family of vehicles. One number $\lambda$ moves all properties together. The trailer appears in the middle of the family and grows to its full length. Below: vehicles that are never trained and only used for tests.}\label{fig:family}\end{figure*}
+
+\section{Related Work}
+\textbf{Paths between bodies.} REvolveR~\cite{revolver} interpolates between a source and a target robot and trains the policy on the robots in between. HERD~\cite{herd} does the same between a human hand and a gripper, Meta-Evolve~\cite{metaevolve} shares such paths among several targets. Others train one policy for many bodies~\cite{mcarl,urma,scaling}. Our robot stays the same. Its tools, its vehicle and its view change, and the old skill must survive, because one driver shall drive both.
+
+\textbf{Learning with a teacher.} Kickstarting~\cite{kickstarting} adds a distance to a teacher to the loss of reinforcement learning, with a weight that changes over time. Our weight changes over the \emph{family}: it depends on the vehicle that a robot sits in, not on the time of the training.
+
+\textbf{Learned driving of trucks.} Hoel et~al.~\cite{hoel} learn speed and lane changes of a truck with trailer. Attard and Bajada~\cite{attard} learn to pass a roundabout with a tractor-trailer in a simulator. Both act on the vehicle directly. M\"uller et~al.~\cite{muller} transfer a driving policy to a small robotic truck by separating perception, policy and control; we share the idea of a policy that never meets raw actuators. In three searches in December 2026 we found no published work that carries a learned driver from a car to an articulated truck. This is not a proof that there is none.
+
+\textbf{Humanoids at the wheel.} HRP-4 turned a wheel with a vision-based steering law and an admittance controller~\cite{hrp4}, later work drove a real car~\cite{hrp2}. The musculoskeletal robot Musashi operates pedals and wheel with learned body models~\cite{musashi}. These systems work on real hardware; ours is a simulation. We add learned contact control of all limbs together, learned gaze, dense traffic and the change of the vehicle.
+
+\section{Problem and Starting Point}
+\label{sec:problem}
+\begin{figure*}[t]\centering\resizebox{\textwidth}{!}{\input{fig-system.tex}}\caption{One driver, two networks. The looking brain never gets the state of the traffic, only what its eyes have recognised. The vehicle moves by what hands and feet really do. Sixteen and ten numbers describe the vehicle; they are zero in the car.}\label{fig:system}\end{figure*}
+Fig.~\ref{fig:system} shows the system. A \emph{situation} is one of eleven traffic tasks: follow, change to the left or right lane, merge, cross, turn right, turn left, pass people at a zebra crossing, pass an obstacle, pass a roundabout, and make way for an ambulance. A try is \emph{right} if the manoeuvre is finished in time without contact, without a red light, and without forcing anybody to brake harder than $3.8\,\mathrm{m/s^2}$; in the truck it must also not tip over. We report the mean over the eleven situations.
+
+\textbf{Looking brain.} Its actions are the wish to go, a reduction of speed, and one wish for each of six places to look at. The strongest wish wins, and the eyes stay there for at least $0.4\,$s. The head turns with limited speed. Recognised road users enter a map with one Kalman filter each; what was not seen is not in the map. The detector misses and errs like a real one whose errors were measured. The network has two hidden layers (256, 160). Its critic sees the true traffic during the training~\cite{asym}.
+
+\textbf{Path.} Between both networks, a path follower turns the decision into a wanted angle of the wheel and wanted pedals for the next $0.9\,$s. One rule makes one foot serve two pedals.
+
+\textbf{Body policy.} It gets 238 numbers (joints, contacts, wheel, pedals, wanted values) and gives corrections to the joint angles of a posture table. Two hidden layers have 256 and 192 units. Physics runs at $200\,$Hz with friction, pushes and noise.
+
+Both are trained with PPO~\cite{ppo} and generalised advantage estimation~\cite{gae} on a laptop processor.
+
+\section{A Family of Vehicles}
+\label{sec:family}
+\subsection{One number}
+All properties are functions of $\lambda\in[0,1]$, used in 17 steps $\lambda_k=k/16$ (Table~\ref{tab:family}). At $\lambda=0$ they are exactly those of the car. Lengths grow linearly. The mass moves as $m=1-(1-\lambda)^2$, fast at first, because a van is already much heavier than a car. The trailer appears at $\lambda=0.5$. The cabin mirror ends at $\lambda=0.15$; wide-angle mirrors start at $0.25$, the front mirror at $0.4$.
+
+\input{tab-family.tex}
+
+\subsection{Dynamics}
+The towing vehicle is a single-track model. The trailer with heading $\theta$ follows its coupling, which lies $d$ in front of the rear axle:
+\begin{equation}
+\dot\theta=\frac{v\sin\gamma+d\,\dot\psi\cos\gamma}{L_t\,(1+v^2/v_s^2)},\qquad \gamma=\psi-\theta ,
+\label{eq:trailer}
+\end{equation}
+with heading $\psi$ of the tractor, distance $L_t$ from coupling to trailer axles, and $v_s$ for the drift at speed. Brake and engine answer with a first-order delay,
+\begin{equation}
+\begin{split}
+\tau_b\dot p&=b-p,\qquad \tau_e\dot e=g-e,\\
+\dot v&=e\min(a_0,P/v)-p\,b_{\max}-r(v),
+\end{split}
+\end{equation}
+with the pedals $b$ and $g$, power per mass $P$ and drag $r$. A lateral acceleration above $3.4\,\mathrm{m/s^2}$ counts as tipping over. A report on rollover gives $0.35\,g$ for a typical tank trailer and $0.25$ to $0.5\,g$ for box trailers~\cite{winkler}. The steering is by wire: the road wheel follows the hand wheel with a ratio of \vRatioTruck{} around the middle in the tractor and \vRatioCar{} in the car, and becomes more direct outside. Measured ratios are 20 and 15~\cite{tagesson}. The robot keeps both hands on the rim and turns up to $149^\circ$.
+
+\subsection{Traffic around a long vehicle}
+A trailer touches paths that the tractor has long left. For every vehicle of the family we drive each turn once and store between which metres any part of it covers the cycle path, the crossing and the oncoming lane. Gap times are computed from these numbers. Other road users react to the complete outline: they brake for the place where the side of the trailer cuts their way, not for the middle of a rectangle. Before we added this, cyclists rode into the side of a turning trailer that they should have seen.
+
+\section{The Driver Place}
+\label{sec:place}
+\begin{figure*}[t]\centering\includegraphics[width=\textwidth]{fig-rig.jpg}\caption{The truck rig in the simulator with the learned driver. Left: the cab on its stand. Middle: hands on the flat wheel. Right: view of the driver.}\label{fig:rig}\end{figure*}
+\subsection{Wheel and pedals}
+The robot is 1.32\,m tall, so the place is built at 78\,\% scale. Between car and truck, nine places are computed; each has its own wheel, column, pedals, seat and posture table (Table~\ref{tab:family}, lower part). The posture table gives both arms for every angle of the wheel, with the hands fixed to the rim, by inverse kinematics. It is the only thing that is computed for a new place, and it holds no forces. The forces are scaled to the arms and ankles of the robot and are not those of a real truck; there the torque rises by about $16\,$N\,m per $g$ of lateral acceleration around the middle, compared with $5.9$ in a car~\cite{tagesson}.
+
+\subsection{Mirrors}
+Six mirrors follow the classes of UN Regulation 46~\cite{r46}: main and wide-angle mirrors on both sides, a front and kerb mirror, and the cabin mirror in small vehicles only. For each we trace rays from the eye over curved glass and store direction, width and scale of the picture. Main and wide-angle mirrors cover the required fields. The front and kerb mirrors are joined into one view that covers 88\,\% of the required area. Seven views are kept: the direct view with pillars and window edges, and six mirrors. From the high seat, a child in front of the cab is not visible directly.
+
+\subsection{An eye that is sharp where it looks}
+\label{sec:eye}
+The detector of the car gets a picture with 366 pixels per radian. If one pixel per arc minute stands for a visual acuity of 1, this is an acuity of 0.11. It was enough in the car. In the convex mirrors of a truck it is not: a cyclist disappears after a few metres. A truck licence in the EU asks for 0.8 in the better eye~\cite{licence}. The colour camera named for this robot has $69^\circ$ and 1920 pixels~\cite{realsense}, that is 1397 pixels per radian or an acuity of 0.41. When the robot looks into a mirror, the detector therefore also gets the part around the glass three times finer than before, which stays below what the camera offers. Section~\ref{sec:ablation} measures what this is worth.
+
+\section{Learning to Drive the Family}
+\label{sec:learning}
+\subsection{An exact start}
+The looking brain gets 16 more inputs $c(\lambda)$ that describe the vehicle (length, width, wheelbase, delays, angle of the trailer, which mirrors exist), the body policy gets 10 (size, tilt, place, inertia, spring and damping of the wheel, stiffness of the pedals). They are scaled so that $c(0)=0$, and their first weights are zero. So the new networks compute the same as the old ones at the first step, in every vehicle. The scales of the old inputs are frozen. When they were allowed to follow the data, the skill of the car faded, because the same scene was fed with other numbers.
+
+\subsection{A frontier that moves}
+Let $f$ be the number of the newest vehicle. Half of the tries take place in vehicle $f$, the others evenly in all vehicles up to $f$. The looking brain moves on when 82\,\% of its recent tries in $f$ are right, at the latest when an even plan demands it, so that the road train is reached after 60\,\% of the decisions. The body policy moves through its nine places in the same way: on when 97\,\% of the drives in the newest place are finished with less than $5^\circ$ of steering error, and at the latest evenly within the first half of the training. A new vehicle also needs new trials: exploration of the two continuous actions is opened again to $\sigma=0.3$. During the first 1.5 million decisions only the critic learns. It comes from the car and judges a truck wrongly; a driver who listens to it unlearns.
+
+\subsection{A hold that fades with the vehicle}
+\label{sec:anchor}
+Let $\pi_0$ be the car driver and $k$ the vehicle that a robot sits in. We add to the PPO loss of each decision
+\begin{equation}
+\beta\left(1-\tfrac{k}{16}\right)D(\pi_0,\pi),
+\label{eq:anchor}
+\end{equation}
+where $D$ is the squared distance of the mean actions, and for the choice of the place to look at the divergence $\mathrm{KL}(\pi_0\,\|\,\pi)$. For the body policy the teacher is asked with probability $1-k/16$, which is the same in the mean. In the road train there is no hold at all.
+
+The reason is a failure. Without the hold, the body policy steered the truck very well and lost the wheel in the \emph{car} (Sec.~\ref{sec:ablation}). To pass a parked van, the car needs $260^\circ$ of wheel in half a second. Late in the training only about 5\,\% of the practice happens in the car, and such moments are rare even there.
+
+\subsection{Practice that contains the hard moments}
+Three details of the simulation decided more than any parameter of the learner. (i)~\emph{Long tries.} A road train needs up to 58\,s for one situation. Practice drives of 25\,s ended before the turn and showed a success that was not there. We use 75\,s and a discount of 0.995 at ten decisions per second. (ii)~\emph{Hand-over.} When a situation ends, the next one begins on a straight road. The wheel, however, may still be turned by $140^\circ$. We hand it over: with the old angle $c$, the wanted angle gets the extra term
+\begin{equation}
+h(t)=c\,(1-3u^2+2u^3),\quad u=\frac{t}{0.3\,\mathrm{s}+|c|/2.2\,\mathrm{s^{-1}}},
+\end{equation}
+while the vehicle already drives straight. The wanted angle also never moves faster than $12\,\mathrm{rad/s}$ at the wheel of the car and $8\,\mathrm{rad/s}$ at the wheel of the truck. Without these rules, hands were trained on a jolt that no road contains. They hold for all vehicles, the car included. (iii)~\emph{A price for false alarms.} A brain with many vehicles settled on making way for every siren. We raised the price of making way without an ambulance from 1.2 to 3.
+
+\section{Experiments}
+\label{sec:experiments}
+\subsection{Protocol}
+\textbf{Ways of learning.} All get the same number of decisions. \emph{Car driver}: the widened network without training. \emph{From zero}: the same network with random weights, trained in the road train. \emph{Truck at once}: starts as the car driver, trained in the road train only. \emph{Growing} is our proposal, \emph{growing without hold} sets $\beta=0$. Each is trained with three seeds.
+
+\textbf{Vehicles.} We test nine vehicles: five of the family and four strangers that no training contains, a delivery van, a 12\,m city bus, the tractor without trailer, and a trailer that is 1.3\,m longer (17.8\,m in total).
+
+\textbf{Numbers.} Tests are deterministic, with \vTries{} tries per vehicle and seed. We give the mean of the seeds and the range. For the looking brain, delay and errors of hands and feet are modelled during training; Sec.~\ref{sec:whole} tests both networks together with full physics.
+
+\textbf{Yardstick.} A driver with a look into the future (it starts when a copy of the world says that the start will go well) reaches \vOracleCar{}\,\% in the car and \vOracleTruck{}\,\% in the road train. This, and not 100\,\%, is the ceiling of these situations.
+
+\input{results.tex}
+
+\section{Limits}
+\label{sec:limits}
+\begin{itemize}
+\item All results are simulations. No robot has sat in a truck.
+\item The robot does not read camera pictures. It gets places and speeds of what a detector with measured errors would find.
+\item Both hands stay on the rim, up to $149^\circ$. A real truck needs several turns of the wheel. The front wheels of our tractor therefore reach $31^\circ$; a real one with 13.4\,m turning circle reaches about $39^\circ$. The forces are scaled to a robot of 1.32\,m.
+\item The trailer follows without slip, and tipping over is a limit and no rolling body. There is no driving backwards and no docking.
+\item The road train turns right at 13.7\,km/h. German law asks for walking pace above 3.5\,t when cyclists or pedestrians must be expected~\cite{stvo}. The traffic of the simulator was built for the gaps of a car.
+\item The sharp eye and the reaction of others to the trailer were added while we built the world. They help all ways of learning alike.
+\end{itemize}
+
+\section{Conclusion}
+\input{conclusion.tex}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+\end{document}

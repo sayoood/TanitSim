@@ -1,5 +1,6 @@
 // Whole system of hall 5 without a page: looking brain, traffic, vehicle, and the full body physics that turns the wheel and presses the pedals. Every vehicle gets the same situations.
 //   node gym/tools/truck-test.mjs look=<brain>[,<brain> ...] [body=<hands and feet>[,...]] [veh=0,4,8,12,16,17,18,19,20] [robots=64] [seconds=300] [threads=6] [seed=1] [head=0] [ideal=1: simple model of hands and feet] [json=<file>]
+// right: share of the tries done right, mean of the situations. A try in which the robot loses the wheel is wrong. falls/h: lost wheels per hour of driving
 // Several brains: every looking brain is tested with the body at the same place of the list (one body: the same for all).
 import fs from 'node:fs'
 import path from 'node:path'
@@ -10,8 +11,12 @@ const NAMES=['follow','left','right','merge','cross','turn','turnleft','zebra','
 async function run({look,body,veh,robots,seconds,seed,head,ideal},module,cabs){
  const p=C.readPolicy(f(look)),b=C.readBody(f(body)),e=await C.engine(module),x=e.x,[H,at]=C.unpack(cabs),part=([o,n])=>cabs.slice(at+o,at+o+n),blocks=Math.ceil(robots/4),n=blocks*4;x.tg_show_init(e.put(part(H.cabs[0].model)),e.put(part(H.cabs[0].plans)),blocks,b.h1,b.h2,p.h1,p.h2,seed);for(let k=1;k<9;k++)x.tl_cab(e.put(part(H.cabs[k].model)),e.put(part(H.cabs[k].plans)))
  const set=(q,v)=>e.f32(q,v.length).set(v);set(x.tg_show_params(),C.bodyActor(b));set(x.tg_show_mean(),b.mean);set(x.tg_show_scale(),b.scale);set(x.tl_show_params(),C.actor(p));set(x.tl_show_mean(),p.mean);set(x.tl_show_scale(),p.scale);for(let k=0;k<blocks;k++)x.tl_vehicle(k,veh);x.tl_head(head);if(ideal)x.tl_ideal(1)
- const nav=C.situations.map(()=>[0,0]),last=new Float32Array(n).fill(-1),down=new Uint8Array(n),why=Array(8).fill(0);let es=0,eg=0,k=0,falls=0,off=0
- for(let s=0;s<seconds*50;s++){x.tg_show_step(0);const I=e.f32(x.tg_info(),n*C.ROW);for(let i=0;i<n;i++){const v=C.view(I.subarray(i*C.ROW,(i+1)*C.ROW));if(last[i]>=0&&v.scene!==last[i]&&!v.fallen){nav[v.lastNav][0]++;if(v.last>0)nav[v.lastNav][1]++;else why[v.lastWhy]++}last[i]=v.scene;if(v.fallen&&!down[i])falls++;down[i]=v.fallen?1:0;if(s>100){es+=(v.wheel-v.wheelWanted)**2;eg+=Math.abs(v.gas-v.gasWanted)+Math.abs(v.brake-v.brakeWanted);k++}}}
+ const nav=C.situations.map(()=>[0,0]),last=new Float32Array(n).fill(-1),down=new Uint8Array(n),skip=new Uint8Array(n),why=Array(8).fill(0);let es=0,eg=0,k=0,falls=0,off=0
+ for(let s=0;s<seconds*50;s++){x.tg_show_step(0);const I=e.f32(x.tg_info(),n*C.ROW);for(let i=0;i<n;i++){const v=C.view(I.subarray(i*C.ROW,(i+1)*C.ROW));const next=last[i]>=0&&v.scene!==last[i];
+  // the wheel is lost: this try is wrong, whatever becomes of it. The rest of it, and what begins while the robot lies there, is not counted
+  if(v.fallen&&!down[i]){falls++;if(!skip[i]){nav[next?v.lastNav:v.nav][0]++;why[4]++}skip[i]=1}
+  else if(next){if(!skip[i]){nav[v.lastNav][0]++;if(v.last>0)nav[v.lastNav][1]++;else why[v.lastWhy]++}skip[i]=v.fallen?1:0}
+  last[i]=v.scene;down[i]=v.fallen?1:0;if(s>100){es+=(v.wheel-v.wheelWanted)**2;eg+=Math.abs(v.gas-v.gasWanted)+Math.abs(v.brake-v.brakeWanted);k++}}}
  return {nav,why,es,eg,k,falls,hours:n*seconds/3600}
 }
 if(!isMainThread){const {module,cabs}=workerData;parentPort.on('message',async m=>{try{parentPort.postMessage({id:m.id,...await run(m.job,module,cabs)})}catch(err){parentPort.postMessage({id:m.id,error:String(err?.stack??err)})}})}

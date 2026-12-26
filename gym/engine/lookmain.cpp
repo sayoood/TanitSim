@@ -72,7 +72,7 @@ int main(int c, char **v) {
   if (c < 3) { printf("tanitlook train|eval file [key=value]\n"); return 1; } std::map<std::string, std::string> a; for (int i = 3; i < c; i++) { std::string s = v[i]; size_t k = s.find('='); if (k != std::string::npos) a[s.substr(0, k)] = s.substr(k + 1); } auto g = [&](const char *k, double d) { return a.count(k) ? atof(a[k].c_str()) : d; }; auto hd = [&] { return !a.count("head") ? -1 : a["head"] == "fixed" ? look::FIXED : a["head"] == "scan" ? look::SCAN : a["head"] == "knows" ? look::KNOWS : a["head"] == "school" ? look::SCHOOL : look::FREE; };
   Trainer t; fullSpeed(); std::string mode = v[1]; t.threads = g("threads", 8); t.seed = g("seed", 1);
 #ifdef HALL5
-  look::ASIDE = (float)g("aside", look::ASIDE); look::SHARPEST = (float)g("sharp", look::SHARPEST);      // how much finer the detector sees the mirrors of a truck; 1: as in the car of hall 4
+  look::ASIDE = (float)g("aside", look::ASIDE); look::SHARPEST = (float)g("sharp", look::SHARPEST); look::COVERED = (int)g("cover", 0);      // cover: mirrors that are covered in a test (bits); sharp: how much finer the detector sees the mirrors of a truck; 1: as in the car of hall 4
 #endif
   static look::Env E; memset(&E, 0, sizeof E); E.only = E.onlyRule = E.onlySky = -1; E.init(); std::mutex mu;
 #ifdef HALL5

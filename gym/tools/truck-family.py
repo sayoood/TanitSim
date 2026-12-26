@@ -18,8 +18,9 @@ def cab(lam):
     L = lambda a, b: a+(b-a)*lam
     return dict(lam=lam, R=L(.135, .1605), r=.015, tilt=L(14, 35), centre=[L(.345, .285), 0, L(.700, .680)], inertia=L(.022, .055), spring=L(.22, .30), damping=L(.045, .10), friction=L(.025, .08),
                 throttle=L(7.0, 11.0), throttleDamping=L(.06, .10), brake=L(15.55, 34.0), brakeDamping=L(.12, .20), column=L(.263, .18))
-def make(a):
-    robots, out, k, n = a; q = cab(k/(n-1)); lam = q['lam']; sys.path.insert(0, MODEL); import build_model as H1
+def setup(robots, k, n):
+    """the modules of the car with the sizes and forces of cab k"""
+    q = cab(k/(n-1)); lam = q['lam']; sys.path.insert(0, MODEL); import build_model as H1
     H1.RIM_R, H1.RIM_r, H1.WHEEL_TILT, H1.WHEEL_C = q['R'], q['r'], np.deg2rad(q['tilt']), np.array(q['centre'])
     build = H1.build
     def heavier(*x, **y):
@@ -28,7 +29,7 @@ def make(a):
             if j.name == 'wheel': j.stiffness[0], j.damping[0], j.frictionloss = q['spring'], q['damping'], q['friction']; j.armature = q['inertia']-.018
             if j.name in ('throttle', 'brake'): j.stiffness[0], j.damping[0] = q[j.name], q[j.name+'Damping']
         return spec
-    H1.build = heavier; import car_rig as C, car_plan as CP
+    H1.build = heavier; import car_rig as C
     # hub, spokes and paddles grow with the wheel, the column follows its axis
     s = q['R']/.135; ax = H1.Ry(H1.WHEEL_TILT)@np.array([1., 0, 0])
     for i, p in enumerate(C.RIG):
@@ -36,6 +37,9 @@ def make(a):
         if p['name'].startswith('paddle'): p['c'] = p['c']*[1, s, 1]
         if p['name'] == 'column' and lam > 0: C.RIG[i] = C.cap('column', C.WHEEL_C+ax*.041, C.WHEEL_C+ax*q['column'], .037, frame=3)
         if p['name'] == 'stalks' and lam > 0: m = C.WHEEL_C+ax*.047; C.RIG[i] = C.cap('stalks', m+[0, -.082, 0], m+[0, .082, 0], .007, frame=3)
+    return q, H1, C
+def make(a):
+    robots, out, k, n = a; q, H1, C = setup(robots, k, n); import car_plan as CP
     d = os.path.join(out, f'cab-{k}'); os.makedirs(d, exist_ok=True); spec = H1.build(robots); pose = H1.fit(spec); m = spec.compile(); q0, u0, seat = H1.settle(spec, pose); H1.export(m, pose, os.path.join(d, 'g1'), q0, u0, seat); h1 = os.path.join(d, 'g1.json')
     cm = C.build(robots).compile(); C.export(cm, h1, os.path.join(d, 'car'))
     # the exports write the forces of the car: put those of this cab in their place
