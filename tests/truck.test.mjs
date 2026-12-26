@@ -29,6 +29,11 @@ test('the whole family drives in one hall',async()=>{
  assert.equal(bad,0);let moved=0,tried=0,fell=0;for(let i=0;i<h.n;i++){const v=C.view(h.row(i));assert.equal(v.which,fleet[i>>2]);assert.equal(v.cab,G.cabOf(v.which));assert.ok(Math.abs(v.eye-G.eyeOf(v.which)[2])<1e-3);assert.equal(v.LT>0,v.which>7);if(v.v>1)moved++;tried+=v.right+v.wrong;if(v.fallen)fell++}
  assert.ok(moved>h.n*.3,'moving '+moved);assert.ok(tried>h.n*.8,'tries '+tried);assert.ok(fell<=1,'fallen '+fell)
 })
+test('the shipped driver drives the car, the road train and a bus it never practised with',async()=>{
+ // 16 robots in each vehicle for 100 s, both networks and all contacts. The long tests are in docs/notes-truck; the limits here only find a broken or exchanged file
+ const fleet=[0,0,0,0,16,16,16,16,18,18,18,18],h=await hall(12,fleet),{x}=h,falls=[0,0,0],down=new Uint8Array(h.n);for(let t=0;t<5000;t++){x.tg_show_step(0);if(t%5===0)for(let i=0;i<h.n;i++){const f=C.view(h.row(i)).fallen?1:0;if(f&&!down[i])falls[i>>4]++;down[i]=f}}
+ for(let g=0;g<3;g++){let r=0,w=0;for(let i=16*g;i<16*g+16;i++){const v=C.view(h.row(i));r+=v.right;w+=v.wrong}const say=`vehicle ${fleet[4*g]}: ${r} right, ${w} wrong, ${falls[g]} lost wheels`;assert.ok(r+w>40,say);assert.ok(r/(r+w)>.65,say);assert.ok(falls[g]<=2,say)}
+})
 test('changing the vehicle of a group',async()=>{
  const h=await hall(2,[0,16]),{x}=h;for(let t=0;t<100;t++)x.tg_show_step(0);assert.equal(C.view(h.row(5)).which,16);x.tl_vehicle(0,20);x.tl_vehicle(1,18);for(let t=0;t<100;t++)x.tg_show_step(0);assert.equal(C.view(h.row(0)).which,20);assert.equal(C.view(h.row(0)).cab,8);assert.equal(C.view(h.row(4)).which,18);for(let i=0;i<8;i++)assert.ok([...h.row(i)].every(Number.isFinite))
 })
