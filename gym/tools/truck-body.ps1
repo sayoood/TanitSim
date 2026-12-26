@@ -1,7 +1,7 @@
 # Hall 5: hands and feet practise in live traffic, in the driver places between car and truck. Then every result is tested in five cabs.
 #   powershell -File gym/tools/truck-body.ps1 -Out <folder> -Cabs <folder of truck-family.py> -Look <looking brain> [-Seconds 900 | -Iters 2000] [-Threads 3] [-Set 'name:keys|name:keys']
 # morph=1: from the seat of the car to the seat of the truck in eight steps; cab=8: the seat of the truck from the first moment. still=1: the scales of the inputs stay those of the car
-# anchor, bc, teacher: hold near the hands and feet of the car driver, full in the car, none in the truck. Without it the car was lost again (83 % of the drives finished instead of 99.8 %); bc=2 holds the truck back. {body} stands for the file of the car driver
+# anchor, bc, teacher: hold near the hands and feet of the car driver, full in the car, none in the truck. Without it the skill of the car suffers (both networks together: 60 % instead of 80 % right in the car); bc=2 holds the truck back. {body} stands for the file of the car driver
 # Iters: a fixed amount of practice (one step is 1152 robots x 24 decisions of 0.02 s) instead of a fixed time: every seed gets the same, whatever else the computer does
 # mix: share of the drives in which another vehicle of the family answers to the same wheel and pedals
 param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Cabs, [Parameter(Mandatory)][string]$Look, [string]$Body = '', [int]$Seconds = 900, [int]$Iters = 0, [int]$Threads = 3, [int]$Seed = 1,

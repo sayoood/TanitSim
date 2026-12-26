@@ -38,7 +38,7 @@ A tractor with semi-trailer changes everything around this driver at once. Its o
 We therefore let the vehicle grow. One number $\lambda$ describes a family from the car ($\lambda=0$) to the road train ($\lambda=1$), in which size, mass, delays, mirrors, wheel and pedals change together. Training follows a frontier through this family. Our contributions are:
 \begin{itemize}
 \item \textbf{A family of vehicles as a curriculum} (Sec.~\ref{sec:family}, \ref{sec:learning}). Continuous paths between two \emph{robots} are known~\cite{revolver,herd,metaevolve}. We grow what the robot \emph{operates}, and for two networks that work together: one for eyes and decisions, one for hands and feet.
-\item \textbf{An exact start and a fading hold.} The widened networks reproduce the car driver exactly at the first step. A pull towards it, full in the car and zero in the road train, keeps rare and fast movements that late training hardly visits (Sec.~\ref{sec:anchor}).
+\item \textbf{An exact start and a fading hold.} The widened networks reproduce the car driver exactly at the first step. A pull towards it, full in the car and zero in the road train, keeps the skill of the car, which late training hardly visits (Sec.~\ref{sec:anchor}).
 \item \textbf{A driver place with real contacts}: wheel, pedals, six mirrors computed with rays on curved glass, an articulated vehicle with air brake and tipping limit, and road users that react to the whole outline, the trailer included (Sec.~\ref{sec:place}).
 \item \textbf{Tests that can hurt us.} We compare with the untrained car driver, with training from zero and with training in the truck only, over three seeds. We test the old car, four vehicles that were never trained, the whole system with both networks, and the body policy in a second simulator (Sec.~\ref{sec:experiments}). We also report where a simple rival does as well as we do.
 \end{itemize}
@@ -122,7 +122,7 @@ Let $\pi_0$ be the car driver and $k$ the vehicle that a robot sits in. We add t
 \end{equation}
 where $D$ is the squared distance of the mean actions, and for the choice of the place to look at the divergence $\mathrm{KL}(\pi_0\,\|\,\pi)$. For the body policy the teacher is asked with probability $1-k/16$, which is the same in the mean. In the road train there is no hold at all.
 
-The reason is a failure. Without the hold, the body policy steered the truck very well and lost the wheel in the \emph{car} (Sec.~\ref{sec:ablation}). To pass a parked van, the wheel of the car turns with more than $600^\circ/$s in the fastest moments. Late in the training only about 5\,\% of the practice happens in the car, and such moments are rare even there.
+The reason is a failure. In an earlier version of the training, the body policy without the hold steered the truck very well and lost the wheel in the \emph{car}: it finished only 83\,\% of the drives there. In the final training it finishes them, but the skill of the car still suffers without the hold (Sec.~\ref{sec:ablation}). To pass a parked van, the wheel of the car turns with more than $600^\circ/$s in the fastest moments. Late in the training only about 5\,\% of the practice happens in the car, and such moments are rare even there.
 
 \subsection{Practice that contains the hard moments}
 \label{sec:practice}

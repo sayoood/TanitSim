@@ -94,14 +94,14 @@ def apart(y, gap):
 def vehicles(R, best):
     """situations done right: along the family and in the strangers"""
     L = R['look']; ways = [w for w in ORDER if w in L]; fam = [v for v in (0, 4, 8, 12, 16) if at(L[ways[0]], v)]; new = [v for v in (17, 18, 19, 20) if at(L[ways[0]], v)]
-    f, (a, b) = plt.subplots(1, 2, figsize=(7.16, 2.35), sharey=True, gridspec_kw=dict(width_ratios=[1.55, 1], wspace=.34)); a.set_ylim(20, 100)
+    f, (a, b) = plt.subplots(1, 2, figsize=(7.16, 2.35), sharey=True, gridspec_kw=dict(width_ratios=[1.45, 1], wspace=.46)); a.set_ylim(50, 100); a.set_xlim(-.05, 1.03)
     for x in (a, b): x.grid(axis='y', color=GRID, lw=.5); x.set_axisbelow(True); x.tick_params(length=0); x.spines['left'].set_visible(False)
     ends = []
     for w in ways:
         q = [at(L[w], v) for v in fam]; y = [r['right'] for r in q]; a.plot([v/16 for v in fam], y, color=COL[w], lw=1.6 if w == 'morph' else 1.1, ls=(0, (3, 2)) if w == 'free' else '-', marker='o', ms=4, mfc='white' if w == 'free' else COL[w], mew=.9, zorder=5 if w == 'morph' else 3, clip_on=False); ends.append(y[-1])
         for v, r in zip(fam, q): lo, hi = spread(r); a.plot([v/16]*2, [lo, hi], color=COL[w], lw=.8, zorder=2)
-    if best: k = sorted(int(v) for v in best); a.plot([v/16 for v in k], [best[str(v)] for v in k], color=INK, lw=.8, ls=(0, (1, 1.6))); a.text(k[0]/16, best[str(k[0])]+1.4, 'best possible: looks into the future', fontsize=6.4, color=MUT)
-    for w, y0, y1 in zip(ways, ends, apart(ends, 5.2)): a.annotate(NAME[w], (1, y0), (1.045, y1), textcoords=a.get_xaxis_transform() if False else 'data', fontsize=7, color=INK, va='center', annotation_clip=False, arrowprops=dict(arrowstyle='-', color=COL[w], lw=.7, shrinkA=1, shrinkB=3))
+    if best: k = sorted(int(v) for v in best if int(v) <= 16); [b.plot([j-.38, j+.38], [best[str(v)]]*2, color=INK, lw=.8, ls=(0, (1, 1.6))) for j, v in enumerate(new) if str(v) in best]; a.plot([v/16 for v in k], [best[str(v)] for v in k], color=INK, lw=.8, ls=(0, (1, 1.6))); a.text(k[0]/16, best[str(k[0])]+1.4, 'best possible: looks into the future', fontsize=6.4, color=MUT)
+    for w, y0, y1 in zip(ways, ends, apart(ends, 3.5)): a.annotate(NAME[w], (1, y0), (1.085, y1), textcoords='data', fontsize=7, color=INK, va='center', annotation_clip=False, arrowprops=dict(arrowstyle='-', color=COL[w], lw=.7, shrinkA=1, shrinkB=3))
     a.set_xticks([v/16 for v in fam]); a.set_xticklabels(['car\n0', '\n.25', '\n.5', '\n.75', 'road train\n1'][:len(fam)] if len(fam) == 5 else [f'{v/16:g}' for v in fam]); a.set_xlabel(r'vehicle $\lambda$'); a.set_ylabel('situations done right (%)'); a.set_title('Vehicles of the training', fontsize=7.6, loc='left', color=INK)
     n = len(ways)
     for i, w in enumerate(ways):
@@ -152,7 +152,7 @@ def values(R, X):
                 if k in q: V[f"body/{w}/{c}{'' if k == 'finished' else '/'+k}"] = f1(q[k])
             r = [x['finished'] for x in q['runs']]; V[f'body/{w}/{c}/min'] = f1(min(r)); V[f'body/{w}/{c}/max'] = f1(max(r))
     for w, t in X.get('whole', {}).items():
-        for v, q in t.items(): V[f'whole/{w}/{v}'] = f1(q['right']); V[f'falls/{w}/{v}'] = f1(q['falls']); V[f'wheel/{w}/{v}'] = f1(q['wheel'])
+        for v, q in t.items(): V[f'whole/{w}/{v}'] = f1(q['right']); V[f'falls/{w}/{v}'] = f1(q['falls']); V[f'wheel/{w}/{v}'] = f1(q['wheel']); V[f'pedals/{w}/{v}'] = f1(q['pedals'])
         old, new = ([q['right'] for v, q in t.items() if a <= int(v) <= b] for a, b in ((0, 16), (17, 20))); V[f'whole/{w}/family'] = f1(sum(old)/len(old)); V[f'whole/{w}/new'] = f1(sum(new)/len(new))
     for w, t in X.get('mixed', {}).items():
         for v, q in t.items(): V[f'mixed/{w}/{v}'] = f1(q['right']); V[f'mixed/{w}/{v}/falls'] = f1(q['falls'])

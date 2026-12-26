@@ -66,7 +66,7 @@ globalThis.film={
  // plays the shot without drawing it and tells what robot i did. The steps are the same as in the film, so the drive is the same
  async audition(i){
   const o={looks:[0,0,0,0,0,0],go:null,end:null,ok:false,still:0};let last=2,on=0,scene=null
-  for(let q=0,m=Math.round(shot.secs*fps);q<m&&o.end===null;q++){time=q/fps;await show.advance(1/fps*(typeof shot.pace==='number'?shot.pace:shot.fn.pace?.(time)??1));if(err)throw Error(err);const v=now(i),z=zone(v.yaw);scene??=v.scene;if(v.scene!==scene||v.fallen){o.end=time;o.ok=!v.fallen&&v.last>0;break}
+  for(let q=0,m=Math.round(shot.secs*fps);q<m&&o.end===null;q++){time=q/fps;await show.advance(1/fps*(typeof shot.pace==='number'?shot.pace:shot.fn.pace?.(time)??1));if(err)throw Error(err);const v=now(i),z=zone(v.yaw);scene??=v.scene;if(v.scene!==scene||v.fallen){o.end=time;o.ok=!v.fallen&&v.last>0;o.why=v.fallen?4:v.lastWhy;break}
    if(z!==last){last=z;on=0}else if(++on===Math.round(.16*fps))o.looks[z]++;if(v.go&&o.go===null)o.go=time;if(!v.go)o.go=null;if(!v.go&&v.v<.8)o.still+=1/fps}
   return o
  },

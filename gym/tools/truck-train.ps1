@@ -9,4 +9,4 @@ $base = "envs=1056 steps=64 epochs=2 threads=$Threads million=$Million gamma=.99
 $how = @{ morph = "morph=1 anchor=.1 hold=1.5 restd=.3 resume=$Car"; free = "morph=1 hold=1.5 restd=.3 resume=$Car"; plain = "veh=16 hold=1.5 restd=.3 resume=$Car"; scratch = 'veh=16' }
 $ps = foreach ($k in $Kinds.Split(',')) { $n = "$k$Tag-$Seed"; $p = Start-Process ".\$exe" -ArgumentList "train $n.bin log=$n.jsonl $($how[$k]) $base" -NoNewWindow -PassThru -RedirectStandardOutput "$n.txt"; $null = $p.Handle; $p }
 foreach ($p in $ps) { $p.WaitForExit() }
-$list = $Kinds.Split(',') | ForEach-Object { "$_$Tag-$Seed=$_$Tag-$Seed.bin" }; & $Python (Join-Path $here 'truck-eval.py') --exe ".\$exe" --out "ev$Tag-$Seed" --veh '0,4,8,12,16,17,18,19,20' --tries 2 $(if ($More) { '--more', $More }) @list
+$list = @($Kinds.Split(',') | ForEach-Object { "$_$Tag-$Seed=$_$Tag-$Seed.bin" }); & $Python (Join-Path $here 'truck-eval.py') --exe ".\$exe" --out "ev$Tag-$Seed" --veh '0,4,8,12,16,17,18,19,20' --tries 2 $(if ($More) { '--more', $More }) @list

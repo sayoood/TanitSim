@@ -3,7 +3,7 @@
 // where they look in which situation, learning curves, the comparison of the inputs. Placement and refresh are those of hall 1 (gym-board.js).
 import * as T from 'three'
 import {Dashboards,text,box,ground,ink,clamp,clock} from './gym-board.js'
-import {trained,family,curves} from './truck-log.js'
+import {trained,family,whole,curves} from './truck-log.js'
 import {cabAt,cabOf,lamOf,eyeOf,glassOf,K as SCALE} from './truck-geometry.js'
 import {situations,rules,places,view,zone,weather,INFO,LOOK,CARS,MEM,PLACES,VEHICLES,FAMILY,nameOf,short} from './truck-core.js'
 import {LOOKPX} from './truck-street.js'
@@ -17,7 +17,7 @@ const chip=(g,d)=>{const [s,c]=status(d);g.font='600 36px "Segoe UI Variable Dis
 export const cases=[['Change to the left lane',1,null,[0,1,3]],['Change to the right lane',2,null,[3,4,5]],['Merge before the lane ends',3,null,[0,1,3]],['Crossing: give way',4,[1],[0,1,4,5]],['Crossing: right before left',4,[5],[4,5]],['Crossing: priority or green',4,[2,4],[]],['Turn right over the bike path',5,null,[4,5]],['Turn left',6,null,[1,2]],['Zebra crossing',7,null,[1,2,4]],['Pass a van in the way',8,null,[1,2]],['Roundabout',9,null,[0,1]],['Make way for the ambulance',10,null,[3,4]]]
 export const caseOf=(nav,rule)=>cases.findIndex(c=>c[1]===nav&&(!c[2]||c[2].includes(rule)))
 // counts of the hall: for every case the tries and how often each place was looked at in the 3 s before the start
-export const counts=()=>({n:cases.map(()=>0),at:cases.map(()=>Array(PLACES).fill(0)),nav:situations.map(()=>[0,0]),why:[0,0,0,0,0,0],off:0,time:0,right:0,wrong:0,fam:Array.from({length:VEHICLES},()=>[0,0])})
+export const counts=()=>({n:cases.map(()=>0),at:cases.map(()=>Array(PLACES).fill(0)),nav:situations.map(()=>[0,0]),why:[0,0,0,0,0,0,0],off:0,time:0,right:0,wrong:0,fam:Array.from({length:VEHICLES},()=>[0,0])})
 export function look(d){
  const r=d.robots,o={n:r?.n??0,v:[],place:Array(PLACES).fill(0)};if(!r)return o;for(let i=0;i<r.n;i++){const v=view(r.row(i));o.v.push(v);o.place[zone(v.yaw)]++}return o
 }
@@ -77,7 +77,7 @@ function curve(g,d){
 function results(g,d,o){
  ground(g,'Traffic school');chip(g,d);const c=d.counts,n=c?c.right+c.wrong:0,few=n>=30,off=c?.time>200?100*c.off/c.time:null;text(g,few?(100*c.right/n).toFixed(1)+' %':'–',60,258,118,{w:640});text(g,few?'of '+int(n)+' situations done right':'The first situations are under way',62,306,34,{c:soft,w:500,fit:760});text(g,off==null?'–':off.toFixed(0)+' %',1540,258,118,{w:640,a:'right'});text(g,'of the time the eyes are not on the road',1540,306,34,{c:soft,w:500,a:'right',fit:640})
  situations.forEach((s,k)=>{const y=372+k*44,q=c?.nav[k]??[0,0],v=q[0]?100*q[1]/q[0]:null;text(g,s,62,y,32,{c:mid,w:500,fit:470});box(g,560,y-21,540,20,10,'rgba(255,255,255,.08)');if(v!=null)box(g,560,y-21,max(20,5.4*v),20,10,mint);text(g,v==null?'–':round(v)+' %',1220,y,34,{a:'right'});text(g,q[0]?int(q[0])+' tries':'',1540,y,30,{a:'right',c:soft,w:500})})
- const w=c?.why??[0,0,0,0,0,0];[['Crash',w[1]],['Cut somebody off',w[2]],['Red light',w[3]],['Did not go',w[0]+w[5]]].forEach(([t,v],k)=>{const x=62+k*375;box(g,x,870,355,82,16,'rgba(255,255,255,.05)');text(g,int(v),x+24,930,54,{w:640});text(g,t,x+332,926,30,{c:soft,w:500,a:'right',fit:215})})
+ const w=c?.why??[0,0,0,0,0,0,0];[['Crash, tipped over',w[1]+w[6]],['Cut somebody off',w[2]],['Red light',w[3]],['Lost the wheel',w[4]],['Did not go',w[0]+w[5]]].forEach(([t,v],k)=>{const x=62+k*300;box(g,x,870,284,82,16,'rgba(255,255,255,.05)');text(g,int(v),x+20,928,48,{w:640});text(g,t,x+266,925,27,{c:soft,w:500,a:'right',fit:170})})
 }
 // ---------------------------------------------------------------- success over the whole family: the aim of this hall
 // colours of the ways to train, checked for colour-blind readers on this ground; every line also has its name at its end
@@ -86,9 +86,10 @@ const axis=(g,x,y,w,h,lo,hi,step)=>{for(let v=lo;v<=hi;v+=step){const q=y+h*(1-(
 // names at the ends of the lines, moved apart when they would touch
 const ends=(g,L,x,gap,o)=>{L.sort((a,b)=>a.y-b.y);for(let i=1;i<L.length;i++)L[i].y=max(L[i].y,L[i-1].y+gap);for(const q of L){box(g,x,q.y-13,26,8,4,q.c);text(g,q.n,x+38,q.y,31,{c:mid,w:560,fit:o})}}
 function familyPanel(g,d){
- ground(g,'One driver for every vehicle');chip(g,d);const x=150,y=210,w=1010,h=520,X=k=>k<FAMILY?x+w*.74*k/16:x+w*(.80+.0667*(k-FAMILY)),lo=min(50,...Object.values(family??{}).flatMap(q=>Object.values(q).map(b=>floor(b[1]/20)*20))),Y=v=>y+h*(1-(clamp(v,lo,100)-lo)/(100-lo));text(g,'Situations done right',60,176,34,{c:soft,w:500});axis(g,x,y,w,h,lo,100,lo<50?20:10)
+ const table=whole??family      // head, hands and feet together; before that is measured, the head alone
+ ground(g,'One driver for every vehicle');chip(g,d);const x=150,y=210,w=1010,h=520,X=k=>k<FAMILY?x+w*.74*k/16:x+w*(.80+.0667*(k-FAMILY)),lo=min(50,...Object.values(table??{}).flatMap(q=>Object.values(q).map(b=>floor(b[1]/20)*20))),Y=v=>y+h*(1-(clamp(v,lo,100)-lo)/(100-lo));text(g,whole?'Situations done right by head, hands and feet together':'Situations done right',60,176,34,{c:soft,w:500});axis(g,x,y,w,h,lo,100,lo<50?20:10)
  box(g,X(FAMILY)-32,y-6,X(FAMILY+3)-X(FAMILY)+64,h+12,14,'rgba(255,255,255,.045)')
- const names=[];for(const [k,[n,c]] of Object.entries(ways)){const q=family?.[k];if(!q)continue;const p=Object.entries(q).map(([a,b])=>[+a,b]).sort((a,b)=>a[0]-b[0]),line=p.filter(a=>a[0]<FAMILY);g.lineJoin='round';g.strokeStyle=c;g.lineWidth=k==='morph'?8:5;g.beginPath();line.forEach(([a,b],i)=>i?g.lineTo(X(a),Y(b[0])):g.moveTo(X(a),Y(b[0])));g.stroke();for(const [a,b] of p){g.strokeStyle=c;g.lineWidth=3;if(b[2]>b[1]){g.beginPath();g.moveTo(X(a),Y(b[1]));g.lineTo(X(a),Y(b[2]));g.stroke()}g.fillStyle='#081116';g.beginPath();g.arc(X(a),Y(b[0]),12,0,7);g.fill();g.fillStyle=c;g.beginPath();g.arc(X(a),Y(b[0]),9,0,7);g.fill()}const e=p.at(-1);if(e)names.push({n,c,y:Y(e[1][0])+10})}
+ const names=[];for(const [k,[n,c]] of Object.entries(ways)){const q=table?.[k];if(!q)continue;const p=Object.entries(q).map(([a,b])=>[+a,b]).sort((a,b)=>a[0]-b[0]),line=p.filter(a=>a[0]<FAMILY);g.lineJoin='round';g.strokeStyle=c;g.lineWidth=k==='morph'?8:5;g.beginPath();line.forEach(([a,b],i)=>i?g.lineTo(X(a),Y(b[0])):g.moveTo(X(a),Y(b[0])));g.stroke();for(const [a,b] of p){g.strokeStyle=c;g.lineWidth=3;if(b[2]>b[1]){g.beginPath();g.moveTo(X(a),Y(b[1]));g.lineTo(X(a),Y(b[2]));g.stroke()}g.fillStyle='#081116';g.beginPath();g.arc(X(a),Y(b[0]),12,0,7);g.fill();g.fillStyle=c;g.beginPath();g.arc(X(a),Y(b[0]),9,0,7);g.fill()}const e=p.at(-1);if(e)names.push({n,c,y:Y(e[1][0])+10})}
  ends(g,names,x+w+22,42,360);if(!names.length)text(g,'The comparison starts after the training',x+w/2,y+h/2,40,{c:soft,w:500,a:'center'})
  for(const k of [0,4,8,12,16])text(g,k===0?'Car':k===16?'40 t':k===4?'Van':k===8?'Lorry':'Trailer',X(k),y+h+44,31,{c:mid,w:560,a:'center'});for(let k=0;k<4;k++)text(g,short(FAMILY+k),X(FAMILY+k),y+h+44,29,{c:mid,w:560,a:'center'});text(g,'trained: from the car to the road train',x+w*.37,y+h+86,30,{c:soft,w:500,a:'center'});text(g,'never trained',X(FAMILY+1.5),y+h+86,30,{c:soft,w:500,a:'center'})
  // what the robots in this hall do just now
@@ -114,7 +115,7 @@ function idea(g,d,o){
  draw(2,570,x=>{g.beginPath();g.roundRect(x,base-98,46,84,8);g.fill();g.fillRect(x+52,base-112,158,92);wheel(x+24,17);wheel(x+162,17)})
  draw(3,930,x=>{g.beginPath();g.roundRect(x,base-124,54,110,8);g.fill();g.fillRect(x+66,base-130,430,102);wheel(x+26,18);wheel(x+92,18);for(let i=0;i<3;i++)wheel(x+330+i*44,18)})
  ;[['Car',70],['Van',290],['Lorry',570],['Road train, 40 t',930]].forEach(([n,x])=>text(g,n,x,base+44,34,{c:mid,w:560}));{const x=70+1356*beat;box(g,70,base+66,1356,8,4,'rgba(255,255,255,.10)');box(g,70,base+66,max(8,x-70),8,4,ways.morph[1])}
- text(g,'The brain of the car driver keeps everything it knows. Its vehicle grows in 16 small steps.',60,196,36,{c:mid,w:500,fit:1480});text(g,'Half of the practice is with the newest vehicle, half with all smaller ones, so nothing is forgotten.',60,244,36,{c:soft,w:500,fit:1480})
+ text(g,'The brain of the car driver keeps everything it knows. Its vehicle grows in 16 small steps.',60,196,36,{c:mid,w:500,fit:1480});text(g,'Half of the practice is with the newest vehicle, half with all smaller ones. A pull towards the car driver keeps the old skill.',60,244,36,{c:soft,w:500,fit:1480})
  const card=(x,t,s)=>{box(g,x,620,470,320,24,'rgba(255,255,255,.05)');text(g,t,x+32,684,40,{w:640,fit:410});s.forEach((q,i)=>text(g,q,x+32,740+i*46,33,{c:soft,w:500,fit:410}))}
  card(60,'New for the head',['Mirrors sit elsewhere and','show less than in the car.','Wide angle mirrors on both','sides, none in the middle.']);card(565,'New for the feet',['Slow to start, slow to stop:','air brakes wait 0.35 s.','Longer gaps, earlier','braking, creeping turns.']);card(1070,'New for the hands',['A larger, flatter wheel,','further away. The trailer','cuts the corner by metres:','drive in deep, then turn.'])
 }

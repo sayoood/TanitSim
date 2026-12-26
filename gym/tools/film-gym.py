@@ -1,5 +1,5 @@
 """Score and assembly of the TanitRLGym film. Original music made here from sine waves and noise.
-  FILM_SONG=113 (default): 112 BPM, D minor. FILM_SONG=114: 104 BPM, A minor, other chords and melody. FILM_SONG=116: 100 BPM, B minor. FILM_SONG=118: 106 BPM, F sharp minor. FILM_TITLE=title in the file
+  FILM_SONG=113 (default): 112 BPM, D minor. FILM_SONG=114: 104 BPM, A minor, other chords and melody. FILM_SONG=116: 100 BPM, B minor. FILM_SONG=118: 106 BPM, F sharp minor. FILM_SONG=5 (hall 5): 110 BPM, E minor. FILM_TITLE=title in the file
   python film-gym.py <folder with order.json and *.h264> <out.mp4> [ffmpeg video options, default -c:v copy]
 order.json: [{id, seconds, level, build}]  level 0..1 = energy of the music, build = the music rises during the shot"""
 import sys, json, os, wave, subprocess, numpy as np
@@ -16,11 +16,12 @@ def put(at, x, gain=1., pan=0., wet=0.):
     s = np.stack([x[:n]*np.cos((pan+1)*np.pi/4), x[:n]*np.sin((pan+1)*np.pi/4)], 1).astype(np.float32)*gain if x.ndim == 1 else (x[:n]*gain).astype(np.float32)
     mix[i:i+n] += s
     if wet: send[i:i+n] += s*wet
-BEAT = 60/{'114': 104, '116': 100, '118': 106}.get(SONG, 112); BAR = 4*BEAT
+BEAT = 60/{'114': 104, '116': 100, '118': 106, '5': 110}.get(SONG, 112); BAR = 4*BEAT
 chords = [(38, [50, 57, 62, 65, 69]), (34, [53, 58, 62, 65, 70]), (41, [53, 57, 60, 65, 72]), (36, [52, 55, 60, 64, 67])]       # Dm Bb F C
 if SONG == '114': chords = [(33, [57, 60, 64, 69, 71]), (41, [53, 60, 64, 67, 69]), (36, [55, 60, 64, 67, 74]), (31, [55, 59, 62, 67, 74])]       # Am9 Fmaj7 Cadd9 G
 if SONG == '116': chords = [(35, [59, 62, 66, 69, 73]), (31, [55, 59, 62, 66, 69]), (38, [57, 62, 66, 69, 76]), (33, [57, 61, 64, 69, 71])]       # Bm9 Gmaj7 Dadd9 A
 if SONG == '118': chords = [(30, [54, 57, 61, 64, 68]), (38, [54, 57, 61, 62, 69]), (33, [57, 61, 64, 69, 71]), (28, [56, 59, 64, 66, 71])]       # F#m9 Dmaj7 Aadd9 E9
+if SONG == '5': chords = [(28, [52, 55, 59, 62, 66]), (36, [55, 60, 64, 67, 71]), (31, [55, 59, 62, 67, 69]), (38, [54, 57, 62, 66, 69])]       # Em9 Cmaj7 Gadd9 D
 def pad(notes, d, bright):
     t = clock(d); x = np.zeros((len(t), 2))
     for n in notes:
@@ -50,7 +51,7 @@ for b in range(int(total/BAR)+1):
             for k in range(16 if e > .85 else 8): put(at+k*BAR/(16 if e > .85 else 8), hat(), (.06 if k % 2 else .03)*e, .4 if k % 2 else -.35)
         for k in range(8):
             if e >= .5 or k in (0, 3): put(at+k*BEAT/2, bass(root+(12 if k in (3, 6) and e > .6 else 0), BEAT*.48, e), .10+.05*e)
-    seq = [0, 3, 1, 4, 2, 4, 1, 3, 0, 4, 2, 3, 1, 3, 2, 4] if SONG == '118' else [4, 2, 3, 1, 2, 0, 3, 4, 4, 1, 3, 2, 0, 2, 1, 3] if SONG == '116' else [0, 1, 2, 4, 3, 2, 1, 2, 0, 2, 3, 4, 2, 3, 1, 4] if SONG == '114' else [0, 2, 4, 3, 1, 4, 2, 3, 0, 3, 4, 2, 1, 2, 4, 3]; step = 16 if e >= .75 else 8
+    seq = [1, 4, 2, 0, 3, 1, 4, 2, 0, 3, 2, 4, 1, 2, 3, 4] if SONG == '5' else [0, 3, 1, 4, 2, 4, 1, 3, 0, 4, 2, 3, 1, 3, 2, 4] if SONG == '118' else [4, 2, 3, 1, 2, 0, 3, 4, 4, 1, 3, 2, 0, 2, 1, 3] if SONG == '116' else [0, 1, 2, 4, 3, 2, 1, 2, 0, 2, 3, 4, 2, 3, 1, 4] if SONG == '114' else [0, 2, 4, 3, 1, 4, 2, 3, 0, 3, 4, 2, 1, 2, 4, 3]; step = 16 if e >= .75 else 8
     for k in range(step):
         if e < .45 and k % 2: continue
         put(at+k*BAR/step, pluck(notes[seq[(k*16//step+b*3) % 16]]+12+(12 if e > .85 and k % 5 == 4 else 0)), .034+.026*e, -.6+1.2*((k*3) % 7)/6, .7)

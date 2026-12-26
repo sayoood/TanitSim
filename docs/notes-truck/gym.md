@@ -41,7 +41,7 @@ python gym/tools/truck-mujoco.py --robots <robots> --exe truck-car.exe --cabs ca
 python gym/tools/truck-log.py <folder with run.json>
 ```
 
-A round of the looking brain (three ways side by side, 60 million decisions each) takes about 56 minutes on a laptop with 6 threads, a round of hands and feet (two ways, 2000 steps) about 30.
+A round of the looking brain (three ways side by side, 60 million decisions each) takes a bit more than an hour on a laptop with 6 threads, a round of hands and feet (two ways, 2000 steps) about 30.
 
 ## 4. Things that cost us time
 
@@ -50,7 +50,7 @@ A round of the looking brain (three ways side by side, 60 million decisions each
 - **The cut between two situations must be possible for hands.** The wheel is handed over at a human speed (`hand` in `car_env.h`). Before, the wanted angle jumped.
 - **Wheel speed belongs to the wheel.** The limit (`WR` in `truck.h`) once hung on the length of the vehicle. The tractor without trailer has the big wheel but is short; it asked for the speed of a van, and the robot let go.
 - **Check a test vehicle, too.** Our city bus had a turning circle of 26 m and did not get through the roundabout. A real one has 23 m.
-- **New vehicles need the old ones.** Without the hold, hands and feet finished only 83 % of the drives in the car afterwards.
+- **New vehicles need the old ones.** In our first trainings without the hold, hands and feet finished only 83 % of the drives in the car afterwards. With the final recipe they finish them, but both networks together do only 60 % right in the car instead of 80 %.
 - **Same input, same scale.** `still=1` keeps the scales of the old inputs. If they follow the data, the car driver sees his own car with other numbers.
 - **`truck-test.mjs` pairs its lists.** Two bodies with one looking brain need that brain twice: `look=a,a body=x,y`.
 - **`threads=1` for exact repetition.** With more threads hands and feet share a counter, and two runs differ.
