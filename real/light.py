@@ -17,6 +17,22 @@ q=dict(np.load(D+'solid.npz')); g_=np.load(groundfile(c)); H_=g_['height']; hold
 flat_=ctypes.CDLL(lib).flat; ad=lambda a: a.ctypes.data_as(ctypes.c_void_p); q['v']=np.ascontiguousarray(q['v']).copy(); flat_(ad(q['v']),ctypes.c_int64(len(q['v'])),ad(q['f']),ctypes.c_int64(len(q['f'])),150,ctypes.c_float(.3),40,ad(hold),ctypes.c_float(.6)); say('walls made flat')
 w=Street(lib,q['v'],lin(q['c']),q['f']); w.own(CLOUD); w.light(CLOUD); q0=w.points(p,CLOUD,rays=96,sunrays=1); e0=q0['soft'].mean(1); say('cloud; points at a surface',round(float((q0['dist']>=0).mean()),2))
 r=dict(normal=torch.from_numpy(np.where((q0['dist']<0)[:,None],0,q0['normal']).astype(np.float32)),open=torch.from_numpy(q0['open']),cloud=torch.from_numpy(e0.astype(np.float32)))
+# A wall that was only seen from far away is crumpled: its parts point anywhere, some even away from the camera that saw them. What the film saw faces the camera.
+# So the mean turn of the neighbourhood (cells of 40 cm, soft over about a metre) replaces turns that face away, and holds together places where the turns disagree
+def repair(n,p,near):
+    from scipy.ndimage import gaussian_filter
+    z=np.load(D+'scene.npz'); K=z['K']; look=np.zeros((len(p),3),np.float32); P_=torch.from_numpy(p); sum_=torch.zeros(len(p),3)
+    for i in range(0,len(z['keys']),12):
+        R,C=torch.from_numpy(z['R'][i]).float(),torch.from_numpy(z['C'][i]).float(); e=P_-C; q=e@R.T; l=e.norm(dim=1).clamp(min=.3); ok=(q[:,2]>1.)&(l<70)&((q[:,0]*K[0,0]/q[:,2]+K[0,2]-W/2).abs()<W/2)&((q[:,1]*K[1,1]/q[:,2]+K[1,2]-H/2).abs()<H/2); sum_-=torch.where(ok,1/l**3,torch.zeros(()))[:,None]*e
+    look=sum_.numpy(); size=np.linalg.norm(look,axis=1); seen=size>1e-6; look/=np.maximum(size,1e-9)[:,None]; f=(n*look).sum(1); flat_ground=np.abs(p[:,2]-H_[np.clip(((p[:,1]-g_['y0'])/float(g_['step'])).astype(int),0,H_.shape[0]-1),np.clip(((p[:,0]-g_['x0'])/float(g_['step'])).astype(int),0,H_.shape[1]-1)])<.25; use=near&seen&~flat_ground
+    good=use&(f>.05); lo=p[use].min(0)-2; c_=((p-lo)/.4).astype(np.int64); dim=c_[use].max(0)+4; out=n.copy()
+    # in slabs along x, so that the memory stays small
+    for x0 in range(0,int(dim[0]),256):
+        m=(c_[:,0]>=x0-6)&(c_[:,0]<x0+262)&use; 
+        if not m.any(): continue
+        k=c_[m]-[x0-6,0,0]; s_=(268,int(dim[1]),int(dim[2])); y0=k[:,1].min(); z0=k[:,2].min(); s_=(268,int(k[:,1].max()-y0)+5,int(k[:,2].max()-z0)+5); j=np.ravel_multi_index((k[:,0],k[:,1]-y0+2,k[:,2]-z0+2),s_); gm=good[m]; w_=np.clip(f[m][gm],0,1)+.1; num=np.prod(s_); G=[gaussian_filter(np.bincount(j[gm],w_*v,num).reshape(s_).astype(np.float32),1.3) for v in (*n[m][gm].T,np.ones(gm.sum()))]; me=np.stack([g.ravel()[j] for g in G[:3]],-1); tot=G[3].ravel()[j]; coh=np.linalg.norm(me,axis=1)/np.maximum(tot,1e-6); me/=np.maximum(np.linalg.norm(me,axis=1,keepdims=True),1e-9); a=np.clip((.85-coh)/.25,0,1); a=np.where(gm,a,1.); has=tot>1e-3; own=(c_[m][:,0]>=x0)&(c_[m][:,0]<x0+256)&has; r_=n[m]*(1-a[:,None])*gm[:,None]+me*a[:,None]; r_/=np.maximum(np.linalg.norm(r_,axis=1,keepdims=True),1e-6); i=np.flatnonzero(m)[own]; out[i]=(r_*(1-.45*np.clip((.8-coh)/.3,0,1))[:,None])[own]   # a short turn says: not sure
+    say('turned towards the camera',int((use&~good).sum()),'of',int(use.sum()),'points; mean change',round(float(np.degrees(np.arccos(np.clip((out[use]*n[use]).sum(1)/np.maximum(np.linalg.norm(out[use],axis=1),1e-6),-1,1))).mean()),1),'degrees'); return out
+r['normal']=torch.from_numpy(repair(r['normal'].numpy(),p,(q0['dist']>=0)).astype(np.float32))
 if A is not None:
     # road users, in their own frame (forward, left, up): flat points know their turn, the others point away from the middle; the road below them takes light away
     from scipy.spatial.transform import Rotation as T

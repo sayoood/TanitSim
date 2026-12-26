@@ -11,8 +11,8 @@ const {sin,cos,abs,min,max,hypot,exp,ceil,PI}=Math,clamp=(v,l,h)=>max(l,min(h,v)
 const FINE={snow:.6}
 // look: [colour set and sky, wet road, snow on ground, haze, haze colour, lamps on, falling rain, falling snow, sunlight]
 export const LOOKS={
- filmed:{name:'As filmed'},clear:{name:'Clear winter day',sun:1,at:[60,21,.8]},gold:{name:'Low sun',sun:1,at:[240,7,.62]},sun:{name:'Summer noon',style:'sun',sun:1,at:[60,44,.85]},evening:{name:'Evening',style:'evening'},night:{name:'Night',style:'night',lamps:1,dark:1},
- rain:{name:'Heavy rain',style:'rain',wet:1,haze:.0022,hazeHue:[.47,.49,.53],rain:.85,dim:.6},snow:{name:'Snow',style:'snow',haze:.006,hazeHue:[.88,.9,.93],snow:.7},
+ filmed:{name:'As filmed'},clear:{name:'Clear winter day',sun:1,clouds:.7,at:[60,21,.8]},gold:{name:'Low sun',sun:1,clouds:.8,at:[240,7,.62]},sun:{name:'Summer noon',style:'sun',sun:1,clouds:1,at:[60,44,.85]},evening:{name:'Evening',style:'evening',stones:.8},night:{name:'Night',style:'night',stones:1.2,lamps:1,dark:1},
+ rain:{name:'Heavy rain',style:'rain',stones:1.2,wet:1,haze:.0022,hazeHue:[.47,.49,.53],rain:.85,dim:.6},snow:{name:'Snow',style:'snow',haze:.0028,hazeHue:[.88,.9,.93],snow:.7,cover:.92},
  fog:{name:'Dense fog',haze:.045,hazeHue:[.76,.78,.80]},autumn:{name:'Autumn',style:'autumn'}
 }
 const load=url=>new T.TextureLoader().loadAsync(url).then(t=>{t.colorSpace=T.NoColorSpace;t.wrapS=T.RepeatWrapping;t.minFilter=T.LinearFilter;t.generateMipmaps=false;return t})
@@ -20,6 +20,7 @@ const valueAt=({t,v},x)=>{let a=0,b=t.length-1;if(x<=t[0])return v[0];if(x>=t[b]
 // Outside the filmed seconds the filmed movement goes on, forwards and backwards.
 const again=(q,t)=>{const a=q[0],L=q[q.length-1]-a;if(L<.2)return a;const m=(((t-a)%(2*L))+2*L)%(2*L);return a+(m>L?2*L-m:m)}
 export function realStage(renderer,scene){
+ let grainPicture=null;new T.TextureLoader().loadAsync(new URL('../public/road-grain.jpg',import.meta.url).href).then(t=>{t.colorSpace=T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=renderer.capabilities.getMaxAnisotropy();grainPicture=t},()=>{})
  const root=new T.Group();root.name='real';root.visible=false;scene.add(root)
  const bones=realSolid(scene)
  let film=null,filming=false,detail=null
@@ -71,9 +72,9 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
   const real=sim.world.real;if(id===real.id&&splat)return Promise.resolve(true);if(loading?.id===real.id)return loading.task
   const base=new URL('../public/real/'+real.id+'/',import.meta.url).href
   const task=Promise.all([readWorld(base+'world.tsr',progress),load(base+'sky.jpg')]).then(async([world,sky])=>{
-   if(detail){root.remove(detail.group);detail.dispose();detail=null}if(splat){root.remove(splat.mesh);splat.dispose()}for(const t of Object.values(skies))t.dispose();skies={filmed:sky};id=real.id;data=real;data.actorOf=new Map(real.scene.actors.filter(a=>a.n).map(a=>[a.n,a]));splat=realSplats(world,renderer);root.add(splat.mesh);film=null;Promise.all([fetch(base+'film.json').then(r=>r.json()),load(base+'glass.jpg'),load(base+'glass-dark.jpg')]).then(([a,g,d])=>{film={...a,glass:g,dark:d}},()=>{});api.detailReady=fetch(base+'detail.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(!b||id!==real.id)return false;detail=realDetail(renderer,splat,data,parseDetail(b),sim.world.net.origin);root.add(detail.group);return true}).catch(e=>{console.warn('No fine detail',e);return false});fetch(base+'caster.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(id===real.id)relight.load(b)},()=>{});fetch(base+'shell.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(id===real.id)bones.load(real.id,b)},()=>{});envAt.set(1e9,0,0)
+   if(detail){root.remove(detail.group);detail.dispose();detail=null}if(splat){root.remove(splat.mesh);splat.dispose()}for(const t of Object.values(skies))t.dispose();skies={filmed:sky};id=real.id;data=real;data.actorOf=new Map(real.scene.actors.filter(a=>a.n).map(a=>[a.n,a]));splat=realSplats(world,renderer);root.add(splat.mesh);film=null;Promise.all([fetch(base+'film.json').then(r=>r.json()),load(base+'glass.jpg'),load(base+'glass-dark.jpg')]).then(([a,g,d])=>{film={...a,glass:g,dark:d}},()=>{});api.detailReady=fetch(base+'detail.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(!b||id!==real.id)return false;detail=realDetail(renderer,splat,data,parseDetail(b),sim.world.net.origin);root.add(detail.group);relight.uniforms.road.value=detail.uniforms.road.value;relight.uniforms.field.value.copy(detail.uniforms.field.value);return true}).catch(e=>{console.warn('No fine detail',e);return false});fetch(base+'caster.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(id===real.id)relight.load(b)},()=>{});fetch(base+'shell.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(id===real.id)bones.load(real.id,b)},()=>{});envAt.set(1e9,0,0)
    rules?.tables.forEach(t=>t.dispose());rules=await fetch(base+'looks.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>b?readRules(b):null).catch(e=>{console.warn('No looks',e);return null});if(lampScene){lampScene.children[0].material.dispose();lampScene=null}
-   await Promise.all((rules?.looks??[]).map(s=>load(base+'sky-'+s+'.jpg').then(t=>{skies[s]=t},()=>{})))
+   await Promise.all([...(rules?.looks??[]).map(s=>load(base+'sky-'+s+'.jpg').then(t=>{skies[s]=t},()=>{})),load(base+'clouds.jpg').then(t=>{skies.clouds=t},()=>{})])
    loading=null;return true
   }).catch(e=>{loading=null;throw e})
   loading={id:real.id,task};return task
@@ -100,7 +101,7 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
    // clean road where a parked vehicle stood
    if(a.patch){const c=actorsNow.get(a.id),gone=!c||c.swap||c.loose||c.fall||hypot(c.x-a.x,c.z-a.z)>.25;if(gone){E.set(a.p??0,-a.h,0);m.compose(v.set(a.x,a.y,a.z),q.setFromEuler(E),one);splat.place(a.patch,m)}else splat.place(a.patch,null)}}
   if(detail){const list=[];for(const a of [...sim.cars,...sim.people]){if(!natural(a)||!(a.real>0))continue;const actor=data.actorOf?.get(a.real);if(actor)list.push({n:a.real,x:a.x,y:a.ground,z:a.z,h:a.h,pitch:a.pitch??0,actor,painted:!!a.paint,soft:!!actor.swing})}
-   detail.set({actors:list,t:min(sim.site.real.t,data.scene.duration),replay:!!sim.site.real.replay,style:0});detail.uniforms.amount.value=R.detail===false?0:1+((FINE[R.look]??1)-1)*k}
+   detail.set({actors:list,t:min(sim.site.real.t,data.scene.duration),replay:!!sim.site.real.replay,style:0});detail.uniforms.amount.value=R.detail===false?0:1+((FINE[R.look]??1)-1)*k;detail.uniforms.calm.value=R.glass===false?1:L.style||L.at?k:0}
   bones.follow([...sim.cars,...sim.people].filter(natural));
   const D=dome.material.uniforms;D.a.value=skies.filmed;D.b.value=L.at?relight.skyLook:skies[L.style]??skies.filmed
   // light of the camera: brighter or darker, warmer or cooler
@@ -122,11 +123,11 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
   shine(sim,(R.lamps??!!L.lamps)&&k>.4,e)
   U.lightCount.value=l;signals(sim);headsOn=heads.visible
   // ---- which light: a look with rules, a sun, or lamps
-  const P=relight.uniforms,at=L.at?[R.sunTurn??L.at[0],R.sunHigh??L.at[1],L.at[2]]:null,rule=L.style&&rules?.looks.includes(L.style);changed=k>0&&(!!rule||!!at)&&!!splat.world.styles._light
+  const P=relight.uniforms,at=L.at?[R.sunTurn??L.at[0],R.sunHigh??L.at[1],L.at[2]]:null,rule=L.style&&rules?.looks.includes(L.style),fresh=grainPicture&&R.look!=='fog'&&!F.replay?clamp((F.t-(F.taken??-9))/1.5,0,1):0;changed=k>0&&(!!rule||!!at||fresh>0&&(R.grain??1)>0)&&!!splat.world.styles._light
   now.fog=U.haze.value.clone();now.sunDir=null
   if(changed){
    P.haze.value.copy(U.haze.value);U.haze.value.w=0;D.haze.value.w=0;P.wet.value=U.wetness.value;U.wetness.value=0;P.lightCount.value=l;for(const q of ['lights','lightDir','lightHue'])P[q].value=U[q].value;U.lightCount.value=0;P.time.value=sim.time??0
-   P.gain.value=D.gain.value;P.lift.value=D.lift.value;P.skyA.value=skies.filmed;P.skyB.value=skies[L.style]??skies.filmed;U.glowing.value=L.lamps?1:0;P.mode.value.set(rule?1:0,at?1:0,k,rule&&at?.62:1);U.hasRule.value=rule?1:0;if(rule)U.rules.value=table(L.style)
+   P.gain.value=D.gain.value;P.lift.value=D.lift.value;P.skyA.value=skies.filmed;P.skyB.value=skies[L.style]??skies.filmed;P.cloudy.value=skies.clouds&&!P.wet.value?L.clouds??0:0;if(P.cloudy.value)P.mirror.value=skies.clouds;P.rough.value=grainPicture?(R.grain??1.25)*(L.stones??1)*(rule||at?1:fresh):0;P.crisp.value=(R.crisp??.5)*(rule||at?1:fresh);if(grainPicture)P.grain.value=grainPicture;P.snow.value=L.cover??0;U.glowing.value=L.lamps?1:0;P.mode.value.set(rule?1:0,at?1:0,k,rule&&at?.62:1);U.hasRule.value=rule?1:0;if(rule)U.rules.value=table(L.style)
    if(at){const s=relight.sun(...at);now.sunDir=s.sun;now.sunHue=s.light.map((v,i)=>v*s.wb[i]*s.e*PI*.6);}
    {let c=0;const long=now.sunDir?hypot(now.sunDir[0],now.sunDir[2])/max(.05,now.sunDir[1]):0,cast=(x,z,h,wd,ln,y,tall,who)=>{if(c>=32)return;P.cars.value[c].set(x,z,sin(h),cos(h));P.box.value[c].set(wd/2,ln/2,y,ln/2+1+tall*long);P.tall.value[c]=tall;P.who.value[c]=who;c++}
     cast(e.x,e.z,e.h,1.85,4.6,e.body?.y??0,1.5,0);for(const [,o] of [...sim.cars,...sim.people].map(a=>[hypot(a.x-e.x,a.z-e.z),a]).filter(a=>a[0]<min(far,130)).sort((a,b)=>a[0]-b[0]).slice(0,31)){const man=o.label==='person'||sim.people.includes(o);cast(o.x,o.z,o.h??0,o.w??(man?.45:1.8),o.l??(man?.35:4.5),o.ground??0,o.height??(man?1.75:1.5),natural(o)&&o.real>0?o.real:0)}P.count.value=c}
@@ -150,7 +151,7 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  let keepOut=false
  /** The filmed picture aside, what the light must know next to it, then the pass that puts the new light on every pixel. */
  function light1(cam,W,H,fine){
-  const K=fine?1:.6,P=relight.uniforms,w=max(2,Math.round(W*K)),h=max(2,Math.round(H*K)),half={type:T.HalfFloatType,format:T.RGBAFormat,depthBuffer:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter}
+  const K=fine?1:api.fineness,P=relight.uniforms,w=max(2,Math.round(W*K)),h=max(2,Math.round(H*K)),half={type:T.HalfFloatType,format:T.RGBAFormat,depthBuffer:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter}
   if(!lampScene){lampScene=new T.Scene;lampScene.add(splat.twin(true))}
   lampPlate=target(lampPlate,w,h,{...half,count:8});const clear=renderer.getClearColor(new T.Color),alpha=renderer.getClearAlpha();renderer.setClearColor(0,0);relight.into(lampPlate,lampScene,cam);renderer.setClearColor(clear,alpha)
   relight.before(cam,w,h);show('film');if(detail)detail.before(cam,W,H,fine,lampPlate);filmPlate=target(filmPlate,W,H,half);const models=[];for(const o of root.children)if(o!==dome&&o!==splat.mesh&&o!==detail?.group&&o.visible){models.push(o);o.visible=false}
@@ -165,17 +166,21 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
   if(!env||far>25||envLook!==look)splat.sortExact(v),takeSide(v,true);else if(far>1.5||side)takeSide(v);envLook=look;return env.texture
  }
  // ---- the eye of the phone: same place, same lens, same moment, and the reflections in the windscreen
- const pane=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,toneMapped:false,uniforms:{glass:{value:black},dark:{value:black},add:{value:0}},vertexShader:'varying vec2 p;void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader:'uniform sampler2D glass,dark;uniform float add;varying vec2 p;void main(){gl_FragColor=add>.5?vec4(textureLod(glass,p,0.).rgb,1.):vec4(vec3(1.-textureLod(dark,p,0.).r*.25),1.);}'})),flat=new T.OrthographicCamera(-1,1,1,-1,0,1),front=new T.Scene();pane.frustumCulled=false;front.add(pane)
+ const pane=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,toneMapped:false,uniforms:{glass:{value:black},dark:{value:black},add:{value:0},move:{value:new T.Vector3(0,0,1)}},vertexShader:'varying vec2 p;void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:'uniform sampler2D glass,dark;uniform float add;uniform vec3 move;varying vec2 p;void main(){vec2 q=p-move.xy;gl_FragColor=add>.5?vec4(textureLod(glass,q,0.).rgb*move.z,1.):vec4(vec3(1.-textureLod(dark,q,0.).r*.25),1.);}'})),flat=new T.OrthographicCamera(-1,1,1,-1,0,1),front=new T.Scene();pane.frustumCulled=false;front.add(pane)
  /** Puts the camera where the phone was; after leaving the filmed way it stays fixed to the car. */
  function eye(cam,sim,aspect){
+  paneTime=sim.site.real.t
   const R=sim.site.real,f=filmed(data,min(R.t,data.scene.duration)),e=sim.ego,A=new T.Matrix4().fromArray(f.a),B=new T.Matrix4().fromArray(f.b),pa=new T.Vector3,pb=new T.Vector3,qa=new T.Quaternion,qb=new T.Quaternion;A.decompose(pa,qa,one.clone());B.decompose(pb,qb,one.clone())
   if(R.replay){cam.position.lerpVectors(pa,pb,f.u);cam.quaternion.slerpQuaternions(qa,qb,f.u)}
   else{const c=data.scene.camera;E.set(e.body?.pitch??0,-e.h,e.body?.roll??0);q.setFromEuler(E);cam.position.set(0,c.up,-c.forward).applyQuaternion(q).add(v.set(e.x,e.body?.y??0,e.z));cam.quaternion.copy(q).multiply(new T.Quaternion().setFromEuler(new T.Euler(c.pitch*PI/180,-c.yaw*PI/180,0,'YXZ')))}
   cam.fov=2*Math.atan(f.h/2/f.f)*180/PI;cam.aspect=aspect;cam.near=.05;cam.updateProjectionMatrix();cam.updateMatrixWorld()
  }
+ let paneTime=0
  function windscreen(){
   if(!film)return;const m=pane.material,auto=renderer.autoClear;renderer.autoClear=false;m.uniforms.glass.value=film.glass;m.uniforms.dark.value=film.dark
+  // the phone steadies its picture, so the reflection wanders a little (real/pattern.py)
+  if(film.pane){const t=data&&min(paneTime,data.scene.duration),a=[0,1,2].map(i=>valueAt({t:film.t,v:film.pane.map(r=>r[i])},t));m.uniforms.move.value.set(a[0]/1920,-a[1]/1080,1)}else m.uniforms.move.value.set(0,0,1)
   m.blending=T.CustomBlending;m.blendEquation=T.AddEquation;m.blendSrc=T.ZeroFactor;m.blendDst=T.SrcColorFactor;m.uniforms.add.value=0;m.needsUpdate=true;renderer.render(front,flat);m.blendSrc=T.OneFactor;m.blendDst=T.OneFactor;m.uniforms.add.value=1;m.uniformsNeedUpdate=true;renderer.render(front,flat);renderer.autoClear=auto
  }
  /** Solid surfaces instead of the picture, for sensors that measure distances. */
@@ -183,6 +188,6 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  let plates=null
  /** Filmed colour, distance and road user for an eye (used to make detail.bin). */
  const plateOf=(cam,W,H)=>(plates??=realPlate(renderer,splat)).draw(cam,W,H)
- const api={root,bones,solid,plateOf,get detail(){return detail},detailReady:Promise.resolve(false),eye,windscreen,get mirrored(){return cube},get filming(){return filming},set filming(x){filming=!!x},prepare,update,before,light,natural,get now(){return now},get looks(){return [...(rules?.looks??[]),...(splat?.world.styles._light?['sun-anywhere']:[])]},lamp:relight,get splat(){return splat},get data(){return data},get ready(){return !!splat},set exact(x){exact=x;if(splat)splat.exact=x},filmed:t=>filmed(data,t)}
+ const api={fineness:.42,root,bones,solid,plateOf,get detail(){return detail},detailReady:Promise.resolve(false),eye,windscreen,get mirrored(){return cube},get filming(){return filming},set filming(x){filming=!!x},prepare,update,before,light,natural,get now(){return now},get looks(){return [...(rules?.looks??[]),...(splat?.world.styles._light?['sun-anywhere']:[])]},lamp:relight,get splat(){return splat},get data(){return data},get ready(){return !!splat},set exact(x){exact=x;if(splat)splat.exact=x},filmed:t=>filmed(data,t)}
  return api
 }

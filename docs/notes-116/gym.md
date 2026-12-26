@@ -24,7 +24,7 @@ Which input is best was tested first: [looking-investigation.md](looking-investi
 | Film | `gym/tools/film-gym.mjs --set=look`, `film-look-page.js`, `film-look-shots.mjs`; `look-pick.mjs` finds good scenes. Scene choice and learning curve of the film: `evidence/gym116/film/`. The snapshots of the training scene (one policy every 20 updates) come from a new training run |
 | Technical report | `tools/report.mjs docs/report-116/data.json docs/report-116/pictures <out.html> <out.pdf>`, numbers from `src/look-log.js` |
 | Small test world for the comparison of the inputs (frozen) | `gym/look/` |
-| Tests | `tests/look116.test.mjs` |
+| Tests | `tests/look117.test.mjs` |
 
 Wall displays (`src/gym-board.js`, all halls): the canvases stay in main memory and at most one display per 60 ms is drawn again. Canvases on the graphics card cost 24 ms per picture in hall 4.
 

@@ -1,0 +1,2 @@
+# every clone keeps the line endings as they are (tests/fusion.test.mjs compares checksums)
+* -text

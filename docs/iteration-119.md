@@ -8,9 +8,10 @@ Build 0.119. For the other agent: this page says what is new, how it works, what
 2. **Take the wheel** at any moment, by hand or with the pilot. The car leaves the filmed way, the filmed road users go on and react.
 3. **The world goes on beyond the film**: side street, straight on after the crossing. These parts are invented in the same style, until the world ends.
 4. **Change the drive**: weather and light, vehicles, people, cones, trucks, traffic lights, or one number for a complete variation.
-5. **Fine structure from the film**: brick, plaster, asphalt and fences look like the film, because the page brings back what the 3D points miss.
-6. **Virtual camera data**: eight cameras with exact labels and a measured quality for every picture, for the original and for changed drives.
-7. **A scientific paper** with comparison methods that we ran on the same pictures (kept private until the owner releases it).
+5. **Light and weather, pixel by pixel**: a sun that can stand anywhere, with shadows from the measured street, small clouds and a sky from physics; evening, night with street lamps and lit windows, rain with a mirroring road, snow on all that looks up, autumn.
+6. **Fine structure from the film**: brick, plaster, asphalt and fences look like the film, because the page brings back what the 3D points miss.
+7. **Virtual camera data**: eight cameras with exact labels and a measured quality for every picture, for the original and for changed drives.
+8. **A scientific paper** with comparison methods that we ran on the same pictures (kept private until the owner releases it).
 
 ## How it works, in short
 
@@ -22,11 +23,12 @@ Build 0.119. For the other agent: this page says what is new, how it works, what
 | Street and road users | `train.py`, `actors.py` | 3D Gaussians |
 | Beyond the film | `plan.py`, `grow.py` + `growgl.py` | invented places, view by view, joined with the filmed ones |
 | Changeable | `cut.py`, `styles.py`, `shell.py`, `solids.py`, `net.mjs` | clean road below parked cars, looks, solid surface, lanes |
+| Light and looks | `solid.py`, `light.py` (`cpp/fuse.cpp`, `flat.cpp`, `light.cpp`), `looknet.py`, `lookfield.py`, `looks.py`, `skies.py`, `lamps.py`, `steady.py` | one measured surface, light of the cloud per point, colour rules per half metre, skies, lamps, steady tones |
 | Page | `pack.py`, `scene.py`, `extra.py`, `plates.mjs`, `detail.py` | files in `public/real/<clip>/` |
 | Proof | `bench.py`, `baseline.py`, `side.py`, `measure.py`, `facts.py` | all numbers of paper and report |
 | Data | `data.mjs`, `dataq.py`, `data-plan.json` | pictures, labels, quality marks |
 
-In the page: `src/real-world.js` (replay, taking over, changes), `src/real-view.js` (looks, light, weather), `src/real-detail.js` (fine structure), `src/real-ui.js` (panel).
+In the page: `src/real-world.js` (replay, taking over, changes), `src/real-view.js` (looks, weather), `src/real-light.js` (light per pixel), `src/real-detail.js` (fine structure), `src/real-ui.js` (panel).
 
 ## What we learned on the way
 
@@ -80,6 +82,15 @@ In the page: `src/real-world.js` (replay, taking over, changes), `src/real-view.
 - **Smoothing bends the ends.** The usual filter mirrors a way at its first and last point, so every filmed car seemed to brake for a moment where the film first and last saw it (up to 54 m/s2, up to 0.4 m wrong). The way is now continued in its own direction before smoothing; most cars stay below 5 m/s2. The test `tracks119` had said so from the start.
 - **Thin road points let the view pass.** The distance read from them is up to 40 % too large. The measured road surface must decide there.
 - **The edge of the bonnet is not straight.** A straight cut left a step in the colour of the road. The fade now follows the real edge.
+- **Never learn a number per picture with the usual optimiser.** Brightness and colour of the phone were two times three numbers per film picture, learned by Adam. Each step sees one picture, but momentum and small rules move the numbers of all pictures. They shook by 9 steps of 255 from picture to picture in every world we trained. On the filmed way this cancels out and no curve shows it. Beside the way it is a tint, and we had blamed the white balance of the phone for it. Now `tones.py` computes them in closed form for our training, for the comparison methods and for the tests. The jump is 0.7 steps, and the part that the points miss fell from 9.8 to 7.5 steps with the same points.
+- **Change the light of the finished picture, not of the points.** A second colour per point made soft shadows and lost the bricks. Now the page draws the sharp filmed picture and next to it distance, turn, open sky and place of every pixel. One pass changes the light.
+- **A colour rule per half metre, from painted pictures and a small network.** 36 painted pictures per look give rules in closed form. A small network trained on the same pictures paints 132 more places. Rules from both fit left-out paintings better in every look: evening 10.1 to 8.7, night 18.0 to 14.7, rain 18.7 to 13.0, snow 29.1 to 21.9, autumn 21.5 to 16.9 (mean difference of 255). The network averages away what the picture model invented once, such as a tree that is not there.
+- **Averages are flat.** Rules fitted by least squares lose contrast. A factor per look (1.03 to 1.45) gives it back and lowers LPIPS in every look.
+- **What the film saw faces the camera.** A wall seen only from far away is crumpled by half a metre. It shaded itself and looked like torn paper in the sun. Its direction now comes from the neighbourhood, and where the surface disagrees with itself, blockers count only from 2.5 m on.
+- **A film from a moving car has no sharp tar.** Grains of 16 to 32 mm had 7 % contrast in the painted pictures, 1 % in the film and 0.3 % on our page. `asphalt.py` packs stones of 5 to 16 mm with tar between them, and `src/real-light.js` lays them on the measured road, two turned layers so that nothing repeats. Strength per grain size was tuned with the same measurement on the painted pictures: 8.0 against 7.7 near the car in autumn. The lower half of the picture came much closer (LPIPS 0.416 to 0.302). The grain is plausible and not measured, so the exact replay does not have it.
+- **The windscreen carries a picture of the dashboard.** A thin line stayed on the road in every picture. The middle of all missing parts showed only a smear, because the phone steadies its picture and the reflection wanders by up to 40 dots. `pattern.py` follows it through the film (best way over time), and then the whole dashboard becomes visible: instrument hood, vents, window pillar. It leaves the street and goes to the windscreen of the exact replay, where it wanders as in the film.
+- **Look at what a change costs before you keep it.** The light pass drew eight side pictures at 0.6 of the size. At 0.42 no difference is visible (0.9 against 0.85 of 255) and a frame takes 48 instead of 64 ms while a training fills the card.
+- **Snow is a matter of shape.** A colour rule can make a road white, but not lay snow on a roof. Snow now lies on every surface that looks up to the open sky, half as thick where wheels run.
 - **Fog was counted twice on car glass**, so white cars had bright windows. Corrected in `src/cars.js` for all places.
 - **One graphics card, several projects.** Two trainings at the same time stopped each other for lack of memory. All sessions on this computer now take a common lock file first.
 

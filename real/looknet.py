@@ -2,7 +2,7 @@
 A small network sees pairs of one street (film picture and the same picture in another look) and learns how the colour of a place changes, given its colour, distance,
 height above the road and sky. It answers with a colour matrix for every pixel (3 x 4 numbers): it can darken, tint, wet, whiten and light up, but it cannot move an edge or add a thing.
 python looknet.py train <clip> <folder with looks and list.json> <distances of the street pictures, folder> <net.pt> [steps=7000] [hold=1]    hold=1: test on pictures left out, against one colour matrix per look
-python looknet.py paint <clip> <net.pt> <out folder> [film=28] [streets=<dense folder>:8]    -> <out>/<look>/<picture>.png and <out>/list.json for styles.py learn from=<out>"""
+python looknet.py paint <clip> <net.pt> <out folder> [film=80] [streets=<dense folder>:36]    -> <out>/<look>/<picture>.png and <out>/list.json for styles.py learn from=<out>"""
 import sys, os, json, math, random, time, numpy as np, cv2, torch, torch.nn as nn, torch.nn.functional as F
 from common import *
 cmd,c=sys.argv[1:3]; D=WORK+c+'/'; dev='cuda'; LOOKS=['sun','evening','night','rain','snow','autumn']; WW,HH=1344,576; random.seed(1); torch.manual_seed(1); z=np.load(D+'scene.npz'); keys=z['keys']; UP=float(np.load(D+'ground.npz')['camera'])
@@ -62,10 +62,10 @@ if cmd=='train':
     if sheet: cv2.imwrite(out[:-3]+'.jpg',np.vstack(sheet),[1,90])
     torch.save(dict(net=net.state_dict(),report=rep,tone=float(np.median([np.median(q[...,:3][q[...,5]>.5]) for q in X.values() if (q[...,5]>.5).any()]))),out); json.dump(rep,open(out[:-3]+'.json','w'),indent=1)
 if cmd=='paint':
-    pt,out,*rest=sys.argv[3:]; o=dict(film='28',streets=''); [o.__setitem__(*a.split('=',1)) for a in rest]; q=torch.load(pt,map_location=dev,weights_only=False); net=Net().to(dev).eval(); net.load_state_dict(q['net']); C=z['C']; s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(C,axis=0),axis=1))]; cut=(np.flatnonzero((cv2.imread(D+'uhood.png',0)>0).mean(1)<.03).max()+1) if os.path.exists(D+'uhood.png') else 790; bh=min(int(cut),790); bw=int(round(bh*WW/HH)); bw=min(bw,1880); bh=int(round(bw*HH/WW)); box=[(W-bw)//2,2,(W-bw)//2+bw,2+bh]; pick=[int(np.argmin(np.abs(s-a))) for a in np.linspace(0,s[-1],int(o['film']))]; X={f'{keys[i]:05d}':film(int(keys[i]),box) for i in dict.fromkeys(pick)}; S=[]
+    pt,out,*rest=sys.argv[3:]; o=dict(film='80',streets=''); [o.__setitem__(*a.split('=',1)) for a in rest]; q=torch.load(pt,map_location=dev,weights_only=False); net=Net().to(dev).eval(); net.load_state_dict(q['net']); C=z['C']; s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(C,axis=0),axis=1))]; cut=(np.flatnonzero((cv2.imread(D+'uhood.png',0)>0).mean(1)<.03).max()+1) if os.path.exists(D+'uhood.png') else 790; bh=min(int(cut),790); bw=int(round(bh*WW/HH)); bw=min(bw,1880); bh=int(round(bw*HH/WW)); box=[(W-bw)//2,2,(W-bw)//2+bw,2+bh]; pick=[int(np.argmin(np.abs(s-a))) for a in np.linspace(0,s[-1],int(o['film']))]; X={f'{keys[i]:05d}':film(int(keys[i]),box) for i in dict.fromkeys(pick)}; S=[]
     tone=float(np.median([np.median(a[...,:3][a[...,5]>.5]) for a in X.values() if (a[...,5]>.5).mean()>.02])); gain=q['tone']/tone; print('brightness of the sky',round(tone,3),'there',round(q['tone'],3),'gain',round(gain,3))
     if o['streets']:
-        f,m=o['streets'].split(':'); V=json.load(open(f'{D}{f}/views.json')); V=[V[int(i)] for i in np.linspace(2,len(V)-3,int(m))]
+        f,m=o['streets'].split(':'); V=json.load(open(f'{D}{f}/views.json')); V=[V[int(i)] for i in np.linspace(2,len(V)-3,max(int(m),min(24,len(V)-4)))]
         os.makedirs(out+'/base',exist_ok=True)
         for v in V:
             a=street(v,v['picture'][:-4]+'.npz',v['picture']); y0=int(round(v['cy']*v['h']-.46*HH)); X[v['name']]=a[y0:y0+HH]; S.append({k:v[k] for k in ('name','M','X')}); b=X[v['name']].astype(np.float32)

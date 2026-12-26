@@ -72,7 +72,11 @@ from sky import fill, seen_sky
 seen=seen_sky(c,z)
 def save(sky,name,full=False): cv2.imwrite(OUT+name,cv2.cvtColor((np.clip(cv2.resize(sky[0].permute(1,2,0).numpy() if full else fill(sky,seen),(4096,1024),interpolation=cv2.INTER_CUBIC),0,1)*255).astype(np.uint8),cv2.COLOR_RGB2BGR),[1,93])
 save(W0['sky'],'sky.jpg')
+# small clouds for a sun that can move (skies.py): red = how dense, green = how bright; the page lights them
+if os.path.exists(WORK+'skies/sun.png'):
+    a=cv2.cvtColor(cv2.imread(WORK+'skies/sun.png'),cv2.COLOR_BGR2RGB).astype(np.float32)/255; h,w=a.shape[:2]; q=a[...,0]/np.maximum(a[...,2],.05); q=q-np.median(q,1,keepdims=True); dense=np.clip((q-.07)/.33,0,1); dense=dense*dense*(3-2*dense); e=90-(np.arange(1024)+.5)*180/1024; y=np.clip((1-e/55)*h-.5,0,h-1).astype(np.float32); X,Y=np.meshgrid(((np.arange(4096)+.5)*w/4096-.5).astype(np.float32),y); o=[cv2.remap(v,X,Y,cv2.INTER_LINEAR)*((e>1)&(e<54))[:,None] for v in (dense,a.mean(-1))]; cv2.imwrite(OUT+'clouds.jpg',(np.dstack([o[0]*0,o[1],o[0]])*255).astype(np.uint8),[1,92])
 for k,v in skies.items(): save(v,f'sky-{k}.jpg',k in READY)
 # ---- what the camera of the phone added: brightness over time and the reflection in the windscreen
-T=torch.sigmoid(W0['glassT']-4)[0,0].numpy(); V=torch.sigmoid(W0['glassV'])[0].permute(1,2,0).numpy(); G=np.dstack([V,cv2.resize(T,(V.shape[1],V.shape[0]))]); cv2.imwrite(OUT+'glass.jpg',cv2.cvtColor((np.clip(V,0,1)*255).astype(np.uint8),cv2.COLOR_RGB2BGR),[1,96]); cv2.imwrite(OUT+'glass-dark.jpg',(np.clip(T,0,1)*255*4).clip(0,255).astype(np.uint8),[1,96])
-t=z['time']; json.dump(dict(t=[round(float(v-t[0]),3) for v in t],look=[[round(float(q),4) for q in r] for r in W0['look']]),open(OUT+'film.json','w'),separators=(',',':'))
+from pattern import windscreen, moves
+windscreen(D,W0,OUT)
+t=z['time']; json.dump(dict(t=[round(float(v-t[0]),3) for v in t],look=[[round(float(q),4) for q in r] for r in W0['look']],**(dict(pane=[[int(r[0]),int(r[1]),round(float(r[2]),2)] for r in moves(D,len(t))]) if os.path.exists(D+'pattern-at.npz') else {})),open(OUT+'film.json','w'),separators=(',',':'))

@@ -142,10 +142,10 @@ def picture(rgb,a,V,i,lk=None):
     if o['look']: im=im*torch.exp(lk[:3])+lk[3:]
     if o['glass']: im=im*(1-F.interpolate(torch.sigmoid(glassT-4),(h,w),mode='bilinear')[0].permute(1,2,0))+F.interpolate(torch.sigmoid(glassV),(h,w),mode='bilinear')[0].permute(1,2,0)
     return im
-from tones import fit, smooth
+from tones import fit as fit_tone, smooth
 def tone(i,base,gt,m):
     if o['glass']: gt=(gt-F.interpolate(torch.sigmoid(glassV),(h,w),mode='bilinear')[0].permute(1,2,0))/(1-F.interpolate(torch.sigmoid(glassT-4),(h,w),mode='bilinear')[0].permute(1,2,0))
-    q=fit(base,gt,m[...,0]); return look[i].detach().clone() if q is None else q
+    q=fit_tone(base,gt,m[...,0]); return look[i].detach().clone() if q is None else q
 @torch.no_grad()
 def tones():
     """all used pictures at once, then smooth over time"""

@@ -22,6 +22,16 @@ for R,C,lens,d,im,t in A:
     pose=np.concatenate([np.asarray(R).reshape(-1),np.asarray(C)]).astype(np.float32); le=np.array(lens,np.float32); d=np.ascontiguousarray(d); im=np.ascontiguousarray(im); hold+=[d,im]; L.fuse_picture(q,ptr(pose),ptr(le),d.shape[1],d.shape[0],ptr(d),ptr(im),ctypes.c_float(t))
 L.fuse_run(q,ctypes.c_float(3.2*float(o['cell'])),ctypes.c_float(.012),3); n,m,b=[L.fuse_size(q,i) for i in range(3)]; print('blocks',b,'corners',n,'faces',m,round(time.time()-t0,1),'s',flush=True)
 v=np.zeros((n,3),np.float32); co=np.zeros((n,3),np.float32); f=np.zeros((m,3),np.int32); s=np.zeros(n,np.float32); L.fuse_get(q,ptr(v),ptr(co),ptr(f),ptr(s)); L.fuse_close(q)
+# a patch that stands in front of what the film clearly sees can not be there. Every corner is looked at from every picture:
+# 'on': the picture measured a surface just here; 'before': the picture looked through this place to something further away
+def votes(p):
+    R,C,lens,d,im,w=p; h_,w_=d.shape; R=np.asarray(R,np.float32); q=(v-np.asarray(C,np.float32))@R.T; e=q[:,2]; ok=(e>.5)&(e<60); u=np.where(ok,q[:,0]/np.where(ok,e,1)*lens[0]+lens[1],-1).astype(np.int32); r=np.where(ok,q[:,1]/np.where(ok,e,1)*lens[0]+lens[2],-1).astype(np.int32); ok&=(u>=2)&(r>=2)&(u<w_-2)&(r<h_-2); i=np.flatnonzero(ok); a,b=u[i],r[i]
+    # the nearest and the farthest distance in the small window: an edge is no proof
+    near=cv2.erode(np.where(d>0,d,0),np.ones((5,5)))[b,a]; z_=e[i]; m=d[b,a]; return i,(near>0)&(z_<near*.88-.35),(m>0)&(np.abs(z_-m)<.12+.05*m)
+before=np.zeros(len(v),np.int32); on=np.zeros(len(v),np.int32)
+with ThreadPoolExecutor(8) as p:
+    for i,a,b in p.map(votes,A[:len(keys)]): before[i[a]]+=1; on[i[b]]+=1
+gone=before>2+1.5*on; f=f[~gone[f].any(1)]; m=len(f); print('patches that the film looks through:',int(gone.sum()),'corners, faces left',m,round(time.time()-t0,1),'s',flush=True)
 # loose crumbs are no surface: pieces with fewer than 300 faces go
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components

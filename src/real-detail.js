@@ -4,6 +4,8 @@
 import * as T from 'three'
 import {recorded} from './real-world.js'
 const {min,max,abs,hypot,log}=Math,SLOTS=6,NEAR=.5,SPAN=log(400)
+/** Distance at which a view meets the measured road, or a large number (needs the picture `road` and `field`). */
+export const MEET=`float meet(vec3 E,vec3 v,float d){if(v.y>-.012)return 1e9;float s=d;for(int i=0;i<5;i++){vec3 X=E+v*s;vec2 q=vec2(X.x-field.x,field.y-X.z)/field.z;if(q.x<.5||q.y<.5||q.x>float(textureSize(road,0).x)-1.5||q.y>float(textureSize(road,0).y)-1.5)return 1e9;ivec2 a=ivec2(floor(q));vec2 f=q-vec2(a);vec2 h0=texelFetch(road,a,0).xy,h1=texelFetch(road,a+ivec2(1,0),0).xy,h2=texelFetch(road,a+ivec2(0,1),0).xy,h3=texelFetch(road,a+ivec2(1,1),0).xy;if(min(min(h0.y,h1.y),min(h2.y,h3.y))<.5)return 1e9;float h=mix(mix(h0.x,h1.x,f.x),mix(h2.x,h3.x,f.x),f.y);s=(h-E.y)/v.y;if(s<.3||s>400.)return 1e9;}return s;}`
 /** Header, picture and depth map of every film picture; the pictures stay packed until they are needed. */
 export function parseDetail(buf){
  const d=new DataView(buf);if(d.getUint32(0,true)!==0x31445254)throw Error('Not a detail file')
@@ -32,7 +34,7 @@ export function chooseExtra(items,x,y,z,fx,fz,most=2){
  const l=[];items.forEach((q,i)=>{const c=hypot(q.x-x,q.y-y,q.z-z)+7*(1-(q.fx*fx+q.fz*fz));if(c<11)l.push({i,v:(1-c/11)**2})});l.sort((a,b)=>b.v-a.v);const rest=l[most]?.v??0;return l.slice(0,most).map(q=>({i:q.i,w:.12*(q.v-rest)+1e-5}))
 }
 /** Height of the measured road and where it is known, as a picture for the card. */
-function roadOf(real){const g=real.scene.ground,n=g.nx*g.ny,a=new Float32Array(n*2);for(let i=0;i<n;i++){a[i*2]=real.H[i]/500;a[i*2+1]=real.kind[i]?1:0}const t=new T.DataTexture(a,g.nx,g.ny,T.RGFormat,T.FloatType);t.internalFormat='RG32F';t.minFilter=t.magFilter=T.NearestFilter;t.needsUpdate=true;return t}
+export function roadOf(real){const g=real.scene.ground,n=g.nx*g.ny,a=new Float32Array(n*2);for(let i=0;i<n;i++){a[i*2]=real.H[i]/500;a[i*2+1]=real.kind[i]?1:0}const t=new T.DataTexture(a,g.nx,g.ny,T.RGFormat,T.FloatType);t.internalFormat='RG32F';t.minFilter=t.magFilter=T.NearestFilter;t.needsUpdate=true;return t}
 /** Filmed colour, distance and road user of every pixel for an eye. */
 export function realPlate(renderer,splat){
  let plate=null;const scene=new T.Scene,twin=splat.twin();scene.add(twin)
@@ -66,18 +68,18 @@ export function realDetail(renderer,splat,real,file,origin={x:0,z:0}){
  const plates=realPlate(renderer,splat)
  // ---- where every road user was in each film picture: matrix from now to then
  const moves=new Float32Array(256*SLOTS*3*4),texM=new T.DataTexture(moves,SLOTS*3,256,T.RGBAFormat,T.FloatType);texM.internalFormat='RGBA32F';texM.minFilter=texM.magFilter=T.NearestFilter;texM.needsUpdate=true
- const U={colour:{value:null},depth:{value:null},pictures:{value:pictures.q},soft:{value:soft.q},maps:{value:maps.q},moves:{value:texM},road:{value:roadOf(real)},field:{value:new T.Vector4(origin.x+real.scene.ground.x0,origin.z-real.scene.ground.y0,real.scene.ground.step,0)},toWorld:{value:new T.Matrix4},open:{value:new T.Vector2},clip:{value:new T.Vector2},cam:{value:Array.from({length:SLOTS},()=>new T.Matrix4)},at:{value:Array.from({length:SLOTS},()=>new T.Vector4)},count:{value:0},lens:{value:new T.Vector4(f,file.cx,file.cy,h)},screen:{value:new T.Vector2},rim:{value:new Float32Array(file.rim??Array(33).fill(h))},gain:splat.uniforms.gain,haze:splat.uniforms.haze,amount:{value:1},linear:{value:0},mode:{value:0},sign:{value:1}}
+ const U={colour:{value:null},depth:{value:null},pictures:{value:pictures.q},soft:{value:soft.q},maps:{value:maps.q},moves:{value:texM},road:{value:roadOf(real)},field:{value:new T.Vector4(origin.x+real.scene.ground.x0,origin.z-real.scene.ground.y0,real.scene.ground.step,0)},toWorld:{value:new T.Matrix4},open:{value:new T.Vector2},clip:{value:new T.Vector2},cam:{value:Array.from({length:SLOTS},()=>new T.Matrix4)},at:{value:Array.from({length:SLOTS},()=>new T.Vector4)},count:{value:0},lens:{value:new T.Vector4(f,file.cx,file.cy,h)},screen:{value:new T.Vector2},rim:{value:new Float32Array(file.rim??Array(33).fill(h))},gain:splat.uniforms.gain,haze:splat.uniforms.haze,amount:{value:1},calm:{value:0},linear:{value:0},mode:{value:0},sign:{value:1}}
  const shader={glslVersion:T.GLSL3,uniforms:U,transparent:true,depthTest:true,depthWrite:false,toneMapped:false,fog:false,vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`precision highp float;precision highp int;precision highp sampler2DArray;
-uniform sampler2D colour,depth,moves,road;uniform vec4 field;uniform sampler2DArray pictures,soft,maps;uniform mat4 toWorld,cam[${SLOTS}];uniform vec4 at[${SLOTS}],lens,haze;uniform vec2 open,clip,screen;uniform float rim[33];uniform vec3 gain;uniform int count,mode;uniform float amount,linear,sign;out vec4 result;
+uniform sampler2D colour,depth,moves,road;uniform vec4 field;uniform sampler2DArray pictures,soft,maps;uniform mat4 toWorld,cam[${SLOTS}];uniform vec4 at[${SLOTS}],lens,haze;uniform vec2 open,clip,screen;uniform float rim[33];uniform vec3 gain;uniform int count,mode;uniform float amount,linear,sign,calm;out vec4 result;
 vec3 lin(vec3 c){c=max(c,0.);return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
 // Lowest row of the film picture above the bonnet of the filming car.
 float edge(float x){float k=clamp(x/(lens.y*2.)*32.,0.,31.99);int i=int(k);return mix(rim[i],rim[i+1],k-float(i));}
-// Nothing is seen behind the measured road: distance at which the view meets it (or a large number).
-float meet(vec3 E,vec3 v,float d){if(v.y>-.012)return 1e9;float s=d;for(int i=0;i<5;i++){vec3 X=E+v*s;vec2 q=vec2(X.x-field.x,field.y-X.z)/field.z;if(q.x<.5||q.y<.5||q.x>float(textureSize(road,0).x)-1.5||q.y>float(textureSize(road,0).y)-1.5)return 1e9;ivec2 a=ivec2(floor(q));vec2 f=q-vec2(a);vec2 h0=texelFetch(road,a,0).xy,h1=texelFetch(road,a+ivec2(1,0),0).xy,h2=texelFetch(road,a+ivec2(0,1),0).xy,h3=texelFetch(road,a+ivec2(1,1),0).xy;if(min(min(h0.y,h1.y),min(h2.y,h3.y))<.5)return 1e9;float h=mix(mix(h0.x,h1.x,f.x),mix(h2.x,h3.x,f.x),f.y);s=(h-E.y)/v.y;if(s<.3||s>400.)return 1e9;}return s;}
+// Nothing is seen behind the measured road
+${MEET}
 void main(){
  vec2 s=gl_FragCoord.xy/screen;ivec2 pt=ivec2(s*vec2(textureSize(depth,0)));vec4 D=texelFetch(depth,pt,0);if(D.w<.6)discard;
  float d=D.x/D.w;bool mover=D.y>.5*D.w;int id=mover?int(D.z/D.y*255.+.5):0;
- vec3 E=toWorld[3].xyz,v=mat3(toWorld)*vec3((s*2.-1.)*open,-1.);if(!mover){float g=meet(E,v,d);if(d>g*.95)d=g;}vec3 X=E+v*d;float far=length(X-E);
+ vec3 E=toWorld[3].xyz,v=mat3(toWorld)*vec3((s*2.-1.)*open,-1.);float ground=0.;if(!mover){float g=meet(E,v,d);if(g<1e8)ground=1.-smoothstep(.05,.12,abs(d-g)/g);if(d>g*.95)d=g;}vec3 X=E+v*d;float far=length(X-E);
  vec3 fine=vec3(0.),broad=vec3(0.);float wf=0.,wb=0.,top=0.,topB=0.,grey=0.;
  for(int i=0;i<count;i++){
   vec3 Y0=X,Ei=at[i].xyz;
@@ -93,7 +95,9 @@ void main(){
   float wide=clamp(min(min(p.x,lens.y*2.-p.x),min(p.y+70.,low))/150.,.02,1.),share=max(at[i].w,.0004)/(1.+turn*far*1.2);
   vec3 a=texture(pictures,vec3(q,float(i))).rgb-${(128/255).toFixed(7)},b=texture(soft,vec3(q,float(i))).rgb-${(128/255).toFixed(7)};float n=good*share*wide;
   fine+=(a-b)*n;wf+=n;top=max(top,good);n*=wide;broad+=b*n;wb+=n;topB=max(topB,good*smoothstep(0.,1.,wide));}
- if(wf<=0.)discard;vec3 det=fine/wf*top+broad/max(wb,1e-9)*topB;
+ if(wf<=0.)discard;
+ // a broad tint on the road is a reflection in the windscreen: without the windscreen only its brightness stays
+ broad/=max(wb,1e-9);broad=mix(broad,vec3(dot(broad,vec3(.3,.59,.11))),calm*ground);vec3 det=fine/wf*top+broad*topB;
  // a car in another paint keeps only light and dark of the detail
  if(grey>.5)det=vec3(dot(fine/wf*top,vec3(.3,.59,.11)));
  det*=amount*exp(-haze.w*far);

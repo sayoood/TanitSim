@@ -22,28 +22,45 @@ $$ \Delta p = \pi\big(R_2\,(X+u\,\Delta t)+t_2\big)-\pi\big(R_1 X+t_1\big),\qqua
 $$ C=\sum_i c_i\,a_i\prod_{j<i}(1-a_j),\qquad a_i=\alpha_i\exp\!\Big(-\tfrac12 (p-\mu_i')^{\top}\Sigma_i'^{-1}(p-\mu_i')\Big) $$
 <p>Training changes all of them until the picture is the film. The error to make small is</p>
 $$ L=0.8\,\lvert C-C^*\rvert+0.2\,(1-\text{SSIM})+\lambda_d\,L_\text{depth}+\lambda_g\,L_\text{road}+\lambda_s\,L_\text{solid} $$
-<p>The last three parts are the reason why the street can be left sideways. They keep the points on the measured surfaces, make the road flat and solid, and stop the training from hiding the road in the sky. Exposure and white balance of the phone are learned separately for every picture, so that they do not become spots in the street.</p>
+<p>The last three parts are the reason why the street can be left sideways. They keep the points on the measured surfaces, make the road flat and solid, and stop the training from hiding the road in the sky. Exposure and white balance of the phone are computed separately for every picture, so that they do not become spots in the street.</p>
 <p>Every moving road user is its own cloud in its own coordinates. People and cyclists also get two smooth bending curves for each point. That is how arms and legs swing in the replay, and go on swinging when a person walks a new way.</p>
 {{table:realTraining}}
 <h2>Fine structure: the last step to a photo</h2>
-<p>A browser can draw about two million points in real time. That is enough for shape and light. It is not enough for brick, plaster, asphalt or a picket fence two metres beside the car. We tested more points, sharper error measures and more training. None of them solved it.</p>
+<p>The page carries six million points. A small C++ program inside the browser puts them in order for each view. That is enough for shape and light. It is not enough for brick, plaster, asphalt or a picket fence two metres beside the car. We tested more points, sharper error measures and more training. None of them solved it.</p>
 <p>So we split the picture in two. The points give shape, light and depth. The rest is what the film shows and the points miss:</p>
 $$ D_k = I_k - \hat I_k $$
 <p>Here \(I_k\) is the film picture \(k\) in neutral colours, and \(\hat I_k\) is the picture that the page itself draws from the same place. While driving, the page knows the distance of every pixel. So it knows the point \(X\) in the street, and where \(X\) lies in the nearest film pictures. The missing part comes back as a weighted mean:</p>
 $$ C(p)=\hat C(p)+\frac{\sum_k w_k\,v_k(X)\,D_k(\pi_k(X))}{\sum_k w_k\,v_k(X)} $$
 <p>The weight \(w_k\) prefers pictures that are near in place and direction. The factor \(v_k\) is zero when the film picture did not see the point, because something stood in front of it. A small depth map of each film picture tells this. Moving vehicles and people carry their own coordinates, so their fine structure moves with them.</p>
-<p>In other weather the difference is not added but multiplied, so brick stays brick at night. The method works on the driven way and a few metres beside it. Further away it fades out, and only the points remain.</p>
+<p>In other light the sharp picture is completed first, and its light is changed afterwards. So brick stays brick at night. The method works on the driven way and a few metres beside it. Further away it fades out, and only the points remain.</p>
 {{table:realFine}}
-<p>Two more findings helped. The training measures the camera places again from the movement of the pixels between film and page: a few millimetres and a hundredth of a degree make the picture visibly sharper. And the distance must count until the last step of the training, otherwise fences and walls slide out of place and look wavy.</p>
+<p>Three more findings helped. The brightness of the phone must be computed and not learned: the usual optimiser gives a push to the numbers of all pictures in every step, also to those it does not look at. They shook by 9 steps of 255 from picture to picture. In closed form they move by 0.7, and the part that the points miss became a quarter smaller. The training measures the camera places again from the movement of the pixels between film and page: a few millimetres and a hundredth of a degree make the picture visibly sharper. And the distance must count until the last step of the training, otherwise fences and walls slide out of place and look wavy.</p>
 <h2>How close is it?</h2>
 <p>We compared the live page with film pictures that were used for nothing: not for the points, not for the road users and not for the fine structure. They lie between the used ones, about one thirtieth of a second away. So this measures the replay. It does not measure how real a place beside the filmed way looks. The bonnet of the car is left out.</p>
 {{table:realFidelity}}
 <h2>Beyond the film</h2>
-<p>A video shows only one way through the street. For other ways we do four steps, round after round: look from a new place, let a picture model (FLUX.2 klein) repair and complete the view, measure its distances again, and join it with the world. Filmed parts are locked. New parts must fit to the old ones in several views, otherwise they are thrown away. So the driver can turn into the side street or go straight on after the crossing, until the world ends.</p>
-{{fig:real-beyond|Places that the film never visited. They are invented in the style of the street and are no map of the real place.}}
+<p>A video shows only one way through the street. For the first metres beside it we work view by view: look from a new place, fetch what the film knows, let a picture model repair the rest, measure its distances and join it with the world. Filmed parts are locked. For a whole new street this drifts, because every picture repeats and enlarges the errors of the last one. So a new street is made the other way round: <b>shapes first, painting last</b>.</p>
+<ol>
+<li><b>Sewing.</b> The filmed roadsides are cut into slices of one metre. A small C++ program sews new sides from real 3D pieces of 9 to 32 m, and looks for the joints that show least. It never cuts through a house.</li>
+<li><b>Painting with film pixels.</b> Every line of sight in the new street is carried back to the filmed street. The film pixel found there is used. No network, no cost, and the pixels are real.</li>
+<li><b>Painting with a picture model.</b> The film saw each house from one end only. For the way back no real pixel exists. There, and only for the village, the picture model Nano Banana paints on our drawn view.</li>
+<li><b>One owner.</b> Two finished pictures of the same wall never fit exactly. Each place takes its look from one picture only, whoever looks at it. From these pictures the 3D points of the street are learned.</li>
+<li><b>Gate.</b> The film saw the mouth of the side street from outside. The page switches from filmed to new points when the car has turned in. So the filmed drive stays as it was.</li></ol>
+{{fig:real-beyond|Places that the film never visited. They are made in the style of the street and are no map of the real place.}}
+{{table:realPainters}}
+<p>The number compares the look of many pictures with the look of the film (kernel distance, 0 is the same). On the way in, film pixels and Nano Banana are equally good. On the way back only the picture model helps. Real pixels where they exist, and the picture model elsewhere, is the best of all.</p>
+<h2>Other light, pixel by pixel</h2>
+<p>Our first way gave every 3D point a second colour for each weather. Road points are large, so shadows were blurred. Now no point changes its colour. The page draws the sharp filmed picture, and next to it for each pixel: distance, turn of the surface, open sky, and place. One pass then changes the light. Nothing can move, and nothing gets blurred.</p>
+<p><b>Sun.</b> Both films were made under a closed cloud. That is a gift: the pictures are nearly free of shadows. A path tracer in C++ computes once how much light each place got from the cloud, \(\ell\), and how much sky it sees, \(o\). For a sun with the light \(L_s\) from the direction \(s\), and a clear sky with the mean light \(L_h\), the new colour is</p>
+$$ C'=\kappa\Big(\frac{C}{\ell}\big(V\,L_s\,\max(n\cdot s,0)+o\,L_h+b\,(\rho_s L_s+L_h)\big)\Big) $$
+<p>\(V\) says if the sun gets there. It comes from the measured surface of the street, and from the boxes of all road users. \(b\) is light thrown back by other surfaces, \(\rho_s=0.5+0.2\,s_z\) grows with the height of the sun, and \(\kappa\) is the camera. Colour of sun and sky come from one model of the air, so they fit together. The driver can move the sun with a slider.</p>
+<p><b>Evening, night, rain, snow, autumn.</b> A picture model painted 36 pictures per look for the village. From them we compute for every half metre of the street one rule with 12 numbers, which turns the filmed colour into the new one:</p>
+$$ M_c=\arg\min_M\sum_p w_p\,\lVert M\tilde C_p-Y_p\rVert^2+\lambda\,\lVert M-M_\text{around}\rVert^2 $$
+<p>Where few pixels are known, the rule of the wider surroundings holds. Averages are always a little flat, so the contrast is restored afterwards. Street lamps are found by following bright spots of the painted night through the film. Lit windows are put onto the points. The city did not get painted pictures: a small network learned the looks from the village and carries them over.</p>
+{{table:realLooks}}
 <h2>Changing the drive</h2>
 <ul>
-<li><b>Light and weather:</b> as filmed, sun, evening, night, rain, snow, fog, autumn. Each look is a second set of colours for the same points, learned from repainted pictures. The strength is free.</li>
+<li><b>Light and weather:</b> as filmed, a sun that can be moved, evening, night, rain, snow, fog, autumn. The strength is free.</li>
 <li><b>Road users:</b> remove, stop, slow down, paint or exchange a vehicle; add cones, people, parked cars or trucks. A parked car that is removed leaves clean road behind.</li>
 <li><b>Traffic lights:</b> as filmed, red, yellow, green or off. Filmed cars obey a changed light.</li>
 <li><b>Variations:</b> one number gives one complete change of the drive. The same number always gives the same drive, so a test can be repeated.</li></ul>
@@ -64,5 +81,5 @@ $$ C(p)=\hat C(p)+\frac{\sum_k w_k\,v_k(X)\,D_k(\pi_k(X))}{\sum_k w_k\,v_k(X)} $
 {{fig:real-cameras|One moment of the drive in all eight virtual cameras, with distance and boxes.}}
 {{table:realData}}
 <p>Every picture then gets one of three marks: use, check, or do not use. A picture with little film support is marked, however good it looks.</p>
-<div class="box"><p><b>What to keep in mind.</b> Parts outside the film are invented. The fine structure comes from the film itself, so the replay is a mix of a 3D model and real pictures, and not a pure 3D model. Glass and mirrors of filmed cars show the original street. A filmed car that turns a lot shows sides which the film saw only for a short time or never. The street is not a survey: it is right to a few centimetres near the filmed way, and less exact far away.</p></div>
+<div class="box"><p><b>What to keep in mind.</b> Parts outside the film are invented. The fine structure comes from the film itself, so the replay is a mix of a 3D model and real pictures, and not a pure 3D model. Glass and mirrors of filmed cars show the original street. Backs of roofs were never seen, so some shadows are too short, and thin wires throw none. A filmed car that turns a lot shows sides which the film saw only for a short time or never. The street is not a survey: it is right to a few centimetres near the filmed way, and less exact far away.</p></div>
 </section>
