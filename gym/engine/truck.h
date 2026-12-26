@@ -12,6 +12,7 @@ struct Veh {
   float HR = 2.3f, CLR = 0, OFF = 0, LT = 0, TF = 0, TB = 0;                    // rear end behind the middle when everything is straight; HR - HL; coupling in front of the rear axle; coupling to the middle of the trailer axles, to the front and to the rear of the trailer. LT = 0: no trailer
   float WMAX = 2.6f, RK = 5.f;                                                  // steering by wire: largest angle of the hand wheel; WMAX * RK is the ratio around the middle
   float A0 = 4.5f, PW = 95.f, D0 = .12f, D2 = .0006f, BMAX = 9.f, LAGB = 0, LAGE = 0, SOFT = 900.f;      // best acceleration, power per mass (W/kg), rolling and air drag, full braking, delays of brake and engine, speed squared at which the vehicle needs twice the steering angle
+  float SLIP = 0;                                                               // angle at which the tyres of the trailer run outwards, per lateral acceleration (rad s2/m)
   float ACC = 2.3f, START = .45f, STOP2 = 9.f, STOPT = .3f, EASE2 = 4.8f, EASET = .5f, CALM = 7.5f, PULL = 2.6f, ROLL = 1e9f, VTOP = 99.f;      // how the driver plans: acceleration, delay, braking, hardest planned braking and acceleration; lateral acceleration at which it tips over; top speed
   float VTURN = 4.3f, VTURNL = 6.f, VROUND = 6.6f, VPASS = 7.5f, LCT = 3.2f;    // speeds on the way through a turn; seconds for a lane change
   float EXT = 0, WAIT = 1.f, GAP = 1.f, ROOM = 0, HEAD = 0, POFF = 0, PBACK = 13.f, SW = 0;      // at a turn the side road lies this much deeper (kerbs for trucks); longer limit of time, longer gaps, longer way to the line, more distance ahead (s), passing: way to the obstacle, way back; how far the trailer cuts the corner
@@ -41,8 +42,8 @@ struct Veh {
   float over(float a, float d, float top) const { if (SILL[0] <= 0) return 1; float g = absf(a) / (60 * DEG), k = g > 1 ? 1 : g, s = SILL[0] + ((a > 0 ? SILL[1] : SILL[2]) - SILL[0]) * k; return clampf((top - (EYE[2] - s * d)) / top, 0, 1); }
   // the front and kerb mirror shows the ground around the front right corner: 2 m in front of the cab, 2 m beside it (UN R46, classes V and VI). lx, ly: place in the axes of the cab
   bool corner(float lx, float ly) const { return (lx > HL - .3f && lx < HL + 2.3f && ly < HW + .3f && ly > -HW - 2.3f) || (ly < -HW + .2f && ly > -HW - 2.3f && lx > EYE[0] - 2.f && lx < HL + .1f); }
-  // the trailer follows its coupling; its axles do not slide sideways, but at higher speed they drift outwards a little
-  void pull(float v, float w, float psi, float rx, float ry, float dt) { if (!trailer()) return; float s, c, st, ct; sc(gam, s, c); const float rate = (v * s + OFF * w * c) / (LT * (1 + v * v / SOFT)); gamv = w - rate; th = wrap(th + rate * dt); gam = wrap(psi - th); sc(psi, s, c); sc(th, st, ct); const float m = .5f * (TB - TF); tx = rx + OFF * c - m * ct; ty = ry + OFF * s - m * st; }
+  // The trailer follows its coupling. Slowly its axles run along their own direction and it cuts the corner; at speed its tyres need an angle to hold it, and it runs further outwards
+  void pull(float v, float w, float psi, float rx, float ry, float dt) { if (!trailer()) return; float s, c, st, ct; sc(gam, s, c); const float rate = (v * (s + SLIP * ay) + OFF * w * c) / LT; gamv = w - rate; th = wrap(th + rate * dt); gam = wrap(psi - th); sc(psi, s, c); sc(th, st, ct); const float m = .5f * (TB - TF); tx = rx + OFF * c - m * ct; ty = ry + OFF * s - m * st; }
   void straight(float psi, float rx, float ry) { gam = gamv = ay = bp = eg = 0; th = psi; tx = rx; ty = ry; pull(0, 0, psi, rx, ry, 0); }
   // what the brain is told about its vehicle. All numbers are 0 for the car: a brain that never saw them does exactly the same as before
   void tell(float *o) const { o[0] = AXLE - 2.76f; o[1] = (HL - 2.3f) * 1.5f; o[2] = (HR - 2.3f) / 11; o[3] = (HW - 1) * 3.6f; o[4] = (4.5f - A0) / 3.5f; o[5] = (9 - BMAX) / 2.5f; o[6] = LAGB * 3; o[7] = LAGE * 3; o[8] = (EYE[2] - 1.28f) / 1.17f; o[9] = EXT / 5; o[10] = 1.f - has[2]; o[11] = (float)has[3]; o[12] = (float)has[5]; o[13] = gam; o[14] = gamv * 2; o[15] = LT / 7.63f; }
@@ -61,9 +62,11 @@ static inline void glasses(Veh &v, float cab, bool inner, bool wide, bool front)
   const float P[4][2] = {{40, 48}, {49, 60}, {-75, -69}, {-84, -76}}; for (int i = 0; i < 4; i++) for (int k = 0; k < 2; k++) v.POST[i][k] = L(c.POST[i][k], P[i][k]); v.BACKL = L(119, 108); v.BACKR = L(-101, -108);
   v.SILL[0] = L(1.2f, .60f); v.SILL[1] = L(1.6f, 1.17f); v.SILL[2] = L(1.2f, .38f); }
 // Mass and what follows from it. m: 0 car of 2 t, 1 road train of 40 t. Accelerations and delays: UN R13, SAE 2020-01-0882, power 320 kW
+// UNDER: understeer gradient (rad per g) of the car of hall 4 and of a tractor (Tagesson 2014, table 3.1); SIDESLIP: the same for the tyres of a laden trailer, one divided by a cornering coefficient of 6.7 per rad
+static constexpr float UNDER[2] = {.030084f, .08f}, SIDESLIP = .15f;
 static inline void heavy(Veh &v, float m) {
   auto L = [&](float a, float b) { return a + (b - a) * m; }; auto G = [&](float a, float b) { return a * sexp(m * slog(b / a)); };
-  v.A0 = G(4.5f, 1.f); v.PW = G(95.f, 8.f); v.D0 = L(.12f, .06f); v.D2 = G(.0006f, .0001f); v.BMAX = L(9.f, 6.5f); v.LAGB = .35f * m; v.LAGE = .3f * m; v.SOFT = L(900.f, 1100.f); v.ACC = G(2.3f, .75f); v.START = L(.45f, .8f);
+  v.A0 = G(4.5f, 1.f); v.PW = G(95.f, 8.f); v.D0 = L(.12f, .06f); v.D2 = G(.0006f, .0001f); v.BMAX = L(9.f, 6.5f); v.LAGB = .35f * m; v.LAGE = .3f * m; v.SOFT = 9.81f * v.AXLE / L(UNDER[0], UNDER[1]); v.SLIP = SIDESLIP / 9.81f; v.ACC = G(2.3f, .75f); v.START = L(.45f, .8f);
   v.STOP2 = L(9.f, 6.f); v.STOPT = L(.3f, .7f); v.EASE2 = L(4.8f, 3.4f); v.EASET = L(.5f, .9f); v.CALM = L(7.5f, 5.5f); v.PULL = L(2.6f, 1.2f); v.ROLL = m > .3f ? 3.4f + 6 * (1 - m) : 1e9f; v.VTOP = m > .3f ? 24.f : 40.f; v.HEAD = .5f * m; }
 // What depends on the length. e: 0 car, 1 longest vehicle
 static inline void place(Veh &v, float e) { auto L = [&](float a, float b) { return a + (b - a) * e; }; const float q = e < 1 ? 1 - (1 - e) * (1 - e) : e; v.EXT = 5 * e; v.WAIT = L(1.f, 1.8f); v.GAP = L(1.f, 2.4f); v.ROOM = 20 * e; v.POFF = 9 * q; v.PBACK = L(13, 22); v.SW = 1.2f * e; v.LCT = L(3.2f, 5.f); v.VTURN = L(4.3f, 3.8f); v.VTURNL = L(6.f, 4.6f); v.VROUND = L(6.6f, 4.3f); v.VPASS = 7.5f - 2.5f * q; v.finish(); }

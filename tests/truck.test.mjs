@@ -37,6 +37,16 @@ test('the shipped driver drives the car, the road train and a bus it never pract
 test('changing the vehicle of a group',async()=>{
  const h=await hall(2,[0,16]),{x}=h;for(let t=0;t<100;t++)x.tg_show_step(0);assert.equal(C.view(h.row(5)).which,16);x.tl_vehicle(0,20);x.tl_vehicle(1,18);for(let t=0;t<100;t++)x.tg_show_step(0);assert.equal(C.view(h.row(0)).which,20);assert.equal(C.view(h.row(0)).cab,8);assert.equal(C.view(h.row(4)).which,18);for(let i=0;i<8;i++)assert.ok([...h.row(i)].every(Number.isFinite))
 })
+test('wheel and brake of the truck feel like those of a real one',()=>{
+ // measured in Volvo trucks, converted with .78**4 (torque) and .78**3 (force); sources: gym/tools/truck-real.py. Read from the model that the page loads and from the laws in the engine
+ const [head,at]=C.unpack(file('truck-cabs.bin')),all=file('truck-cabs.bin'),floats=k=>{const [o,n]=head.cabs[k].model,b=all.slice(at+o,at+o+n),v=new DataView(b),ni=v.getInt32(4,true),nf=v.getInt32(8,true);return new Float32Array(b.slice(12+4*ni,12+4*(ni+nf)))}
+ const near=(a,b)=>Math.abs(a-b)<1e-5,read=k=>{const F=floats(k),R=.135+.0255*k/8,w=F.findIndex((x,i)=>near(x,R)&&near(F[i+1],.015)),p=F.findIndex((x,i)=>near(F[i+1],-.025)&&near(F[i+3],.025)&&near(F[i+5],-.02)&&near(F[i+7],.04));assert.ok(w>=0&&p>=0);return {spring:F[w+3],friction:F[w+5],throttle:F[p],brake:F[p+4]}}
+ const src=fs.readFileSync(new URL('../gym/engine/car_env.h',import.meta.url),'utf8'),L=src.match(/WHEEL\[6\] = \{([^}]+)\}, BRAKE_AT = ([\d.]+)f/),[a0,a1,b0,b1,c0,c1]=L[1].split(',').map(parseFloat),end=parseFloat(L[2]),mean=2.25
+ const wheel=(q,h,deg,v,s)=>{const a=deg*Math.PI/180,k=q.spring+mean*Math.min(a0+(a1-a0)*h+v*(b0+(b1-b0)*h),1.4)/(1+a*(c0+(c1-c0)*h));return (k*a+s*q.friction)/.78**4},brake=(q,h,mm)=>{const a=Math.min(mm/1000*.78/.195,.436332);return q.brake*(1+h*Math.min((a/end)**2,1))*(a+.02)/.195/.78**3}
+ const t=read(8),c=read(0),ok=(x,lo,hi,n)=>assert.ok(x>=lo&&x<=hi,n+': '+x.toFixed(2));for(const [d,m] of [[10,2.4],[20,3.5],[30,4.1],[50,4.85]])ok(wheel(t,1,d,22.2,1),.8*m,1.2*m,'wheel '+d);for(const [d,m] of [[30,2],[50,2.7]])ok(wheel(t,1,d,22.2,-1),m-.6,m+.6,'wheel back '+d)
+ ok(wheel(t,1,126,3,1),6.5,9,'tight turn');for(const [s,m] of [[22,57],[42,115],[62,190],[82,338],[109,435]])ok(brake(t,1,s),.78*m,1.22*m,'brake '+s);ok(t.throttle*(.436332+.025)/.195/.78**3,17.8,44.5,'throttle');assert.ok(near(c.spring,.22)&&near(c.friction,.025)&&near(c.throttle,7)&&near(c.brake,15.55),'the car keeps its forces')
+ for(let k=0;k<9;k++){const q=read(k),f=G.forcesAt(k/8);ok(f.tight/wheel(q,k/8,2.2*180/Math.PI,3,1),.999,1.001,'wall, wheel '+k);ok(f.brake/brake(q,k/8,109.1),.999,1.001,'wall, brake '+k)}
+})
 test('layout: groups of four behind each other, vehicles grow from left to right',()=>{
  for(const n of [12,36,72]){const f=fleetOf(n),l=layout(n);assert.equal(f.length,n/4);assert.equal(l.st.length,n);assert.equal(f[0],0);assert.equal(f[Math.min(f.length,9)-1],16);for(let i=0;i<n;i++)for(let j=0;j<i;j++)assert.ok(Math.hypot(l.st[i].x-l.st[j].x,l.st[i].z-l.st[j].z)>4.7)}
 })

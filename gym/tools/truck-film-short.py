@@ -4,7 +4,7 @@ ffmpeg has to be in PATH."""
 import json, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 #      shot, first second, length: the parts in which the text has been read and something happens
-CUT = [('a-open', .4, 6), ('b-problem', 3, 9), ('c-real', 4, 6), ('d-place', 1, 7), ('e-family', 4, 10), ('f-turn', 8, 11), ('j-hands', 5, 9), ('k-result', 8, 8), ('l-strangers', 3, 7), ('o-end', 2.5, 11.5)]
+CUT = [('a-open', .4, 6), ('b-problem', 3, 9), ('c-real', 4, 6), ('d-place', 1, 6), ('d-real', 4, 7), ('e-family', 4, 9), ('f-turn', 8, 9), ('j-hands', 5, 8), ('k-result', 8, 8), ('l-strangers', 3, 6), ('o-end', 2.5, 11.5)]
 FPS = int(os.environ.get('FILM_FPS', '60'))      # the rate of truck-film.mjs --fps
 src, dst = sys.argv[1:3]; os.makedirs(dst, exist_ok=True); have = {s['id']: s for s in json.load(open(os.path.join(src, 'order.json'), encoding='utf8'))}
 def one(c):

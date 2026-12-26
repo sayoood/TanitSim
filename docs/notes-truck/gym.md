@@ -10,6 +10,7 @@ Notes for the next developer. Question, sources and assumptions: [concept.md](co
 | World, learning, browser version: shared with hall 4, everything new behind the switch `HALL5` | `gym/engine/look_env.h`, `lookmain.cpp`, `car_env.h`, `carmain.cpp`, `learn.h`, `lookwasm.cpp` |
 | Build | `gym/tools/truck-build.ps1` → `gym/bin/truck-look.exe`, `truck-car.exe`; `public/truck-engine.wasm`, `truck-engine-base.wasm` |
 | Nine driver places: posture tables, forces of wheel and pedals | `gym/tools/truck-family.py`, limits of the reach: `truck-reach.py` |
+| Forces, size and dynamics compared with measurements in real trucks | `gym/tools/truck-real.py`; the laws that change with speed and angle: `WHEEL` and `BRAKE_AT` in `car_env.h`, `UNDER` and `SIDESLIP` in `truck.h` |
 | What the mirrors show, compared with UN R46 | `gym/tools/truck-mirrors.py` |
 | Models of van and truck cab, own work, built from curves in Blender | `gym/tools/truck-rig.py`, `truck-shape.py`; pictures: `truck-view.py`, `truck-pose.py`; for the page: `truck-pack.py` → `public/truck-rig.bin`, `truck-cabs.bin` |
 | Training and test, looking brain | `gym/tools/truck-train.ps1`, `truck-eval.py`, `truck-curves.py` |
@@ -33,6 +34,7 @@ All commands from any folder outside of the repository. `<robots>` is `unitree_r
 
 ```powershell
 powershell -File gym/tools/truck-build.ps1 -What 'look,car,wasm,wasmplain'
+python gym/tools/truck-real.py
 python gym/tools/truck-family.py --robots <robots> --out cabs
 truck-look.exe widen look-wide.bin from=public/look-policy.bin
 powershell -File gym/tools/truck-train.ps1 -Out look -Car look-wide.bin -Python python -Seed 1
@@ -58,11 +60,13 @@ node gym/tools/truck-film.mjs pictures --shots=truck-pictures.mjs --still=0.5 --
 
 The graphics chip of the laptop draws one to two film pictures per second. 30 pictures per second instead of 60 halve the time.
 
-A round of the looking brain (three ways side by side, 60 million decisions each) takes a bit more than an hour on a laptop with 6 threads, a round of hands and feet (two ways, 2000 steps) about 30.
+A round of the looking brain (three ways side by side, 60 million decisions each) takes a bit more than an hour on a laptop with 6 threads, a round of hands and feet (two ways, 2000 steps) about 35.
 
 ## 4. Things that cost us time
 
 - **Hands and feet are the hard part, not the eyes.** The car's looking brain does fairly well in the truck without any training. Its hands lose the wheel.
+- **Compare the forces with a real truck before the training.** We did it after. The wheel had a fifth of the real friction and half of the torque in a tight turn, the brake a third of the force at its end, and the trailer drifted to the wrong side at speed. The old hands and feet lost 7 to 14 of 100 drives more in the corrected place, and all trainings of the body had to be done again. The looking brain did not notice the difference.
+- **The truck needs most of the practice.** With the real forces the growing way got only 94 % in the truck and 90 % in the place before it. Two changes helped together: the frontier reaches the truck after 35 % of the practice instead of half (`late=.35`), and the hold falls with the third power (`anchor=3`). The hold itself is still needed: without it the pedal error in the car is about ten times as large.
 - **Practise the whole drive.** With tries of 25 s the truck never reached the turn itself, and the success in the log was false. 75 s for hands and feet, `gamma=.995` for the looking brain.
 - **The cut between two situations must be possible for hands.** The wheel is handed over at a human speed (`hand` in `car_env.h`). Before, the wanted angle jumped.
 - **Wheel speed belongs to the wheel.** The limit (`WR` in `truck.h`) once hung on the length of the vehicle. The tractor without trailer has the big wheel but is short; it asked for the speed of a van, and the robot let go.

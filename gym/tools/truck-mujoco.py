@@ -78,12 +78,12 @@ def call(A, body, veh, seed, *more): k = seat(veh); d = os.path.join(A['cabs'], 
 def one(job):
     A, body, veh, seed = job; k = seat(veh); own = result(subprocess.run(call(A, body, veh, seed, 'own=1'), capture_output=True, stdin=subprocess.DEVNULL).stderr); sys.path.insert(0, os.path.join(HERE, '..', 'model'))
     s, q, C = build(A['robots'], A['cabs'], k); m = s.compile(); d = mujoco.MjData(m); drive = (Slow if A.get('slow') else Quick)(m, d, Seat(m, C)); S = C.spheres(); p = subprocess.Popen(call(A, body, veh, seed), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE); rd = lambda n: np.frombuffer(p.stdout.read(4*n), np.float32)
-    qa = [int(m.joint(n).qposadr[0]) for n in ('wheel', 'throttle', 'brake')]; va = [int(m.joint(n).dofadr[0]) for n in ('wheel', 'throttle', 'brake')]; jw = m.joint('wheel').id; d.qpos[:50] = rd(50); mujoco.mj_forward(m, d)
+    qa = [int(m.joint(n).qposadr[0]) for n in ('wheel', 'throttle', 'brake')]; va = [int(m.joint(n).dofadr[0]) for n in ('wheel', 'throttle', 'brake')]; jw, jb = m.joint('wheel').id, m.joint('brake').id; d.qpos[:50] = rd(50); mujoco.mj_forward(m, d)
     grp = {m.geom(f'c{i}').id: g for i, (_, _, _, g) in enumerate(S)}; rim = {m.geom(f'rim{i}').id for i in range(32)}; inner = {m.geom(x['name']).id for x in C.RIG if x['frame'] == 1}; low = {m.geom(n).id for n in ('ground', 'floor', 'sill')}; ground = m.geom('ground').id; act = [int(m.jnt_qposadr[m.actuator_trnid[a, 0]])-7 for a in range(m.nu)]; f6 = np.zeros(6); frames = []; deep = 0.
     while True:
-        o = rd(45)
-        if len(o) < 45 or o[44] > 0: break
-        d.ctrl[:] = o[act]; m.jnt_stiffness[jw] = (q['spring']+o[43]) if np.ndim(m.jnt_stiffness) == 1 else [q['spring']+o[43], 0, 0]; dm = q['damping']+.05*o[43]; m.dof_damping[va[0]] = dm if np.ndim(m.dof_damping) == 1 else [dm, 0, 0]; tc = np.zeros(10)      # foot 2, hand 2, seat, ground, hard, self, rim 2
+        o = rd(46)
+        if len(o) < 46 or o[45] > 0: break
+        d.ctrl[:] = o[act]; m.jnt_stiffness[jw] = (q['spring']+o[43]) if np.ndim(m.jnt_stiffness) == 1 else [q['spring']+o[43], 0, 0]; dm = q['damping']+.05*o[43]; m.dof_damping[va[0]] = dm if np.ndim(m.dof_damping) == 1 else [dm, 0, 0]; m.jnt_stiffness[jb] = q['brake']*o[44] if np.ndim(m.jnt_stiffness) == 1 else [q['brake']*o[44], 0, 0]; tc = np.zeros(10)      # foot 2, hand 2, seat, ground, hard, self, rim 2
         for j in range(4):
             tc[4] += drive.run(5)/20
             for i in range(d.ncon):                                                             # what the robot feels: four samples in 20 ms, as in the engine

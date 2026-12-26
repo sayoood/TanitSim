@@ -9,15 +9,16 @@ Writes <out>/cab-0 (the car of hall 3) to <out>/cab-<n-1> (the truck), each with
 Nothing of the project is changed: the constants of build_model.py are set to other values before its own solvers run.
 
 Everything is at 78 %, like the car in halls 2 to 4, because the G1 is 1.32 m tall. Sizes of the real truck: wheel 450 mm (Volvo FH, Mercedes Actros), flatter than in a car.
-Forces: the driver of a truck with power steering feels 2 to 4 N m at the wheel; the brake pedal of an air brake is stiffer than that of a car, and UN R13 allows up to 700 N."""
+Forces: a force of the real truck counts .78**3 times, a torque, a stiffness and an inertia .78**4 times (angles and times stay). In the real truck the wheel gives back 4 N m when it is turned by 30 degrees at 80 km/h and 7 to 8 N m
+in a tight turn, 1.2 N m of that is friction; the brake pedal needs 115 N after 4 cm and 440 N at the end. Measured in Volvo trucks, sources and comparison: gym/tools/truck-real.py. The brake gets stiffer on its way (car_env.h)."""
 import argparse, json, os, struct, sys, numpy as np
 from multiprocessing import get_context
 HERE = os.path.dirname(os.path.abspath(__file__)); MODEL = os.path.join(HERE, '..', 'model')
 def cab(lam):
     """sizes and forces of the driver place at lam. lam = 0 are the numbers of build_model.py"""
     L = lambda a, b: a+(b-a)*lam
-    return dict(lam=lam, R=L(.135, .1605), r=.015, tilt=L(14, 35), centre=[L(.345, .285), 0, L(.700, .680)], inertia=L(.022, .055), spring=L(.22, .30), damping=L(.045, .10), friction=L(.025, .08),
-                throttle=L(7.0, 11.0), throttleDamping=L(.06, .10), brake=L(15.55, 34.0), brakeDamping=L(.12, .20), column=L(.263, .18))
+    return dict(lam=lam, R=L(.135, .1605), r=.015, tilt=L(14, 35), centre=[L(.345, .285), 0, L(.700, .680)], inertia=L(.022, .038), spring=L(.22, .80), damping=L(.045, .10), friction=L(.025, .44),
+                throttle=L(7.0, 8.0), throttleDamping=L(.06, .08), brake=L(15.55, 45.0), brakeDamping=L(.12, .20), column=L(.263, .18))
 def setup(robots, k, n):
     """the modules of the car with the sizes and forces of cab k"""
     q = cab(k/(n-1)); lam = q['lam']; sys.path.insert(0, MODEL); import build_model as H1

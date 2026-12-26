@@ -39,7 +39,10 @@ struct Env {
 #endif
   };      // film: number of the drive on the screen in front of this car + 1 (only in the hall)
 #ifdef HALL5
-  int veh = 0; float cab[10] = {}; const uint8_t *blob = nullptr;
+  int veh = 0; float cab[10] = {}, heavy = 0; const uint8_t *blob = nullptr;      // heavy: 0 wheel and pedals of the car, 1 those of the truck
+  // What the wheel gives back, car and truck: share of the self aligning torque at rest, growth with the speed (s/m), how fast it levels off with the angle (1/rad). With the spring and the friction of the cab this follows the curves
+  // measured in a Volvo FH and in a Volvo tractor; gym/tools/truck-real.py compares them. BRAKE_AT: the pedal of an air brake gets stiffer up to this angle, there it has twice the stiffness of its start
+  static constexpr float WHEEL[6] = {.4f, .9f, .06f, .0227f, 1.25f, 3.57f}, BRAKE_AT = .33f;
 #endif
   Model M; Sim sim; Plans P; Drives D; Weights G; int mode = 0; float scale[NA], dscale[NA], phi0[2] = {0, 0}; void (*world)(Env &, Block &) = nullptr, (*traffic)(Env &, Block &) = nullptr; float bins[PARTS][NBIN], hz[3], hi[3], po[3], start = -1, clock = 0; int only = 0, want = -1; bool live = false;      // mode 0 training, 1 one part from its start, 2 show: everything in a loop, 3 test of the whole chain; only: 0 all, 1 enter, -1 leave, 2 drive; want: number of the plan (-1: any); world: another simulator that moves the robot for 20 ms (check against MuJoCo)
 #ifdef SERVICE
@@ -62,7 +65,7 @@ struct Env {
 #endif
   void init(const uint8_t *blob) {
 #ifdef HALL5
-    M.load(blob); this->blob = blob; { const float q[10] = {(M.wR - .135f) * 40, (M.wtilt - .2443461f) * 2.7f, (M.wc[0] - .345f) * 17, (M.wc[2] - .7881f) * 50, (M.wI - .022f) * 30, (M.wk - .22f) * 12, (M.wd - .045f) * 18, (M.tk - 7.f) * .25f, (M.bk - 15.55f) * .055f, veh / 16.f}; for (int i = 0; i < 10; i++) cab[i] = q[i] > -.002f && q[i] < .002f ? 0 : q[i]; }
+    M.load(blob); this->blob = blob; { const float q[10] = {(M.wR - .135f) * 40, (M.wtilt - .2443461f) * 2.7f, (M.wc[0] - .345f) * 17, (M.wc[2] - .7881f) * 50, (M.wI - .022f) * 60, (M.wk - .22f) * 1.7f, (M.wd - .045f) * 18, M.tk - 7.f, (M.bk - 15.55f) * .034f, veh / 16.f}; heavy = M.wk > .2205f ? (M.wk - .22f) / .58f : 0; for (int i = 0; i < 10; i++) cab[i] = q[i] > -.002f && q[i] < .002f ? 0 : q[i]; }
 #else
     M.load(blob);
 #endif
@@ -170,6 +173,9 @@ struct Env {
       for (int k = 0; k < 7; k++) c.target[6 + (h ? 36 : 22) + k] = P.closed[h * 7 + k] * g * 1.35f; }
     if (any(b.limp)) for (int j = 6; j < 49; j++) c.target[j] = sel(b.limp, b.s.q[j], c.target[j]);      // after a fall the motors only brake
     c.mu = b.mu; c.fric = b.df; c.ffb = sel(dv, b.ffb * vmin(.4f + b.spd * .06f, (vf)1.4f) / (1.f + vabs(b.s.dq[0]) * 1.25f), (vf).5f);      // the self aligning torque levels off at about 4 N m, as with power steering
+#ifdef HALL5
+    if (heavy > 0) { const float h = heavy, *w = WHEEL; c.ffb = sel(dv, b.ffb * vmin(w[0] + (w[1] - w[0]) * h + b.spd * (w[2] + (w[3] - w[2]) * h), (vf)1.4f) / (1.f + vabs(b.s.dq[0]) * (w[4] + (w[5] - w[4]) * h)), (vf).5f); c.pk = 1.f + h * vmin(b.s.dq[2] * b.s.dq[2] * (1 / (BRAKE_AT * BRAKE_AT)), one); }
+#endif
     vi sit = b.s.latched & (b.tc.seat > 80.f) & (b.s.p[1] < .2f); b.easy = vclamp(b.easy + sel(sit, (vf)(-CDT / .9f), (vf)(CDT / .9f)), z, one); c.easy = b.easy;
     b.pushT -= CDT; vi kick = b.pushT < 0.f; if (any(kick) && G.push > 0) { vf r1, r2; b.rng.normal(r1, r2); vi on = b.pushT < -.15f; b.push.x = sel(kick, sel(b.push.x == 0.f, r1 * (25.f * G.push), b.push.x), b.push.x); b.push.y = sel(kick, sel(b.push.y == 0.f, r2 * (25.f * G.push), b.push.y), b.push.y); b.push.x = sel(on, z, b.push.x); b.push.y = sel(on, z, b.push.y); b.pushT = sel(on, b.rng.range(1.5f, 5.f), b.pushT); } c.push = b.push;
     const vi sv = serving(b);
@@ -266,12 +272,12 @@ struct Env {
   vi count(Block &b, vi en) { vi c = mode ? en & ~b.seen : en; b.seen |= en; return c; }
   void log(Block &b, vi en, vi d, double *s) { for (int l = 0; l < W; l++) if (en[l]) { s[0] += b.ret[l]; s[1] += b.len[l]; for (int i = 0; i < 4; i++) s[2 + i] += b.err[i][l]; int o = b.dir[l] < 0; if (service_() && b.dir[l] > 1.5f) { int q = 20 + 3 * (b.dir[l] > 2.5f); s[q] += 1; s[q + 1] += b.good[l] != 0; s[q + 2] += b.ph[l] / (set(b.dir[l]).len - 1); } else if (b.dir[l] != 0) { s[6 + o] += b.good[l] != 0; s[8 + o] += 1; } else { s[12] += 1; s[13] += b.good[l] != 0 || !d[l]; s[14] += b.part[6][l] * b.part[6][l]; s[15] += b.part[7][l]; } s[16] += b.stages[l]; s[17] += service ? b.stages[l] >= 5 && b.drove[l] : D.n && G.drive > 0 ? b.stages[l] >= 3 && b.drove[l] : b.stages[l] >= 2; float x = b.ph[l] / (set(b.dir[l]).len - 1); s[10] += o ? 1 - x : x; if (mode && b.dir[l] != 0 && !b.good[l] && b.dir[l] < 1.5f) __atomic_fetch_add(&lostAt[o][(int)(x * 35.99f)], 1, __ATOMIC_RELAXED); if (!mode && b.dir[l] != 0) { int q = (int)(x * NBIN); q = q >= NBIN ? NBIN - 1 : q; float *B = bins[b.dir[l] > 1.5f ? (int)b.dir[l] : o], a = .003f, t = 0; for (int k = 0; k < NBIN; k++) { B[k] = B[k] * (1 - a) + a * (d[l] ? (k == q ? .8f : 0.f) + .2f / NBIN : 1.f / NBIN); t += B[k]; } for (int k = 0; k < NBIN; k++) B[k] /= t; } } }
 #ifdef HALL5
-  // Hands and feet are held near those of the car driver (key anchor=1 with teacher= and bc=). In the car the teacher is always asked, in the truck never, in between with a falling chance: on average a weight that falls from 1 to 0
-  bool anchor = false;
+  // Hands and feet are held near those of the car driver (key anchor= with teacher= and bc=). In the car the teacher is always asked, in the truck never, in between with the chance (1 - lam) to the power "anchor": on average a weight that falls from 1 to 0
+  int anchor = 0;
 #endif
   vi teacher(Block &b) {
 #ifdef HALL5
-    if (anchor) return ~(vi)(b.rng.uni() < 1 - veh / 16.f);
+    if (anchor > 0) { float w = 1; for (int i = 0; i < anchor; i++) w *= 1 - veh / 16.f; return ~(vi)(b.rng.uni() < w); }
 #endif
     vi t = (vi)(b.dir == 0.f) & 1 & (vi)-(int)(!oneTeacher); if (service_()) t = serving(b) ? ((vi)(b.dir < known) & 1) - 1 : t; return t; } bool oneTeacher = false; float known = 0;                // 0: door and seat, 1: driving, -1: nobody (a part of the service that is new). known: parts of the service below this number belong to the old skills. oneTeacher: one policy knows both
 };

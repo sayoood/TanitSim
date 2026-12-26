@@ -11,6 +11,8 @@ const ahead=k=>k===18?3:0
 export const eyeOf=k=>{const l=glassOf(k);return [L(.09,1.92,l)+ahead(k),L(.385,.62,l),L(1.28,2.45,l)]}
 // cab at l: half width, middle, height of the rig above the ground, steering wheel
 export const cabAt=l=>({W:K*L(1,1.275,l),MID:-K*L(.385,.62,l),LIFT:K*1.17*l,wheel:{R:L(.135,.1605,l),tilt:L(14,35,l),x:L(.345,.285,l),z:L(.7881,.7681,l)}})
+// what hands and feet feel, converted to the size of a real vehicle: N m at the wheel in a tight turn (126 degrees, 11 km/h) and its friction, N at the end of the brake pedal. Laws: WHEEL and BRAKE_AT in gym/engine/car_env.h, measured trucks: gym/tools/truck-real.py
+export const forcesAt=l=>{const a=2.2,f=L(.025,.44,l),k=L(.22,.8,l)+2.25*Math.min(L(.4,.9,l)+3*L(.06,.0227,l),1.4)/(1+a*L(1.25,3.57,l));return {tight:(k*a+f)/K**4,friction:f/K**4,brake:L(15.55,45,l)*(1+l)*(.436332+.02)/.195/K**3}}
 // mirrors of the van and the truck: middle, normal, radius. TURN: the driver sees the middle of the glass this many degrees outwards from straight back; DOWN: slope of the view
 export const TURN=[10.07,-7.5,0,29.9,-27],DOWN=[-.045,-.045,0,-.16,-.16],RADIUS=[1.3,1.3,1e9,.35,.35,.3]
 export function mirrorAt(m,l){

@@ -67,7 +67,7 @@ struct Cab { std::vector<uint8_t> model, pl; car::Plans P; std::vector<float> ke
 struct Trainer {
   std::vector<Cab> cabs; std::vector<int> seat;                                 // seat: number of the cab of each group
   void place(int i, int k) { seat[i] = k; Cab &c = cabs[k]; E[i]->P = c.P; live::cabOf(*E[i], (int)(16.f * k / (cabs.size() - 1) + .5f)); E[i]->init(c.model.data()); }
-  bool stagger = false, anchor = false; Rng when; void scatter(int i) { for (int q = 0; q < w[i].nb; q++) w[i].B[q].t = when.uni() * (G.horizon * .98f); }      // the drives do not all begin, and later all end, at the same moment
+  bool stagger = false; int anchor = 0; Rng when; void scatter(int i) { for (int q = 0; q < w[i].nb; q++) w[i].B[q].t = when.uni() * (G.horizon * .98f); }      // the drives do not all begin, and later all end, at the same moment
   void move(int i, int k) { if (seat[i] == k) return; place(i, k); for (int q = 0; q < w[i].nb; q++) w[i].B[q].id = 0, E[i]->reset(w[i].B[q], (vi)-1, false); if (stagger) scatter(i); }      // these robots begin again in another cab
   void readCabs(const std::string &dir, int n) { cabs.resize(n); for (int k = 0; k < n; k++) { const std::string d = dir + "/cab-" + std::to_string(k) + "/"; Cab &c = cabs[k]; c.model = file((d + "car.bin").c_str()); c.pl = file((d + "plans.bin").c_str()); c.P.load(c.pl.data()); c.key.resize((size_t)c.P.n * c.P.len * car::NK); car::Env::prepare(c.model.data(), c.P, c.key.data()); } }
   enum { NC = car::Env::NC, NO = car::Env::NO, NA = car::Env::NA, NS = car::Env::NS };
@@ -104,13 +104,13 @@ struct Trainer {
     for (int i = 0; i < NC; i++) if (ov[i] < 1e-8) { om[i] = 0; ov[i] = 1; on = 1e6; if (i < NO) for (int j = 0; j < h1; j++) p[j * NO + i] = 0; float *v = p.data() + Mlp{NO, h1, h2, NA}.size(); for (int j = 0; j < c1; j++) v[j * NC + i] = 0; } }
 };
 #ifdef HALL5
-// One robot in another simulator. Every 20 ms the targets of its 43 motors and the strength of the self aligning torque go out, the new state of robot, wheel and pedals comes back (binary, float32).
+// One robot in another simulator. Every 20 ms the targets of its 43 motors, the strength of the self aligning torque and the stiffness of the brake pedal go out, the new state of robot, wheel and pedals comes back (binary, float32).
 // Brain, traffic and vehicle are the ones of the training. own=1: the same drive with the own physics, without the other simulator
 namespace remote {
-enum { NOUT = 45, NIN = 3 + 4 + 43 + 49 + 3 + 3 + 2 + 2 + 4 + 2 };
+enum { NOUT = 46, NIN = 3 + 4 + 43 + 49 + 3 + 3 + 2 + 2 + 4 + 2 };
 static void send(const float *f, int n) { fwrite(f, 4, n, stdout); fflush(stdout); }
 static void world(car::Env &, car::Env::Block &b) {
-  float o[NOUT], i[NIN]; for (int j = 0; j < 43; j++) o[j] = b.u.target[6 + j][0]; o[43] = b.u.ffb[0]; o[44] = 0; send(o, NOUT); if (fread(i, 4, NIN, stdin) != NIN) exit(0);
+  float o[NOUT], i[NIN]; for (int j = 0; j < 43; j++) o[j] = b.u.target[6 + j][0]; o[43] = b.u.ffb[0]; o[44] = b.u.pk[0]; o[45] = 0; send(o, NOUT); if (fread(i, 4, NIN, stdin) != NIN) exit(0);
   const float *p = i; auto get = [&](vf &x) { x = (vf){} + *p++; }; for (int k = 0; k < 3; k++) get(b.s.p[k]); for (int k = 0; k < 4; k++) get(b.s.Q[k]); for (int j = 6; j < 49; j++) get(b.s.q[j]); for (int j = 0; j < 49; j++) get(b.s.v[j]); for (int k = 0; k < 3; k++) get(b.s.dq[k]); for (int k = 0; k < 3; k++) get(b.s.dv[k]);
   for (int k = 0; k < 2; k++) get(b.tc.foot[k]); for (int k = 0; k < 2; k++) get(b.tc.hand[k]); get(b.tc.seat); get(b.tc.ground); get(b.tc.hard); get(b.tc.self); for (int k = 0; k < 2; k++) get(b.tc.rim[k]);
 }
@@ -122,7 +122,7 @@ static int run(Trainer &t, int veh, float T, uint32_t seed, bool own) {
   if (!own) { float st[50]; for (int k = 0; k < 3; k++) st[k] = b.s.p[k][0]; for (int k = 0; k < 4; k++) st[3 + k] = b.s.Q[k][0]; for (int j = 0; j < 43; j++) st[7 + j] = b.s.q[6 + j][0]; send(st, 50); }
   double es = 0, ep = 0, slip = 0; long k = 0; float most = 0; bool lost = false; int i = 0; for (; i < T * 50 && !lost; i++) { E.observe(b, o); for (int j = 0; j < NO; j++) n[j] = vclamp((o[j] - m[j]) * s[j], (vf){} - 6.f, (vf){} + 6.f); net.forward(t.p.data(), n, 1, z1, a1, z2, a2, y, 1); vf r; vi d, x; E.step(b, y, r, d, x); lost = d[0] != 0;
     if (i >= 50) { const float e = b.s.dq[0][0] - b.dr[0][0][0]; es += e * e; ep += .5f * (fabsf(b.s.dq[1][0] * 2.2936f - b.dr[0][1][0]) + fabsf(b.s.dq[2][0] * 2.2936f - b.dr[0][2][0])); slip += .5f * (fabsf(b.slip[0][0]) + fabsf(b.slip[1][0])); most = fmaxf(most, fabsf(b.dr[0][0][0])); k++; } }
-  if (!own) { float e[NOUT] = {}; e[44] = 1; send(e, NOUT); } k = k ? k : 1; fprintf(stderr, "%s %.2f %.4f %.4f %.4f %.1f %d %d\n", lost ? "lost" : "done", i * .02, 57.2958 * sqrt(es / k), 100 * ep / k, 57.2958 * slip / k, 57.2958 * most, live::tally[0], live::tally[1]); return 0;
+  if (!own) { float e[NOUT] = {}; e[45] = 1; send(e, NOUT); } k = k ? k : 1; fprintf(stderr, "%s %.2f %.4f %.4f %.4f %.1f %d %d\n", lost ? "lost" : "done", i * .02, 57.2958 * sqrt(es / k), 100 * ep / k, 57.2958 * slip / k, 57.2958 * most, live::tally[0], live::tally[1]); return 0;
 }
 }
 #endif
@@ -133,7 +133,7 @@ int main(int c, char **v) {
   if (!sp[0].empty()) for (int k = 0; k < 2; k++) t.sv[k] = file(sp[k].c_str());
   if (!cabDir.empty()) { const int n = g("cabcount", 9), k = g("cab", 0); if (n < 2 || k < 0 || k >= n) { printf("cabcount must be at least 2, cab between 0 and cabcount - 1\n"); return 1; } t.readCabs(cabDir, n); t.seat.assign(1, (int)g("cab", 0)); }
   if (!lookp.empty()) live::load(file(lookp.c_str()).data());
-  t.anchor = g("anchor", 0) > 0;
+  t.anchor = (int)g("anchor", 0);
   std::string mode = v[1]; if (!resume.empty()) { t.load(resume.c_str(), g("grow1", 0), g("grow2", 0), g("gate", car::Env::NO0)); if (a.count("column")) t.train = g("column", 0); t.known = g("known", 0); if (g("still", 0)) t.still = true; if (a.count("std") && mode == "train") for (int i = (int)t.p.size() - NA; i < (int)t.p.size(); i++) t.p[i] = logf(t.std0); }
   if (mode == "eval") { bool ch = g("chaintest", 0); t.mode = ch ? 3 : 1; t.envs = g("envs", 1024); t.G.horizon = g("horizon", ch ? 75 : 30); for (int i = (int)t.p.size() - NA; i < (int)t.p.size(); i++) t.p[i] = -9; t.setup(); t.stats(false); double s[NS + 4] = {}; int n = (int)(t.G.horizon * g("rounds", 1) / car::CDT / t.T) + 1; for (int i = 0; i < n; i++) t.collect(s); double e = s[NS + 2], l = s[1]; if (ch) printf("whole chain %.1f %% (%.0f of %.0f tries), falls or stops %.1f %%, parts done per try %.2f, time %.1f s\n", 100 * s[17] / e, s[17], e, 100 * s[NS + 3] / e, s[16] / e, l / e * car::CDT), printf("drives of the trips: %d ended, %.1f %% of them good (steering below 5 deg, pedals below 5 %%)\n", car::Env::driven[0], 100. * car::Env::driven[1] / fmax(1, car::Env::driven[0])); if (NS > 20 && s[20 % NS] + s[23 % NS] > 0) printf("plug in: %.0f tries, right %.1f %%, way done %.0f %%   finish: %.0f tries, right %.1f %%, way done %.0f %%\n", s[20 % NS], 100 * s[21 % NS] / fmax(1, s[20 % NS]), 100 * s[22 % NS] / fmax(1, s[20 % NS]), s[23 % NS], 100 * s[24 % NS] / fmax(1, s[23 % NS]), 100 * s[25 % NS] / fmax(1, s[23 % NS])); if (s[12]) printf("drive: %.0f tries, finished %.1f %%, steering error %.1f deg, pedal error %.1f %%\n", s[12], 100 * s[13] / s[12], 57.3 * sqrt(s[14] / s[12]), 100 * s[15] / s[12]); printf("tries %.0f  enter %.1f %% (%.0f of %.0f)  leave %.1f %% (%.0f of %.0f)  falls %.1f %%  way done %.0f %%  pelvis error %.0f mm  left hand %.0f mm  door %.1f deg  time %.1f s\n", e, 100 * s[6] / fmax(1, s[8]), s[6], s[8], 100 * s[7] / fmax(1, s[9]), s[7], s[9], 100 * s[NS + 3] / e, 100 * s[10] / e, 1000 * s[2] / l, 1000 * s[3] / l, 57.3 * s[4] / l, l / e * car::CDT); for (int o = 0; o < 2; o++) { printf(o ? "\nnot out, by second of the plan:" : "not in, by second of the plan:"); for (int k = 0; k < 36; k++) if (car::Env::lostAt[o][k]) printf(" %.1f:%d", k * .5, car::Env::lostAt[o][k]); } printf("\n"); return 0; }
   if (mode == "show") { int n = g("n", 8); t.mode = g("loop", 0) ? 2 : 1; t.envs = (n + W - 1) / W * W; t.parts = t.envs / W; t.T = 1; t.G.horizon = 1e9; float ph = g("phase", -1) * 50; int N = g("seconds", 20) * 50; for (int i = (int)t.p.size() - NA; i < (int)t.p.size(); i++) t.p[i] = -9; t.setup(); t.stats(false); FILE *o = fopen(outp.c_str(), "wb"); 

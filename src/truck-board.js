@@ -4,7 +4,7 @@
 import * as T from 'three'
 import {Dashboards,text,box,ground,ink,clamp,clock} from './gym-board.js'
 import {trained,family,whole,curves} from './truck-log.js'
-import {cabAt,cabOf,lamOf,eyeOf,glassOf,extOf,kerbOf,K as SCALE} from './truck-geometry.js'
+import {cabAt,forcesAt,cabOf,lamOf,eyeOf,glassOf,extOf,kerbOf,K as SCALE} from './truck-geometry.js'
 import {situations,rules,places,view,zone,weather,INFO,LOOK,CARS,MEM,PLACES,VEHICLES,FAMILY,nameOf,short} from './truck-core.js'
 import {LOOKPX} from './truck-street.js'
 const {PI,min,max,abs,sin,cos,round,floor,sqrt,ceil}=Math
@@ -99,10 +99,10 @@ function familyPanel(g,d){
 // the same formulas as in gym/engine/truck.h
 const mix_=(a,b,l)=>a+(b-a)*l,grow=(a,b,l)=>a*(b/a)**l
 function placePanel(g,d,o){
- const v=o.v[d.eye??0];ground(g,'The driver place grows with the vehicle');if(!v)return;const k=v.which,l=lamOf(k),q=glassOf(k),m=k<FAMILY?k/16:[.12,.42,.18,1][k-FAMILY],e=eyeOf(k),w=cabAt(cabOf(k)/8).wheel;text(g,nameOf(k),60,176,40,{c:mint,w:600});text(g,'driven by '+name(d.eye??0),1540,176,34,{c:soft,w:500,a:'right'});text(g,'Car',1010,232,32,{c:soft,w:560,a:'right'});text(g,'Here',1540,232,32,{c:mid,w:600,a:'right'})
- const R=[['Steering wheel, diameter','cm',34.6,w.R*200/SCALE,46,0],['Slope of the wheel','°',14,w.tilt,40,0],['Eyes above the road','m',1.28,e[2],2.8,2],['Width without mirrors','m',2,mix_(2,2.55,q),2.8,2],['Length, front to rear','m',4.6,v.HL+v.HR,18,1],['Best acceleration','m/s²',4.5,k===20?grow(4.5,1,1):grow(4.5,1,m),5,1],['Hardest braking','m/s²',9,mix_(9,6.5,m),10,1],['Things look smaller in the right mirror','×',4.2,mix_(4.2,5.38,q),6,1]]
- R.forEach(([n,u,a,b,top,f],i)=>{const y=292+i*82;text(g,n,60,y,34,{c:mid,w:500,fit:650});text(g,a.toFixed(f)+' '+u,1010,y,34,{c:soft,w:560,a:'right'});box(g,1050,y-22,270,18,9,'rgba(255,255,255,.08)');box(g,1050,y-22,max(18,270*min(1,b/top)),18,9,ways.morph[1]);g.fillStyle='#fff';g.fillRect(1050+270*min(1,a/top)-2,y-29,4,32);text(g,b.toFixed(f)+' '+u,1540,y,36,{a:'right',w:600})})
- text(g,'White mark: the car. The wheel is shown in real size, the robot has one of 78 %.',60,962,31,{c:soft,w:500,fit:1480})
+ const v=o.v[d.eye??0];ground(g,'The driver place grows with the vehicle');if(!v)return;const k=v.which,l=lamOf(k),q=glassOf(k),m=k<FAMILY?k/16:[.12,.42,.18,1][k-FAMILY],e=eyeOf(k),w=cabAt(cabOf(k)/8).wheel,F=forcesAt(cabOf(k)/8),F0=forcesAt(0);text(g,nameOf(k),60,176,40,{c:mint,w:600});text(g,'driven by '+name(d.eye??0),1540,176,34,{c:soft,w:500,a:'right'});text(g,'Car',1010,232,32,{c:soft,w:560,a:'right'});text(g,'Here',1540,232,32,{c:mid,w:600,a:'right'})
+ const R=[['Steering wheel, outside','cm',38.5,(w.R+.015)*200/SCALE,50,0],['Slope of the wheel','°',14,w.tilt,40,0],['Holding the wheel in a tight turn','N m',F0.tight,F.tight,9,1],['Brake pedal, force at its end','N',F0.brake,F.brake,500,0],['Eyes above the road','m',1.28,e[2],2.8,2],['Width without mirrors','m',2,mix_(2,2.55,q),2.8,2],['Length, front to rear','m',4.6,v.HL+v.HR,18,1],['Best acceleration','m/s²',4.5,k===20?grow(4.5,1,1):grow(4.5,1,m),5,1],['Hardest braking','m/s²',9,mix_(9,6.5,m),10,1],['Things look smaller in the right mirror','×',4.2,mix_(4.2,5.38,q),6,1]]
+ R.forEach(([n,u,a,b,top,f],i)=>{const y=288+i*67;text(g,n,60,y,34,{c:mid,w:500,fit:650});text(g,a.toFixed(f)+' '+u,1010,y,34,{c:soft,w:560,a:'right'});box(g,1050,y-22,270,18,9,'rgba(255,255,255,.08)');box(g,1050,y-22,max(18,270*min(1,b/top)),18,9,ways.morph[1]);g.fillStyle='#fff';g.fillRect(1050+270*min(1,a/top)-2,y-29,4,32);text(g,b.toFixed(f)+' '+u,1540,y,36,{a:'right',w:600})})
+ text(g,'White mark: the car. Sizes and forces are those of the real vehicle. The robot has 78 % of the size and 47 % of the force.',60,962,31,{c:soft,w:500,fit:1480})
 }
 // ---------------------------------------------------------------- how it works
 function idea(g,d,o){
