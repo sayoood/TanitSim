@@ -8,7 +8,7 @@ c,world=sys.argv[1:3]; o=dict(cell=.15,faces=260000,wide=32.,high=13.)
 for a in sys.argv[3:]: k,v=a.split('='); o[k]=type(o[k])(float(v))
 D=WORK+c+'/'; OUT='G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/'; dev='cuda'; g=np.load(groundfile(c)); z=np.load(D+'scene.npz'); Wd=torch.load(D+world+'/world.pt',map_location='cpu',weights_only=False); s={k:v.to(dev) for k,v in Wd['splats'].items()}; lim={k:v.to(dev) for k,v in Wd['limit'].items()} if Wd.get('limit') else None
 # parked vehicles that are objects of their own (cut.py) are bodies, not part of the street
-if os.path.exists(D+world+'/parked.pt'): own=torch.load(D+world+'/parked.pt',map_location=dev,weights_only=False)['owner'][:len(s['means'])]>0; own=torch.cat([own,own.new_zeros(len(s['means'])-len(own))]); s={k:v[~own] for k,v in s.items()}; lim={k:v[~own] for k,v in lim.items()} if lim else None
+if os.path.exists(D+world+'/parked.pt'): own=torch.load(D+world+'/parked.pt',map_location=dev,weights_only=False)['owner'][:len(s['means'])]>0; own=torch.cat([own,own.new_zeros(len(s['means'])-len(own))]); s={k:v[~own] for k,v in s.items()}; lim={k:(v[~own] if len(v)==len(own) else v) for k,v in lim.items()} if lim else None  # gates: one row per street, not per point
 Hg=torch.tensor(g['height'],dtype=torch.float32,device=dev)[None,None]; gx,gy,gs=float(g['x0']),float(g['y0']),float(g['step']); up=float(g['camera'])
 def gz(x,y): q=torch.stack([(x-gx)/gs/(Hg.shape[3]-1)*2-1,(y-gy)/gs/(Hg.shape[2]-1)*2-1],-1); return F.grid_sample(Hg,q.reshape(1,1,-1,2),align_corners=True,padding_mode='border').reshape(x.shape)
 # ---- viewpoints: the film, and every lane in four directions

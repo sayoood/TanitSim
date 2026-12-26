@@ -6,12 +6,14 @@ from scipy import ndimage
 from common import *
 c=sys.argv[1]; o=dict(faces=220000)
 for a in sys.argv[2:]: k,v=a.split('='); o[k]=int(v)
-D=WORK+c+'/'; OUT='G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/'; q=np.load(D+'shell-raw.npz'); V,F_,C=q['v'],q['f'],q['c']; g=np.load(groundfile(c)); gs=float(g['step'])
+D=WORK+c+'/'; OUT='G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/'; q=np.load(D+'shell-raw.npz'); V,F_,C=q['v'],q['f'],q['c']; g={k:v for k,v in np.load(groundfile(c)).items()}; gs=float(g['step'])  # unpacked once: every g[...] of the file would unpack it again
 def gz(x,y): i=np.clip((x-g['x0'])/gs,0,g['height'].shape[1]-1).astype(int); j=np.clip((y-g['y0'])/gs,0,g['height'].shape[0]-1).astype(int); return g['height'][j,i]
 # crumbs that float in the air go away
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 e=np.r_[F_[:,[0,1]],F_[:,[1,2]]]; n,lab=connected_components(coo_matrix((np.ones(len(e),np.int8),(e[:,0],e[:,1])),shape=(len(V),len(V))),directed=False); size=np.bincount(lab); keep=size[lab]>400; F_=F_[keep[F_].all(1)]; used=np.unique(F_); re=np.full(len(V),-1); re[used]=np.arange(len(used)); V,C,F_=V[used],C[used],re[F_]; print('surface',len(V),len(F_))
+# inside a lane stands nothing: vehicles are objects of their own (cut.py), what is left above the road there are smears of points seen from the side
+LANES=[np.array(l['p'])[:,:2] for l in json.load(open(D+'lanes.json'))]; fine=np.concatenate([np.stack([np.interp(np.arange(0,s[-1],.25),s,p[:,k]) for k in (0,1)],1) for p in LANES for s in [np.r_[0,np.cumsum(np.linalg.norm(np.diff(p,axis=0),axis=1))]]]); up=V[:,2]-gz(V[:,0],V[:,1]); bad=(up>.12)&(up<3.2)&(cKDTree(fine).query(V[:,:2],distance_upper_bound=1.5,workers=8)[0]<1.45); F_=F_[~bad[F_].any(1)]; used=np.unique(F_); re=np.full(len(V),-1); re[used]=np.arange(len(used)); V,C,F_=V[used],C[used],re[F_]; print('smears above the lanes removed',int(bad.sum()))
 v,f=V,F_
 if len(F_)>o['faces']: v,f=fast_simplification.simplify(V.astype(np.float32),F_.astype(np.int32),target_count=o['faces'],agg=5.)
 col=C[cKDTree(V).query(v)[1]]; lo,hi=v.min(0),v.max(0); pos=np.round((v-lo)/(hi-lo)*65535).astype(np.uint16); rgb=np.clip(np.round(col*255),0,255).astype(np.uint8)
@@ -26,6 +28,8 @@ for q in json.load(open(D+'objects.json')):
     if not q['still'] and q['kind']!='person':
         for a,b in zip(q['xy'][:-1],q['xy'][1:]): cv2.line(free,px(a),px(b),1,int(2.2/S))
     if q['still']: cv2.circle(free,px(q['xy'][0]),int(q['size'][0]*.55/S),1,-1)
+for p in LANES:
+    for a,b in zip(p[:-1],p[1:]): cv2.line(free,px(a),px(b),1,int(2.9/S))
 occ&=free==0; lab,n=ndimage.label(occ,np.ones((3,3))); size=np.bincount(lab.ravel()); occ&=size[lab]>=3; way=np.concatenate([np.array(l['p'])[:,:2] for l in json.load(open(D+'lanes.json'))]); t=cKDTree(way); left=occ.copy(); out=[]
 for j,i in np.argwhere(occ):
     if not left[j,i]: continue

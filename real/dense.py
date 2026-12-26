@@ -12,9 +12,10 @@ def load(folder,pics,v):
     if m is not None: e|=cv2.erode((cv2.resize(m,(w,h),interpolation=cv2.INTER_NEAREST)>250).astype(np.uint8),np.ones((9,9)),borderValue=1)==0
     return dict(v,im=im,depth=d,sky=sky,bad=e)
 if __name__=='__main__':
-    c,world,pts,folder,pics,out,*rest=sys.argv[1:]; o=dict(step=2.); [o.__setitem__(*(lambda k,x:(k,float(x)))(*a.split('='))) for a in rest if '=' in a]; D=WORK+c+'/'; Q=json.load(open(f'{D}{folder}/views.json')); P=Photo(c,world,D+pts,list(STREETS[c])); os.makedirs(f'{D}{out}',exist_ok=True); r=[]; t=time.time(); G={}
+    c,world,pts,folder,pics,out,*rest=sys.argv[1:]; o=dict(step=2.); [o.__setitem__(*(lambda k,x:(k,float(x)))(*a.split('='))) for a in rest if '=' in a and a[:5]!='only=']; ONLY=next((a[5:].split(',') for a in rest if a[:5]=='only='),None); D=WORK+c+'/'; Q=json.load(open(f'{D}{folder}/views.json')); P=Photo(c,world,D+pts,list(STREETS[c])); os.makedirs(f'{D}{out}',exist_ok=True); r=[]; t=time.time(); G={}
     for v in Q: G.setdefault((v['street'],v['name'][1]),[]).append(v)
     for (street,way),g in G.items():
+        if ONLY and street[0]+way not in ONLY: continue  # only=wf,nb: parts for several programs side by side
         F=[load(D+folder,pics,v) for v in g] if 'film' not in rest else []
         if 'loo' in rest:  # every finished picture from the others
             for i in range(1,len(g)-1):
@@ -28,7 +29,7 @@ if __name__=='__main__':
             continue
         B=P.sources(street,F) if F else None; X=np.array([v['X'] for v in g]); s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(X,axis=0),axis=1))]; at=(s[:-1]+s[1:])/2 if 'test' in rest else np.arange(0,s[-1]+.01,o['step'])
         for k,a in enumerate(at):
-            i=min(int(np.searchsorted(s,a,side='right'))-1,len(g)-2); f=(a-s[i])/(s[i+1]-s[i]); M=turnfit(g[i]['M'],g[i+1]['M'],f); x=X[i]*(1-f)+X[i+1]*f; side=0 if 'test' in rest else (0,.7,0,-.7)[k%4]; x=x+M[0]*side; v=g[0]
-            (im,z,w)=P.real(street,M,x,v['w'],v['h'],v['f'],v['cy']) if 'film' in rest else P.between(B,M,x,v['w'],v['h'],v['f'],v['cy'],street=None if 'plain' in rest else street); P.filmed=P.filmed if 'film' not in rest else np.full_like(w,.72); n=f"{g[i]['name'] if 'test' in rest else street[0]+way}{'' if 'test' in rest else f'-{k:03d}'}"; cv2.imwrite(f'{D}{out}/{n}.png',cv2.cvtColor(np.uint8(np.clip(im,0,1)*255+.5),cv2.COLOR_RGB2BGR)); np.savez_compressed(f'{D}{out}/{n}.npz',depth=z.astype(np.float16),real=w.astype(np.float16),film=P.filmed.astype(np.float16)); r.append(dict(name=n,street=street,M=M.tolist(),X=x.tolist(),f=v['f'],cy=v['cy'],w=v['w'],h=v['h'],picture=f'{D}{out}/{n}.png')); print(n,round(float(a),1),'m, seen',round(float((w>.5).mean()),2),'sky',round(float((w<0).mean()),2),round(time.time()-t),'s',flush=True)
+            i=min(int(np.searchsorted(s,a,side='right'))-1,len(g)-2); f=(a-s[i])/(s[i+1]-s[i]); M=turnfit(g[i]['M'],g[i+1]['M'],f); x=X[i]*(1-f)+X[i+1]*f; side=0 if 'test' in rest else (0,.7,0,-.7)[k%4]; x=x+M[0]*side; v=g[0]; H_=int(o.get('h',v['h'])); CY=float(o.get('cy',v['cy']))  # h=, cy=: taller pictures than the painted ones, they reach the road just in front of the car
+            (im,z,w)=P.real(street,M,x,v['w'],H_,v['f'],CY) if 'film' in rest else P.between(B,M,x,v['w'],H_,v['f'],CY,street=None if 'plain' in rest else street); P.filmed=P.filmed if 'film' not in rest else np.full_like(w,.72); n=f"{g[i]['name'] if 'test' in rest else street[0]+way}{'' if 'test' in rest else f'-{k:03d}'}"; cv2.imwrite(f'{D}{out}/{n}.png',cv2.cvtColor(np.uint8(np.clip(im,0,1)*255+.5),cv2.COLOR_RGB2BGR)); np.savez_compressed(f'{D}{out}/{n}.npz',depth=z.astype(np.float16),real=w.astype(np.float16),film=P.filmed.astype(np.float16)); r.append(dict(name=n,street=street,M=M.tolist(),X=x.tolist(),f=v['f'],cy=CY,w=v['w'],h=H_,picture=f'{D}{out}/{n}.png')); print(n,round(float(a),1),'m, seen',round(float((w>.5).mean()),2),'sky',round(float((w<0).mean()),2),round(time.time()-t),'s',flush=True)
     if 'loo' in rest: q=np.array([x[1:] for x in r]); print('mean: dB',q[:,0].mean().round(2),'same detail',q[:,1].mean().round(3),'moved px',q[:,2].mean().round(2),'within 2 px',q[:,3].mean().round(3),'seen',q[:,4].mean().round(2)); sys.exit()
-    json.dump(r,open(f'{D}{out}/views.json','w'))
+    json.dump(r,open(f"{D}{out}/views{'-'+'-'.join(ONLY) if ONLY else ''}.json",'w'))

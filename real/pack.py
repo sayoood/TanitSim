@@ -14,7 +14,11 @@ if W0.get('limit'): keep&=W0['limit']['cone'].numpy()>.02  # no camera ever saw 
 from scipy.spatial.transform import Rotation as Turn
 pw=W0['pose'].numpy().astype(np.float64); Rm_=Turn.from_rotvec(pw[:,:3]).as_matrix(); Rp=Rm_@z['R']; tp=np.einsum('nij,nj->ni',Rm_,z['t'])+pw[:,3:]*20; np.savez(D+'pose.npz',R=Rp,C=-np.einsum('nji,nj->ni',Rp,tp)); print('camera places moved by',round(float(np.median(np.linalg.norm(-np.einsum('nji,nj->ni',Rp,tp)-z['C'],axis=1)))*100,1),'cm')
 # what hardly shows goes first when there are too many points
-if keep.sum()>o['cap']: size=np.sort(np.exp(s['scales'].numpy()),1)[:,1:].prod(1)**.5; v=op*np.minimum(size/.02,1); keep&=v>=np.sort(v[keep])[-int(o['cap'])]
+# (growgl.py rank: picture points that each point fills at best). Every filmed point stays: an older rule went by size alone and threw away 97 of 100 of them
+if keep.sum()>o['cap']:
+    nf=int(W0.get('filmed',len(op))); size=np.sort(np.exp(s['scales'].numpy()),1)[:,1:].prod(1)**.5; v=W0['share'].numpy().copy() if 'share' in W0 else op*size
+    if nf<len(op): v[:nf]=np.inf
+    keep&=v>=np.partition(v[keep],-int(o['cap']))[-int(o['cap'])]; print('filmed points kept',int(keep[:nf].sum()),'imagined',int(keep[nf:].sum()),'of',len(op)-nf)
 CUT=torch.load(D+world+'/parked.pt',map_location='cpu',weights_only=False) if os.path.exists(D+world+'/parked.pt') else None; owner=CUT['owner'].numpy() if CUT is not None else np.zeros(len(op),np.int32); own=keep&(owner>0); keep&=owner==0; number={}
 part=from_torch(W0,g,-1.); zone=W0['limit'].get('zone') if W0.get('limit') else None; GT=W0['limit'].get('gates') if W0.get('limit') else None
 if zone is not None: q=zone.numpy().astype(int); part['kind']=(part['kind'].astype(int)|(np.abs(q)<<1)|((q<0)<<6)).astype(np.uint8)

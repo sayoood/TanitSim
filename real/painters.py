@@ -1,5 +1,6 @@
 """Which painter makes a street that the film never entered look most like the film? Same 3D shapes, same cameras, several painters.
 python painters.py <clip> <folder of the views (npz with M, X, depth)> <out.json> <weights of the Inception network> <name=folder> ...
+With - instead of the folder of the views only kid and sharp are measured (pictures of a finished world at places nobody painted, drawat.py).
 Four numbers per painter, all on pictures of the same focal length:
  kid    distance to real film pictures of the village (kernel distance of Inception features, 299 pixel cuts at full detail; smaller is better), with film against film as the floor
  sharp  strength of the finest detail compared with the film (1 = like the film)
@@ -8,7 +9,7 @@ Four numbers per painter, all on pictures of the same focal length:
 import sys, os, json, glob, numpy as np, torch, cv2, types
 from common import *
 c,views,out,weights,*sets=sys.argv[1:]; D=WORK+c+'/'; torch.set_num_threads(6); src=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'side.py'),encoding='utf8').read(); m=types.ModuleType('net'); a=src.index('def network():'); b=src.index('N=network()'); exec('import torch,torch.nn.functional as F\ndev="cpu"\nweights=%r\n'%weights+src[a:b],m.__dict__); N=m.network().to('cpu').eval()
-names=[os.path.basename(f)[:-4] for f in sorted(glob.glob(views+'/*.npz'))]; Q={n:{k:v for k,v in np.load(f'{views}/{n}.npz').items()} for n in names}; F0=850.; rng=np.random.default_rng(1)
+only=views=='-'; names=[os.path.basename(f)[:-4] for f in sorted(glob.glob(sets[0].split('=')[1]+'/*.png' if only else views+'/*.npz'))]; Q={} if only else {n:{k:v for k,v in np.load(f'{views}/{n}.npz').items()} for n in names}; F0=850.; rng=np.random.default_rng(1)
 def cuts(im): h,w=im.shape[:2]; return [im[y:y+299,x:x+299] for y in (0,h-299) for x in np.linspace(0,w-299,5).astype(int)]
 @torch.no_grad()
 def features(ims): x=torch.from_numpy(np.stack([q for im in ims for q in cuts(im)])).permute(0,3,1,2).float()/255; return torch.cat([N(x[i:i+20]*2-1) for i in range(0,len(x),20)]).double().numpy()
@@ -20,7 +21,7 @@ grey=lambda im: cv2.cvtColor(im,cv2.COLOR_RGB2GRAY).astype(np.float32); rgb=lamb
 def detail(g): return g-cv2.GaussianBlur(g,(0,0),1.6)
 z=np.load(D+'scene.npz'); s=F0/float(z['K'][0,0]); W2,H2=round(W*s),round(H*s); top=0; low=int(780*s); keys=z['keys']; film=[cv2.resize(rgb(f'{D}u/{k:05d}.jpg'),(W2,H2),interpolation=cv2.INTER_AREA)[:low] for k in keys[5::9]]
 ff=features(film); half=np.repeat(np.arange(len(film))//3%2,10); level=float(np.mean([np.abs(detail(grey(i))).mean() for i in film])); res={'film against film':dict(kid=kid(ff[half==0],ff[half==1]),sharp=1.,pictures=len(film))}; print(res,flush=True)
-shape={n:grey(rgb(f'{views}/{n}-points.png')) for n in names}
+shape={} if only else {n:grey(rgb(f'{views}/{n}-points.png')) for n in names}
 def place(n,g):
     """blocks of 64 pixels with clear edges: where does the edge picture fit best?"""
     e=lambda q: cv2.magnitude(cv2.Sobel(cv2.GaussianBlur(q,(0,0),1.5),cv2.CV_32F,1,0),cv2.Sobel(cv2.GaussianBlur(q,(0,0),1.5),cv2.CV_32F,0,1)); a,b=e(shape[n]),e(g); ok=[]
@@ -43,10 +44,11 @@ def agree(n,k,A,B):
 G={'in':[n for n in names if n[1]=='f'],'back':[n for n in names if n[1]=='b'],'all':names}
 for q in sets:
     name,folder=q.split('='); im={}
-    for n in names: f=next((g for g in (f'{folder}/{n}{e}' for e in (sys_ for sys_ in ('-points.png','.png','.jpg') if ('points' in name)==('points' in sys_))) if os.path.exists(g)),None); i=rgb(f); h,w=Q[n]['depth'].shape; im[n]=i if i.shape[:2]==(h,w) else cv2.resize(i,(w,h),interpolation=cv2.INTER_AREA)
+    for n in names: f=next((g for g in (f'{folder}/{n}{e}' for e in (sys_ for sys_ in ('-points.png','.png','.jpg') if ('points' in name)==('points' in sys_))) if os.path.exists(g)),None); i=rgb(f); h,w=i.shape[:2] if only else Q[n]['depth'].shape; im[n]=i if i.shape[:2]==(h,w) else cv2.resize(i,(w,h),interpolation=cv2.INTER_AREA)
     r={}
     for g,l in G.items():
         f=features([im[n] for n in l]) if g!='all' else np.concatenate(fs); fs=[f] if g=='in' else fs+[f] if g=='back' else fs
+        if only: r[g]=dict(kid=kid(f,ff),sharp=round(float(np.mean([np.abs(detail(grey(im[n]))).mean() for n in l]))/level,2),pictures=len(l)); continue
         pl=[v for n in l for v in place(n,grey(im[n]))]; ag=[v for a,b in zip(l,l[1:]) if a[:2]==b[:2] for v in agree(b,a,grey(im[b]),grey(im[a]))+agree(a,b,grey(im[a]),grey(im[b]))]
         r[g]=dict(kid=kid(f,ff),sharp=round(float(np.mean([np.abs(detail(grey(im[n]))).mean() for n in l]))/level,2),place=round(float(np.mean(pl)),3),agree=round(float(np.median(ag)),3),blocks=[len(pl),len(ag)],pictures=len(l))
     res[name]=r; print(name,r,flush=True); json.dump(res,open(out,'w'),indent=1)

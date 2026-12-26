@@ -3,7 +3,7 @@ python quilt.py <clip> <world> <street> <out.bin> [name=value ...]   street: a k
 python quilt.py export <clip> <world> <out.bin>                       all points near the roads in the format of the C++ program"""
 import sys, os, json, math, struct, subprocess, ctypes, numpy as np
 from common import *
-EXE=os.environ.get('STREET_EXE',WORK+'street.exe'); HALF=dict(main=3.4,small=2.65)
+EXE=os.environ.get('STREET_EXE',WORK+'street.exe'); HALF=dict(main=3.4,small=2.65,ring=6.3,north=3.6,wide=8.)
 def smooth(p,step=.25,keep=2.):
     """middle line every quarter metre, without corners"""
     from scipy.ndimage import gaussian_filter1d
@@ -17,7 +17,7 @@ def road(p,G,half,flat=None):
     if flat is not None:  # beyond the measured ground the road goes on with the slope it had
         i=int(flat/.25); k=(z[i]-z[max(0,i-80)])/20.; e=np.arange(len(z)-i)*.25; z[i:]=z[i]+k*40*(1-np.exp(-e/40))
     return dict(half=half,nodes=np.c_[q,z,h].astype(np.float32))
-def lanes(D,a,b): L={l['index']:np.array(l['p'])[:,:2] for l in json.load(open(D+'lanes-plan.json'))}; u,v=L[a],L[b][::-1]; t=np.linspace(0,1,len(u)); f=lambda w: np.stack([np.interp(t,np.linspace(0,1,len(w)),w[:,i]) for i in (0,1)],1); return (f(u)+f(v))/2
+def lanes(D,a,b): L={l['index']:np.array(l['p'])[:,:2] for l in json.load(open(D+('lanes-plan.json' if os.path.exists(D+'lanes-plan.json') else 'lanes.json')))}; u,v=L[a],L[b][::-1]; t=np.linspace(0,1,len(u)); f=lambda w: np.stack([np.interp(t,np.linspace(0,1,len(w)),w[:,i]) for i in (0,1)],1); return (f(u)+f(v))/2
 def save(f,P): open(f,'wb').write(struct.pack('<I',len(P))+P.astype('<f4').tobytes())
 def read(f): n=struct.unpack('<I',open(f,'rb').read(4))[0]; return np.fromfile(f,'<f4',offset=4).reshape(n,-1)
 C1=.48860251
@@ -29,12 +29,13 @@ def points(world):
 # must: (side, filmed road, from, side there, length): the first piece of a side is fixed, because the film shows a house like it from far away
 STREETS=dict(village=dict(
     west=dict(lanes=(5,4),more=[[-300,-65.2],[-400,-65.8]],half='main',start=22,start2=8,length=150,flat=45,must=[(0,2,22,1,28)]),
-    nord=dict(lanes=(7,6),more=[[-20,130],[-14,200]],half='small',start=14,start2=14,length=120,flat=20)))
-SOURCES=dict(village=[(1,0,'main'),(3,2,'main'),(9,8,'small')])
-BAN=dict(village=[(0,-1,0,22),(0,1,22,44),(0,-1,78,128),(0,1,268,300),(0,-1,284,300),(1,-1,0,3),(1,1,38,64),(1,1,70,84),(1,-1,98,110),(2,-1,0,6),(2,-1,60,80)])  # (road, side or -1, from, to): signs, adverts, bus stop
+    nord=dict(lanes=(7,6),more=[[-20,130],[-14,200]],half='small',start=14,start2=14,length=120,flat=20)),
+ city=dict(ost=dict(lanes=(14,12),more=[[200,-24.5],[270,-26.6]],half='wide',start=16,start2=16,length=115,flat=10,roadsrc=62)))
+SOURCES=dict(village=[(1,0,'main'),(3,2,'main'),(9,8,'small')],city=[(2,1,'ring'),(17,16,'north')])
+BAN=dict(village=[(0,-1,0,22),(0,1,22,44),(0,-1,78,128),(0,1,268,300),(0,-1,284,300),(1,-1,0,3),(1,1,38,64),(1,1,70,84),(1,-1,98,110),(2,-1,0,6),(2,-1,60,80)],city=[(0,-1,0,12),(0,0,156,232),(0,1,140,232),(1,0,34,68),(1,0,132,150),(1,1,104,150),(1,-1,0,8)])  # (road, side or -1, from, to): signs, adverts, bus stop
 HEAD=dict(seed=1,jump=.5,reuse=1.,shortest=9,longest=32,roadsrc=158,roadpiece=24,reach=34,match=5)
 def plan(c,street,**o):
-    D=WORK+c+'/'; G=Ground(D); T=STREETS[c][street]; S=[road(lanes(D,a,b),G,HALF[w]) for a,b,w in SOURCES[c]]; m=lanes(D,*T['lanes']); N=road(np.r_[m,np.array(T['more'],float)],G,HALF[T['half']],T['flat']); q={**HEAD,**{k:T[k] for k in ('start','start2','length')},**o}
+    D=WORK+c+'/'; G=Ground(D); T=STREETS[c][street]; S=[road(lanes(D,a,b),G,HALF[w]) for a,b,w in SOURCES[c]]; m=lanes(D,*T['lanes']); N=road(np.r_[m,np.array(T['more'],float)],G,HALF[T['half']],T['flat']); q={**HEAD,**{k:T[k] for k in ('start','start2','length','roadsrc') if k in T},**o}
     b=struct.pack('<13f',q['start'],q['length'],len(S),q['seed'],q['jump'],q['reuse'],q['shortest'],q['longest'],q['roadsrc'],q['roadpiece'],q['reach'],q['start2'],q['match'])
     for r in S+[N]: b+=struct.pack('<2f',r['half'],len(r['nodes']))+r['nodes'].tobytes()
     

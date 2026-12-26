@@ -2,8 +2,8 @@
 python fitstreet.py <clip> <filmed world> <world out> <start state (build.py start)> <dense folder> [steps=5000] [cap=6e6] [thick=6]   <dense folder>/views.json, <name>.png, <name>.npz (depth, real, film)"""
 import sys, os, json, time, subprocess, numpy as np, torch, cv2
 from common import *
-from quilt import STREETS
-from fitdepth import sky_of
+from quilt import STREETS, HALF, plan
+from fitdepth import sky_of, ground
 from sky import filled
 c,base,out,start,folder,*rest=sys.argv[1:]; o=dict(steps=5000,cap=6e6,thick=6.,rounds=3)
 for a in rest: k,v=a.split('='); o[k]=type(o[k])(float(v))
@@ -27,10 +27,21 @@ def open_sky(im,z,own,v):
     """sky of a finished view: what the painter called sky, calm pale areas that belong to it, pale rims and small loose scraps in it"""
     h,w=own.shape; m=np.array(v['M']); hor=h*v['cy']+v['f']*np.tan(np.arcsin(m[2,2])); s=(own<-.5)|sky_of(np.ascontiguousarray(im[...,::-1]),np.where(own<-.5,300,z),hor); y=np.mgrid[0:h,0:w][0]; f=im.astype(np.float32); pale=(f.min(2)>150)&(f.max(2)-f.min(2)<26)&(y<hor+2)
     for _ in range(3): s|=(cv2.dilate(s.astype(np.uint8),np.ones((3,3)))>0)&pale
+    # pale bluish or very far patches that touch the sky: pieces of another picture's sky
+    e=cv2.GaussianBlur(cv2.morphologyEx(f.mean(2),cv2.MORPH_GRADIENT,np.ones((3,3))),(0,0),2); q=cv2.GaussianBlur(f,(0,0),2); cand=(q.min(2)>140)&(e<9)&(y<hor+2)&((z>50)|(q[...,2]-q[...,0]>7))&~s; n,lab=cv2.connectedComponents(cand.astype(np.uint8)); near=np.bincount(lab[(cv2.dilate(s.astype(np.uint8),np.ones((9,9)))>0)],minlength=n)>12; near[0]=False; g=near[lab]; s|=g|((cv2.dilate(g.astype(np.uint8),np.ones((7,7)))>0)&(q.min(2)>140)&(y<hor+2)&(q[...,2]-q[...,0]>-2))
     n,lab,st,_=cv2.connectedComponentsWithStats((~s).astype(np.uint8),connectivity=8); small=st[:,4]<260; small[0]=False; s|=small[lab]&(y<hor); return s
+ROAD={q:plan(c,q)[2] for q in STREETS[c]}
 for v in V:
     q=np.load(f"{Q}{v['name']}.npz"); own=np.clip(q['real'].astype(np.float32),-1,1); film=q['film'].astype(np.float32) if 'film' in q else np.zeros_like(own); im=cv2.imread(f"{Q}{v['name']}.png")[...,::-1]; sky=open_sky(im,q['depth'].astype(np.float32),own,v); k=cv2.GaussianBlur(sky.astype(np.float32),(0,0),.8)[...,None]; im=np.uint8(np.clip(im*(1-k)+heaven(v)*k,0,255)); w=np.where(sky,.6,np.clip(np.maximum(own,0)+.7*np.clip(film,0,1),.04,1))
-    np.savez(f"{Q}{v['name']}-new.npz",im=im,depth=q['depth'],hole=(w>.5).astype(np.uint8),sky=sky.astype(np.uint8),w=(w*255).astype(np.uint8)); v['V']=np.eye(4); v['V'][:3,:3]=v['M']; v['V'][:3,3]=-v['V'][:3,:3]@np.array(v['X']); v['K']=[[v['f'],0,v['w']/2],[0,v['f'],v['h']*v['cy']],[0,0,1.]]; v['z']=np.where(sky,300,q['depth'].astype(np.float32))*(w>.3)
+    # the road is known everywhere: its surface gives the distance, and also places that only the points could colour count
+    d=q['depth'].astype(np.float32); zg,rd=ground(c,v,ROAD[v['street']],HALF[STREETS[c][v['street']]['half']],.25); rd&=~sky&((np.abs(np.log(np.maximum(d,.1)/zg))<.3)|(w<.3)); d=np.where(rd,zg,d); w=np.where(rd,np.maximum(w,.6),w)
+    # road that no picture and no film ever showed: the colour of the road around it, with little weight
+    blind=rd&(own<.3)&(film<.3)
+    if blind.any():
+        ok=(rd&~cv2.dilate(blind.astype(np.uint8),np.ones((9,9))).astype(bool)).astype(np.float32); f=im.astype(np.float32); fill=np.broadcast_to((f*ok[...,None]).sum((0,1))/max(ok.sum(),1),f.shape).copy()
+        for sg in (160,80,40,20,10): k=cv2.GaussianBlur(ok,(0,0),sg); a=np.clip(k/.3,0,1)[...,None]; fill=fill*(1-a)+cv2.GaussianBlur(f*ok[...,None],(0,0),sg)/np.maximum(k,1e-3)[...,None]*a
+        k=cv2.GaussianBlur(cv2.dilate(blind.astype(np.float32),np.ones((5,5))),(0,0),3)[...,None]; im=np.where(rd[...,None],np.uint8(np.clip(f*(1-k)+fill*k,0,255)),im); w=np.where(blind,.3,w)
+    np.savez(f"{Q}{v['name']}-new.npz",im=im,depth=d.astype(np.float16),hole=(w>.5).astype(np.uint8),sky=sky.astype(np.uint8),w=(w*255).astype(np.uint8)); v['V']=np.eye(4); v['V'][:3,:3]=v['M']; v['V'][:3,3]=-v['V'][:3,:3]@np.array(v['X']); v['K']=[[v['f'],0,v['w']/2],[0,v['f'],v['h']*v['cy']],[0,0,1.]]; v['z']=np.where(sky,300,d)*(w>.3)
 # carving: a piece of the quilt stays only where no picture can say anything about it
 s=torch.load(D+start,map_location='cpu',weights_only=False); M=s['P']['means'].to(dev); zone=s['L']['zone'].to(dev); gone=torch.zeros(len(M),dtype=torch.bool,device=dev)
 for v in V:
