@@ -8,7 +8,7 @@ export function serve(port=4173){
  const server=http.createServer(async(req,res)=>{
   const raw=req.url.split('?')[0],path=raw==='/'?'/index.html':raw
   if(req.method==='POST'&&raw==='/photo-pass')return photoPass(req,res)
-  if(req.method!=='GET'||!/^\/(?:index\.html|gym\.html|rig\.html|look\.html|truck\.html|(?:src|public|vendor)\/[A-Za-z0-9_.-]+\.(?:png|jpg|hdr|css|js|svg|woff2|glb|wasm|bin|webm)|public\/real\/[a-z0-9-]+\/[A-Za-z0-9_-]+\.(?:json|bin|tsr|jpg))$/.test(path)){
+  if(req.method!=='GET'||!/^\/(?:index\.html|gym\.html|rig\.html|look\.html|truck\.html|(?:src|public|vendor)\/[A-Za-z0-9_.-]+\.(?:png|jpg|hdr|css|js|svg|woff2|glb|wasm|bin|webm)|public\/real\/[a-z0-9-]+\/[A-Za-z0-9_-]+\.(?:json|bin|tsr|jpg|png))$/.test(path)){
    res.writeHead(404).end();return
   }
   try{

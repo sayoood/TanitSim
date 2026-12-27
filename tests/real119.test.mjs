@@ -58,8 +58,11 @@ for(const id of clips){
   })
  }
  if(fs.existsSync(new URL(id+'/shell.bin',root)))test(id+': the solid street fits the road',async()=>{
-  const s=start(id),q=readShell(await get(id+'/shell.bin'));let n=0,sum=0;for(let i=0;i<q.pos.length;i+=3*7){const x=q.pos[i],z=q.pos[i+2],o=s.world.net.origin,p=s.world.net.nearestLane(x+o.x,z+o.z,0,1,null);if(!p)continue;const d=q.pos[i+1]-s.world.land.height(x+o.x,z+o.z);if(abs(d)<.5){sum+=abs(d);n++}}
-  assert.ok(n>200);assert.ok(sum/n<.12,'mean '+sum/n)
+  const s=start(id),q=readShell(await get(id+'/shell.bin'));let n=0,sum=0,near=0;const o=s.world.net.origin,ix=q.index
+  // points spread evenly over the lying faces, so that a flat road with few corners counts as much as a bumpy one with many
+  for(let f=0;f<ix.length;f+=3){const v=k=>[0,1,2].map(e=>q.pos[3*ix[f+k]+e]),[a,b,c]=[v(0),v(1),v(2)],e=b.map((w,k)=>w-a[k]),g=c.map((w,k)=>w-a[k]),up=e[2]*g[0]-e[0]*g[2],area=Math.hypot(e[1]*g[2]-e[2]*g[1],up,e[0]*g[1]-e[1]*g[0])/2;if(abs(up)<1.8*area)continue
+   const m=Math.floor(area*2+((f*.618034)%1));for(let i=0;i<m;i++){let u=((i+1)*.754878+f*.1)%1,w=((i+1)*.56984+f*.3)%1;if(u+w>1){u=1-u;w=1-w}const [x,y,z]=a.map((r,k)=>r+u*e[k]+w*g[k]),p=s.world.net.nearestLane(x+o.x,z+o.z,0,1,null);if(!p)continue;const d=y-s.world.land.height(x+o.x,z+o.z);if(abs(d)<.5){sum+=abs(d);n++}else if(abs(d)<1.2)near++}}
+  assert.ok(n>2000,'points '+n);assert.ok(sum/n<.12,'mean '+sum/n);assert.ok(near<.02*n,'beside the road surface '+near+' of '+n);console.log(id,'points',n,'mean',(sum/n).toFixed(3),'far',near)
  })
 }
 test('bodies of filmed road users have the measured size',()=>{for(const [kind,size] of [['car',[4.4,1.8,1.5]],['truck',[8,2.5,3.4]],['person',[.5,.6,1.7]]]){const g=bodyShape(kind,size);g.computeBoundingBox();const b=g.boundingBox;assert.ok(abs(b.max.x-b.min.x-size[1])<.02);assert.ok(abs(b.max.y-size[2])<.02)}})

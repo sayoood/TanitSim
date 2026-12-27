@@ -104,6 +104,16 @@
    "step": 1
   },
   {
+   "name": "autumn",
+   "look": "autumn",
+   "step": 1
+  },
+  {
+   "name": "sun_low",
+   "look": "gold",
+   "step": 1
+  },
+  {
    "name": "varied_1",
    "seed": 1,
    "step": 1

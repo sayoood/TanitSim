@@ -70,7 +70,7 @@ void main(){
  if(obj==0&&gate>0){col.a*=many>=64?1.-open[gate]:open[gate];if(col.a<.004)return;}
  // a filmed point can be wrong seen from a side the film never saw, and an imagined one seen from where another picture took over (real/growgl.py)
  if(obj==0&&((e.w>>24u)>0u||(e.z>>24u)>0u)){vec3 to=transpose(M)*(eye-world.xyz);float far=length(to);if((e.w>>24u)>0u){float cone=(float(e.w>>24u)-1.)/254.*3.14159265;vec3 aim=vec3(BY(e.w,0),BY(e.w,8),BY(e.w,16));col.a*=1.-smoothstep(cone-.0698,cone+.0698,acos(clamp(dot(to,aim)/max(far*length(aim),1e-6),-1.,1.)));}
-  if((e.z>>24u)>0u)col.a*=smoothstep(.85,1.1,far/(.25*exp2((float(e.z>>24u)-1.)/24.)));if(col.a<.004)return;}
+  if((e.z>>24u)>0u){float n=.25*exp2((float(e.z>>24u)-1.)/24.);col.a*=n>30.?smoothstep(.985,1.,far/n):n>8.?smoothstep(.96,1.03,far/n):smoothstep(.85,1.1,far/n);}if(col.a<.004)return;}
  mat3 L=mat3(viewMatrix)*M*R;mat3 LS=mat3(L[0]*S.x,L[1]*S.y,L[2]*S.z);mat3 cov=LS*transpose(LS);
  // projection of the ellipsoid (first order)
  float iz=1./d;vec3 j0=vec3(focal.x*iz,0.,focal.x*c.x*iz*iz),j1=vec3(0.,focal.y*iz,focal.y*c.y*iz*iz);vec3 k0=cov*j0,k1=cov*j1;
@@ -133,7 +133,7 @@ void main(){float q=dot(at,at);float a=tint.a*exp(-.5*q);if(a<.0035)discard;vec3
  const v2=new T.Vector2,v3=new T.Vector3,sizeOf=()=>{const t=renderer.getRenderTarget();if(t)return v2.set(t.width,t.height);const v=renderer.getCurrentViewport(new T.Vector4);return v2.set(v.z,v.w)}
  mesh.onBeforeRender=(r,s,cam)=>{const v=sizeOf();U.view.value.copy(v);U.focal.value.set(cam.projectionMatrix.elements[0]*v.x/2,cam.projectionMatrix.elements[5]*v.y/2);cam.getWorldPosition(U.eye.value);doors();U.linear.value=r.getRenderTarget()&&!mesh.userData.encoded?1:0;material.uniformsNeedUpdate=true}
  /** The same points for the plate: filmed colour, distance and road user. */
- const twin=(lamp=false)=>{if(lamp)prepareLight();const m=material.clone();m.uniforms=U;m.defines=lamp?{PLATE:1,LAMP:1}:{PLATE:1};m.name='real-plate';m.depthTest=false;const q=new T.Mesh(geometry,m);q.frustumCulled=false;q.onBeforeRender=(r,s,cam)=>{const v=sizeOf();U.view.value.copy(v);U.focal.value.set(cam.projectionMatrix.elements[0]*v.x/2,cam.projectionMatrix.elements[5]*v.y/2);cam.getWorldPosition(U.eye.value);doors();m.uniformsNeedUpdate=true};return q}
+ const twin=(lamp=false)=>{if(lamp)prepareLight();const m=material.clone();m.uniforms=U;m.defines=lamp?{PLATE:1,LAMP:1}:{PLATE:1};m.name='real-plate';m.depthTest=true;m.depthWrite=false;const q=new T.Mesh(geometry,m);q.frustumCulled=false;q.onBeforeRender=(r,s,cam)=>{const v=sizeOf();U.view.value.copy(v);U.focal.value.set(cam.projectionMatrix.elements[0]*v.x/2,cam.projectionMatrix.elements[5]*v.y/2);cam.getWorldPosition(U.eye.value);doors();m.uniformsNeedUpdate=true};return q}
  // ---- order
  const worker=new Worker(new URL('./real-sort.js',import.meta.url),{type:'module'});const gates=world.head.gates??[],limits=aim?{aim,range,kind,gates}:null;worker.postMessage({points,objects:object,limits});let busy=false,spare=null,waiting=[],last=new T.Vector3(1e9,0,0),ready=0,moved=true,keyNow=null,exact=0,fast=null,took=0,native=false;const upload=live=>{order.clearUpdateRanges();order.addUpdateRange(0,max(1,live));order.needsUpdate=true;geometry.instanceCount=live}
  worker.onmessage=({data:m})=>{busy=false;if(exact){spare=m.out;for(const w of waiting.splice(0))w();return}const old=order.array;order.array=m.out;upload(m.live);took=m.ms;native=m.fast;spare=old;ready++;for(const w of waiting.splice(0))w()}

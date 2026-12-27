@@ -3,7 +3,7 @@
 import {createRequire} from 'node:module';import path from 'node:path';import fs from 'node:fs'
 const {chromium}=createRequire(path.join(process.env.TANI_MODULES,'x.js'))('playwright-core'),[,,clip,out,port,file]=process.argv,list=JSON.parse(fs.readFileSync(file))
 const b=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=d3d11','--ignore-gpu-blocklist','--enable-gpu']}),p=await b.newPage({viewport:{width:1920,height:1144}})
-p.on('console',m=>{if(m.text().startsWith('PROBE'))console.log(m.text())});p.on('pageerror',e=>console.log('ERR',e.stack.slice(0,500)))
+p.setDefaultNavigationTimeout(240000);p.on('console',m=>{if(m.text().startsWith('PROBE'))console.log(m.text())});p.on('pageerror',e=>console.log('ERR',e.stack.slice(0,500)))
 await p.goto(`http://127.0.0.1:${port}/?test&vehicle=q4`);await p.waitForFunction(()=>window.ready,null,{timeout:240000})
 await p.evaluate(async c=>{const {zones}=await import('/src/sim.js');await lab.reset(zones.findIndex(z=>z.site==='real:'+c));window.rw=await import('/src/real-world.js')},clip)
 await p.waitForFunction(()=>document.getElementById('indexing').hidden&&lab.view.stage.ready,null,{timeout:240000});await p.evaluate(()=>lab.view.stage.detailReady);await p.waitForTimeout(2500)

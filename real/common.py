@@ -48,6 +48,9 @@ def zones(eye,zone,G):
 def groundfile(c):
     """the ground of the page: larger than the measured one when new streets go beyond it (land.py)"""
     f=WORK+c+'/ground-wide.npz'; return f if os.path.exists(f) else WORK+c+'/ground.npz'
+def pageground(c):
+    """with the heights of the modelled surroundings (bodyground.py), where there are any"""
+    f=WORK+c+'/ground-bodies.npz'; return f if os.path.exists(f) else groundfile(c)
 def rawfile(c):
     """solid surface of the street: from the measured distances of all pictures (solid.py), else from the finished world (shell.py)"""
     f=WORK+c+'/solid.npz'; return f if os.path.exists(f) else WORK+c+'/shell-raw.npz'
@@ -56,7 +59,7 @@ def limit(X,V,L):
     cone: widest angle between the direction to the camera and dir; near: smallest distance. Points without limits: cone above 3.1, near 0."""
     import torch
     if L is None: return 1.
-    eye=-V[:3,:3].T@V[:3,3]; e=eye-X.detach(); d=e.norm(dim=1); a=torch.acos(((e/d[:,None].clamp(min=1e-6))*L['dir']).sum(1).clamp(-1,1)); f=lambda a,b,x: (lambda t: t*t*(3-2*t))(((x-a)/(b-a)).clamp(0,1)); q=.0698; return (1-f(L['cone']-q,L['cone']+q,a)*(L['cone']<3.1))*torch.where(L['near']>0,f(.85,1.1,d/L['near'].clamp(min=1e-3)),torch.ones_like(d))*zones(eye,L.get('zone'),L.get('gates'))
+    eye=-V[:3,:3].T@V[:3,3]; e=eye-X.detach(); d=e.norm(dim=1); a=torch.acos(((e/d[:,None].clamp(min=1e-6))*L['dir']).sum(1).clamp(-1,1)); f=lambda a,b,x: (lambda t: t*t*(3-2*t))(((x-a)/(b-a)).clamp(0,1)); q=.0698; return (1-f(L['cone']-q,L['cone']+q,a)*(L['cone']<3.1))*torch.where(L['near']>0,torch.where(L['near']>30,f(.985,1.,d/L['near'].clamp(min=1e-3)),torch.where(L['near']>8,f(.96,1.03,d/L['near'].clamp(min=1e-3)),f(.85,1.1,d/L['near'].clamp(min=1e-3)))),torch.ones_like(d))*zones(eye,L.get('zone'),L.get('gates'))
 def front(X,V,K,w,h):
     """1 for points that the page draws in this view, 0 for the others (same rule as in src/real-splats.js). Without it a point beside the lens, a few centimetres
     in front of its plane, is smeared over the whole picture: the drawing library treats every point as if it were small and near the middle."""

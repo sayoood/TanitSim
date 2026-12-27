@@ -15,14 +15,16 @@ test('limits written by the pipeline are read as the page needs them',()=>{
  assert.deepEqual(found[2].aim.map(v=>v+0),[0,1,0]);assert.ok(Math.abs(found[2].cone-90)<.5);assert.ok(Math.abs(found[2].near-8)<.2)
 })
 test('a world without limits is read as before',()=>{const b=Uint8Array.from(Buffer.from(file,'base64')),t=new TextDecoder().decode(b.slice(8,80)).replace('"limits": true','"limits":false');b.set(new TextEncoder().encode(t),8);const w=parseWorld(b.buffer);assert.equal(w.aim,null);assert.equal(w.n,3)})
-test('the page hides a point outside its limits',()=>{const s=fs.readFileSync(new URL('../src/real-splats.js',import.meta.url),'utf8');assert.match(s,/smoothstep\(cone-\.0698,cone\+\.0698/);assert.match(s,/smoothstep\(\.85,1\.1,far/)})
+test('the page hides a point outside its limits',()=>{const s=fs.readFileSync(new URL('../src/real-splats.js',import.meta.url),'utf8');assert.match(s,/smoothstep\(cone-\.0698,cone\+\.0698/);assert.match(s,/n>30\.\?smoothstep\(\.985,1\.,far\/n\):n>8\.\?smoothstep\(\.96,1\.03,far\/n\):smoothstep\(\.85,1\.1,far\/n\)/)})
+// what the film saw from afar only goes within a short way, so that it is never seen as a blur (the modelled bodies take over, src/real-houses.js)
+const step=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)},leaves=(far,n)=>n>30?step(.985,1,far/n):n>8?step(.96,1.03,far/n):step(.85,1.1,far/n)
 test('the sorting leaves out only what the shader would hide anyway',()=>{
  const n=20000,P=new Float32Array(n*3),O=new Uint8Array(n),aim=new Int8Array(n*3),range=new Uint8Array(n*2),out=new Uint32Array(n),key=new Uint16Array(n),eye=[3,1.4,-2],smooth=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647
  for(let i=0;i<n;i++){for(let a=0;a<3;a++)P[i*3+a]=(r()-.5)*[60,8,60][a];const v=[r()-.5,r()-.5,r()-.5],l=Math.hypot(...v);for(let a=0;a<3;a++)aim[i*3+a]=Math.round(v[a]/l*127);range[i*2]=r()<.3?0:1+Math.floor(r()*254);range[i*2+1]=r()<.5?0:1+Math.floor(r()*150);O[i]=r()<.1?1:0}
  const pose=new Float32Array(24);pose.set([1,0,0,0,1,0,0,0,1,0,0,0],12)
  const live=order(P,O,n,eye,pose,out,key,null,-1e9,{aim,range}),drawn=new Set(out.subarray(0,live));let shown=0,kept=0
  for(let i=0;i<n;i++){let k=1;const to=[0,1,2].map(a=>eye[a]-P[i*3+a]),far=Math.hypot(...to);if(!O[i]&&range[i*2]){const c=(range[i*2]-1)/254*Math.PI,A=[...aim.subarray(i*3,i*3+3)];k*=1-smooth(c-.0698,c+.0698,Math.acos(Math.max(-1,Math.min(1,(to[0]*A[0]+to[1]*A[1]+to[2]*A[2])/(far*Math.hypot(...A))))))}
-  if(!O[i]&&range[i*2+1])k*=smooth(.85,1.1,far/(.25*2**((range[i*2+1]-1)/24)));if(k>.004){shown++;assert.ok(drawn.has(i),'point '+i+' is missing')}else if(drawn.has(i))kept++}
+  if(!O[i]&&range[i*2+1])k*=leaves(far,.25*2**((range[i*2+1]-1)/24));if(k>.004){shown++;assert.ok(drawn.has(i),'point '+i+' is missing')}else if(drawn.has(i))kept++}
  assert.ok(shown>5000&&kept<n*.06,`${shown} shown, ${kept} kept without need`);assert.equal(order(P,O,n,eye,pose,out,key),n)
 })
 test('a street that the film never entered shows only from inside, and the filmed way stays as it was',()=>{
