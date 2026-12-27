@@ -44,7 +44,7 @@ for(const id of clips){
   for(const o of [{kind:'person',d:34},{kind:'cone',d:40},{kind:'car',d:45,still:true,hazard:true},{kind:'car',d:26}]){const s=start(id,{start:12});step(s,none);s.site.real.edits.add=[{...o,...place(s,o),at:s.site.real.t}];takeWheel(s);for(let i=0;i<540;i++)step(s,pilot(s));assert.equal(s.contacts,0,o.kind)}
  })
  test(id+': random variations are repeatable and the pilot drives through them without contact',()=>{
-  const looks=['filmed','rain','night'],kinds=new Set;for(let seed=1;seed<=10;seed++){const s=start(id,{start:seed%2?5:12});step(s,none);const v=vary(s,seed,looks);assert.deepEqual(v,vary(s,seed,looks));kinds.add(v.weather.look+v.edits.add.length);Object.assign(s.site.real.edits,v.edits);takeWheel(s);for(let i=0;i<540;i++)step(s,pilot(s));assert.equal(s.contacts,0,'variation '+seed)}
+  const looks=['filmed','rain','night'],kinds=new Set;for(let seed=1;seed<=10;seed++){const s=start(id,{start:seed%2?5:12});step(s,none);const v=vary(s,seed,looks);assert.deepEqual(v,vary(s,seed,looks));kinds.add(v.weather.look+v.edits.add.length);for(const [n,e] of Object.entries(v.edits.actors))assert.ok(!e.hide||!s.world.real.scene.actors.find(q=>q.id==n).still,'the film saw nothing behind a parked car, so it stays');Object.assign(s.site.real.edits,v.edits);takeWheel(s);for(let i=0;i<540;i++)step(s,pilot(s));assert.equal(s.contacts,0,'variation '+seed)}
   assert.ok(kinds.size>3)
  })
  test(id+': the same changes give the same drive',()=>{const run=()=>{const s=start(id,{start:5});takeWheel(s);for(let i=0;i<300;i++)step(s,pilot(s));return [s.ego.x,s.ego.z,s.ego.v,...s.cars.map(c=>c.x)].join()};assert.equal(run(),run())})

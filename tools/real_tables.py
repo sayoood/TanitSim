@@ -7,7 +7,7 @@ D=load(out); T=D.setdefault('tables',{}); F=load('docs/paper-119/facts.json'); B
 D['real']={k+n:F[c][q] for c,k in (('village','v'),('city','c')) if c in F for n,q in (('Pixel','pixel'),('Road','road'))}
 if all(c in F for c in N):
     r=lambda n,k,u='': [n]+[f"{F[c][k]}{u}" for c in N]
-    T['realDrives']=dict(head=['']+list(N.values()),rows=[r('Length','seconds',' s'),r('Way','metres',' m'),r('Pictures used for learning','pictures'),r('Moving vehicles, people and bikes','moving'),r('Parked vehicles','parked'),r('Error of the camera path','pixel',' pixels'),r('Road surface, middle error at independent points','road',' cm')])
+    T['realDrives']=dict(head=['']+list(N.values()),rows=[r('Length','seconds',' s'),r('Way','metres',' m'),r('Pictures used for learning','pictures'),r('Moving vehicles, people and bikes','moving'),r('Parked vehicles','parked'),r('People who wait','waiting'),r('Error of the camera path','pixel',' pixels'),r('Road surface, middle error at independent points','road',' cm')])
 def mean(c,world,part,m,k): v=[x[m][k] for x in B[c].get('world:'+world,{}).get(part,{}).values() if m in x and k in x[m]]; return np.mean(v) if v else None
 rows=[]
 for name,w,m in (('Nearest film picture','ours','nearest picture'),('Optical flow between two film pictures','ours','optical flow'),('Film pictures moved through our distances','ours','depth warping'),('3DGS','gs','points'),('3DGS-MCMC','mcmc','points'),('Our points only','ours','points'),('<b>Our points and fine structure</b> (in the build)','ours','fine')):

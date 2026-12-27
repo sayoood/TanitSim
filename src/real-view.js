@@ -102,13 +102,14 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  function update(sim,w,far,eyes){
   if(!splat||id!==sim.world.real.id)return null
   if(eyes)eyeAt.setFromMatrixPosition(eyes.matrixWorld);splat.uniforms.leave.value.set(...(api.leave??leaving(sim,eyeAt)));{const R=sim.site.real,q=R.replay?atTime(sim.world.real.scene.ego,R.t):null;moment=R.t;data.follows=!!q&&!R.apart&&hypot(sim.ego.x-q.x,sim.ego.z-q.z)<.6} // the exact replay shows filmed road users only; not so a camera at the side of the car (R.apart, real/data.mjs)
+  if(houses)houses.still=filming&&data.follows&&eyes?{cam:eyes,frame:data.frame??=new T.Vector2(data.scene.camera.cx??960,data.scene.camera.cy??540).divideScalar(data.scene.camera.f)}:null
   const U=splat.uniforms,R=w.real??{},L=LOOKS[R.look]??LOOKS.filmed,k=clamp(R.mix??1,0,1),e=sim.ego;now={...L,k};seen.clear();const actorsNow=new Map();for(const a of sim.cars)if(a.realId!=null)actorsNow.set(a.realId,a)
-  for(const a of [...sim.cars,...sim.people]){if(!natural(a)||!(a.real>0))continue;E.set(a.pitch??0,-a.h,0);m.compose(v.set(a.x,a.ground,a.z),q.setFromEuler(E),one);splat.place(a.real,m);splat.paint(a.real,a.paint??null);const o=data.actorOf?.get(a.real),g=o?.lit,s=o?.swing,t=sim.site.real.t,x=s?again(s.t,t):0;splat.lit(a.real,g?valueAt(g,t):0,s?valueAt({t:s.t,v:s.a},x):0,s?valueAt({t:s.t,v:s.b},x):0);seen.add(a.real)}
+  for(const a of [...sim.cars,...sim.people]){if(!natural(a)||!(a.real>0))continue;E.set(a.pitch??0,-a.h,0);m.compose(v.set(a.x,a.ground,a.z),q.setFromEuler(E),one);splat.place(a.real,m);splat.paint(a.real,a.paint??null,a.paint?[a.l,a.w,a.height]:undefined,a.tone);const o=data.actorOf?.get(a.real),g=o?.lit,s=o?.swing,t=sim.site.real.t,x=s?again(s.t,t):0;splat.lit(a.real,g?valueAt(g,t):0,s?valueAt({t:s.t,v:s.a},x):0,s?valueAt({t:s.t,v:s.b},x):0);seen.add(a.real)}
   for(const a of data.scene.actors){if(a.n&&!seen.has(a.n))splat.place(a.n,null)
    // clean road where a parked vehicle stood
    if(a.patch){const c=actorsNow.get(a.id),gone=!c||c.swap||c.loose||c.fall||hypot(c.x-a.x,c.z-a.z)>.25||strange(c);if(gone&&!(houses&&api.bodies&&(U.leave.value.y>0||c&&strange(c)))){E.set(a.p??0,-a.h,0);m.compose(v.set(a.x,a.y,a.z),q.setFromEuler(E),one);splat.place(a.patch,m)}else splat.place(a.patch,null)}}
-  if(detail){const list=[];for(const a of [...sim.cars,...sim.people]){if(!natural(a)||!(a.real>0))continue;const actor=data.actorOf?.get(a.real);if(actor)list.push({n:a.real,x:a.x,y:a.ground,z:a.z,h:a.h,pitch:a.pitch??0,actor,painted:!!a.paint,soft:!!actor.swing})}
-   detail.set({actors:list,t:min(sim.site.real.t,data.scene.duration),replay:!!sim.site.real.replay,style:0});detail.uniforms.amount.value=R.detail===false?0:1+((FINE[R.look]??1)-1)*k;detail.uniforms.calm.value=R.glass===false?1:L.style||L.at?k:0}
+  const list=[];api.users=list;for(const a of [...sim.cars,...sim.people]){if(!natural(a)||!(a.real>0))continue;const actor=data.actorOf?.get(a.real);if(actor)list.push({n:a.real,x:a.x,y:a.ground,z:a.z,h:a.h,pitch:a.pitch??0,actor,size:actor.size,plain:/person|bike/.test(actor.kind),painted:a.paint?{paint:a.paint,was:a.tone??[.4,.4,.4]}:null,soft:!!actor.swing})}
+  if(detail){detail.set({actors:list,t:min(sim.site.real.t,data.scene.duration),replay:!!sim.site.real.replay,pure:!!sim.site.real.replay&&!Object.values(sim.site.real.edits?.actors??{}).some(e=>e&&(e.hide||e.swap||e.kind)),style:0});detail.uniforms.amount.value=R.detail===false?0:1+((FINE[R.look]??1)-1)*k;detail.uniforms.calm.value=R.glass===false?1:L.style||L.at?k:0}
   bones.follow([...sim.cars,...sim.people].filter(natural));
   const D=dome.material.uniforms;D.a.value=skies.filmed;D.b.value=L.at?relight.skyLook:skies[L.style]??skies.filmed
   // light of the camera: brighter or darker, warmer or cooler
@@ -147,12 +148,13 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
   if(!splat||!root.visible)return
   cam.updateMatrixWorld();v.setFromMatrixPosition(cam.matrixWorld);dome.position.set(0,0,0);if(keep||exact)splat.sortExact(v);else splat.sort(v)
   if(detail)detail.group.visible=false
+  if(!keepOut)splat.uniforms.coarse.value=detail?0:1
   if(changed&&!keepOut){light1(cam,width,height,keep||exact);return}
   const wet=splat.uniforms.wetness.value
   if(wet>.02&&!keepOut){keepOut=true
    // the street upside down, for the wet road
    const y=splat.uniforms.carSize.value[0].z;mirrorCam.copy(cam);mirrorCam.position.y=2*y-v.y;const r=new T.Euler().setFromQuaternion(cam.quaternion,'YXZ');mirrorCam.position.x=v.x;mirrorCam.position.z=v.z;mirrorCam.rotation.set(-r.x,r.y,-r.z,'YXZ');mirrorCam.updateMatrixWorld()
-   const old=renderer.getRenderTarget(),vp=renderer.getViewport(new T.Vector4),u=splat.uniforms;u.wetness.value=0;u.only.value=2;renderer.setRenderTarget(wetPlate);renderer.clear();renderer.render(scene,mirrorCam);renderer.setRenderTarget(old);renderer.setViewport(vp);u.wetness.value=wet;u.only.value=-1;u.mirror.value=wetPlate.texture;keepOut=false}
+   const old=renderer.getRenderTarget(),vp=renderer.getViewport(new T.Vector4),u=splat.uniforms;u.wetness.value=0;u.only.value=2;u.coarse.value=1;renderer.setRenderTarget(wetPlate);renderer.clear();renderer.render(scene,mirrorCam);renderer.setRenderTarget(old);renderer.setViewport(vp);u.wetness.value=wet;u.only.value=-1;u.coarse.value=detail?0:1;u.mirror.value=wetPlate.texture;keepOut=false}
   if(detail&&!keepOut)detail.before(cam,width,height,keep||exact)
  }
  let keepOut=false
@@ -163,7 +165,7 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
   lampPlate=target(lampPlate,w,h,{...half,count:8});const clear=renderer.getClearColor(new T.Color),alpha=renderer.getClearAlpha();renderer.setClearColor(0,0);relight.into(lampPlate,lampScene,cam);renderer.setClearColor(clear,alpha)
   relight.before(cam,w,h);show('film');if(detail)detail.before(cam,W,H,fine,lampPlate);filmPlate=target(filmPlate,W,H,half);const models=[];for(const o of root.children)if(o!==dome&&o!==splat.mesh&&o!==houses?.mesh&&o!==detail?.group&&o.visible){models.push(o);o.visible=false}
   relight.into(filmPlate,root,cam);for(const o of models)o.visible=true
-  if(P.wet.value>.02){keepOut=true;show('plain');const y=splat.uniforms.carSize.value[0].z;mirrorCam.copy(cam);mirrorCam.position.setFromMatrixPosition(cam.matrixWorld);mirrorCam.position.y=2*y-mirrorCam.position.y;const r=new T.Euler().setFromQuaternion(cam.getWorldQuaternion(new T.Quaternion),'YXZ');mirrorCam.rotation.set(-r.x,r.y,-r.z,'YXZ');mirrorCam.updateMatrixWorld();const u=splat.uniforms,sh=u.shine.value;u.only.value=2;u.shine.value=0;relight.into(wetPlate,scene,mirrorCam);u.only.value=-1;u.shine.value=sh;P.mirror.value=wetPlate.texture;keepOut=false}
+  if(P.wet.value>.02){keepOut=true;show('plain');const y=splat.uniforms.carSize.value[0].z;mirrorCam.copy(cam);mirrorCam.position.setFromMatrixPosition(cam.matrixWorld);mirrorCam.position.y=2*y-mirrorCam.position.y;const r=new T.Euler().setFromQuaternion(cam.getWorldQuaternion(new T.Quaternion),'YXZ');mirrorCam.rotation.set(-r.x,r.y,-r.z,'YXZ');mirrorCam.updateMatrixWorld();const u=splat.uniforms,sh=u.shine.value;u.only.value=2;u.shine.value=0;u.coarse.value=1;relight.into(wetPlate,scene,mirrorCam);u.only.value=-1;u.coarse.value=detail?0:1;u.shine.value=sh;P.mirror.value=wetPlate.texture;keepOut=false}
   const t=lampPlate.textures,e=cam.projectionMatrix.elements;P.film.value=filmPlate.texture;P.plate.value=t[1];P.rule0.value=t[2];P.rule1.value=t[3];P.rule2.value=t[4];P.rule3.value=t[5];P.turn.value=t[6];P.sees.value=t[7];P.toWorld.value.copy(cam.matrixWorld);P.open.value.set(1/e[0],1/e[5]);P.clip.value.set(e[14],-e[10]);show('pass')
  }
  /** Light for the meshes near the car. */

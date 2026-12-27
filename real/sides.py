@@ -1,6 +1,6 @@
 """From which side did the film see every road user, and in which colour? The page draws a filmed road user from its points only within these angles; from other sides
 (looking back, from above, after a turn) it draws a clean model of about the same size in the measured colour.
-python sides.py <clip>  ->  <work>/<clip>/sides.json {id: {view: [from, to] (bearing of the camera seen from the vehicle, radians, 0 = ahead, positive = right), near, paint: linear RGB, form}}, written into scene.json as well"""
+python sides.py <clip>  ->  <work>/<clip>/sides.json {id: {view: [from, to] (bearing of the camera seen from the vehicle, radians, 0 = ahead, positive = right), near, paint: linear RGB, tone: colour in the film, form}}, written into scene.json as well"""
 import sys, os, json, math, numpy as np, cv2
 from common import *
 c=sys.argv[1]; D=WORK+c+'/'; F=PUBLIC+c+'/scene.json'; S=json.load(open(F)); z=np.load(D+'scene.npz'); K,R,t,keys,C=z['K'],z['R'],z['t'],z['keys'],z['C']; O=S['origin']; hood=cv2.imread(D+'uhood.png',0) if os.path.exists(D+'uhood.png') else None
@@ -23,10 +23,10 @@ def paint(a,L):
         if hood is not None: m[hood>0]=0
         v=im[m>0][:,::-1]/255.
         if len(v)>150: g=v.max(1); lo,hi=np.quantile(g,[.35,.85]); col.append(np.median(v[(g>=lo)&(g<=hi)],0))
-    if not col: return None
-    v=np.median(col,0); v=np.where(v<=.04045,v/12.92,((v+.055)/1.055)**2.4)
+    if not col: return None,None
+    v=np.median(col,0); seen=[round(float(q),3) for q in v]; v=np.where(v<=.04045,v/12.92,((v+.055)/1.055)**2.4)
     # from the picture to the paint: a flank sees only half the sky and the windscreen lays a veil over it (white cars were 0.28 to 0.55, black ones 0.07 to 0.1); the veil also takes colour away
-    m=v.mean(); return [round(float(q),3) for q in np.clip((m+(v-m)*1.7-.045)*1.7,.008,.82)]
+    m=v.mean(); return [round(float(q),3) for q in np.clip((m+(v-m)*1.7-.045)*1.7,.008,.82)],seen
 g=np.load(groundfile(c)); GS=float(g['step']); gz=lambda x,y: float(cv2.remap(g['height'].astype(np.float32),np.float32([[(x-g['x0'])/GS]]),np.float32([[(y-g['y0'])/GS]]),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)[0,0])
 def stand(a):
     """height, pitch and roll of a parked car whose four wheels touch the ground (the modelled one where the film measured none)"""
@@ -48,13 +48,13 @@ for a in S['actors']:
     B=np.sort(np.mod(B,2*np.pi)); gap=np.diff(np.r_[B,B[0]+2*np.pi]); k=int(np.argmax(gap)); lo=B[(k+1)%len(B)]; hi=B[k]; hi+=2*np.pi*(hi<lo); v=dict(view=[round(float(lo),3),round(float(hi),3)],near=round(near,1)); f=form(a)
     if a['id'] in REVIEW.get(c,{}).get('nomodel',[]): v['none']=1   # shown from its filmed side only, nothing from elsewhere
     v['near']=REVIEW.get(c,{}).get('hidden',{}).get(a['id'],v['near'])   # a part of it was hidden in the whole film: the model stands in outside the replay
-    p=paint(a,L or [(i,1) for i in range(0)])
+    p,tone=paint(a,L or [(i,1) for i in range(0)])
     if f: v['form']=f
-    if p: v['paint']=p
+    if p: v['paint']=p; v['tone']=tone   # tone: the body as the film shows it, the measure for a new paint (src/real-splats.js)
     if a.get('still') and a['kind']!='person': v['stand']=stand(a)
     out[a['id']]=v; print(a['id'],a['kind'],a['size'],'seen from',np.degrees(v['view']).round(),'near',v['near'],f,p)
 json.dump(out,open(D+'sides.json','w'))
 for a in S['actors']:
-    for k in ('view','near','form','paint','stand','none'): a.pop(k,None)
+    for k in ('view','near','form','paint','tone','stand','none'): a.pop(k,None)
     a.update(out.get(a['id'],{}))
 json.dump(S,open(F,'w'),separators=(',',':'))

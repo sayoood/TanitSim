@@ -16,6 +16,17 @@ hood=cv2.imread(D+'uhood.png',0)>0; hood=cv2.dilate(hood.astype(np.uint8),np.one
 # rim of the bonnet: the lowest usable row at 33 places from left to right
 free=np.array([(np.flatnonzero(~hood[:,x]).max()+1 if (~hood[:,x]).sum()>200 else h) for x in range(W)]); rim=[int(min(h,free[max(0,int(k*W/32)-40):int(k*W/32)+40].min()-6)) for k in range(33)]
 look=np.array(film['look']).T; ft=np.array(film['t'])
+# places made unreadable (private.py, private2.py). A box that was handed on from picture to picture has grown over whole cars; there the picture says nothing, an earlier one with a small box does
+PRIV=[json.load(open(D+f)) for f in ('private.json','private2.json','private3.json') if os.path.exists(D+f)]
+def blurred(k,lab):
+    m=np.zeros(lab.shape,np.uint8); out=np.zeros(lab.shape,bool)
+    for q in PRIV:
+        v=q.get(str(int(k))) or []
+        for b in (v['plates']+v['heads'] if isinstance(v,dict) else v): m[max(0,b[1]):max(0,b[3]),max(0,b[0]):max(0,b[2])]=1
+    for j in np.unique(lab):
+        o_=lab==j
+        if j and o_.sum()>3000 and m[o_].mean()>.3: out|=cv2.dilate((o_&(m>0)).astype(np.uint8),np.ones((41,41),np.uint8))>0
+    return out
 def mirrored(i): return cv2.warpAffine(PT,np.float32([[1,0,MV[i,0]],[0,1,MV[i,1]]]),(W,H),borderMode=cv2.BORDER_REPLICATE)*float(MV[i,2])
 def one(i):
     f=f'{folder}/{i:04d}.png'
@@ -29,7 +40,9 @@ def one(i):
         if int(q) in park or len(y)<40: continue
         y1,hh=y.max(),y.max()-y.min(); a=int(max(3,.16*hh)); mv[max(0,y1-int(.12*hh)):min(H,y1+a),max(0,x.min()-a//2):min(W,x.max()+a//2)]=1; mv|=m.astype(np.uint8)
     mv=cv2.dilate(mv,np.ones((9,9),np.uint8)); mp=np.fromfile(f'{folder}/{i:04d}.map',np.uint8).reshape(216,384,2).copy(); at=(slice(2,H,5),slice(2,W,5)); near=cv2.erode(film_id.astype(np.uint8),np.ones((5,5),np.uint8))[at]; far=cv2.dilate(film_id.astype(np.uint8),np.ones((5,5),np.uint8))[at]; idp=mp[...,1]
-    ok=np.where(idp>0,(near==idp)&(far==idp),mv[at]==0)&~hood[at]; mp[~ok]=0; big=cv2.resize(cv2.erode(ok.astype(np.uint8),np.ones((1,1),np.uint8)),(W,H),interpolation=cv2.INTER_NEAREST)>0; soft=cv2.dilate(big.astype(np.uint8),np.ones((11,11),np.uint8))>0; r[~soft]=0
+    free=~hood[at]&~blurred(keys[i],lab)[at]; ok=np.where(idp>0,(near==idp)&(far==idp),mv[at]==0)&free
+    # the road round a moving car with its shadow: right for this moment only, so the page takes it in the exact replay and nowhere else (number 254)
+    now=(idp==0)&(mv[at]>0)&(near==0)&(far==0)&free&(mp[...,0]>0); mp[now,1]=254; ok|=now; mp[~ok]=0; big=cv2.resize(cv2.erode(ok.astype(np.uint8),np.ones((1,1),np.uint8)),(W,H),interpolation=cv2.INTER_NEAREST)>0; soft=cv2.dilate(big.astype(np.uint8),np.ones((11,11),np.uint8))>0; r[~soft]=0
     im=np.clip(np.round(r*255+128),0,255).astype(np.uint8)[:h]; e,b=cv2.imencode('.webp',im[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,o['quality']]); z_=zlib.compressobj(9,zlib.DEFLATED,-15); m=z_.compress(mp[:mh].tobytes())+z_.flush(); return i,b.tobytes(),m,float(np.abs(r[big]).mean())
 with ThreadPoolExecutor(8) as ex: res=[q for q in ex.map(one,range(len(keys))) if q]
 blob=bytearray(); items=[]

@@ -89,6 +89,7 @@ function appear(sim,a){
  if(o.kind==='car')o.roll=[0,0,0,0,0]
  if(a.view)o.sides={view:a.view,near:a.near,none:!!a.none,after:a.after}
  if(a.stand)o.stand=a.stand
+ if(a.tone)o.tone=a.tone
  if(walker)o.avatar=WINTER[a.id%WINTER.length]
  if(o.kind==='car'&&a.form)o.look={model:FORMS[a.form],...(a.paint?{paint:a.paint}:{})}
  return o
@@ -207,7 +208,8 @@ export const PAINTS=[[.93,.94,.95],[.07,.07,.08],[.72,.05,.06],[.06,.18,.55],[.1
 export function vary(sim,seed,looks=['filmed']){
  let a=(seed*2654435761+1013904223)>>>0;const next=()=>{a=(a+0x6D2B79F5)>>>0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296},pick=l=>l[next()*l.length|0],between=(l,h)=>l+(h-l)*next(),round=v=>+v.toFixed(3)
  const {scene}=sim.world.real,R=sim.site.real,look=pick(looks),weather={look,mix:round(between(.75,1)),light:round(between(-.35,.35)),warm:round(between(-.35,.35)),haze:next()<.25?round(between(.05,.35)):0},actors={},add=[]
- for(const q of scene.actors){if(!q.n||q.kind==='person'||q.kind==='bike')continue;const r=next(),gone=next()<(q.still?.25:.08);if(gone)actors[q.id]={hide:true};else if(r<.45)actors[q.id]={paint:pick(PAINTS)};else if(!q.still&&r>.93)actors[q.id]={pace:round(between(.7,.9))}}
+ // a parked car is never taken away here: the film saw nothing of what is behind it
+ for(const q of scene.actors){if(!q.n||q.kind==='person'||q.kind==='bike')continue;const r=next(),gone=next()<.08&&!q.still;if(gone)actors[q.id]={hide:true};else if(r<.45)actors[q.id]={paint:pick(PAINTS)};else if(!q.still&&r>.93)actors[q.id]={pace:round(between(.7,.9))}}
  // new things in front of the car, with room between them
  let d=between(28,45);for(let i=pick([0,1,1,2]);i>0;i--){const kind=pick(['cones','person','parked','broken','truck']),at=R.t
   if(kind==='cones')for(let k=0;k<3;k++)add.push({kind:'cone',at,...place(sim,{kind:'cone',d:d+k*4,side:1.5+k*.12})})

@@ -12,8 +12,8 @@ def frame(c,i): return f'{WORK}{c}/f/{i:05d}.jpg'
 FIXED={'city':[58,63,76,81,96],'village':[26,48]}
 # ---- review by eye (contact sheet of every road user): what is parked, what is no road user at all, what is the same vehicle under two numbers, and which
 # vehicle type it is (length, width, height of the type as sold). skip: too short or mixed up, only left out of the still world. The programs measure the rest.
-# ghosts: parked vehicles that were never there (parts of other cars, read at a wrong distance; checked against the pictures taken when the car passed the place); nomodel: a second reading of a parked car, it keeps its points but gets no model
-REVIEW={'village':dict(ghosts=[12,13,15,17],nomodel=[21],
+# ghosts: parked vehicles that were never there (parts of other cars, read at a wrong distance; checked against the pictures taken when the car passed the place); nomodel: a second reading of a parked car, it keeps its points but gets no model. 21 of the village was a balcony
+REVIEW={'village':dict(ghosts=[12,13,15,17,21],
     parked=[8,11,12,13,14,15,17,20,21,29,35,36,37,38,42,43,46],
     none=[9,10,19,22,25,27,28,30,31,44],
     same={34:39,47:45},
@@ -21,15 +21,17 @@ REVIEW={'village':dict(ghosts=[12,13,15,17],nomodel=[21],
     size={1:(7.6,2.50,3.45),2:(4.53,1.83,1.66),3:(4.42,1.81,1.51),4:(5.40,1.95,1.92),5:(4.55,1.84,1.68),6:(8.2,2.50,3.35),7:(4.40,1.82,1.62),24:(8.6,2.50,3.40),32:(4.71,1.85,1.41),39:(4.69,1.83,1.47),45:(3.97,1.68,1.46),11:(4.90,1.90,1.97),8:(2.70,1.56,1.54),35:(4.40,1.85,1.84)}),
  'city':dict(
     # the end of a way that was measured from boxes cut by the picture edge: [seconds, x, y, heading] from its wheels on the ground (ends.py); after: from here only its unfilmed flank is in the picture
-    ends={1:dict(after=39.35,paint=[.16,.17,.19],way=[[38.5,57.23,69.77,.263],[38.8,57.33,70.06,.20],[39.1,57.39,70.34,.14],[39.4,57.41,70.61,.09],[39.7,57.40,70.90,.05],[40.0,57.38,71.17,.02],[41.0,57.36,72.0,-.03],[42.5,57.31,72.8,-.06],[44.0,57.29,73.1,-.065],[60.0,57.29,73.1,-.065]])},
-    hidden={97:99.,70:16.}, place={70:(56.52,78.86)}, box={70:(.35,.25,.6)},   # place: middle of a parked car, read from its points where the box was wrong; box: how much larger than its box it is cut out (length, width, height); hidden: a part of it stood behind another car in the whole film: outside the replay a model from nearer than this (metres)
+    ends={1:dict(after=39.35,paint=[.42,.43,.45],way=[[38.5,57.23,69.77,.263],[38.8,57.33,70.06,.20],[39.1,57.39,70.34,.14],[39.4,57.41,70.61,.09],[39.7,57.40,70.90,.05],[40.0,57.38,71.17,.02],[41.0,57.36,72.0,-.03],[42.5,57.31,72.8,-.06],[44.0,57.29,73.1,-.065],[60.0,57.29,73.1,-.065]])},
+    hidden={97:99.,70:16.}, box={70:(.35,.25,.6)},
+    nose={13:-1.3,21:.38,70:1.65,71:-1.37,73:-1.27,77:-1.42,78:-1.34,80:-1.35,84:-1.38,97:1.78,115:-1.42,126:-1.34},   # parked cars that parkfit.py places anew, and where the nose points (radians, seen in the pictures)   # box: how much larger than its box it is cut out (length, width, height); hidden: a part of it stood behind another car in the whole film: outside the replay a model from nearer than this (metres)
     parked=[13,21,23,70,71,73,77,78,80,84,97,115,126, 87,89,90,93],  # the last four: people who wait at the left bus stop
     # far parked cars and the group at the right bus stop (their tracks change places): they stand still, so they are simply part of the street
     none=[8,20,22,29,33,40,51,54,62,65,66,82,85,86,103,106,107,117, 3,12,14,17,18,19,27,28,30,31,92,98,101,111,116,118,119,121,124,128,130, 99,100,102,105,108,109,120],
     skip=[6,26,32,37,44,47,48,52,53,56,72,83,94],
+    switch={77:(1312,115)},   # from this picture on the tracker gave the number of a car to the one behind it
     same={4:10,25:15,50:35,64:35,67:35,74:90,79:89},
     kind={35:'bike',15:'bike',24:'bike',49:'van',104:'van',70:'van',12:'van'},
-    size={1:(4.32,1.80,1.43),7:(4.48,1.85,1.61),16:(4.77,1.85,1.38),104:(5.14,1.93,1.91),71:(4.58,1.85,1.64),80:(4.06,1.78,1.44),78:(4.20,1.71,1.50),73:(4.94,1.89,1.46),84:(4.65,1.88,1.62),77:(5.07,1.93,1.41),97:(3.47,1.62,1.47),70:(4.96,1.92,1.90),13:(4.65,1.88,1.62),12:(4.89,1.90,1.97),35:(1.78,.62,1.72),15:(1.78,.62,1.78),24:(1.78,.62,1.78)})}
+    size={1:(4.32,1.80,1.43),7:(4.48,1.85,1.61),16:(4.77,1.85,1.38),104:(5.14,1.93,1.91),71:(4.58,1.85,1.64),80:(4.06,1.78,1.44),78:(4.20,1.71,1.50),73:(4.94,1.89,1.46),84:(4.65,1.88,1.62),77:(4.95,1.87,1.45),115:(4.64,1.80,1.46),126:(4.0,1.73,1.46),97:(3.47,1.62,1.47),70:(4.96,1.92,1.90),13:(4.65,1.88,1.62),12:(4.89,1.90,1.97),35:(1.78,.62,1.72),15:(1.78,.62,1.78),24:(1.78,.62,1.78)})}
 def label(c,k):
     """outline picture of one frame after the review: 0 = still world, else the number of the road user"""
     import cv2
@@ -38,6 +40,8 @@ def label(c,k):
         if q<len(t): t[q]=0
     for q,p in r['same'].items():
         if q<len(t): t[q]=p
+    for q,(first,p) in r.get('switch',{}).items():
+        if q<len(t) and int(k)>=first: t[q]=p
     return t[a]
 def opening(eye,G):
     """how far each gate is open for an eye, 0 to 1 (same rule in src/real-order.js). A gate stands at the entrance of a street that the film never entered: closed on the

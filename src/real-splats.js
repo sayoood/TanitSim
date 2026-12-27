@@ -21,23 +21,46 @@ export function parseWorld(buf){
  return {head,n,points,size,turn,colour,kind,object,sh,aim,range,styles}
 }
 const texture=(data,w,h,format,type,inner)=>{const t=new T.DataTexture(data,w,h,format,type);t.internalFormat=inner;t.minFilter=t.magFilter=T.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t}
+/** New paint for a filmed car. Only the body gets it: wheels, windows, lamps, grille and sills keep the film. Light and shade stay, measured against the filmed paint. own: place in the car (right, up, back), big: length, width, height. */
+/** Where a view ray e+w*t meets the simple shape of a car (body, and a cabin with slanted faces; a van has a steeper one): t, or 1e9 when it passes by. big: length, width, height; own axes: right, up, back. plain: a person or a bicycle, only a box. onCar() below is the same in JavaScript. */
+export const SHAPE=`float onCar(vec3 e,vec3 w,vec3 big,bool plain){
+ float L=big.x,W=big.y,H=big.z,tall=smoothstep(1.62,1.85,H),b=plain?H:H*mix(.61,.54,tall),up=H-b,f0=L*mix(-.23,-.42,tall),f1=L*mix(-.05,-.26,tall),r0=L*.485,r1=L*mix(.3,.45,tall),s0=W*.475,s1=W*mix(.37,.42,tall),best=1e9;
+ vec3 half_=vec3(W*.5,b*.5,L*.5),q=1./(w+1e-7),a=(vec3(0.,b*.5,0.)-half_-e)*q,c=(vec3(0.,b*.5,0.)+half_-e)*q,lo=min(a,c),hi=max(a,c);float t0=max(lo.x,max(lo.y,lo.z)),t1=min(hi.x,min(hi.y,hi.z));if(t1>t0&&t0>0.)best=t0;if(plain)return best;
+ vec4 P[6];P[0]=vec4(0.,f1-f0,-up,b*(f1-f0)-up*f0);P[1]=vec4(0.,r0-r1,up,b*(r0-r1)+up*r0);P[2]=vec4(up,s0-s1,0.,up*s0+b*(s0-s1));P[3]=vec4(-up,s0-s1,0.,up*s0+b*(s0-s1));P[4]=vec4(0.,1.,0.,H);P[5]=vec4(0.,-1.,0.,-b+.02);
+ t0=0.;t1=1e9;for(int i=0;i<6;i++){float n=dot(P[i].xyz,w),d=P[i].w-dot(P[i].xyz,e);if(abs(n)<1e-7){if(d<0.)t1=-1.;}else if(n<0.)t0=max(t0,d/n);else t1=min(t1,d/n);}
+ if(t1>t0&&t0>0.)best=min(best,t0);return best;}`
+export function onCar(e,w,[L,W,H],plain=false){
+ const mix=(a,b,k)=>a+(b-a)*k,q=Math.max(0,Math.min(1,(H-1.62)/(1.85-1.62))),tall=q*q*(3-2*q),b=plain?H:H*mix(.61,.54,tall),up=H-b,f0=L*mix(-.23,-.42,tall),f1=L*mix(-.05,-.26,tall),r0=L*.485,r1=L*mix(.3,.45,tall),s0=W*.475,s1=W*mix(.37,.42,tall)
+ const cut=P=>{let t0=0,t1=1e9;for(const [x,y,z,o] of P){const n=x*w[0]+y*w[1]+z*w[2],d=o-(x*e[0]+y*e[1]+z*e[2]);if(Math.abs(n)<1e-7){if(d<0)return 1e9}else if(n<0)t0=Math.max(t0,d/n);else t1=Math.min(t1,d/n)}return t1>t0&&t0>0?t0:1e9}
+ const body=cut([[1,0,0,W/2],[-1,0,0,W/2],[0,1,0,b],[0,-1,0,0],[0,0,1,L/2],[0,0,-1,L/2]]);if(plain)return body
+ return Math.min(body,cut([[0,f1-f0,-up,b*(f1-f0)-up*f0],[0,r0-r1,up,b*(r0-r1)+up*r0],[up,s0-s1,0,up*s0+b*(s0-s1)],[-up,s0-s1,0,up*s0+b*(s0-s1)],[0,1,0,H],[0,-1,0,-b+.02]]))
+}
+export const COAT=`vec3 coat(vec3 rgb,vec3 own,vec3 big,vec3 was,vec3 paint){
+ vec3 Y=vec3(.3,.59,.11);float l=dot(rgb,Y),l0=max(dot(was,Y),.05),k=l/l0,h=own.y/big.z,u=abs(own.z)/(.5*big.x),v=abs(own.x)/(.5*big.y),pale=smoothstep(.55,.72,l0);
+ float alike=1.-smoothstep(.1,.26,length(rgb-l-(was-l0)*clamp(k,.3,1.6))),red=smoothstep(.12,.3,rgb.r-max(rgb.g,rgb.b)-max(was.r-max(was.g,was.b),0.)),front=smoothstep(.8,.88,u)*(1.-smoothstep(.56,.64,h));
+ float body=max(smoothstep(.12,.2,h),alike*smoothstep(.6,.8,k)*smoothstep(.04,.08,h))*(1.-red)*mix(1.,alike,pale)*smoothstep(.2,.45,k);
+ float clear=smoothstep(.08,.16,max(was.r,max(was.g,was.b))-min(was.r,min(was.g,was.b)))*step(was.b,max(was.r,was.g));body*=1.-smoothstep(.6,.66,h)*(1.-smoothstep(.9,.95,h))*(1.-clear*alike*smoothstep(.65,.85,k)); // windows; white, grey and bluish paint looks like glass with the sky in it, so there the film stays
+ float hub=length(vec2(abs(own.z)-.3*big.x,own.y-.33));body*=1.-smoothstep(.5,.66,v)*mix(1.-smoothstep(.34,.41,hub),1.-smoothstep(.29,.34,hub),alike*smoothstep(.55,.75,k)); // wheels; the arch round the dark tyre is body
+ body*=1.-front*smoothstep(1.7,2.5,k)*smoothstep(.45,.62,l)*smoothstep(.34,.4,h)*smoothstep(.45,.55,v); // head lamps
+ return mix(rgb,clamp(.03+.13*l+paint*.72*clamp(pow(max(k,.02),mix(.5,.95,smoothstep(.25,.5,l0))),.3,1.22)+.4*max(0.,l-1.1*l0),0.,1.),body);}`
 export function realSplats(world,renderer){
  const {n,points,size,turn,colour,kind,object,sh,aim,range}=world,rows=ceil(n/WIDE),A=new Uint32Array(WIDE*rows*4),B=new Uint32Array(WIDE*rows*2),f=new Float32Array(A.buffer),c8=new Uint8Array(A.buffer)
  for(let i=0;i<n;i++){f[i*4]=points[i*3];f[i*4+1]=points[i*3+1];f[i*4+2]=points[i*3+2];for(let a=0;a<4;a++)c8[i*16+12+a]=colour[i*4+a];B[i*2]=turn[i];B[i*2+1]=size[i*3]|size[i*3+1]<<8|size[i*3+2]<<16}
  // shine (first order), kind and object number; limits of a point: direction, widest angle and smallest distance from which it is drawn
  const C=new Uint32Array(WIDE*rows*4);{const b=new Int8Array(C.buffer),u=new Uint8Array(C.buffer);for(let i=0;i<n;i++){if(sh)for(let a=0;a<9;a++)b[i*16+a]=sh[i*9+a];u[i*16+9]=kind[i];u[i*16+10]=object[i];if(aim&&object[i]===0){u[i*16+11]=range[i*2+1];b[i*16+12]=aim[i*3];b[i*16+13]=aim[i*3+1];b[i*16+14]=aim[i*3+2];u[i*16+15]=range[i*2]}}}
  const texA=texture(A,WIDE,rows,T.RGBAIntegerFormat,T.UnsignedIntType,'RGBA32UI'),texB=texture(B,WIDE,rows,T.RGIntegerFormat,T.UnsignedIntType,'RG32UI'),texC=texture(C,WIDE,rows,T.RGBAIntegerFormat,T.UnsignedIntType,'RGBA32UI')
- const pose=new Float32Array(256*5*4),texP=texture(pose,5,256,T.RGBAFormat,T.FloatType,'RGBA32F'),flat=new Float32Array(256*12).fill(-1e7);
+ const pose=new Float32Array(256*7*4),texP=texture(pose,7,256,T.RGBAFormat,T.FloatType,'RGBA32F'),flat=new Float32Array(256*12).fill(-1e7);
  const blank=texture(new Uint8Array(4),1,1,T.RGBAFormat,T.UnsignedByteType,'RGBA8') // what the light needs to know (real/light.py): turn of the surface, open sky, light under the cloud; and the number of the colour rule of every point (real/looks.py)
  const wide=(a,format,type,inner)=>{const q=new Uint8Array(WIDE*rows*4);if(a)q.set(a);return texture(type===T.UnsignedByteType?q:new Uint32Array(q.buffer),WIDE,rows,format,type,inner)}
  let lampT=null,ruleT=null;const prepareLight=()=>{lampT??=world.styles._light?wide(world.styles._light,T.RGBAFormat,T.UnsignedByteType,'RGBA8'):blank;ruleT??=world.styles._rule?wide(world.styles._rule,T.RedIntegerFormat,T.UnsignedIntType,'R32UI'):texture(new Uint32Array(1),1,1,T.RedIntegerFormat,T.UnsignedIntType,'R32UI');U.lampT.value=lampT;U.ruleT.value=ruleT}
  const geometry=new T.InstancedBufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3));geometry.setIndex([0,1,2,0,2,3])
  const order=new T.InstancedBufferAttribute(new Uint32Array(n),1);order.gpuType=T.IntType;order.setUsage(T.DynamicDrawUsage);geometry.setAttribute('which',order);geometry.instanceCount=0
  const U={texA:{value:texA},texB:{value:texB},texC:{value:texC},texP:{value:texP},lampT:{value:blank},ruleT:{value:null},rules:{value:blank},hasRule:{value:0},glowing:{value:0},whole:{value:new T.Matrix4},mixA:{value:0},view:{value:new T.Vector2(1,1)},focal:{value:new T.Vector2(1,1)},eye:{value:new T.Vector3},leave:{value:new T.Vector2},shine:{value:sh?1:0},gain:{value:new T.Vector3(1,1,1)},lift:{value:new T.Vector3},
-  haze:{value:new T.Vector4(.7,.75,.8,0)},wetness:{value:0},snow:{value:0},lights:{value:Array.from({length:LIGHTS},()=>new T.Vector4)},lightDir:{value:Array.from({length:LIGHTS},()=>new T.Vector4(0,-1,0,-2))},lightHue:{value:Array.from({length:LIGHTS},()=>new T.Vector3)},lightCount:{value:0},open:{value:new Float32Array(9)},cars:{value:Array.from({length:CARS},()=>new T.Vector4)},carSize:{value:Array.from({length:CARS},()=>new T.Vector4)},carCount:{value:0},sunShadow:{value:new T.Vector3},linear:{value:0},grow:{value:1},only:{value:-1},mirror:{value:blank},ripple:{value:0}}
+  haze:{value:new T.Vector4(.7,.75,.8,0)},wetness:{value:0},snow:{value:0},lights:{value:Array.from({length:LIGHTS},()=>new T.Vector4)},lightDir:{value:Array.from({length:LIGHTS},()=>new T.Vector4(0,-1,0,-2))},lightHue:{value:Array.from({length:LIGHTS},()=>new T.Vector3)},lightCount:{value:0},open:{value:new Float32Array(9)},cars:{value:Array.from({length:CARS},()=>new T.Vector4)},carSize:{value:Array.from({length:CARS},()=>new T.Vector4)},carCount:{value:0},sunShadow:{value:new T.Vector3},linear:{value:0},grow:{value:1},only:{value:-1},coarse:{value:1},mirror:{value:blank},ripple:{value:0}}
  const material=new T.ShaderMaterial({name:'real-world',glslVersion:T.GLSL3,uniforms:U,transparent:true,depthTest:true,depthWrite:false,toneMapped:false,fog:false,lights:false,premultipliedAlpha:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendEquation:T.AddEquation,
   vertexShader:`precision highp float;precision highp int;precision highp usampler2D;precision highp sampler2D;
-in uint which;uniform usampler2D texA,texB,texC;uniform sampler2D texP,lampT;uniform highp sampler2D rules;uniform mat4 whole;uniform vec2 view,focal,leave;uniform vec3 eye,gain,lift,sunShadow;uniform vec4 haze;uniform float shine,mixA,wetness,snow,grow;uniform int hasRule,lightCount,carCount,only;uniform float open[9];
+${COAT}
+uniform float coarse;in uint which;uniform usampler2D texA,texB,texC;uniform sampler2D texP,lampT;uniform highp sampler2D rules;uniform mat4 whole;uniform vec2 view,focal,leave;uniform vec3 eye,gain,lift,sunShadow;uniform vec4 haze;uniform float shine,mixA,wetness,snow,grow;uniform int hasRule,lightCount,carCount,only;uniform float open[9];
 uniform vec4 lights[${LIGHTS}],lightDir[${LIGHTS}],cars[${CARS}],carSize[${CARS}];uniform vec3 lightHue[${LIGHTS}];
 out vec4 tint;out vec2 at;out float wetGround;
 #ifdef PLATE
@@ -58,12 +81,12 @@ void main(){
  vec4 u=big==0?vec4(r,s3):big==1?vec4(s3.x,r,s3.yz):big==2?vec4(s3.xy,r,s3.z):vec4(s3,r);
  float w=u.x,x=u.y,y=u.z,z=u.w;mat3 R=mat3(1.-2.*(y*y+z*z),2.*(x*y+w*z),2.*(x*z-w*y),2.*(x*y-w*z),1.-2.*(x*x+z*z),2.*(y*z+w*x),2.*(x*z+w*y),2.*(y*z-w*x),1.-2.*(x*x+y*y));
  vec3 S=exp(vec3(b.y&255u,b.y>>8u&255u,b.y>>16u&255u)/255.*14.-9.);
- mat3 M=mat3(modelMatrix),Qn=mat3(1.);vec4 paint=vec4(0.);float lit=0.;
+ mat3 M=mat3(modelMatrix),Qn=mat3(1.);vec4 paint=vec4(0.);vec3 own=vec3(0.);float lit=0.;
  #define BY(v,s) float(int(v<<(24-s))>>24)
  if(obj>0){vec4 p0=texelFetch(texP,ivec2(0,obj),0),p1=texelFetch(texP,ivec2(1,obj),0),p2=texelFetch(texP,ivec2(2,obj),0);if(p0.w<-1e6)return;vec4 now=texelFetch(texP,ivec2(4,obj),0);lit=now.x;
   // people and cyclists: arms and legs swing as filmed
   p+=(now.y*vec3(BY(e.x,24),BY(e.y,0),BY(e.y,8))+now.z*vec3(BY(e.y,16),BY(e.y,24),BY(e.z,0)))*(.5/127.);
-  mat3 Q=transpose(mat3(p0.xyz,p1.xyz,p2.xyz));p=Q*p+vec3(p0.w,p1.w,p2.w);R=Q*R;Qn=Q;paint=texelFetch(texP,ivec2(3,obj),0);}
+  own=p;mat3 Q=transpose(mat3(p0.xyz,p1.xyz,p2.xyz));p=Q*p+vec3(p0.w,p1.w,p2.w);R=Q*R;Qn=Q;paint=texelFetch(texP,ivec2(3,obj),0);}
  vec4 world=modelMatrix*vec4(p,1.);vec4 c=viewMatrix*world;float d=-c.z;if(d<.12)return;
  vec4 clip=projectionMatrix*c;float edge=1.35*clip.w;if(abs(clip.x)>edge||abs(clip.y)>edge)return;
  // streets that the film never entered: what stands there shows only from inside, and what the film saw of them from far away only from outside
@@ -89,8 +112,8 @@ void main(){
 #endif
  // brake lights, indicators and shade of a road user change with one number
  if(obj>0&&lit!=0.)rgb+=lit*vec3(BY(e.x,0),BY(e.x,8),BY(e.x,16))/127.;
- // new paint for a real car: keeps light and shade, leaves tyres, glass and lamps alone
- if(paint.a>0.){float l=dot(rgb,vec3(.3,.59,.11)),top=max(rgb.r,max(rgb.g,rgb.b)),low=min(rgb.r,min(rgb.g,rgb.b));float lamp=smoothstep(.12,.3,rgb.r-max(rgb.g,rgb.b))*step(paint.a,1.5);float body=smoothstep(.10,.22,l)*(1.-lamp);rgb=mix(rgb,clamp(paint.rgb*(.35+1.3*l),0.,1.),min(paint.a,1.)*body);}
+ // new paint for a real car where only the points are drawn; otherwise the fine structure does it, pixel by pixel (real-detail.js)
+ if(paint.a>0.&&coarse>0.)rgb=coat(rgb,own,texelFetch(texP,ivec2(6,obj),0).xyz,texelFetch(texP,ivec2(5,obj),0).rgb,paint.rgb);
  vec3 dir=normalize(world.xyz-eye);
  if(shine>0.&&obj==0){ivec3 g=ivec3(e.xyz);vec3 dl=transpose(M)*dir;
   vec3 sy=vec3(BY(g.x,0),BY(g.x,8),BY(g.x,16)),sz=vec3(BY(g.x,24),BY(g.y,0),BY(g.y,8)),sx=vec3(BY(g.y,16),BY(g.y,24),BY(g.z,0));rgb+=shine*(-dl.y*sy+dl.z*sz-dl.x*sx)*(.4886025/127.);}
@@ -146,13 +169,13 @@ void main(){float q=dot(at,at);float a=tint.a*exp(-.5*q);if(a<.0035)discard;vec3
  const settle=eye=>new Promise(done=>{const go=()=>{last.set(1e9,0,0);sort(eye,true);waiting.push(done)};busy?waiting.push(go):go()})
  /** Order for this eye at once, for pictures that are kept (sensors, films). */
  function sortExact(eye){inv.copy(mesh.matrixWorld).invert();v3.copy(eye).applyMatrix4(inv);if(!moved&&ready&&v3.distanceToSquared(last)<1e-6)return;last.copy(v3);moved=false;if(fast===null){fast=0;fastOrder(points,object,n,limits).then(f=>fast=f??0)}let live;if(fast){live=fast.sort(v3.toArray(),flat);order.array.set(fast.list())}else live=sortNow(points,object,n,v3.toArray(),flat,order.array,keyNow??=new Uint16Array(n),null,-1e9,limits);upload(live);ready++}
- /** Paint of an object: colour 0-1 and strength, or null for the filmed paint. */
- function paint(i,c,k=1){const q=i*20+12,v=c?[...c,k]:[0,0,0,0];if(v.some((x,a)=>pose[q+a]!==x)){pose.set(v,q);texP.needsUpdate=true}}
+ /** Paint of a car: colour 0-1, or null for the filmed one; size: length, width, height; tone: the body as the film shows it. */
+ function paint(i,c,size=[4.5,1.8,1.5],tone=[.4,.4,.4]){const q=i*28+12,v=c?[...c,1]:[0,0,0,0];if(v.some((x,a)=>pose[q+a]!==x)){pose.set(v,q);if(c)pose.set([...tone,1,...size,0],i*28+20);texP.needsUpdate=true}}
  /** The learned light number of a road user (0 is the mean of the film). */
- function lit(i,v,a=0,b=0){const q=i*20+16;if(Math.abs(pose[q]-v)+Math.abs(pose[q+1]-a)+Math.abs(pose[q+2]-b)>1e-3){pose[q]=v;pose[q+1]=a;pose[q+2]=b;texP.needsUpdate=true}}
+ function lit(i,v,a=0,b=0){const q=i*28+16;if(Math.abs(pose[q]-v)+Math.abs(pose[q+1]-a)+Math.abs(pose[q+2]-b)>1e-3){pose[q]=v;pose[q+1]=a;pose[q+2]=b;texP.needsUpdate=true}}
  /** Place of an object: column vectors right, up, back and position in the space of the world, or null to hide it. */
  function place(i,m){
-  const q=i*20,g=i*12;if(!m){if(pose[q+3]>-1e6){pose[q+3]=-1e7;flat[g+9]=-1e7;texP.needsUpdate=true;moved=true}return}
+  const q=i*28,g=i*12;if(!m){if(pose[q+3]>-1e6){pose[q+3]=-1e7;flat[g+9]=-1e7;texP.needsUpdate=true;moved=true}return}
   const e=m.elements;for(let a=0;a<3;a++){for(let b=0;b<3;b++)pose[q+a*4+b]=flat[g+a*3+b]=e[b*4+a];pose[q+a*4+3]=flat[g+9+a]=e[12+a]}texP.needsUpdate=true;moved=true
  }
  for(let i=1;i<256;i++)place(i,null)
