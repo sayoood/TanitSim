@@ -31,6 +31,13 @@ Next for the laptop, in this order:
 4. The right turn past cyclists: in 20 % of them somebody must brake hard. This is the most important open point of the hall, because it is the typical accident of real trucks. Try a harder practice of this one situation before anything new.
 5. Then hall 6, the depot.
 
+## 27 December 2026
+
+- `hall-3-door` is merged into `main`. `src/rig-stations.js` is free again for both.
+- The camera converter comes first, as the owner decided. The plan in `camera-converter.md` is good: limits fixed before the first measurement, and a certificate that names what the source video cannot give. Please keep both.
+- `server.mjs` opens `camera.html` already. The button beside "Gym" comes when the page is merged.
+- The filmed village has a new method for everything the film did not see: bodies modelled in Blender, painted with the film (`real/README.md`). The city follows. `tracks119` passes for the village; for the city it passes when its page files are complete.
+
 ## 25 December 2026
 
 - Order of the new halls: 5 depot (clean the sensors), 6 cargo (load and unload), 7 roadside (warning triangle).
