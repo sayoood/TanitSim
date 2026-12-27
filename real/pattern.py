@@ -8,11 +8,17 @@ from dots import undot
 def moves(D,n):
     """where the pattern stands in every film picture: right, down (dots of 1920 x 1080), strength"""
     q=np.load(D+'pattern-at.npz'); a=np.tile([0.,0.,1.],(n,1)); a[q['picture']]=np.c_[q['shift'][:,::-1],q['power']]; return a
+def runout(a,over=130):
+    """the film ends above the bonnet of the filming car; what the windscreen adds or takes there runs out softly below that line instead of ending at once"""
+    a=np.array(a,np.float32); b=a.reshape(H,W,-1); far=np.abs(b[720:820]-b[900]).max(-1)>.004; last=np.where(far.any(0),819-far[::-1].argmax(0),784); last=np.clip(cv2.erode(last.astype(np.float32)[None],np.ones((1,9)))[0]-3,740,816).astype(int)
+    keep=cv2.GaussianBlur(np.stack([b[last-i,np.arange(W)] for i in range(4)]).mean(0)[None],(0,0),10).reshape(W,-1); y=np.arange(H)[:,None]; w=np.where(y>last,.5+.5*np.cos(np.pi*np.clip((y-last)/over,0,1)),0)[...,None]
+    return np.where((y>last)[...,None],b[900]+(keep-b[900])*w,b).reshape(a.shape)
 def windscreen(D,W0,OUT):
     """pictures of the windscreen for the page: light that it adds, and light that it takes; with the fixed pattern when pattern.py has run"""
     T=torch.sigmoid(W0['glassT']-4)[0,0].numpy(); V=torch.sigmoid(W0['glassV'])[0].permute(1,2,0).numpy(); f=D+'pattern.npy'
     if os.path.exists(f):
         M=np.load(f)/255; V=cv2.resize(V.astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR)+M; T=cv2.resize(T.astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR)+np.clip(-V,0,1).mean(-1)/.42
+    V=runout(V) if V.shape[0]==H else V; T=runout(T) if T.shape[0]==H else T
     q=[1,97,cv2.IMWRITE_JPEG_SAMPLING_FACTOR,cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444]; cv2.imwrite(OUT+'glass.jpg',cv2.cvtColor((np.clip(V,0,1)*255+.5).astype(np.uint8),cv2.COLOR_RGB2BGR),q); cv2.imwrite(OUT+'glass-dark.jpg',(np.clip(T,0,1)*255*4+.5).clip(0,255).astype(np.uint8),q)
 if __name__=='__main__':
     c,world,folder=sys.argv[1:4]; D=WORK+c+'/'; OUT=PUBLIC+c+'/'; W0=torch.load(D+world+'/world.pt',map_location='cpu',weights_only=False); keys=np.load(D+'scene.npz')['keys']; dots=np.load(D+'dots.npy',mmap_mode='r'); look=W0['look'].numpy().astype(np.float32); up=lambda a: cv2.resize(a.astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR).reshape(H,W,-1)

@@ -14,7 +14,7 @@ c,folder,*only=sys.argv[1:]; D=WORK+c+'/'; dev='cuda' if torch.cuda.is_available
 scen=[s for s in sorted(os.listdir(folder)) if os.path.exists(f'{folder}/{s}/frames.jsonl') and (not only or s in only)]
 # ---- film: places and distance maps
 raw=open(OUT+'detail.bin','rb').read(); _,l=struct.unpack('<II',raw[:8]); head=json.loads(raw[8:8+l]); base=8+l; items=[q for q in head['items'] if q.get('t') is not None][::3]; mw,mh=head['mw'],head['mh']
-maps=np.stack([np.frombuffer(zlib.decompress(raw[base+q['map'][0]:base+sum(q['map'])],-15),np.uint8).reshape(mh,mw,2) for q in items]); Fd=torch.tensor(.5*np.exp((maps[...,0].astype(np.float32)-1)/254*math.log(400)),device=dev); Fok=torch.tensor(maps[...,0]>0,device=dev); FM=torch.tensor(np.array([q['m'] for q in items],np.float32).reshape(-1,4,4).transpose(0,2,1),device=dev); FV=torch.linalg.inv(FM); f_,cx,cy=head['f'],head['cx'],head['cy']
+maps=np.stack([np.frombuffer(zlib.decompress(raw[base+q['map'][0]:base+sum(q['map'])],-15),np.uint8).reshape(mh,mw,2) for q in items]); Fd=torch.tensor(.5*np.exp((maps[...,0].astype(np.float32)-1)/254*math.log(400)),device=dev); Fok=torch.tensor((maps[...,0]>0)&(maps[...,1]!=253),device=dev); FM=torch.tensor(np.array([q['m'] for q in items],np.float32).reshape(-1,4,4).transpose(0,2,1),device=dev); FV=torch.linalg.inv(FM); f_,cx,cy=head['f'],head['cx'],head['cy']
 def load(s,q): r=zlib.decompress(open(f'{folder}/{s}/{q["file"]}.bin','rb').read(),-15); n=q['W']*q['H']; return np.frombuffer(r,np.uint16,n).reshape(q['H'],q['W']).astype(np.float32)/100,np.frombuffer(r,np.uint8,n,2*n).reshape(q['H'],q['W']),np.frombuffer(r,np.uint8,n,3*n).reshape(q['H'],q['W'])
 def points(q,d,step):
     """places in the street for every step-th cell"""

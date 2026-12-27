@@ -5,7 +5,9 @@ from scipy.ndimage import gaussian_filter1d, gaussian_filter
 from common import *
 c=sys.argv[1]; D=WORK+c+'/'; OUT=PUBLIC+c+'/'; os.makedirs(OUT,exist_ok=True)
 z=np.load(D+'scene.npz'); g=np.load(pageground(c)); O=json.load(open(D+'objects.json')); M=json.load(open(os.path.dirname(os.path.abspath(__file__))+'/streets.json',encoding='utf8'))[c]; ox,oz=M.get('origin',[0,0]); t=z['time']; T0=t[0]; t=t-T0; R,C=z['R'],z['C']; h=float(g['camera']); S=float(g['step'])
-def gz(x,y): i=np.clip((np.asarray(x)-g['x0'])/S,0,g['height'].shape[1]-1.001); j=np.clip((np.asarray(y)-g['y0'])/S,0,g['height'].shape[0]-1.001); a,b=np.floor(i).astype(int),np.floor(j).astype(int); u,v=i-a,j-b; H=g['height']; return H[b,a]*(1-u)*(1-v)+H[b,a+1]*u*(1-v)+H[b+1,a]*(1-u)*v+H[b+1,a+1]*u*v
+g_=np.load(groundfile(c))
+def gs(x,y): return gz(x,y,g_)
+def gz(x,y,g=g): S=float(g['step']); i=np.clip((np.asarray(x)-g['x0'])/S,0,g['height'].shape[1]-1.001); j=np.clip((np.asarray(y)-g['y0'])/S,0,g['height'].shape[0]-1.001); a,b=np.floor(i).astype(int),np.floor(j).astype(int); u,v=i-a,j-b; H=g['height']; return H[b,a]*(1-u)*(1-v)+H[b,a+1]*u*(1-v)+H[b+1,a]*(1-u)*v+H[b+1,a+1]*u*v
 # ---- the car: the camera sits FWD in front of its middle; direction of travel gives the turn of the phone in the car
 FWD=.52; f=R[:,2]; yaw=np.unwrap(np.arctan2(f[:,1],f[:,0])); P=np.c_[[gaussian_filter1d(C[:,a],1.2) for a in range(3)]].T; vel=np.gradient(P,t,axis=0); sp=np.linalg.norm(vel[:,:2],axis=1); trav=np.unwrap(np.arctan2(vel[:,1],vel[:,0])); rate=np.gradient(gaussian_filter1d(yaw,2),t)
 # at the camera the car slides sideways by yaw rate times its distance from the rear axle (1.475 + FWD)
@@ -44,7 +46,8 @@ for o in O:
         # places as refined in the training of the road users
         j=AP['ids'].index(o['id']); sn=np.flatnonzero(AP['seen'][j].numpy()); a['n']=j+1; o['xy']=AP['place'][j,sn,:2].numpy().tolist(); o['yaw']=AP['yaw'][j,sn].numpy().tolist(); o['keys']=[int(AP['keys'][q]) for q in sn]; up=AP['place'][j,sn,2].numpy()-gz(*np.array(o['xy']).T); xy=np.array(o['xy']); ya=np.unwrap(np.array(o['yaw'])); tk=np.interp(o['keys'],z['keys'],t); lv=AP['lit'][j,sn].numpy(); a['lit']=dict(t=r(tk,2),v=r(lv,2))
         if bool(AP['alive'][j]): sw=AP['swing'][j,sn].numpy(); a['swing']=dict(t=r(tk,2),a=r(sw[:,0],3),b=r(sw[:,1],3))
-    if o['still']: a.update(p=round(float(np.arctan2(gz(xy[0,0]+o['size'][0]*.4*np.cos(ya[0]),xy[0,1]+o['size'][0]*.4*np.sin(ya[0]))-gz(xy[0,0]-o['size'][0]*.4*np.cos(ya[0]),xy[0,1]-o['size'][0]*.4*np.sin(ya[0])),o['size'][0]*.8)),4) if o['kind']!='person' else 0,x=round(ox+float(xy[0,0]),3),y=round(float(gz(*xy[0])+up[0]),3),z=round(oz-float(xy[0,1]),3),h=round(float(hdg(ya[0])),4))
+    # the points of a parked car were cut out over the measured ground (pack.py), so they must also be placed over it, not over the modelled one
+    if o['still']: a.update(p=round(float(np.arctan2(gs(xy[0,0]+o['size'][0]*.4*np.cos(ya[0]),xy[0,1]+o['size'][0]*.4*np.sin(ya[0]))-gs(xy[0,0]-o['size'][0]*.4*np.cos(ya[0]),xy[0,1]-o['size'][0]*.4*np.sin(ya[0])),o['size'][0]*.8)),4) if o['kind']!='person' else 0,x=round(ox+float(xy[0,0]),3),y=round(float(gs(*xy[0])+up[0]),3),z=round(oz-float(xy[0,1]),3),h=round(float(hdg(ya[0])),4))
     else:
         # ten places per second, smooth
         tt=np.arange(tk[0],tk[-1]+1e-6,.1); x=soft(np.interp(tt,tk,xy[:,0]),2.); y=soft(np.interp(tt,tk,xy[:,1]),2.); yy=np.interp(tt,tk,ya); lift=gaussian_filter1d(np.interp(tt,tk,up),3.); v0=np.array([x[min(5,len(x)-1)]-x[0],y[min(5,len(y)-1)]-y[0]])/max(.1,tt[min(5,len(tt)-1)]-tt[0]); v1=np.array([x[-1]-x[max(0,len(x)-6)],y[-1]-y[max(0,len(y)-6)]])/max(.1,tt[-1]-tt[max(0,len(tt)-6)])

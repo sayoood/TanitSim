@@ -4,7 +4,7 @@ import * as T from 'three'
 import {readWorld,realSplats} from './real-splats.js'
 import {filmed,unfilmed,aloft,astray,atTime} from './real-world.js'
 import {realSolid} from './real-solid.js'
-import {parseDetail,realDetail,realPlate} from './real-detail.js'
+import {parseDetail,passing,realDetail,realPlate} from './real-detail.js'
 import {realLight} from './real-light.js'
 import {loadHouses} from './real-houses.js'
 const {sin,cos,abs,min,max,hypot,exp,ceil,PI}=Math,clamp=(v,l,h)=>max(l,min(h,v))
@@ -86,8 +86,10 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  /** How far the eye has left the filmed way: the clean models take over earlier then. [angle taken off every limit, metres within which only models show] */
  const leaving=(sim,at)=>{if(!houses||!api.bodies||at.y<-1e5)return [0,0];const h=at.y-sim.world.land.height(at.x,at.z);return [0,max(aloft(h),sim.site.real.replay?0:astray(sim.world.real.scene.ego,at))*api.around]}
  // sides.after: from this second on only sides that the film never saw were in its picture (real/ends.py)
- let moment=0
- const eyeAt=new T.Vector3(0,-1e6,0),strange=a=>api.models!==false&&unseen(a)&&(!api.standing||a.sides?.none||api.standing(a)),unseen=a=>(moment>a.sides?.after||!(filming&&data?.follows)&&eyeAt.y>-1e5&&unfilmed(a,eyeAt,splat?.uniforms.leave.value.y>0))
+ // In the exact replay such a car is carried from 1.4 s before, and every oncoming vehicle in its last metres: its film pixels travel on its simple shape (real-detail.js), and neither points nor a model are drawn
+ let moment=0,carrying=false,me=null
+ const carried=a=>carrying&&!a.paint&&a.real>0&&(moment>a.sides?.after-1.4||passing(a,me))
+ const eyeAt=new T.Vector3(0,-1e6,0),strange=a=>!carried(a)&&api.models!==false&&unseen(a)&&(!api.standing||a.sides?.none||api.standing(a)),unseen=a=>(moment>a.sides?.after||!(filming&&data?.follows)&&eyeAt.y>-1e5&&unfilmed(a,eyeAt,splat?.uniforms.leave.value.y>0))
  let now={...LOOKS.filmed,k:0}
  // ---- lamps in front of the filmed traffic lights; they show only while the user has chosen another state
  const heads=new T.Group();heads.visible=false;root.add(heads);let headsOf=null
@@ -102,14 +104,14 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  function update(sim,w,far,eyes){
   if(!splat||id!==sim.world.real.id)return null
   if(eyes)eyeAt.setFromMatrixPosition(eyes.matrixWorld);splat.uniforms.leave.value.set(...(api.leave??leaving(sim,eyeAt)));{const R=sim.site.real,q=R.replay?atTime(sim.world.real.scene.ego,R.t):null;moment=R.t;data.follows=!!q&&!R.apart&&hypot(sim.ego.x-q.x,sim.ego.z-q.z)<.6} // the exact replay shows filmed road users only; not so a camera at the side of the car (R.apart, real/data.mjs)
-  if(houses)houses.still=filming&&data.follows&&eyes?{cam:eyes,frame:data.frame??=new T.Vector2(data.scene.camera.cx??960,data.scene.camera.cy??540).divideScalar(data.scene.camera.f)}:null
-  const U=splat.uniforms,R=w.real??{},L=LOOKS[R.look]??LOOKS.filmed,k=clamp(R.mix??1,0,1),e=sim.ego;now={...L,k};seen.clear();const actorsNow=new Map();for(const a of sim.cars)if(a.realId!=null)actorsNow.set(a.realId,a)
-  for(const a of [...sim.cars,...sim.people]){if(!natural(a)||!(a.real>0))continue;E.set(a.pitch??0,-a.h,0);m.compose(v.set(a.x,a.ground,a.z),q.setFromEuler(E),one);splat.place(a.real,m);splat.paint(a.real,a.paint??null,a.paint?[a.l,a.w,a.height]:undefined,a.tone);const o=data.actorOf?.get(a.real),g=o?.lit,s=o?.swing,t=sim.site.real.t,x=s?again(s.t,t):0;splat.lit(a.real,g?valueAt(g,t):0,s?valueAt({t:s.t,v:s.a},x):0,s?valueAt({t:s.t,v:s.b},x):0);seen.add(a.real)}
+  splat.still=null;if(houses)splat.still=houses.still=filming&&data.follows&&eyes?{cam:eyes,up:data.scene.camera.up,frame:data.frame??=new T.Vector2(data.scene.camera.cx??960,data.scene.camera.cy??540).divideScalar(data.scene.camera.f)}:null
+  const U=splat.uniforms,R=w.real??{},L=LOOKS[R.look]??LOOKS.filmed,k=clamp(R.mix??1,0,1),e=sim.ego,pure=!!sim.site.real.replay&&!Object.values(sim.site.real.edits?.actors??{}).some(e=>e&&(e.hide||e.swap||e.kind));me=e;carrying=filming&&data.follows&&pure&&(L===LOOKS.filmed||k<=0)&&(R.neutral||!!detail&&R.detail!==false);now={...L,k};seen.clear();const actorsNow=new Map();for(const a of sim.cars)if(a.realId!=null)actorsNow.set(a.realId,a)
+  for(const a of [...sim.cars,...sim.people]){if(!natural(a)||!(a.real>0)||carried(a))continue;E.set(a.pitch??0,-a.h,0);m.compose(v.set(a.x,a.ground,a.z),q.setFromEuler(E),one);splat.place(a.real,m);splat.paint(a.real,a.paint??null,a.paint?[a.l,a.w,a.height]:undefined,a.tone);const o=data.actorOf?.get(a.real),g=o?.lit,s=o?.swing,t=sim.site.real.t,x=s?again(s.t,t):0;splat.lit(a.real,g?valueAt(g,t):0,s?valueAt({t:s.t,v:s.a},x):0,s?valueAt({t:s.t,v:s.b},x):0);seen.add(a.real)}
   for(const a of data.scene.actors){if(a.n&&!seen.has(a.n))splat.place(a.n,null)
    // clean road where a parked vehicle stood
    if(a.patch){const c=actorsNow.get(a.id),gone=!c||c.swap||c.loose||c.fall||hypot(c.x-a.x,c.z-a.z)>.25||strange(c);if(gone&&!(houses&&api.bodies&&(U.leave.value.y>0||c&&strange(c)))){E.set(a.p??0,-a.h,0);m.compose(v.set(a.x,a.y,a.z),q.setFromEuler(E),one);splat.place(a.patch,m)}else splat.place(a.patch,null)}}
-  const list=[];api.users=list;for(const a of [...sim.cars,...sim.people]){if(!natural(a)||!(a.real>0))continue;const actor=data.actorOf?.get(a.real);if(actor)list.push({n:a.real,x:a.x,y:a.ground,z:a.z,h:a.h,pitch:a.pitch??0,actor,size:actor.size,plain:/person|bike/.test(actor.kind),painted:a.paint?{paint:a.paint,was:a.tone??[.4,.4,.4]}:null,soft:!!actor.swing})}
-  if(detail){detail.set({actors:list,t:min(sim.site.real.t,data.scene.duration),replay:!!sim.site.real.replay,pure:!!sim.site.real.replay&&!Object.values(sim.site.real.edits?.actors??{}).some(e=>e&&(e.hide||e.swap||e.kind)),style:0});detail.uniforms.amount.value=R.detail===false?0:1+((FINE[R.look]??1)-1)*k;detail.uniforms.calm.value=R.glass===false?1:L.style||L.at?k:0}
+  const list=[];api.users=list;for(const a of [...sim.cars,...sim.people]){if(!natural(a)||!(a.real>0))continue;const actor=data.actorOf?.get(a.real);if(actor)list.push({n:a.real,x:a.x,y:a.ground,z:a.z,h:a.h,pitch:a.pitch??0,actor,size:actor.size,plain:/person|bike/.test(actor.kind),painted:a.paint?{paint:a.paint,was:a.tone??[.4,.4,.4]}:null,soft:!!actor.swing,carry:carried(a),soon:carrying&&!a.paint&&(moment>a.sides?.after-1.7||passing(a,me,7))})}
+  if(detail){detail.set({actors:list,t:min(sim.site.real.t,data.scene.duration),replay:!!sim.site.real.replay,pure,style:0});detail.uniforms.amount.value=R.detail===false?0:1+((FINE[R.look]??1)-1)*k;detail.uniforms.calm.value=R.glass===false?1:L.style||L.at?k:0}
   bones.follow([...sim.cars,...sim.people].filter(natural));
   const D=dome.material.uniforms;D.a.value=skies.filmed;D.b.value=L.at?relight.skyLook:skies[L.style]??skies.filmed
   // light of the camera: brighter or darker, warmer or cooler

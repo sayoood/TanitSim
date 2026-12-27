@@ -30,6 +30,7 @@ def paint(a,L):
 g=np.load(groundfile(c)); GS=float(g['step']); gz=lambda x,y: float(cv2.remap(g['height'].astype(np.float32),np.float32([[(x-g['x0'])/GS]]),np.float32([[(y-g['y0'])/GS]]),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)[0,0])
 def stand(a):
     """height, pitch and roll of a parked car whose four wheels touch the ground (the modelled one where the film measured none)"""
+    if a['id'] in REVIEW.get(c,{}).get('stands',{}): return [a['y'],a['p'],0.]
     x,y,_,h=at(a,0); l,w=max(3.6,a['size'][0])*.31,a['size'][1]*.42; f=(math.sin(h),math.cos(h)); r=(math.cos(h),-math.sin(h)); q=[(u,v,gz(x+f[0]*u*l+r[0]*v*w,y+f[1]*u*l+r[1]*v*w)) for u in (1,-1) for v in (1,-1)]
     m=sum(k[2] for k in q)/4; p=(q[0][2]+q[1][2]-q[2][2]-q[3][2])/(4*l); o=(q[0][2]+q[2][2]-q[1][2]-q[3][2])/(4*w); low=max(k[2]-m-p*k[0]*l-o*k[1]*w for k in q); return [round(m+max(0,low)*.5,3),round(math.atan(p),4),round(math.atan(o),4)]
 out={}

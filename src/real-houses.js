@@ -50,11 +50,11 @@ void main(){
  // a wide bush or tree hands over as a whole, by the place where it stands
  // the exact replay through the lens of the film: inside the picture everything was filmed, so nothing that stands is drawn. The flat ground stays, but behind all points:
  // a point has one distance for its whole length, and ground at its true place would hide the near half of every long point of the road. So it shows only where no point is.
- // Lower down the bonnet hid the street, the points there are loose, and the ground covers them
+ // What is nearly level is ground, also on a climbing street: nobody sees a level roof from below. Lower down the bonnet hid the street, the points there are loose, and the ground covers them
  bool under=false;
 #ifdef STILL
  gl_FragDepth=gl_FragCoord.z;
- if(frame.x>0.&&abs(front.x)<-front.z*frame.x&&abs(front.y)<-front.z*frame.y){vec3 n=cross(dFdx(world),dFdy(world));if(abs(n.y)<.8*length(n)||front.y>.02*front.z)discard;under=true;if(front.y>.19*front.z)gl_FragDepth=1.-(1.-gl_FragCoord.z)*.01;}
+ if(frame.x>0.&&abs(front.x)<-front.z*frame.x&&abs(front.y)<-front.z*frame.y){vec3 n=cross(dFdx(world),dFdy(world));float flatness=n.y/max(length(n),1e-12);if(flatness<(world.y<eye.y?.8:.96))discard;under=true;if(front.y>.19*front.z)gl_FragDepth=1.-(1.-gl_FragCoord.z)*.01;}
 #endif
  if(!under&&dot(film,film)>.01){vec3 to=eye-root;float far=length(to);float a=acos(clamp(dot(to,film)/(far*length(film)),-1.,1.)),k=max(smoothstep(limit-leave.x,limit-leave.x+.1745,a),close>0.?1.-smoothstep(close*(close>8.?.94:.86),close,far):0.);if(leave.y>0.)k=max(k,1.-smoothstep(leave.y*.8,leave.y*1.05,far));if(k<=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;}
  vec4 q=texture(pages,at);vec3 c=min(q.rgb*tint,1.);float a=1.;
@@ -65,8 +65,8 @@ void main(){
 #endif
 #ifdef PLATE
  // the third number says: a body, so the fine structure of the film stays away (real-detail.js)
- // but the road surface under the filmed one (houses.py: a distance without a way of the film) is road like the film points above it
- o0=vec4(c,1.)*a;o1=vec4(deep,0.,close>.5&&dot(film,film)<.01?0.:-1.,1.)*a;
+ // but the road surface under the filmed one (houses.py: a distance without a way of the film) is road like the film points above it, and so is all ground in the exact replay
+ o0=vec4(c,1.)*a;o1=vec4(deep,0.,under||close>.5&&dot(film,film)<.01?0.:-1.,1.)*a;
 #ifdef LAMP
  o2=vec4(r0,1.)*a;o3=vec4(r1,1.)*a;o4=vec4(r2,1.)*a;o5=vec4(r3,1.)*a;o6=vec4(turnN,1.)*a;o7=vec4(seeE,1.)*a;
 #endif

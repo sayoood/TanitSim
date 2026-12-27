@@ -562,28 +562,28 @@
     ],
     [
      "PSNR",
-     "28.7 dB",
-     "28.1 dB"
+     "28.9 dB",
+     "28.6 dB"
     ],
     [
      "SSIM",
-     "0.871",
-     "0.881"
+     "0.870",
+     "0.885"
     ],
     [
      "LPIPS",
      "0.086",
-     "0.092"
+     "0.084"
     ],
     [
      "Vehicles that a detector finds in the film, found again",
-     "245 of 253",
-     "288 of 324"
+     "247 of 253",
+     "304 of 324"
     ],
     [
      "People, found again",
      "1 of 2",
-     "65 of 91"
+     "64 of 91"
     ]
    ]
   }

@@ -92,6 +92,8 @@ if __name__=='__main__' and world=='write':
     for q in A:
         f=F.get(str(q['id']))
         if f and q['still'] and q['id'] in REVIEW[c].get('nose',{}): n=len(q['xy']); q['xy']=[[f['x'],f['y']]]*n; q['yaw']=[f['yaw']]*n; q['up']=[f['up'] if 'hubs' in f else 0.]*n; q['size']=list(REVIEW[c]['size'].get(q['id'],q['size'])); print(q['id'],'moved',f['moved'],'turned',f['turned'])
+    for q in A:
+        if q['id'] in REVIEW[c].get('stands',{}): x_,y_,a_,u_=REVIEW[c]['stands'][q['id']]; n=len(q['xy']); q.update(xy=[[x_,y_]]*n,yaw=[a_]*n,up=[u_]*n,size=list(REVIEW[c]['size'][q['id']]),last=max([q['last']]+[p['last'] for p in A if REVIEW[c]['same'].get(p['id'])==q['id']])); print(q['id'],'as read by eye',x_,y_,'until picture',q['last'])
     json.dump(A,open(D+'objects.json','w')); sys.exit()
 if __name__=='__main__':
     only=[int(i) for i in os.environ.get('ONLY','').split(',') if i]   # ONLY=77,115: these cars again, the others stay as they are in the json
