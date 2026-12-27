@@ -11,7 +11,7 @@ const say=(t,bad=false,html=false)=>{const m=$('message');m.hidden=!t;m.classLis
 let R=null;try{if(!gl)throw Error('This page needs a browser with WebGL 2.');R=runner(gl)}catch(e){say(e.message,true);$('drop').innerHTML='<strong>This browser cannot show the converter</strong><span></span>';$('drop').lastChild.textContent=e.message}
 
 // ---- what is set
-const names={RGGB:'Red, green, blue (RGGB)',RCCB:'Red, clear, blue (RCCB)',RCCG:'Red, clear, green (RCCG)',RYYCy:'Red, yellow, cyan (RYYCy)',RCCC:'Red and clear (RCCC)',MONO:'No filter, grey'}
+const names={RGGB:'RGGB, colour',RCCB:'RCCB, clear',RCCG:'RCCG, clear',RYYCy:'RYYCy, yellow',RCCC:'RCCC, red only',MONO:'No filter'}
 const from={key:'phone',hand:{}},to={key:'ox03c10',lens:'main60',hfov:null,pattern:'RGGB',fps:30,shutter:'rolling',bin:1,led:false,scene:'cloud',auto:true,open:.008,gain:0}
 let video=null,study=null,shown=null,view='wipe',split=.5,at={x:.5,y:.5,zoom:1},k=0,playing=false,mouse=null,loupe=false,job=0,saving=null
 const lensOf={pinhole:{kind:'pinhole'},dashcam:SOURCES.dashcam.lens,hero:SOURCES.gopro.lens},lensName=l=>Object.keys(lensOf).find(n=>JSON.stringify(lensOf[n])===JSON.stringify(l))??'pinhole'
@@ -52,11 +52,11 @@ function draw(){
  if(!R||!shown)return;const dpr=min(2,devicePixelRatio||1),W=max(2,round(stage.clientWidth*dpr)),H=max(2,round(stage.clientHeight*dpr));if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.clearColor(.02,.03,.04,1);gl.clear(gl.COLOR_BUFFER_BIT)
  const e=R.e,{w,h}=e.size,D=R.cam.dst,part=(w,h)=>{const z=1/at.zoom;return [w*(at.x-z/2),h*(at.y-z/2),w*z,h*z]},base={view:[W,H],sizeB:[w,h],cells:R.cam.cells,'tints':tints(),top:shown.shot.white[min(1,shown.shot.white.length-1)]*(D.width/w)**2*1.1}
- const paint=(a,b,area,pa,pb,split,mode,near)=>e.pass('show',{a,b,raw:'chip',info:'info'},{...base,area,partA:pa,partB:pb,split,mode,smoothA:near?0:1,smoothB:near?0:1},null,W,H),close=area=>area[2]/(w/at.zoom)>3
+ const paint=(a,b,area,pa,pb,split,mode,near)=>e.pass('show',{a,b,raw:'chip',info:'info',judge:e.tex.judge?'judge':'none'},{...base,area,partA:pa,partB:pb,split,mode,smoothA:near?0:1,smoothB:near?0:1},null,W,H),close=area=>area[2]/(w/at.zoom)>3
  if(view==='pair'){const v=e.tex.video,half=W/2-4*dpr,a=fitArea(v.W,v.H,half,H),b=fitArea(w,h,half,H);b[0]+=W/2+4*dpr;boxes_={a,b};paint('video','video',a,part(v.W,v.H),part(v.W,v.H),1,0,false);paint('out','out',b,part(w,h),part(w,h),0,0,close(b))}
  else{const area=fitArea(w,h,W,H);boxes_={b:area};const mode=view==='raw'?1:view==='weak'?2:0;paint('same','out',area,part(w,h),part(w,h),view==='wipe'?split:0,mode,close(area)||view==='raw'&&area[2]/(w/at.zoom)>1.5)}
  if(loupe&&mouse&&boxes_.b){const b=mouse[0]>boxes_.b[0]||!boxes_.a?boxes_.b:boxes_.a,u=(mouse[0]*dpr-b[0])/b[2],v=(mouse[1]*dpr-b[1])/b[3];if(u>0&&v>0&&u<1&&v<1){const p=part(w,h),n=24,cx=p[0]+u*p[2],cy=p[1]+v*p[3],s=min(W,H)*.42,x=min(max(mouse[0]*dpr-s,6),W-2*s-6),y=mouse[1]*dpr>H/2?8*dpr:H-s-8*dpr,q=[cx-n/2,cy-n/2,n,n];gl.enable(gl.SCISSOR_TEST);gl.scissor(floor(x-2),floor(H-y-s-2),round(2*s+5),round(s+4));gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.disable(gl.SCISSOR_TEST);paint('same','same',[x,y,s-1,s],q,q,1,0,true);paint('out','out',[x+s+1,y,s-1,s],q,q,0,view==='raw'?1:0,true)}}
- $('tagA').textContent=view==='pair'?'Video':view==='wipe'?'Video, same view':'';const m=IMAGERS[to.key];$('tagB').textContent=(view==='raw'?'Raw pixels of the ':view==='weak'?'Weak spots of the ':'')+m.maker+' '+m.name
+ $('tagA').textContent=view==='pair'?'Video':view==='wipe'?'Video, same view':view==='weak'?'Orange: less sharp. Blue: errors of the video. Pink: burnt out':'';const m=IMAGERS[to.key];$('tagB').textContent=(view==='raw'?'Raw pixels of the ':view==='weak'?'Weak spots of the ':'')+m.maker+' '+m.name
  $('bar').hidden=view!=='wipe'||loupe&&!!mouse;if(view==='wipe'){const a=boxes_.b;$('bar').style.left=(a[0]+split*a[2])/dpr+'px';$('bar').setAttribute('aria-valuenow',round(split*100))}
 }
 
@@ -65,12 +65,12 @@ function meters(){
  if(!shown)return;const c=R.certificate(shown),D=R.cam.dst,S=R.cam.src,pc=x=>(x>=.995?100:x<.1?(x*100).toFixed(1):floor(x*100))+' %',list=[
   ['Field of view',c.field,pc(c.field),c.field>.995?'The video fills the whole picture':'The black part was never filmed'],
   ['Sharpness',c.sharpness,pc(c.sharpness),c.sharpness>.95?'As sharp as this camera':'The video has less detail than this camera'],
-  ['Noise',c.noise,pc(c.noise),c.noise>.95?'Noise of the chip is right everywhere':'In the rest, the noise of the video is stronger'],
-  ['Movement',c.pictures,S.fps>=D.fps-.05?'real':`${round(S.fps)} of ${D.fps}`,S.fps>=D.fps-.05?(c.blur<.98?'The video has more blur than this shutter':'Every picture was filmed'):'The pictures between are calculated'],
+  c.close===null?['Noise',c.noise,pc(c.noise),c.noise>.95?'Noise of the chip is right everywhere':'In the rest, the noise of the video is stronger']:['Accuracy',c.error<=1.5?1:1.5/c.error,`±${c.steps.toFixed(1)} of 255`,`Error of the video. Noise of this camera: ±${c.grain.toFixed(1)}`],
+  ['Movement',S.fps>=D.fps-.05?(c.blur<.98?max(.6,c.blur):1):c.pictures,S.fps>=D.fps-.05?(c.blur<.98?'softer':'real'):`${round(S.fps)} of ${D.fps}`,S.fps>=D.fps-.05?(c.blur<.98?'Fast things: open longer than this camera':'Every picture was filmed'):'The pictures between are calculated'],
   ['Highlights',c.highlights,pc(c.highlights),c.highlights>.995?'Nothing important is burnt out':'Burnt out in the video, stays white'],
   ['Colour',max(0,1-c.colour/10),`ΔE ${c.colour.toFixed(1)}`,c.colour<2?'Hardly visible difference':'Visible difference for some colours']]
  $('meters').innerHTML=list.map(([n,v,t,s])=>`<div class="${v>=.95||n==='Colour'&&c.colour<2?'':v>=.6?'part':'low'}"><div class="top"><span>${n}</span><b>${t}</b></div><div class="line"><i style="width:${(100*min(1,v)).toFixed(1)}%"></i></div><small>${s}</small></div>`).join('')
- const weak=list.filter(([n,v])=>!(v>=.95||n==='Colour'&&c.colour<2)).map(x=>x[0].toLowerCase());$('verdict').textContent=weak.length?`Falls short of the camera in: ${weak.join(', ')}`:'Reaches the camera in every part';return c
+ const weak=list.filter(([n,v])=>!(v>=.95||n==='Colour'&&c.colour<2)).map(x=>x[0].toLowerCase());if(shown.errors){const q=shown.errors,a=new Float32Array(4*q.data.length);q.data.forEach((v,i)=>a[4*i]=v);R.e.fill('judge',q.width,q.height,'rgba32',a)}else if(R.e.tex.judge)R.e.fill('judge',1,1,'rgba32',new Float32Array(4));$('verdict').textContent=weak.length?`Falls short of the camera in: ${weak.join(', ')}`:'Reaches the camera in every part';if(view==='weak')draw();return c
 }
 
 // ---- one picture

@@ -2,7 +2,8 @@
 //   import {lab} from './convert-lab.mjs';  const l=await lab();  await l.page.evaluate(...);  await l.close()
 import http from 'node:http'
 import {createRequire} from 'node:module'
-import {readFile,writeFile,appendFile} from 'node:fs/promises'
+import {stat,writeFile,appendFile} from 'node:fs/promises'
+import {createReadStream} from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 export const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..')
@@ -17,7 +18,7 @@ async function put(n,a){const b=new Uint8Array(a.buffer,a.byteOffset,a.byteLengt
 export function serveLab(port=0,files={}){
  const server=http.createServer(async(q,s)=>{const p=decodeURIComponent(q.url.split('?')[0]),m=/^\/([a-z0-9]+)\/([A-Za-z0-9_.\/-]+)$/.exec(p);let file=null;if(q.method==='POST'){const w=/^\/save\/([A-Za-z0-9_.-]+)$/.exec(p);if(!w||!files.save)return s.writeHead(403).end();const d=[];for await(const b of q)d.push(b);await (/more/.test(q.url)?appendFile:writeFile)(path.join(files.save,w[1]),Buffer.concat(d));return s.writeHead(204).end()}if(p==='/blank')return s.writeHead(200,{'Content-Type':'text/html'}).end(BLANK)
   if(!p.includes('..')){if(m&&files[m[1]])file=path.join(files[m[1]],m[2]);else if(/^\/(?:[a-z]+\.html|(?:src|public|vendor)\/[A-Za-z0-9_.\/-]+)$/.test(p))file=path.join(root,p)}if(!file)return s.writeHead(404).end()
-  try{const d=await readFile(file),t={'Content-Type':types[file.split('.').at(-1)]??'application/octet-stream','Cache-Control':'no-cache','Accept-Ranges':'bytes'},r=/bytes=(\d+)-(\d*)/.exec(q.headers.range??'');if(r){const a=+r[1],b=r[2]?+r[2]:d.length-1;return s.writeHead(206,{...t,'Content-Range':`bytes ${a}-${b}/${d.length}`}).end(d.subarray(a,b+1))}s.writeHead(200,t).end(d)}catch{s.writeHead(404).end()}})
+  try{const size=(await stat(file)).size,t={'Content-Type':types[file.split('.').at(-1)]??'application/octet-stream','Cache-Control':'no-cache','Accept-Ranges':'bytes'},r=/bytes=(\d+)-(\d*)/.exec(q.headers.range??'');if(r){const a=+r[1],b=r[2]?+r[2]:size-1;s.writeHead(206,{...t,'Content-Length':b-a+1,'Content-Range':`bytes ${a}-${b}/${size}`});return createReadStream(file,{start:a,end:b}).pipe(s)}s.writeHead(200,{...t,'Content-Length':size});createReadStream(file).pipe(s)}catch{s.writeHead(404).end()}})
  return new Promise(r=>server.listen(port,'127.0.0.1',()=>r(server)))
 }
 export async function lab({files={},page:first='/blank',width=1280,height=720,scale=1,headless=true}={}){

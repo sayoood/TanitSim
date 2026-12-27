@@ -129,9 +129,18 @@ def rows(name='rows'):
             while b<len(r)-1 and r[b]<h:b+=1
             o.append((y,c0-half+a+(r[a]-h)/(r[a]-r[a+1]),c0-half+b-1+(h-r[b-1])/(r[b]-r[b-1])))
         return np.array(o)
+    def soft(im,c0,y0,half=260):
+        """way of an edge from 10 to 90 %, mean of both edges and many rows"""
+        o=[]
+        for y in range(y0-300,y0+301,60):
+            p=im[y-2:y+3].mean(0)[c0-half:c0+half];q=(p-p.min())/(np.quantile(p,.9)-p.min());i=int(np.argmin(np.convolve(q,np.ones(15)/15,'same')))
+            for s in(q[i::-1],q[i:]):
+                a,b=[int(np.argmax(s>t)) for t in(.1,.9)]
+                if a and b:o.append(b-a+(.9-s[b-1])/(s[b]-s[b-1])-(.1-s[a-1])/(s[a]-s[a-1]))
+        return float(np.median(o))
     for v in sorted({x.split('-')[1] for x in glob.glob(name+'-*-converted.f32')},key=float):
-        s=float(v)*f/1000;d=M.load(f'{name}-{v}-direct.f32',W,H)[...,1];c=pic(f'{name}-{v}-converted',W,H);n=pic(f'{name}-{v}-still',W,H);A,B,N=[edges(x,W//2,260) for x in(d,c,n)];lean=lambda E:np.polyfit(E[:,0]/H,E[:,1:].mean(1),1)[0]/s;wid=lambda E:(E[:,2]-E[:,1]).mean();res[v]=dict(px_ms=s,edge=float(np.sqrt(((A-B)[:,1:]**2).mean())),still=float(np.sqrt(((A-N)[:,1:]**2).mean())),rows_direct=lean(A),rows_converted=lean(B),rows_still=lean(N),light=float(np.abs(d-c).mean()),light_still=float(np.abs(d-n).mean()))
-        r=res[v];say(f"  speed {v} ({s:.2f} px per ms): edges {r['edge']:.2f} px (without movement {r['still']:.1f}); time over the rows direct {r['rows_direct']:.2f} ms, converted {r['rows_converted']:.2f} ms, without {r['rows_still']:.2f} ms")
+        s=float(v)*f/1000;d=M.load(f'{name}-{v}-direct.f32',W,H)[...,1];c=pic(f'{name}-{v}-converted',W,H);n=pic(f'{name}-{v}-still',W,H);A,B,N=[edges(x,W//2,260) for x in(d,c,n)];lean=lambda E:np.polyfit(E[:,0]/H,E[:,1:].mean(1),1)[0]/s;wid=lambda E:(E[:,2]-E[:,1]).mean();res[v]=dict(px_ms=s,edge=float(np.sqrt(((A-B)[:,1:]**2).mean())),still=float(np.sqrt(((A-N)[:,1:]**2).mean())),rows_direct=lean(A),rows_converted=lean(B),rows_still=lean(N),blur=[soft(x,W//2,H//2) for x in(d,c,n)])
+        r=res[v];say(f"  speed {v} ({s:.2f} px per ms): edges {r['edge']:.2f} px (without movement {r['still']:.1f}); time over the rows direct {r['rows_direct']:.2f} ms, converted {r['rows_converted']:.2f} ms, without {r['rows_still']:.2f} ms; width of an edge direct {r['blur'][0]:.1f} px, converted {r['blur'][1]:.1f} px, without {r['blur'][2]:.1f} px")
     return res
 def sideways():
     q=info['sideways'];W,H,f=q['W'],q['H'],q['f'];v=1.2;c=pic(f'side-{v}-converted',W,H);R=c[H//2-3:H//2+4].mean(0);h=.225;x=np.arange(W);cr=[i+(R[i]-h)/(R[i]-R[i+1]) for i in range(W-1) if (R[i]-h)*(R[i+1]-h)<0];res=[]

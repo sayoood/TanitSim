@@ -96,11 +96,11 @@ float num(float x){float q=sqrt(clamp(x,0.,1.))*1023.;int i=min(1022,int(q));ret
 void main(){vec2 p=gl_FragCoord.xy*scale,c=p;bool out_=false;if(whole==0){vec2 d=p-centre;float r=length(d),x=min(mapN-1.001,r/reach*(mapN-1.));int i=int(x);vec4 m=mix(texelFetch(map,ivec2(i,0),0),texelFetch(map,ivec2(i+1,0),0),x-float(i));c=from+(r>1e-4?d/r:vec2(0.))*m.x;out_=m.w>.5;}
  if(out_||c.x<0.||c.y<0.||c.x>size.x||c.y>size.y){o=vec4(0.);return;}vec2 d=c-from;float r=dot(d,d)*fall.x,k=1.+r*(fall.y+r*(fall.z+r*fall.w));vec3 v=texture(s,c/size).rgb*max(.05,k);o=vec4(num(v.r),num(v.g),num(v.b),1.);}`
 // what the page shows: source and result over each other or side by side, any part of them, and views of the raw numbers and of the certificate
-SH.show=HEAD+cl+`uniform sampler2D a,b,raw,info;uniform vec4 partA,partB,area;uniform vec2 view;uniform float split,top;uniform int mode,smoothA,smoothB;uniform ivec4 cells;uniform vec3 tints[4];uniform vec2 sizeB;out vec4 o;
+SH.show=HEAD+cl+`uniform sampler2D a,b,raw,info,judge;uniform vec4 partA,partB,area;uniform vec2 view;uniform float split,top;uniform int mode,smoothA,smoothB;uniform ivec4 cells;uniform vec3 tints[4];uniform vec2 sizeB;out vec4 o;
 vec3 take(sampler2D t,vec2 q,int soft){vec2 z=vec2(textureSize(t,0));if(q.x<0.||q.y<0.||q.x>=z.x||q.y>=z.y)return vec3(.035,.05,.06);if(soft==0)return texelFetch(t,ivec2(q),0).rgb;vec2 dx=dFdx(q),dy=dFdy(q);float w=max(1.,max(length(dx),length(dy)));int n=int(min(6.,ceil(w)));vec3 c=vec3(0.);for(int j=0;j<n;j++)for(int i=0;i<n;i++)c+=texture(t,(q+dx*((float(i)+.5)/float(n)-.5)+dy*((float(j)+.5)/float(n)-.5))/z).rgb;return c/float(n*n);}
 void main(){vec2 u=vec2(gl_FragCoord.x-area.x,view.y-gl_FragCoord.y-area.y)/area.zw;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)discard;vec2 qa=partA.xy+u*partA.zw,qb=partB.xy+u*partB.zw;
  vec3 A=take(a,qa,smoothA),B=take(b,qb,smoothB);if(mode==1){ivec2 q=ivec2(qb);if(qb.x>=0.&&qb.y>=0.&&qb.x<sizeB.x&&qb.y<sizeB.y){float x=pow(clamp(texelFetch(raw,q,0).r/top,0.,1.),.4545);B=tints[cells[(q.x&1)+2*(q.y&1)]]*x;}}
- if(mode==2&&texelFetch(raw,lim(ivec2(qb),ivec2(sizeB)),0).a>.5){vec4 i=texture(info,qb/sizeB);float bad=smoothstep(.06,.5,1.-1./sqrt(1.+i.z));B=mix(B,vec3(1.,.62,.2)*(.25+.75*dot(B,vec3(.3,.6,.1))),bad*.85);if(i.y>.5)B=mix(B,vec3(1.,.25,.45),.7);}
+ if(mode==2&&texelFetch(raw,lim(ivec2(qb),ivec2(sizeB)),0).a>.5){vec4 i=texture(info,qb/sizeB);float bad=smoothstep(.06,.5,1.-1./sqrt(1.+i.z));B=mix(B,vec3(1.,.62,.2)*(.25+.75*dot(B,vec3(.3,.6,.1))),bad*.85);float far=texelFetch(judge,lim(ivec2(qb/sizeB*vec2(textureSize(judge,0))),textureSize(judge,0)),0).r;B=mix(B,vec3(.3,.6,1.)*(.3+.7*dot(B,vec3(.3,.6,.1))),smoothstep(1.3,3.5,far)*.6);if(i.y>.5)B=mix(B,vec3(1.,.25,.45),.7);}
  o=vec4(u.x<split?A:B,1.);}`
 // weights of the grid filter: 1 / Gaussian as far as the video carries detail, then softly over to the exact values at the pixels
 export function gridWeights(v=GRID,n=TAPS){
@@ -150,11 +150,11 @@ export function converter(gl){
  // small copy of the light for the exposure control
  function meter(from=slot){const t=tex['s'+(LEVELS-1)+(from?'b':'')],d=new Float32Array(t.W*t.H*4);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t.id,0);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,null,0);gl.readBuffer(gl.COLOR_ATTACHMENT0);gl.readPixels(0,0,t.W,t.H,gl.RGBA,gl.FLOAT,d);return {width:t.W,height:t.H,data:d}}
  const flat=(rows,n=4)=>{const o=new Float32Array(12);rows.slice(0,n).forEach((r,i)=>o.set(r,i*3));return o},pad=(a,n=4,v=0)=>[...a,...Array(n).fill(v)].slice(0,n)
- // shot: {frame, shift, t (seconds open), white (electrons at white per filter), flow}
- function convert(shot,{noise=true,seed=1,from=slot}={}){slot=from;
+ // shot: {frame, shift, t (seconds open), white (electrons at white per filter), flow}. given: light on the chip from elsewhere (proofs and film: the picture that the camera itself took), four numbers per pixel
+ function convert(shot,{noise=true,seed=1,from=slot,given=null}={}){slot=from;
   const {src:S,dst:D}=cam,W=D.width,H=D.height,q=shot.scale??1,w=Math.round(W/q),h=Math.round(H/q)
-  for(const k of ['lens','info'])texture(k,w,h,'rgba16',k==='info'?gl.LINEAR:gl.NEAREST)
-  pass('lens',{s0:at(0),s1:at(1),s2:at(2),s3:at(3),map:'map',flow:'flow',gains:'gains',fast:'fast'},{centre:[D.cx,D.cy],from:[S.cx,S.cy],size:[S.width,S.height],full:[W,H],reach:cam.map.R,mapN:cam.map.n,spreads:cam.spreads,noise:[0,0,0,S.noiseSpread??0],time:[shot.shift??0,(D.scan??0)*S.fps,(S.scan??0)*S.fps,D.sideways?1:0],fringe:cam.fringe??[0,0],motion:[(shot.t*S.fps)**2,((S.t??0)*S.fps)**2,shot.flow?1:0],useFlow:shot.flow?1:0,scale:[W/w,H/h]},['lens','info'],w,h)
+  if(given){fill('lens',w,h,'rgba32',given);fill('info',w,h,'rgba32',new Float32Array(w*h*4))}else{for(const k of ['lens','info'])texture(k,w,h,'rgba16',k==='info'?gl.LINEAR:gl.NEAREST)
+  pass('lens',{s0:at(0),s1:at(1),s2:at(2),s3:at(3),map:'map',flow:'flow',gains:'gains',fast:'fast'},{centre:[D.cx,D.cy],from:[S.cx,S.cy],size:[S.width,S.height],full:[W,H],reach:cam.map.R,mapN:cam.map.n,spreads:cam.spreads,noise:[0,0,0,S.noiseSpread??0],time:[shot.shift??0,(D.scan??0)*S.fps,(S.scan??0)*S.fps,D.sideways?1:0],fringe:cam.fringe??[0,0],motion:[(shot.t*S.fps)**2,((S.t??0)*S.fps)**2,shot.flow?1:0],useFlow:shot.flow?1:0,scale:[W/w,H/h]},['lens','info'],w,h)}
   texture('chip',w,h,'rgba32');const C=D.captures,q2=q*q;pass('chip',{s:'lens',t:'info'},{rows:flat(cam.colour.to),cells:cam.cells,per:pad(shot.white.map(x=>x*q2)),shares:pad(C.map(c=>c.share)),wells:pad(C.map(c=>c.well*q2)),reads:pad(C.map(c=>c.read*q)),sensor:[D.prnu,D.dsnu,(D.dark??0)*shot.t*q2,(D.step??0)*q2],nLow:S.noiseTable.slice(0,4),nHigh:S.noiseTable.slice(4,8),captures:C.length,frame:shot.frame>>>0,seed:seed>>>0,centre:[w/2,h/2],fall:[D.fall[0]*q*q,...D.fall.slice(1)],on:noise?1:0,more:[S.noiseCommon??0,0,0,0]},'chip',w,h)
   size={w,h};return size
  }

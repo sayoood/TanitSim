@@ -24,6 +24,10 @@ SH.fjoin=HEAD+`uniform sampler2D a,b;uniform vec2 ratio;uniform int have;out vec
 // the fastest movement of a neighbourhood: near things move faster and cover what is behind them
 SH.ftile=HEAD+cl+`uniform sampler2D s;out vec4 o;void main(){ivec2 p=ivec2(gl_FragCoord.xy)*16,z=textureSize(s,0);vec4 m=vec4(0.);for(int j=0;j<16;j+=2)for(int i=0;i<16;i+=2){vec4 v=texelFetch(s,lim(p+ivec2(i,j),z),0);if(dot(v.xy,v.xy)>dot(m.xy,m.xy))m.xy=v.xy;if(dot(v.zw,v.zw)>dot(m.zw,m.zw))m.zw=v.zw;}o=m;}`
 SH.fspread=HEAD+cl+`uniform sampler2D s;out vec4 o;void main(){ivec2 p=ivec2(gl_FragCoord.xy),z=textureSize(s,0);vec4 m=vec4(0.);for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){vec4 v=texelFetch(s,lim(p+ivec2(i,j),z),0);if(dot(v.xy,v.xy)>dot(m.xy,m.xy))m.xy=v.xy;if(dot(v.zw,v.zw)>dot(m.zw,m.zw))m.zw=v.zw;}o=m;}`
+// How well does the video agree with itself? Two pictures laid on top of each other along the movement, halfway from both sides. What is left is noise, error of the compression and wrong movement: everything that the converter cannot see in one picture alone. Mean square per block and per picture, mean light, share that could be compared
+SH.agree=HEAD+`uniform sampler2D a,b,flow;uniform vec2 size,block;uniform float dir;out vec4 o;
+void main(){vec2 c0=floor(gl_FragCoord.xy)*block;vec3 m=vec3(0.),y=vec3(0.);float n=0.;for(int j=0;j<8;j++)for(int i=0;i<8;i++){vec2 c=(c0+(vec2(i,j)+.5)*block/8.)/size;vec4 f=textureLod(flow,c,0.);vec2 v=(dir>0.?f.xy:f.zw)*.5/size,p=c-v,q=c+v;if(any(lessThan(min(p,q),vec2(0.)))||any(greaterThan(max(p,q),vec2(1.))))continue;vec3 A=textureLod(a,p,0.).rgb,B=textureLod(b,q,0.).rgb,d=A-B;m+=d*d;y+=.5*(A+B);n+=1.;}
+ n=max(n,1e-6);o=vec4(dot(m/n,vec3(.25,.65,.1))*.5,dot(y/n,vec3(.2126,.7152,.0722)),n/64.,1.);}`
 export function flow(e,{wide=640,rounds=3,pull=4e-6}={}){
  const {pass,texture,gl}=e;let W=0,H=0,n=0;const size=l=>[Math.max(1,W>>l),Math.max(1,H>>l)]
  // small brightness pictures of the video picture that was loaded last; key 0, 1 or 2
@@ -33,5 +37,7 @@ export function flow(e,{wide=640,rounds=3,pull=4e-6}={}){
    pass('fmedian',{s:N('v')},{},N(out),w,h);coarse=N(out)}return coarse}
  // movement of picture `now` towards the next and towards the one before, in pixels of the video. Missing neighbours: the other direction, turned round
  function measure(now,next,before){const a=next==null?'none':between(now,next,'x'),b=before==null?'none':between(now,before,'y');texture('flow',W,H,'rgba16',gl.LINEAR);const {width:w,height:h}=e.cam.src;if(a==='none'&&b==='none')return false;pass('fjoin',{a:a==='none'?b:a,b:b==='none'?a:b},{ratio:[w/W,h/H],have:(a!=='none'?1:0)|(b!=='none'?2:0)},'flow',W,H);const a16=Math.ceil(W/16),b16=Math.ceil(H/16);texture('tile',a16,b16,'rgba16');texture('fast',a16,b16,'rgba16');pass('ftile',{s:'flow'},{},'tile',a16,b16);pass('fspread',{s:'tile'},{},'fast',a16,b16);return true}
- return {remember,measure}
+ // block: size in pixels of the video. scale: pixels of the video per pixel of the target; the comparison is made at the size of the target's pixels
+ function agree(now,next,dir,block,scale){const {width:w,height:h}=e.cam.src,l=Math.max(0,Math.min(2,Math.round(Math.log2(Math.max(1,scale))))),a=Math.ceil(w/block),b=Math.ceil(h/block),name=s=>l?'s'+l+(s?'b':''):s?'lightb':'light';texture('agree',a,b,'rgba32');pass('agree',{a:name(now),b:name(next),flow:'flow'},{size:[w,h],block:[block,block],dir},'agree',a,b);return {...e.read('agree','f32'),block,spread:.25*(4**l-1)}}
+ return {remember,measure,agree}
 }

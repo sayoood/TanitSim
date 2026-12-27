@@ -64,3 +64,4 @@
 #message progress{width:100%;accent-color:var(--a);margin-top:6px}
 @media(max-width:1380px){.converter{--left:256px;--right:276px}#meters{gap:11px}#meters small{display:none}#proof{height:82px}#stage{bottom:162px}#deck .tabs button{padding:7px 7px;font-size:12.5px}#clock{min-width:0}}
 @media(max-width:980px){body.converter{overflow:auto;height:auto}#from,#to,#stage,#proof,#deck{position:relative;inset:auto;width:auto;max-height:none;margin:12px}#stage{height:56vw;margin-top:68px}.converter{display:flex;flex-direction:column}#stage{order:1}#deck{order:2;flex-wrap:wrap;height:auto}#proof{order:3;height:auto}#to{order:4}#from{order:5}#meters{grid-template-columns:repeat(3,1fr)}.converter h1{display:none}}
+@media(max-width:560px){.converter header button{white-space:nowrap;padding:8px 10px;font-size:12.5px}.converter header .brand,.converter header b{font-size:15px}#proof .head,#proof h2{flex-wrap:wrap;white-space:normal}#proof .head span{white-space:normal}}
