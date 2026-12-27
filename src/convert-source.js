@@ -19,7 +19,7 @@ export function noiseTable(list,least){
 // ---- sharpening: phones and action cameras draw a dark and a bright seam along every edge. No raw camera does that, so it is measured here and taken off before everything else (C.soften).
 // Method: edge profile as in ISO 12233. Every straight, lonely edge is shifted until its half height lies at 0. The edges are sorted by steepness into groups; each group has its own blur, all have the same sharpening.
 // Model in the finished picture: seen = y + a (y - G*y). y: step of light blurred by the camera (sigma b) and one pixel; G: Gaussian of radius s
-// ratio: what the model misses with sharpening, compared with the best one without. line: profile of the steepest group. Videos with known sharpening: 0.3 to 0.7, without any 0.89 to 0.98. The strength a of this fit is too large (steep edges are sorted together), so it is found by a closed loop in convert-run.js: take it off, measure again, until the seams are gone
+// ratio: what the model misses with sharpening, compared with the best one without. line: profile of the steepest group. left: misfit of a plain soft step, as a part of the height. Videos with known sharpening: 0.3 to 0.7, without any 0.89 to 0.98. The strength a of this fit is too large (steep edges are sorted together), so it is found by a closed loop in convert-run.js: take it off, measure again, until the seams are gone
 const erf=x=>{const t=1/(1+.3275911*abs(x)),v=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*exp(-x*x);return x<0?-v:v}
 const ramp=(u,s)=>u*.5*(1+erf(u/s/Math.SQRT2))+s/sqrt(2*Math.PI)*exp(-.5*(u/s)**2),stepOf=(x,s)=>ramp(x+.5,s)-ramp(x-.5,s)
 const REACH=9,PLACES=61,placeOf=i=>-6+.2*i
@@ -40,7 +40,7 @@ export function seamsOf(list){
  const cost=RADII.map(()=>new Float64Array(AMOUNTS.length));let used=0,seen=0,line=null
  for(let g=0;g<groups;g++){const m=profile(order.slice(floor(order.length*g/groups),floor(order.length*(g+1)/groups))),know=m.map((v,i)=>i).filter(i=>m[i]===m[i]);if(know.length<40)continue;used++;line=m;let lo=0,hi=1;for(const i of know){lo=min(lo,m[i]);hi=max(hi,m[i])}seen+=(hi-1-lo)/2
   RADII.forEach((_,r)=>{const best=new Float64Array(AMOUNTS.length).fill(1e9);BLURS.forEach((_,b)=>{const y=steps.y[b],z=steps.z[b][r];let ee=0,ez=0,zz=0;for(const i of know){const e=m[i]-y[i];ee+=e*e;ez+=e*z[i];zz+=z[i]*z[i]}AMOUNTS.forEach((a,j)=>{const c=(ee-2*a*ez+a*a*zz)/know.length;if(c<best[j])best[j]=c})});best.forEach((c,j)=>cost[r][j]+=c)})}
- if(!used)return null;let r=0,a=0;cost.forEach((row,i)=>row.forEach((c,j)=>{if(c<cost[r][a]){r=i;a=j}}));return {ratio:sqrt(max(0,cost[r][a])/max(1e-12,cost[0][0])),radius:RADII[r],seen:seen/used,count:list.length,line}
+ if(!used)return null;let r=0,a=0;cost.forEach((row,i)=>row.forEach((c,j)=>{if(c<cost[r][a]){r=i;a=j}}));return {ratio:sqrt(max(0,cost[r][a])/max(1e-12,cost[0][0])),radius:RADII[r],seen:seen/used,left:sqrt(cost[0][0]/used),count:list.length,line}
 }
 // ---- sharpness: at strong edges the slope is compared before and after a known blur (Zhuo and Sim 2011). An edge of spread s has slope ~ 1/s, after the blur b ~ 1/sqrt(s^2 + b^2). The sharpest edges tell what the camera can do
 const kernel=s=>{const n=Math.ceil(3*s),k=Array.from({length:2*n+1},(_,i)=>exp(-.5*((i-n)/s)**2)),q=k.reduce((a,b)=>a+b);return k.map(x=>x/q)}

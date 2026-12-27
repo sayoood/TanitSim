@@ -5,7 +5,7 @@ import * as P from './convert-setup.js'
 import * as C from './convert-core.js'
 import {noiseSamples,noiseTable,edgeSamples,sharpnessOf,seamSamples,seamsOf} from './convert-source.js'
 // the converter's judgement of itself (errors): SAFE times the measured error, at least FLOOR times the middle one. Both were set with one recorded drive (day, 1080p) and tested with two others
-const SAFE=2,FLOOR=.7,SEAMS=.985
+const SAFE=2,FLOOR=.7,SEAMS=.985,PLAIN=.03
 export function runner(gl){
  const e=converter(gl),F=flow(e);let cam=null,video=null,slots=[null,null],ring=[null,null,null],level=null,bright=null,last=null
  const forget=()=>{slots=[null,null];ring=[null,null,null];last=null}
@@ -26,9 +26,11 @@ export function runner(gl){
  // sharpening, sharpness and noise of the video, from some pictures spread over it and nine parts of each. The sharpening is measured first and taken off; the rest is measured without it. seam: given by hand, not measured
  async function study(src,{pictures=6,part=320,seam}={}){
   const cam0=cam,v=video,noise=[],edges=[],list=[],to=C.curve(src.curve,src.contrast).to,use=s=>e.use(P.pair(s,cam0?.dst??P.target({px:[1920,1280],pitch:3,well:84000,read:1.5,db:120})));const W=src.width,H=src.height,a=Math.min(part,Math.floor(W/3)),b=Math.min(part,Math.floor(H/3)),parts=f=>{for(let y=0;y<3;y++)for(let x=0;x<3;x++){const X=Math.floor((W-a)*x/2),Y=Math.floor((H-b)*y/2);f(X,Y,e.region(e.lightOf(0),X,Y,a,b))}};
-  for(let p=0;p<pictures;p++)list.push(await v.get(Math.floor((p+.5)/pictures*v.count)));const look=q=>{const o=[];use({...src,seam:q});for(const im of list){e.load(im.rgba??im,0);parts((X,Y,d)=>seamSamples(d,a,b,to,o))}return seamsOf(o)},found=look(null)
-  // SEAMS: from this ratio on nothing is left to explain. On videos with known sharpening the strength comes out 15 to 20 % too small, so nothing is taken off that was not put on. A seam below 4 % of the edge is not trusted: compression makes such seams too
-  if(seam===undefined){seam=null;if(found&&found.ratio<.8&&found.seen>.04){const radius=Math.max(.8,found.radius);let lo=0,hi=5;for(let i=0;i<5;i++){const m=(lo+hi)/2,q=look({amount:m,radius});if(q&&q.ratio<SEAMS)lo=m;else hi=m}seam={amount:(lo+hi)/2,radius}}}
+  for(let p=0;p<pictures;p++)list.push(await v.get(Math.floor((p+.5)/pictures*v.count)));// the seams are looked for in the middle half of the picture: a wide lens and the movement make the sides soft, and many soft edges hide the seams. Few edges there: the whole picture
+  const inner=f=>{for(let y=0;y<3;y++)for(let x=0;x<3;x++){const X=Math.floor(W/4+(W/2-a)*x/2),Y=Math.floor(H*.1+(H*.8-b)*y/2);f(X,Y,e.region(e.lightOf(0),X,Y,a,b))}}
+  let where=inner;const look=q=>{const o=[];use({...src,seam:q});for(const im of list){e.load(im.rgba??im,0);where((X,Y,d)=>seamSamples(d,a,b,to,o))}return o.length<400&&where===inner?(where=parts,look(q)):seamsOf(o)},found=look(null)
+  // checked on six videos with known truth, 1080p and 4K: without sharpening compression alone makes seams of 2 to 4 %, with it they are 8 % and more. Therefore: from 5 % on it is sharpening, and taking off ends where PLAIN is left or where the model with sharpening explains nothing more (SEAMS)
+  if(seam===undefined){seam=null;if(found&&found.ratio<.9&&found.seen>.05){const radius=Math.max(.8,found.radius);let lo=0,hi=5;for(let i=0;i<5;i++){const m=(lo+hi)/2,q=look({amount:m,radius});if(q&&q.ratio<SEAMS&&q.seen>PLAIN)lo=m;else hi=m}seam={amount:(lo+hi)/2,radius}}}
   const clean=seam?look(seam):found
   src={...src,seam};use(src)
   for(const im of list){e.load(im.rgba??im,0);parts((X,Y,d)=>{noiseSamples(d,a,b,noise);edgeSamples(d,a,b,edges,Math.hypot(X+a/2-W/2,Y+b/2-H/2)/Math.hypot(W/2,H/2))})}
