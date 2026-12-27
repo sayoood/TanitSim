@@ -9,7 +9,7 @@ import sys, os, json, math, numpy as np, torch, cv2, torch.nn.functional as F, l
 from gsplat import rasterization
 from common import *
 from tones import fit, smooth
-c,ours,*rest=sys.argv[1:]; o=dict(q.split('=') for q in rest); parts=o.pop('part','left,between').split(','); out=o.pop('out',WORK+c+'/bench.json'); PLAIN=o.pop('plain','0')=='1'; TONES=o.pop('tones','1')=='1'; SHIFT=[int(v) for v in o.pop('shift','0,1,2,3').split(',')]; worlds={'ours':ours,**o}; dev='cuda'; D=WORK+c+'/'; z=np.load(D+'scene.npz'); keys=z['keys']; n=len(keys); C=z['C']; test=[i for i in range(n) if i%16==4 and i+1<n]; PARK=np.array(REVIEW[c]['parked']+[q['id'] for q in json.load(open(D+'objects.json')) if q['still'] and q['kind']!='person'])
+c,ours,*rest=sys.argv[1:]; o=dict(q.split('=') for q in rest); parts=o.pop('part','left,between').split(','); out=o.pop('out',WORK+c+'/bench.json'); PLAIN=o.pop('plain','0')=='1'; TONES=o.pop('tones','1')=='1'; SAVE=o.pop('save',''); SHIFT=[int(v) for v in o.pop('shift','0,1,2,3').split(',')]; worlds={'ours':ours,**o}; dev='cuda'; D=WORK+c+'/'; z=np.load(D+'scene.npz'); keys=z['keys']; n=len(keys); C=z['C']; test=[i for i in range(n) if i%16==4 and i+1<n]; PARK=np.array(REVIEW[c]['parked']+[q['id'] for q in json.load(open(D+'objects.json')) if q['still'] and q['kind']!='person'])
 K=torch.tensor(z['K'],dtype=torch.float32,device=dev); hood=torch.tensor(cv2.imread(D+'uhood.png',0)>0,device=dev); LP=lpips.LPIPS(net='alex',verbose=False).to(dev); yy,xx=torch.meshgrid(torch.arange(H,device=dev)+.5,torch.arange(W,device=dev)+.5,indexing='ij'); ray=torch.stack([(xx-K[0,2])/K[0,0],(yy-K[1,2])/K[1,1],torch.ones_like(xx)],-1); ray=ray/ray.norm(dim=-1,keepdim=True)
 g1=torch.exp(-(torch.arange(11,device=dev)-5.)**2/4.5); g1=g1/g1.sum(); blur=lambda x: F.conv2d(F.conv2d(x,g1.view(1,1,1,11).expand(3,1,1,11),padding=(0,5),groups=3),g1.view(1,1,11,1).expand(3,1,11,1),padding=(5,0),groups=3)
 def ssim(a,b): ma,mb=blur(a),blur(b); return ((2*ma*mb+1e-4)*(2*(blur(a*b)-ma*mb)+9e-4)/((ma*ma+mb*mb+1e-4)*(blur(a*a)-ma*ma+blur(b*b)-mb*mb+9e-4)))
@@ -75,7 +75,9 @@ def main():
                 if part=='far':
                     for far in (2.5,5,10,15): pa,pb=before(i,far); r[f'fine {far}']=score(add(pa+pb),gt,ok,dist)
                 else:
-                    r['points']=score(base,gt,ok,dist); r['fine']=score(add([a,b]+more),gt,ok,dist)
+                    r['points']=score(base,gt,ok,dist); full=add([a,b]+more); r['fine']=score(full,gt,ok,dist)
+                    if SAVE and part=='left':   # pictures for figures
+                        os.makedirs(SAVE,exist_ok=True); [cv2.imwrite(f'{SAVE}/{id_}-{nm}.jpg',cv2.cvtColor((p_.clamp(0,1)*255).byte().cpu().numpy(),cv2.COLOR_RGB2BGR),[1,97]) for nm,p_ in ((name,base),(name+'-fine',full),('film',gt))]
                     if name=='ours':
                         r['nearest picture']=score(film(a if u<=.5 else b),gt,ok,dist); r['optical flow']=score(flowmix(film(a),film(b),u),gt,ok,dist); q,t=A.carry(V,d,[a,b]+more,True); warp=A.seen(q,lk); r['depth warping']=score(torch.where(t>.02,warp,film(a)),gt,ok,dist)
                 for k in list(A.cache):

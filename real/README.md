@@ -17,7 +17,7 @@ Set `WORK` in `common.py` to the working folder. `<clip>` is `village` or `city`
 | 4 | `depth.py`, `tune.py` | T | distances for every picture (Depth Anything 3), pulled to the measured points |
 | 5 | `ground.py`, `settle.py`, `topdown.py` | G | road surface, distances corrected with it, street from above |
 | 6 | `motion.py`, `objects.py`, `groundfar.py` | G | place, size and way of every road user; height of the far road |
-| 7 | `scene.py`, `net.mjs` + `street-<clip>.mjs` | G, node | files for TaniWorld, lanes and crossings |
+| 7 | `scene.py`, `net.mjs` + `street-<clip>.mjs` | G, node | files for TaniWorld, lanes and crossings. After a change of the ground: `lanecheck.py` draws the lanes over it from above |
 | 8 | `train.py` | G | the still street as 3D Gaussians |
 | 9 | `actors.py` | G | the moving road users as 3D Gaussians |
 | 10 | first once `dots.py <clip>` (regular dots of a reflection in the windscreen, `dots.npy`); then `plan.py`, `grow.py` (starts `growgl.py`, uses `film.py` and `houses.py`) | T + G | the street beyond the film, view by view: known parts stay; what the film pictures show from the new side is fetched from them (`film.py`: real walls and windows, only stretched) and cleaned by a picture model, which also fills the rest after the ground plan, new parts become points with a side. `extend.py` is the older way (whole views in one go), kept for comparison |

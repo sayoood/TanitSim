@@ -87,7 +87,7 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  const leaving=(sim,at)=>{if(!houses||!api.bodies||at.y<-1e5)return [0,0];const h=at.y-sim.world.land.height(at.x,at.z);return [0,max(aloft(h),sim.site.real.replay?0:astray(sim.world.real.scene.ego,at))*api.around]}
  // sides.after: from this second on only sides that the film never saw were in its picture (real/ends.py)
  let moment=0
- const eyeAt=new T.Vector3(0,-1e6,0),strange=a=>api.models!==false&&unseen(a)&&(!api.standing||api.standing(a)),unseen=a=>(moment>a.sides?.after||!(filming&&data?.follows)&&eyeAt.y>-1e5&&unfilmed(a,eyeAt,splat?.uniforms.leave.value.y>0))
+ const eyeAt=new T.Vector3(0,-1e6,0),strange=a=>api.models!==false&&unseen(a)&&(!api.standing||a.sides?.none||api.standing(a)),unseen=a=>(moment>a.sides?.after||!(filming&&data?.follows)&&eyeAt.y>-1e5&&unfilmed(a,eyeAt,splat?.uniforms.leave.value.y>0))
  let now={...LOOKS.filmed,k:0}
  // ---- lamps in front of the filmed traffic lights; they show only while the user has chosen another state
  const heads=new T.Group();heads.visible=false;root.add(heads);let headsOf=null

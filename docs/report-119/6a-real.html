@@ -26,7 +26,7 @@ $$ L=0.8\,\lvert C-C^*\rvert+0.2\,(1-\text{SSIM})+\lambda_d\,L_\text{depth}+\lam
 <p>Every moving road user is its own cloud in its own coordinates. People and cyclists also get two smooth bending curves for each point. That is how arms and legs swing in the replay, and go on swinging when a person walks a new way.</p>
 {{table:realTraining}}
 <h2>Fine structure: the last step to a photo</h2>
-<p>The page carries 1.3 million points for the village and 1.8 million for the city. A small C++ program inside the browser puts them in order for each view. That is enough for shape and light. It is not enough for brick, plaster, asphalt or a picket fence two metres beside the car. We tested more points, sharper error measures and more training. None of them solved it.</p>
+<p>The page carries 1.3 million points for the village and 1.7 million for the city. A small C++ program inside the browser puts them in order for each view. That is enough for shape and light. It is not enough for brick, plaster, asphalt or a picket fence two metres beside the car. We tested more points, sharper error measures and more training. None of them solved it.</p>
 <p>So we split the picture in two. The points give shape, light and depth. The rest is what the film shows and the points miss:</p>
 $$ D_k = I_k - \hat I_k $$
 <p>Here \(I_k\) is the film picture \(k\) in neutral colours, and \(\hat I_k\) is the picture that the page itself draws from the same place. While driving, the page knows the distance of every pixel. So it knows the point \(X\) in the street, and where \(X\) lies in the nearest film pictures. The missing part comes back as a weighted mean:</p>

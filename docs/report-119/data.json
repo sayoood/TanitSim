@@ -2,8 +2,8 @@
  "title": "TanitSim technical report",
  "build": "0.119.0",
  "tests": {
-  "total": 743,
-  "pass": 739,
+  "total": 825,
+  "pass": 821,
   "skip": 4,
   "fail": 0
  },
@@ -378,7 +378,7 @@
     ],
     [
      "Training of the road users",
-     "27 min",
+     "24 min",
      "48 min"
     ]
    ],
@@ -542,6 +542,45 @@
     ]
    ],
    "note": "Road from above, 4.5 to 7.5 m in front of the camera, median of 6 places (real/tar.py)."
+  },
+  "realFidelity": {
+   "head": [
+    "Live page against unused film pictures",
+    "Village",
+    "City"
+   ],
+   "rows": [
+    [
+     "Pictures",
+     "63",
+     "61"
+    ],
+    [
+     "PSNR",
+     "28.7 dB",
+     "27.6 dB"
+    ],
+    [
+     "SSIM",
+     "0.871",
+     "0.876"
+    ],
+    [
+     "LPIPS",
+     "0.086",
+     "0.097"
+    ],
+    [
+     "Vehicles that a detector finds in the film, found again",
+     "246 of 253",
+     "272 of 324"
+    ],
+    [
+     "People, found again",
+     "1 of 2",
+     "57 of 91"
+    ]
+   ]
   }
  },
  "look": {

@@ -29,6 +29,7 @@ evidence/*
 !evidence/gym118/
 # films and pictures of real drives, and everything made from them
 public/real/
+data-119/
 real/street-*.mjs
 real/streets.json
 docs/report-119/pictures/

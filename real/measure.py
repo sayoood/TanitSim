@@ -30,7 +30,7 @@ else:
             A,B=find(folder+q['name']+'.jpg'),find(D+q['file'])
             for k,sc,bx in B:
                 if sc<.5 or (bx[2]-bx[0])*(bx[3]-bx[1])<500: continue
-                v=max([iou(bx,y) for kk,_,y in A if kk==k] or [0]); h=hit.setdefault(k,[0,0,0]); h[0]+=1; h[1]+=v>.5; ov.append(v) if v>.5 else 0
+                v=max([iou(bx,y) for kk,_,y in A if kk==k] or [0]); h=hit.setdefault(k,[0,0,0]); h[0]+=1; h[1]+=int(v>.5); ov.append(v) if v>.5 else 0
             for k,sc,bx in A:
                 if sc>=.5 and (bx[2]-bx[0])*(bx[3]-bx[1])>=500 and max([iou(bx,y) for kk,_,y in B if kk==k] or [0])<.5: hit.setdefault(k,[0,0,0])[2]+=1
-    r=np.array([x[1:] for x in rows]); out=dict(clip=c,pictures=len(rows),psnr=round(float(r[:,0].mean()),2),ssim=round(float(r[:,1].mean()),4),lpips=round(float(r[:,2].mean()),4),worst=min(rows,key=lambda x:x[1])[:2],found={k:dict(film=v[0],also=v[1],extra=v[2]) for k,v in hit.items()},overlap=round(float(np.mean(ov)),3) if ov else None); json.dump(out,open(D+'fidelity.json','w'),indent=1); print(json.dumps(out))
+    r=np.array([x[1:] for x in rows]); out=dict(clip=c,pictures=len(rows),psnr=round(float(r[:,0].mean()),2),ssim=round(float(r[:,1].mean()),4),lpips=round(float(r[:,2].mean()),4),worst=min(rows,key=lambda x:x[1])[:2],found={k:dict(film=v[0],also=v[1],extra=v[2]) for k,v in hit.items()},overlap=round(float(np.mean(ov)),3) if ov else None); text=json.dumps(out,indent=1); open(D+'fidelity.json','w').write(text); print(text)

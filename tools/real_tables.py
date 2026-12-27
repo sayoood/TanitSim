@@ -3,7 +3,7 @@ python tools/real_tables.py <work folder of real/> <data.json of the report> [da
 Adds D.real (numbers) and D.tables.realDrives, realTraining, realFine, realFidelity, realData. What was not measured is not written, so that the report build stops there."""
 import sys, os, json, numpy as np
 work,out,*sets=sys.argv[1:]; N=dict(village='Village',city='City'); load=lambda p: json.load(open(p,encoding='utf8')) if os.path.exists(p) else {}
-D=load(out); T=D.setdefault('tables',{}); F=load('docs/paper-119/facts.json'); B={c:load(f'{work}/{c}/bench-all.json') for c in N}; R={c:load(f'{work}/{c}/page.json') for c in N}
+D=load(out); T=D.setdefault('tables',{}); F=load('docs/paper-119/facts.json'); B={c:load(f'{work}/{c}/bench-all.json') for c in N}; R={c:load(f'{work}/{c}/fidelity.json') for c in N}
 D['real']={k+n:F[c][q] for c,k in (('village','v'),('city','c')) if c in F for n,q in (('Pixel','pixel'),('Road','road'))}
 if all(c in F for c in N):
     r=lambda n,k,u='': [n]+[f"{F[c][k]}{u}" for c in N]
@@ -14,9 +14,9 @@ for name,w,m in (('Nearest film picture','ours','nearest picture'),('Optical flo
     q=[[mean(c,w,'left',m,k) for k in ('psnr','ssim','lpips')] for c in N]
     if all(v is not None for a in q for v in a): rows.append([name]+[f'{a[0]:.1f} dB / {a[1]:.3f} / {a[2]:.3f}' for a in q])
 if len(rows)==7: T['realFine']=dict(dense=True,head=['Method']+[f'{n}: PSNR / SSIM / LPIPS' for n in N.values()],rows=rows,note='Film pictures that were left out of everything. The nearest used pictures are 0.1 s before and after. PSNR and SSIM: more is better. LPIPS (difference as people see it): less is better.')
-q=[load(f'{work}/{c}/{w}/report.json') for c,w in (('village','v1'),('city','v1'))]; a=[load(f'{work}/{c}/a1/report.json') for c in N]
+q=[load(f'{work}/{c}/{w}/report.json') for c,w in (('village','v1'),('city','v1'))]; a=[load(f'{work}/{c}/{w}/report.json') for c,w in (('village','a2'),('city','a1'))]
 if all(q) and all(a): T['realTraining']=dict(head=['']+list(N.values()),rows=[['Points of the still street']+[f"{x['points']/1e6:.1f} million" for x in q],['Points of the road users']+[f"{x['points']/1e3:.0f} thousand" for x in a],['Training of the road users']+[f"{x['seconds']/60:.0f} min" for x in a]],note='One RTX 4060 with 8 GB.')
-if all(R.values()): T['realFidelity']=dict(head=['Live page against unused film pictures']+list(N.values()),rows=[[n]+[f.format(R[c][k]) for c in N] for n,k,f in (('Pictures','n','{}'),('PSNR','psnr','{:.1f} dB'),('SSIM','ssim','{:.3f}'),('LPIPS','lpips','{:.3f}'))])
+if all(R.values()): T['realFidelity']=dict(head=['Live page against unused film pictures']+list(N.values()),rows=[[n]+[f.format(R[c][k]) for c in N] for n,k,f in (('Pictures','pictures','{}'),('PSNR','psnr','{:.1f} dB'),('SSIM','ssim','{:.3f}'),('LPIPS','lpips','{:.3f}'))]+[[n]+['{also} of {film}'.format(**R[c]['found'].get(k,dict(also=0,film=0))) for c in N] for n,k in (('Vehicles that a detector finds in the film, found again','vehicle'),('People, found again','person'))])
 rows=[]
 for s in sets:
     c,d=s.split('=',1); q=load(d+'/quality.json')
