@@ -2,7 +2,7 @@
 // A, an ordinary camera (phone, dashcam): finished 8 bit pictures, ready for a video encoder; B, the automotive camera: light on its chip without noise, taken directly from the world. No code of the converter is used.
 //   zig c++ -std=c++20 -O3 -ffast-math convert-drive.cpp -o drive.exe
 //   drive key=value ... < stream      stream: pictures of sw x sh, RGBA half floats, LAST ROW FIRST, sdt seconds apart, picture 0 in the middle of [0, sdt]
-// world: sw sh sf sdt sn   cameras: a.* and b.* = w h f kind(pinhole|fisheye) k1..k4 sigma edge corner scan open t0 fps n spp out   a: well read prnu contrast seed
+// world: sw sh sf sdt sn   cameras: a.* and b.* = w h f kind(pinhole|fisheye) k1..k4 sigma edge corner scan open t0 fps n spp out   a: well read prnu contrast, clean (file for the light of A without noise, floats)
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -47,14 +47,14 @@ int main(int n,char**v){
 #ifdef _WIN32
  _setmode(_fileno(stdin),_O_BINARY);
 #endif
- for(int i=1;i<n;i++){string s=v[i];auto e=s.find('=');if(e!=string::npos)A[s.substr(0,e)]=s.substr(e+1);}table();int sw=int(num("sw",0)),sh=int(num("sh",0)),sn=int(num("sn",1));double sf=num("sf",1),dt=num("sdt",1/240.),gain=num("gain",1);Camera a,b;a.init("a.",sf,sw,sh);b.init("b.",sf,sw,sh);if(!a.out||!b.out)return 2;
+ for(int i=1;i<n;i++){string s=v[i];auto e=s.find('=');if(e!=string::npos)A[s.substr(0,e)]=s.substr(e+1);}table();int sw=int(num("sw",0)),sh=int(num("sh",0)),sn=int(num("sn",1));double sf=num("sf",1),dt=num("sdt",1/240.),gain=num("gain",1);Camera a,b;a.init("a.",sf,sw,sh);b.init("b.",sf,sw,sh);if(!a.out||!b.out)return 2;FILE*clean=A.count("a.clean")?fopen(A["a.clean"].c_str(),"wb"):nullptr;
  const double well=num("a.well",6000),read=num("a.read",3),prnu=num("a.prnu",.004),con=num("a.contrast",.12);vector<uint16_t> w(size_t(sw)*sh*4);vector<float> fix(size_t(a.W)*a.H);{Rng r(99);for(auto&x:fix)x=float(1+prnu*r.g());}
  auto curve=[&](double x){x=x<0?0:x>1?1:x;double y=x<.018?4.5*x:1.099*pow(x,.45)-.099;y=y+con*y*(1-y)*(2*y-1)*2;return y<0?0.:y>1?1.:y;};
  for(int k=0;k<sn;k++){if(fread(w.data(),2,w.size(),stdin)!=w.size()){fprintf(stderr,"stream ends at %d\n",k);break;}
   for(Camera*c:{&a,&b}){c->add(w,sw,sh,k*dt,dt,uint64_t(k)*2+(c==&b));for(size_t i=0;i<c->live.size();){Frame&q=*c->live[i];if(!c->done(q,(k+1)*dt)){i++;continue;}size_t P=size_t(c->W)*c->H;
     if(c==&b){for(auto&x:q.sum)x*=float(gain);fwrite(q.sum.data(),4,q.sum.size(),c->out);fflush(c->out);}
-    else{vector<uint8_t> o(P*3);rows(c->H,[&](int j){Rng r(uint64_t(q.n)*1000003ull+j);for(int i=0;i<c->W;i++)for(int k_=0;k_<3;k_++){size_t z=(size_t(j)*c->W+i);double e=q.sum[z*3+k_]*gain*well*fix[z];e+=sqrt(std::max(0.,e)+read*read)*r.g();o[z*3+k_]=uint8_t(255*curve(e/well)+.5);}});fwrite(o.data(),1,o.size(),c->out);fflush(c->out);}
+    else{if(clean){vector<float> l(q.sum);for(auto&x:l)x*=float(gain);fwrite(l.data(),4,l.size(),clean);}vector<uint8_t> o(P*3);rows(c->H,[&](int j){Rng r(uint64_t(q.n)*1000003ull+j);for(int i=0;i<c->W;i++)for(int k_=0;k_<3;k_++){size_t z=(size_t(j)*c->W+i);double e=q.sum[z*3+k_]*gain*well*fix[z];e+=sqrt(std::max(0.,e)+read*read)*r.g();o[z*3+k_]=uint8_t(255*curve(e/well)+.5);}});fwrite(o.data(),1,o.size(),c->out);fflush(c->out);}
     fprintf(stderr,"%s%d ",c==&a?"A":"B",q.n);c->live.erase(c->live.begin()+i);}}
  }
- fclose(a.out);fclose(b.out);fprintf(stderr,"\n");return 0;
+ fclose(a.out);fclose(b.out);if(clean)fclose(clean);fprintf(stderr,"\n");return 0;
 }

@@ -70,7 +70,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=texelFetch(s,p,0),a=texelFetch
 SH.raw=HEAD+`uniform sampler2D s;uniform vec2 knees[KN];uniform int count;uniform float unit;out highp uvec4 o;
 // a * b / c, rounded, without leaving 32 bits: a and c below 2^25, b below 2^16, digit by digit
 uint ratio(uint a,uint b,uint c){uint q=0u,r=0u;for(int i=4;i>=0;i--){uint t=((a>>uint(5*i))&31u)*b;q=q*32u+t/c;r=r*32u+t%c;q+=r/c;r%=c;}return q+(2u*r>=c?1u:0u);}
-void main(){uint x=uint(clamp(floor(texelFetch(s,ivec2(gl_FragCoord.xy),0).r/unit+.5),0.,knees[count-1].x)),y=uint(knees[count-1].y);for(int i=1;i<count;i++)if(x<=uint(knees[i].x)){uint a=uint(knees[i-1].x),b=uint(knees[i].x),A=uint(knees[i-1].y),B=uint(knees[i].y);y=A+ratio(x-a,B-A,b-a);break;}o=uvec4(y,0u,0u,1u);}`
+void main(){float e=texelFetch(s,ivec2(gl_FragCoord.xy),0).r/unit,f=floor(e);if(e-f>=.5)f+=1.;uint x=uint(clamp(f,0.,knees[count-1].x)),y=uint(knees[count-1].y);for(int i=1;i<count;i++)if(x<=uint(knees[i].x)){uint a=uint(knees[i-1].x),b=uint(knees[i].x),A=uint(knees[i-1].y),B=uint(knees[i].y);y=A+ratio(x-a,B-A,b-a);break;}o=uvec4(y,0u,0u,1u);}`
 SH.colour=HEAD+cl+`uniform sampler2D s;uniform ivec4 cells;uniform vec4 per;uniform vec2 centre;uniform vec4 fall;uniform mat4x3 back;uniform int kind;uniform float unshade;out vec4 o;
 // kind 0: two of four pixels have the main filter (RGGB, RCCB, RCCG, RYYCy); 1: three of four (RCCC); 2: all (mono). Interpolation after Malvar, He and Cutler (ICASSP 2004), on values that are balanced first
 float g(ivec2 p){ivec2 z=textureSize(s,0);p=abs(p);p=min(p,2*(z-1)-p);int k=cells[(p.x&1)+2*(p.y&1)];return texelFetch(s,p,0).r/per[k];}

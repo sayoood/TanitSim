@@ -87,10 +87,35 @@ def lens():
             X,Y=px(cx-.05,cy);a=int(max(18,.026*F));b=int(max(13,.017*F));X,Y=int(round(X)),int(round(Y))
             if X-b<2 or Y-a<2 or X+b>W-2 or Y+a>H-2:continue
             m=[M.mtf50(*M.edge_mtf(im[Y-a:Y+a,X-b:X+b].astype(float))) for im in(d,c)];E.append(dict(direct=m[0],converted=m[1],error=m[1]/m[0]-1,promised=q['edges'][i]))
-        P=[px(i*.07,j*.07) for j in range(-6,7) for i in range(-13,14)];r=int(max(9,min(24,.0125*F)));seen=pic(f'{n}-dots-converted',W,H);P=[p for p in P if 40<p[0]<W-40 and 40<p[1]<H-40 and seen[int(p[1])-r-2:int(p[1])+r+3,int(p[0])-r-2:int(p[0])+r+3].min()>0];A=M.spots(M.load(f'{n}-dots-direct.f32',W,H)[...,1],P,r);B=M.spots(pic(f'{n}-dots-converted',W,H),P,r);e=np.hypot(*(A-B).T);e=e[~np.isnan(e)]
-        far=np.array([np.hypot(p[0]-W/2,p[1]-H/2) for p in P])/np.hypot(W/2,H/2);res[n]=dict(edges=E,rms=float(np.sqrt((e**2).mean())),largest=float(e.max()),spots=len(e),farthest=float(far.max()),light=float(np.abs(d-c)[c>0].mean()),resize=float(np.abs(d-z)[(c>0)&(z>0)].mean()),covered=float((c>0).mean()))
-        say(f"  {n}: {len(e)} spots, RMS {res[n]['rms']:.3f} px, largest {e.max():.3f} px (out to {100*far.max():.0f} % of the corner); light differs {res[n]['light']:.5f}, plain resize {res[n]['resize']:.5f}")
+        P=[px(i*.07,j*.07) for j in range(-6,7) for i in range(-13,14)];r=int(max(9,min(24,.0125*F)));seen=pic(f'{n}-dots-converted',W,H);P=[p for p in P if 40<p[0]<W-40 and 40<p[1]<H-40 and seen[int(p[1])-r-2:int(p[1])+r+3,int(p[0])-r-2:int(p[0])+r+3].min()>0];A=M.spots(M.load(f'{n}-dots-direct.f32',W,H)[...,1],P,r);B=M.spots(pic(f'{n}-dots-converted',W,H),P,r);e=np.hypot(*(A-B).T);e=e[~np.isnan(e)];Z=pic(f'{n}-dots-resize',W,H);m_=r+31;G=[p for p in P if m_<p[0]<W-m_ and m_<p[1]<H-m_ and Z[int(p[1])-r-30:int(p[1])+r+31,int(p[0])-r-30:int(p[0])+r+31].min()>0];C_=M.spots(M.load(f'{n}-dots-direct.f32',W,H)[...,1],G,r);ce=control(Z,C_,r)
+        far=np.array([np.hypot(p[0]-W/2,p[1]-H/2) for p in P])/np.hypot(W/2,H/2);res[n]=dict(control=ce,edges=E,rms=float(np.sqrt((e**2).mean())),largest=float(e.max()),spots=len(e),farthest=float(far.max()),light=float(np.abs(d-c)[c>0].mean()),resize=float(np.abs(d-z)[(c>0)&(z>0)].mean()),covered=float((c>0).mean()))
+        say(f"  {n}: {len(e)} spots, RMS {res[n]['rms']:.3f} px, largest {e.max():.3f} px (out to {100*far.max():.0f} % of the corner); light differs {res[n]['light']:.5f}, plain resize {res[n]['resize']:.5f}, its spots {ce:.1f} px away")
         for x in E:say(f"    MTF50 direct {x['direct']:.3f}, converted {x['converted']:.3f}: {100*(x['converted']/x['direct']):.1f} %, certificate promised {100*x['promised']:.1f} %")
+    return res
+
+def control(Z,want,r):
+    """plain resize: nearest spot to the right place, mean distance (30 px search)"""
+    d=[]
+    for x,y in want:
+        if np.isnan(x):continue
+        a,b=int(y)-r-30,int(x)-r-30;q=Z[a:a+2*r+61,b:b+2*r+61];q=q-np.median(q);q=np.abs(q)
+        if q.size==0:continue
+        k=np.unravel_index(np.argmax(sum(np.roll(np.roll(q,i,0),j,1) for i in(-2,0,2) for j in(-2,0,2))),q.shape);d.append(np.hypot(b+k[1]+.5-x,a+k[0]+.5-y))
+    return float(np.mean(d)) if d else float('nan')
+
+def develop():
+    """second program for the development: numbers of the chip -> finished 8 bit picture, written from the description, not from the shader"""
+    res={}
+    for k,q in info['develop'].items():
+        W,H=q['W'],q['H'];c=pic(f'develop-{k}-chip',W,H).astype('f8');out=np.fromfile(f'develop-{k}.u8','u1').reshape(H,W,4)[...,:3].astype(int);cell=np.array(q['cells']).reshape(2,2);n=4;y,x=np.mgrid[-n:H+n,-n:W+n];C=cell[y&1,x&1];v=np.pad(c,n,'reflect')/np.array(q['white']+[1,1])[C];s=lambda a,b:np.roll(np.roll(v,-b,0),-a,1)
+        N,U,E,L=s(0,-1),s(0,1),s(1,0),s(-1,0);far=s(0,-2)+s(0,2)+s(2,0)+s(-2,0);dia=s(1,1)+s(-1,1)+s(1,-1)+s(-1,-1);f=np.zeros(v.shape+(3,))
+        if q['kind']==0:
+            green=(4*v+2*(N+U+E+L)-far)/8;other=(6*v+2*dia-1.5*far)/8;h=(5*v+4*(E+L)-dia-(s(2,0)+s(-2,0))+.5*(s(0,-2)+s(0,2)))/8;w=(5*v+4*(N+U)-dia-(s(0,-2)+s(0,2))+.5*(s(2,0)+s(-2,0)))/8;side=cell[y&1,(x+1)&1]==0
+            f[...,0]=np.select([C==0,C==2],[v,other],np.where(side,h,w));f[...,1]=np.where(C==1,v,green);f[...,2]=np.select([C==2,C==0],[v,other],np.where(side,w,h))
+        else:
+            around=(N+U+E+L)/4;clear=np.where(C==0,around,v);d=np.where(C==0,v-around,0);D=lambda a,b:np.roll(np.roll(d,-b,0),-a,1);dx,dy=x&1,y&1;red=np.where(dx+dy==0,d,np.where(dy==0,(D(-1,0)+D(1,0))/2,np.where(dx==0,(D(0,-1)+D(0,1))/2,(D(-1,-1)+D(1,-1)+D(-1,1)+D(1,1))/4)));f[...,0]=clear+red;f[...,1]=clear
+        f=f[n:-n,n:-n];yy,xx=np.mgrid[0:H,0:W];r2=((xx+.5-W/2)**2+(yy+.5-H/2)**2)*q['fall'][0];f=f/(1+(1+r2*q['fall'][1]-1)*.5)[...,None];B=np.zeros((3,3));b=np.array(q['back']);B[:,:b.shape[1]]=b;a=f@B.T;t=q['tone'];lum=np.array([.2126,.7152,.0722]);Y=a@lum;p=np.pad(Y,1,'edge');soft=sum((2-abs(i))*(2-abs(j))/16*p[1+j:H+1+j,1+i:W+1+i] for i in(-1,0,1) for j in(-1,0,1))
+        a=a*np.clip((Y+t['sharp']*(Y-soft))/np.maximum(Y,1e-4),.5,1.6)[...,None];a=np.maximum(a,0)*t['brightness'];Y=a@lum;g=(1+Y/t['shoulder']**2)/(1+Y);a=a*g[...,None];Y=(a@lum)[...,None];a=Y+(a-Y)*t['colour'];a=np.clip(a,0,1);g=np.where(a<=.0031308,12.92*a,1.055*np.maximum(a,1e-9)**(1/2.4)-.055);g=np.clip(g+t['contrast']*g*(1-g)*(2*g-1)*2,0,1);inside=c>0;w=np.floor(g*255+.5).astype(int);d=np.abs(w-out)[4:-4,4:-4][inside[4:-4,4:-4]];res[k]=dict(largest=int(d.max()),same=float((d==0).mean()));say(f"  {k}: {100*(d==0).mean():.2f} % of the numbers are equal, largest difference {d.max()} of 255")
     return res
 
 def rows(name='rows'):
@@ -119,7 +144,7 @@ def sideways():
                 t=.006+(u/W-.5)*q['scan'];X=.32*m+v*t+e;u=W/2+np.sign(X)*g(abs(X))
             res.append((u,min(cr,key=lambda z:abs(z-u))))
     a=np.array(res);d=a[:,1]-a[:,0];say(f"  columns one after another: {len(a)} edges, difference to the formula RMS {np.sqrt((d**2).mean()):.2f} px, largest {np.abs(d).max():.2f} px");return dict(rms=float(np.sqrt((d**2).mean())),largest=float(np.abs(d).max()),edges=a.tolist())
-F=dict(emva=emva,noise=noise,colour=colour,raw=raw,lens=lens,rows=rows,sideways=sideways)
+F=dict(emva=emva,noise=noise,colour=colour,raw=raw,lens=lens,develop=develop,rows=rows,sideways=sideways)
 for p in parts:
     if p in F and p in info:say(p);out[p]=F[p]()
 json.dump(out,open('result.json','w'),indent=1,default=float)
