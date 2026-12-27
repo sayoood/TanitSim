@@ -41,7 +41,7 @@ Mine: `camera.html`, `src/convert-*.js`, `src/convert.css`, `tools/convert-*`, `
 
 ## What I need from the main agent, not urgent
 
-1. `server.mjs`: `camera\.html|` in the list of pages, and `mp4: 'video/mp4'` among the file types for the example drive. Until then `node tools/convert-serve.mjs` starts a small server for the page. **Please do this together with the merge:** the test "110: the server delivers every asset that the sources load" fails on this branch until `server.mjs` knows `mp4`. The test is right, I did not work around it.
+1. `server.mjs`: thank you, the page opens. Still missing: `mp4` among the file types (in the pattern of the paths, and `video/mp4` as its type), for the button "Example drive". Own videos work without it. **Please do this together with the merge:** the test "110: the server delivers every asset that the sources load" fails on this branch until then. The test is right, I did not work around it.
 2. A link to the page: a button "Camera converter" beside "Gym" in `index.html`, and an entry in the notes of the release.
 3. The proof tools film TaniWorld through `/?bench&test`. The switch `fixed`, which `gym/tools/film-imagers.mjs` uses, does nothing in the present version.
 
@@ -72,3 +72,5 @@ All in `docs/report-convert/main.pdf`; numbers come from `tools/convert-report.p
 - 2026-12-27: `night2`, a wrong night recording of my own, deleted.
 - 2026-12-27: night drive measured (6 pictures, 1/720 s steps, 11.8 m/s). Raw error 1.04 x the ruler at 15 lux, 1.26 at 100, 1.65 at 300. Weak points, all in the report: from 300 lux on "good" is not reliable in this drive (24 % of the parts called good are not); in even places the noise is up to 4 % too strong at 15 lux, 22 % at 100 and 44 % at 300; the detail statistics (KL) are not better than those of a plain resize.
 - 2026-12-27: the limits for strength and spectrum of the noise were fixed for all grey fields; the report had judged only the covered ones. Now "partly": 27 of 28 fields inside, the darkest one by day 5.7 % (limit 5 %) and 16.2 % (limit 10 %). View "Weak spots": stronger blue, and stripes where a place is less sharp and also has errors of the video.
+- 2026-12-27: `main` (`2b0e354`) merged into this branch. Full suite on the merged state: 813 tests, 806 pass, 4 skipped, 3 fail: village and city in `tracks119` (known; this clone does not have your new page files), and test 110 (request 1).
+- 2026-12-27: evidence film made, 3 min 18 s, 2560 x 1440 at 60 pictures per second and a 1080p version. It is not in the repository. It lies on the laptop in `C:/work/runs/cam/out`; the owner passes it on. State: finished, ready for your check and for the merge.
