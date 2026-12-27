@@ -16,6 +16,32 @@ export function noiseTable(list,least){
  for(let i=0;i<8;i++)if(!(t[i]>=0)){let a=i-1,b=i+1;while(b<8&&!(t[b]>=0))b++;const l=a>=0?t[a]:NaN,r=b<8?t[b]:NaN;t[i]=l>=0&&r>=0?l+(r-l)/(b-a)*(i-a):l>=0?l*sqrt(KNOTS[i]/max(.01,KNOTS[a])):r>=0?r*sqrt((KNOTS[i]+.01)/(KNOTS[b]+.01)):0}
  const quiet=[...list].sort((a,b)=>a.c-b.c).slice(0,Math.ceil(list.length*.15));return {table:t.map((v,i)=>max(v,least?.[i]??0)),common:min(1,max(0,quantile(quiet.map(b=>b.common),.5)||0))}
 }
+// ---- sharpening: phones and action cameras draw a dark and a bright seam along every edge. No raw camera does that, so it is measured here and taken off before everything else (C.soften).
+// Method: edge profile as in ISO 12233. Every straight, lonely edge is shifted until its half height lies at 0. The edges are sorted by steepness into groups; each group has its own blur, all have the same sharpening.
+// Model in the finished picture: seen = y + a (y - G*y). y: step of light blurred by the camera (sigma b) and one pixel; G: Gaussian of radius s
+// ratio: what the model misses with sharpening, compared with the best one without. line: profile of the steepest group. Videos with known sharpening: 0.3 to 0.7, without any 0.89 to 0.98. The strength a of this fit is too large (steep edges are sorted together), so it is found by a closed loop in convert-run.js: take it off, measure again, until the seams are gone
+const erf=x=>{const t=1/(1+.3275911*abs(x)),v=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*exp(-x*x);return x<0?-v:v}
+const ramp=(u,s)=>u*.5*(1+erf(u/s/Math.SQRT2))+s/sqrt(2*Math.PI)*exp(-.5*(u/s)**2),stepOf=(x,s)=>ramp(x+.5,s)-ramp(x-.5,s)
+const REACH=9,PLACES=61,placeOf=i=>-6+.2*i
+// to: from light to the finished picture (tone curve)
+export function seamSamples(d,w,h,to,out=[]){
+ const L=luma(d,w*h),Y=new Float32Array(w*h),N=REACH,v=new Float32Array(2*N+1);const T=new Float32Array(1025);for(let i=0;i<1025;i++)T[i]=to((i/1024)**2);for(let i=0;i<w*h;i++){const q=sqrt(min(1,max(0,L[i])))*1024,k=q|0;Y[i]=k>1023?T[1024]:T[k]+(T[k+1]-T[k])*(q-k)}const D=(p,s)=>(Y[p+s]-Y[p-s])/2
+ for(const [s,t] of [[1,w],[w,1]])for(let y=N+2;y<h-N-2;y++)for(let x=N+2;x<w-N-2;x++){const p=y*w+x,g=D(p,s),a=abs(g);if(a<.015||a<abs(D(p-s,s))||a<=abs(D(p+s,s)))continue;const sign=g>0?1:-1;if(D(p+t,s)*sign<.75*a||D(p-t,s)*sign<.75*a||D(p+2*t,s)*sign<.75*a||D(p-2*t,s)*sign<.75*a)continue
+  let full=false,lo=9,hi=-9;for(let i=-N;i<=N;i++){const q=Y[p+i*s];v[i+N]=q*sign;if(d[4*(p+i*s)+3]>.5)full=true;if(q<lo)lo=q;if(q>hi)hi=q}if(full||lo<.05||hi>.93)continue
+  const mid=(i)=>{const q=[v[i],v[i+1],v[i+2],v[i+3]].sort((a,b)=>a-b);return [(q[1]+q[2])/2,q[3]-q[0]]},[l,rl]=mid(0),[r,rr]=mid(2*N-3),height=r-l;if(height<.1||rl>.08*height+.006||rr>.08*height+.006)continue
+  const half=l+.5*height;let u=N-1;while(u<N+3&&v[u]<half)u++;if(u===N-1||u===N+3||v[u]-v[u-1]<.05*height)continue;const at=u-1+(half-v[u-1])/(v[u]-v[u-1])-N;out.push({at,height,v:Float32Array.from(v,q=>(q-l)/height)})}
+ return out
+}
+const BLURS=Array.from({length:46},(_,i)=>.25+.05*i),RADII=Array.from({length:21},(_,i)=>.6+.1*i),AMOUNTS=Array.from({length:21},(_,i)=>.2*i);let steps=null
+export function seamsOf(list){
+ if(list.length<200)return null;const groups=max(1,min(5,floor(list.length/130))),steep=e=>{let m=0;for(let i=1;i<e.v.length;i++)m=max(m,e.v[i]-e.v[i-1]);return m},order=list.map(e=>[steep(e),e]).sort((a,b)=>a[0]-b[0]).map(q=>q[1])
+ const profile=part=>{const bins=Array.from({length:PLACES},()=>[]);for(const e of part)for(let i=0;i<e.v.length;i++){const k=Math.round((i-REACH-e.at+6)/.2);if(k>=0&&k<PLACES)bins[k].push(e.v[i])}return bins.map(b=>{if(b.length<12)return NaN;b.sort((x,y)=>x-y);const c=floor(b.length/5);let q=0;for(let i=c;i<b.length-c;i++)q+=b[i];return q/(b.length-2*c)})}
+ steps??={y:BLURS.map(b=>Float64Array.from({length:PLACES},(_,i)=>stepOf(placeOf(i),b))),z:BLURS.map(b=>RADII.map(s=>Float64Array.from({length:PLACES},(_,i)=>stepOf(placeOf(i),b)-stepOf(placeOf(i),hypot(b,s)))))}
+ const cost=RADII.map(()=>new Float64Array(AMOUNTS.length));let used=0,seen=0,line=null
+ for(let g=0;g<groups;g++){const m=profile(order.slice(floor(order.length*g/groups),floor(order.length*(g+1)/groups))),know=m.map((v,i)=>i).filter(i=>m[i]===m[i]);if(know.length<40)continue;used++;line=m;let lo=0,hi=1;for(const i of know){lo=min(lo,m[i]);hi=max(hi,m[i])}seen+=(hi-1-lo)/2
+  RADII.forEach((_,r)=>{const best=new Float64Array(AMOUNTS.length).fill(1e9);BLURS.forEach((_,b)=>{const y=steps.y[b],z=steps.z[b][r];let ee=0,ez=0,zz=0;for(const i of know){const e=m[i]-y[i];ee+=e*e;ez+=e*z[i];zz+=z[i]*z[i]}AMOUNTS.forEach((a,j)=>{const c=(ee-2*a*ez+a*a*zz)/know.length;if(c<best[j])best[j]=c})});best.forEach((c,j)=>cost[r][j]+=c)})}
+ if(!used)return null;let r=0,a=0;cost.forEach((row,i)=>row.forEach((c,j)=>{if(c<cost[r][a]){r=i;a=j}}));return {ratio:sqrt(max(0,cost[r][a])/max(1e-12,cost[0][0])),radius:RADII[r],seen:seen/used,count:list.length,line}
+}
 // ---- sharpness: at strong edges the slope is compared before and after a known blur (Zhuo and Sim 2011). An edge of spread s has slope ~ 1/s, after the blur b ~ 1/sqrt(s^2 + b^2). The sharpest edges tell what the camera can do
 const kernel=s=>{const n=Math.ceil(3*s),k=Array.from({length:2*n+1},(_,i)=>exp(-.5*((i-n)/s)**2)),q=k.reduce((a,b)=>a+b);return k.map(x=>x/q)}
 function blur(L,w,h,s){const k=kernel(s),n=k.length>>1,a=new Float32Array(w*h),b=new Float32Array(w*h),c=(v,m)=>v<0?0:v>=m?m-1:v;for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=0;for(let i=-n;i<=n;i++)v+=k[i+n]*L[y*w+c(x+i,w)];a[y*w+x]=v}for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=0;for(let i=-n;i<=n;i++)v+=k[i+n]*a[c(y+i,h)*w+x];b[y*w+x]=v}return b}

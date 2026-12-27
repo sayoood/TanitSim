@@ -47,6 +47,7 @@ const S=(name,o)=>({name,curve:'bt709',contrast:.12,corner:.9,noise8:1,t:.004,..
 // Ordinary cameras. hfov for 16:9; scan: time to read all rows
 export const SOURCES={
  phone:S('Phone, main camera',{hfov:62,scan:.008,lens:{kind:'pinhole'},sigma:.7,note:'24 mm lens with the crop of the picture stabiliser. Measured files: 57° to 73°.',label:{hfov:'D',scan:'E'}}),
+ phone73:S('Phone, main camera, 73°',{hfov:73.3,scan:.008,lens:{kind:'pinhole'},sigma:.7,note:'Measured with the motion sensors on four real drives of one phone, 1080p, within 1 %.',label:{hfov:'P',scan:'E'}}),
  phoneWide:S('Phone, ultra-wide camera',{hfov:99,scan:.0095,lens:{kind:'pinhole'},sigma:.8,note:'Measured files: 91° to 110°. The phone has straightened the picture.',label:{hfov:'D',scan:'E'}}),
  iphone15:S('iPhone 15 Pro, main camera',{hfov:64,scan:.0053,lens:{kind:'pinhole'},sigma:.7,note:'Readout time measured with a strobe lamp by CineD.',label:{hfov:'D',scan:'P'}}),
  gopro:S('GoPro, "Wide"',{hfov:117,scan:.0085,lens:hero,sigma:.7,corner:.8,note:'Lens curve from public calibration files (CC0). With the stabiliser about 109°.',label:{hfov:'P',scan:'E'}}),

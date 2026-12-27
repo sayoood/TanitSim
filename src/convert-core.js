@@ -40,6 +40,14 @@ export function mapPoint(map,src,dst,x,y){const dx=x-dst.cx,dy=y-dst.cy,r=hypot(
 // ---------------------------------------------------------------- sharpness
 // spread of a square pixel (box of width 1): 1/12 of a pixel squared. psf: spread of the lens and everything after it, sigma in own pixels
 export const BOX=1/12
+// Takes sharpening off. The camera made Y (1 + a (1 - G)) out of Y, always more than 1, so the way back 1 / (1 + a (1 - G)) is always between 1/(1 + a) and 1: it never makes noise or errors larger.
+// As a sum of the picture itself and four Gaussians, which the graphics card can do in rows and columns. {own, mix: 4 shares, taps: 4 weights for each distance 0, 1, 2 ...}
+export function soften({amount,radius}){
+ const S=[.8,1.15,1.7,2.6].map(k=>k*radius),n=Math.min(14,Math.ceil(3*S[3])),gauss=s=>{const k=Array.from({length:n+1},(_,i)=>Math.exp(-.5*(i/s)**2)),q=k[0]+2*k.slice(1).reduce((a,b)=>a+b,0);return k.map(x=>x/q)},G=S.map(gauss),own=gauss(radius),wave=(k,f)=>k.reduce((a,w,i)=>a+(i?2:1)*w*Math.cos(2*Math.PI*f*i),0)
+ const M=Array.from({length:5},()=>new Array(6).fill(0));for(let i=0;i<=12;i++)for(let j=0;j<=i;j++){const a=i/24,b=j/24,row=[1,...G.map(k=>wave(k,a)*wave(k,b)),1/(1+amount*(1-wave(own,a)*wave(own,b)))],w=i?1:1e4;for(let r=0;r<5;r++)for(let c=0;c<6;c++)M[r][c]+=w*row[r]*row[c]}
+ for(let r=0;r<5;r++)M[r][r]+=1e-7;for(let r=0;r<5;r++){let p=r;for(let q=r+1;q<5;q++)if(Math.abs(M[q][r])>Math.abs(M[p][r]))p=q;[M[r],M[p]]=[M[p],M[r]];for(let q=0;q<5;q++)if(q!==r){const f=M[q][r]/M[r][r];for(let c=r;c<6;c++)M[q][c]-=f*M[r][c]}}
+ const x=M.map((row,i)=>row[5]/row[i]),sum=x.reduce((a,b)=>a+b);return {own:x[0]/sum,mix:x.slice(1).map(v=>v/sum),taps:Array.from({length:15},(_,i)=>G.map(k=>k[i]??0)).flat(),reach:n,gain:(f,g=0)=>x[0]/sum+G.reduce((a,k,i)=>a+x[i+1]/sum*wave(k,f)*wave(k,g),0)}
+}
 export const spread=c=>(c.sigma??0)**2+BOX
 // MTF of a camera, f in cycles per own pixel: Gaussian spread and square pixel
 const sinc=x=>abs(x)<1e-9?1:Math.sin(PI*x)/(PI*x)

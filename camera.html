@@ -18,13 +18,14 @@
  <p id="sNote" class="note"></p>
  <label class="range"><span>Field of view, across</span><output id="sFovV"></output><input id="sFov" type="range" min="25" max="160" step="1"></label>
  <h2>Measured in the video</h2>
- <dl id="measured"><dt>Sharpness</dt><dd id="mSharp">–</dd><dt>Noise</dt><dd id="mNoise">–</dd><dt>Burnt out</dt><dd id="mClip">–</dd></dl>
+ <dl id="measured"><dt>Sharpened by the camera</dt><dd id="mSeam">–</dd><dt>Sharpness</dt><dd id="mSharp">–</dd><dt>Noise</dt><dd id="mNoise">–</dd><dt>Burnt out</dt><dd id="mClip">–</dd></dl>
  <details id="more"><summary>Set by hand</summary>
   <label class="row"><span>Lens</span><select id="sLens"><option value="pinhole">Straight lines</option><option value="dashcam">Dashcam, bent</option><option value="hero">Action camera, bent</option></select></label>
   <label class="row"><span>Tone curve</span><select id="sCurve"><option value="bt709">Video (BT.709)</option><option value="srgb">sRGB</option><option value="gamma24">Display 2.4</option><option value="hlg">HLG</option></select></label>
   <label class="range"><span>Added contrast</span><output id="sContrastV"></output><input id="sContrast" type="range" min="0" max=".6" step=".02"></label>
   <label class="range"><span>All rows read in</span><output id="sScanV"></output><input id="sScan" type="range" min="0" max="33" step=".5"></label>
   <label class="range"><span>Shutter open</span><output id="sOpenV"></output><input id="sOpen" type="range" min="0" max="33" step=".5"></label>
+  <label class="range"><span>Sharpening to take off</span><output id="sSeamV"></output><input id="sSeam" type="range" min="0" max="6" step=".1"></label>
   <label class="range"><span>Blur of the camera</span><output id="sSigmaV"></output><input id="sSigma" type="range" min=".3" max="4" step=".05"></label>
   <label class="range"><span>Noise</span><output id="sNoiseV"></output><input id="sNoise" type="range" min="0" max="8" step=".1"></label>
   <button id="again" class="quiet">Use the measured values</button>

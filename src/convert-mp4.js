@@ -29,8 +29,10 @@ export async function readMp4(file){
   let d=0,i=0;for(let e=0;e<u(k.stts,1);e++){const c_=u(k.stts,2+2*e),q=u(k.stts,3+2*e);for(let j=0;j<c_&&i<list.length;j++,i++){list[i].dts=list[i].pts=d;d+=q}}
   if(k.ctts){i=0;for(let e=0;e<u(k.ctts,1);e++){const c_=u(k.ctts,2+2*e),q=v.getInt32(k.ctts.at+4*(3+2*e));for(let j=0;j<c_&&i<list.length;j++)list[i++].pts+=q}}
   if(k.stss)for(let e=0;e<u(k.stss,1);e++){const f=list[u(k.stss,2+e)-1];if(f)f.key=true}
-  const order=list.map((f,i)=>i).sort((a,b)=>list[a].pts-list[b].pts),t0=list[order[0]].pts;order.forEach((q,j)=>{list[q].show=j;list[q].time=(list[q].pts-t0)/scale});const span=(list[order.at(-1)].pts-t0)/scale,total=list.reduce((a,f)=>a+f.size,0),fps=span>0?(n-1)/span:30
-  return {kind:'mp4',codec:c.codec,description:c.description,width:W,height:H,rotation,colour,fps,count:n,duration:span+1/fps,bitrate:total*8/(span+1/fps),samples:list,order,scale,notes:notes(v,M),read:async i=>new Uint8Array(await file.slice(list[i].at,list[i].at+list[i].size).arrayBuffer())}
+  const all=list.map((f,i)=>i).sort((a,b)=>list[a].pts-list[b].pts),start=(list.find(f=>f.key)??list[0]).pts,lost=all.filter(q=>list[q].pts<start).length,order=all.slice(lost),t0=list[order[0]].pts
+  // a video that was cut can begin with pictures that belong to a key picture before the cut. Nobody can decode them; they get numbers below 0 and are left out
+  all.forEach((q,j)=>{list[q].show=j-lost;list[q].time=(list[q].pts-t0)/scale});const span=(list[order.at(-1)].pts-t0)/scale,total=list.reduce((a,f)=>a+f.size,0),fps=span>0?(order.length-1)/span:30
+  return {kind:'mp4',codec:c.codec,description:c.description,width:W,height:H,rotation,colour,fps,count:order.length,duration:span+1/fps,bitrate:total*8/(span+1/fps),samples:list,order,scale,notes:notes(v,M),read:async i=>new Uint8Array(await file.slice(list[i].at,list[i].at+list[i].size).arrayBuffer())}
  }
  throw Error('There is no video track in this file.')
 }

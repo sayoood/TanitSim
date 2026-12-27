@@ -5,6 +5,8 @@ import {kneesOf} from './convert-imagers.js'
 
 // darker corners: light that is left in the corner of the picture, as a polynomial in the squared radius (1 = corner)
 export const fallOf=(corner=1,width,height)=>[4/(width*width+height*height),-(1-corner),0,0]
+// How a picture for people is developed. brightness: darker scenes are lifted, but not fully. shoulder: this light becomes white. It follows the brightest 0.5 % of the scene, as the processor of a camera does; a fixed value would leave room for lights that a video does not contain, and its sky would turn grey
+export const toneOf=({mean,top=1})=>{const brightness=Math.min(5,Math.max(.55,1.5*(.18/mean)**.55));return {brightness,shoulder:Math.max(1.1,brightness*Math.min(1,Math.max(.25,top))),sharp:.35}}
 export const KNOTS=Array.from({length:8},(_,i)=>(i/7)**2)
 // noise of a video in light (1 = white) at eight brightnesses. noise8: sigma of the finished picture in steps of 255; every video has at least the rounding to whole steps
 export function noiseOfVideo({noise8=1,curve,contrast}){const c=C.curve(curve,contrast);return KNOTS.map(x=>{const v=c.to(x),n=Array.isArray(noise8)?at(noise8,v):noise8;return Math.hypot(n,Math.sqrt(1/12))/255*C.slope(c,v)})}

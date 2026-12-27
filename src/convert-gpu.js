@@ -7,15 +7,19 @@
 // Pictures lie in the textures with their first row at the top. Mathematics: convert-core.js; numbers of a pair of cameras: convert-setup.js
 export const LEVELS=4,KNEES=36,GRID=.35,TAPS=8
 const V='#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}'
+import {soften} from './convert-core.js'
 export const HEAD='#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;\n'
 export const cl='ivec2 lim(ivec2 p,ivec2 s){return clamp(p,ivec2(0),s-1);}\n'
 export const SH={}
-SH.linear=HEAD+cl+`uniform sampler2D y,u,v,table;uniform int kind;uniform vec3 range;uniform vec4 matrix;uniform vec2 centre;uniform vec4 fall;uniform float top;out vec4 o;
+SH.linear=HEAD+cl+`uniform sampler2D y,u,v,table;uniform int kind;uniform vec3 range;uniform vec4 matrix;uniform vec2 centre;uniform vec4 fall;uniform float top;uniform sampler2D seam;uniform int seams;out vec4 o;
 // kind 0: finished red, green, blue; 1: three planes; 2: brightness and a plane with both colours
 float lut(float x){float q=clamp(x,0.,1.)*1023.;int i=min(1022,int(q));return mix(texelFetch(table,ivec2(i,0),0).r,texelFetch(table,ivec2(i+1,0),0).r,q-float(i));}
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec3 c;
  if(kind==0)c=texelFetch(y,p,0).rgb;else{vec2 s=vec2(textureSize(u,0)),q=(vec2(p)+vec2(.5,.5))*.5/s+vec2(.25/s.x,0.);float Y=(texelFetch(y,p,0).r*top-range.x)*range.y,U,W;if(kind==1){U=texture(u,q).r;W=texture(v,q).r;}else{vec2 t=texture(u,q).rg;U=t.x;W=t.y;}U=(U*top-.50196)*range.z;W=(W*top-.50196)*range.z;c=vec3(Y+matrix.x*W,Y-matrix.y*U-matrix.z*W,Y+matrix.w*U);}
- float clip=max(c.r,max(c.g,c.b));vec2 d=vec2(p)+.5-centre;float r=dot(d,d)*fall.x,k=1.+r*(fall.y+r*(fall.z+r*fall.w));o=vec4(lut(c.r),lut(c.g),lut(c.b),0.)/max(.05,k);o.a=clip>=.985?1.:0.;}`
+ float clip=max(c.r,max(c.g,c.b));if(seams==1)c+=texelFetch(seam,p,0).r*range.y;vec2 d=vec2(p)+.5-centre;float r=dot(d,d)*fall.x,k=1.+r*(fall.y+r*(fall.z+r*fall.w));o=vec4(lut(c.r),lut(c.g),lut(c.b),0.)/max(.05,k);o.a=clip>=.985?1.:0.;}`
+// Sharpening of the camera, taken off in brightness (C.soften): first along the rows, then along the columns. Result: what has to be added to the brightness
+SH.seam1=HEAD+cl+`uniform sampler2D s;uniform vec4 taps[15];uniform vec3 luma;uniform int reach;out vec4 o;float v(ivec2 p,ivec2 z){return dot(texelFetch(s,lim(p,z),0).rgb,luma);}void main(){ivec2 p=ivec2(gl_FragCoord.xy),z=textureSize(s,0);vec4 a=v(p,z)*taps[0];for(int i=1;i<=reach;i++)a+=(v(p+ivec2(i,0),z)+v(p-ivec2(i,0),z))*taps[i];o=a;}`
+SH.seam2=HEAD+cl+`uniform sampler2D s,t;uniform vec4 taps[15],mix_;uniform vec3 luma;uniform float own;uniform int reach;out vec4 o;void main(){ivec2 p=ivec2(gl_FragCoord.xy),z=textureSize(s,0);vec4 a=texelFetch(t,p,0)*taps[0];for(int i=1;i<=reach;i++)a+=(texelFetch(t,lim(p+ivec2(0,i),z),0)+texelFetch(t,lim(p-ivec2(0,i),z),0))*taps[i];o=vec4(dot(a,mix_)+(own-1.)*dot(texelFetch(s,p,0).rgb,luma),0.,0.,1.);}`
 // Reading between pixels: a Gaussian with variance GRID does it smoothly but costs contrast. This filter gives the contrast back beforehand: together they are flat up to about 0.35 cycles per pixel
 SH.grid=HEAD+cl+`uniform sampler2D s;uniform ivec2 step_;out vec4 o;const float w[TAPS]=float[TAPS](WEIGHTS);void main(){ivec2 p=ivec2(gl_FragCoord.xy),z=textureSize(s,0);vec4 a=texelFetch(s,p,0);vec3 c=a.rgb*W0;for(int i=1;i<=TAPS;i++)c+=(texelFetch(s,lim(p+step_*i,z),0).rgb+texelFetch(s,lim(p-step_*i,z),0).rgb)*w[i-1];o=vec4(c,a.a);}`
 SH.half=HEAD+cl+`uniform sampler2D s;out vec4 o;void main(){ivec2 p=ivec2(gl_FragCoord.xy)*2,z=textureSize(s,0);vec4 c=vec4(0.);const float w[4]=float[4](.125,.375,.375,.125);for(int j=0;j<4;j++)for(int i=0;i<4;i++)c+=w[i]*w[j]*texelFetch(s,lim(p+ivec2(i-1,j-1),z),0);o=c;}`
@@ -115,7 +119,7 @@ export function gains(spread=0,n=256){
 }
 export function converter(gl){
  if(!gl.getExtension('EXT_color_buffer_float'))throw Error('This graphics card cannot draw into pictures with decimals (EXT_color_buffer_float).');gl.getExtension('OES_texture_float_linear')
- const w=gridWeights(),defs={W0:w[0].toFixed(9),WEIGHTS:w.slice(1).map(x=>x.toFixed(9)).join(','),LV:LEVELS,KN:KNEES,GRID:GRID.toFixed(3),TAPS},prog={},tex={},fb=gl.createFramebuffer(),vao=gl.createVertexArray();let size={},cam=null,slot=0,table=null,spreadOf=null;const at=l=>'s'+l+(slot?'b':''),lit=()=>slot?'lightb':'light'
+ const w=gridWeights(),defs={W0:w[0].toFixed(9),WEIGHTS:w.slice(1).map(x=>x.toFixed(9)).join(','),LV:LEVELS,KN:KNEES,GRID:GRID.toFixed(3),TAPS},prog={},tex={},fb=gl.createFramebuffer(),vao=gl.createVertexArray();let size={},cam=null,slot=0,table=null,spreadOf=null,softOf=null;const at=l=>'s'+l+(slot?'b':''),lit=()=>slot?'lightb':'light'
  const compile=(type,code)=>{const s=gl.createShader(type);gl.shaderSource(s,code);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s)+code.split('\n').map((l,i)=>i+1+' '+l).slice(0,6).join('\n'));return s}
  const program=name=>prog[name]??=(()=>{let code=SH[name];for(const k in defs)code=code.replaceAll(new RegExp('\\b'+k+'\\b','g'),defs[k]);code=code.replace('uniform vec2 centre,from,size;','uniform vec2 centre,from,size,full;')
   const p=gl.createProgram();gl.attachShader(p,compile(gl.VERTEX_SHADER,V));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,code));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(name+': '+gl.getProgramInfoLog(p));const at={};for(let i=0,n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i<n;i++){const a=gl.getActiveUniform(p,i),k=a.name.replace('[0]','');at[k]={at:gl.getUniformLocation(p,a.name),type:a.type,size:a.size}}return {p,at}})()
@@ -142,6 +146,7 @@ export function converter(gl){
    else{fill('y',W,H,'r8',im.y.data,undefined,im.y.stride);if(im.v){fill('u',...c,'r8',im.u.data,gl.LINEAR,im.u.stride);fill('v',...c,'r8',im.v.data,gl.LINEAR,im.v.stride);n.kind=1}else{fill('u',...c,'rg8',im.u.data,gl.LINEAR,im.u.stride/2);n.kind=2}}
    n.range=im.full?[0,1,1]:[16/255,255/219,255/224];n.matrix=matrices[im.matrix??'bt709'];reads={y:'y',u:'u',v:'v',table:'table'}}
   else{const t=texture('rgb',W,H,'rgba8',gl.LINEAR);gl.bindTexture(gl.TEXTURE_2D,t.id);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);if(ArrayBuffer.isView(im))gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,im);else gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,im);reads={y:'rgb',table:'table'}}
+  const q=cam.src.seam;if(q?.amount>0){const k=softOf?.of===q.amount+' '+q.radius?softOf:softOf={of:q.amount+' '+q.radius,...soften(q)},u={taps:k.taps,reach:k.reach,luma:n.kind?[1,0,0]:[.2126,.7152,.0722]};for(const t of ['soft','seam'])texture(t,W,H,t==='soft'?'rgba16':'r32');pass('seam1',{s:reads.y},u,'soft',W,H);pass('seam2',{s:reads.y,t:'soft'},{...u,mix_:k.mix,own:k.own},'seam',W,H);reads.seam='seam';n.seams=1}else n.seams=0
   texture(lit(),W,H,'rgba16',gl.LINEAR);pass('linear',reads,{...n,centre:[cam.src.cx,cam.src.cy],fall:cam.src.fall},lit(),W,H);prepare()
  }
  // light comes from elsewhere (tests: linear numbers without a video)

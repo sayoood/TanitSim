@@ -3,31 +3,36 @@ import {converter} from './convert-gpu.js'
 import {flow} from './convert-flow.js'
 import * as P from './convert-setup.js'
 import * as C from './convert-core.js'
-import {noiseSamples,noiseTable,edgeSamples,sharpnessOf} from './convert-source.js'
+import {noiseSamples,noiseTable,edgeSamples,sharpnessOf,seamSamples,seamsOf} from './convert-source.js'
 // the converter's judgement of itself (errors): SAFE times the measured error, at least FLOOR times the middle one. Both were set with one recorded drive (day, 1080p) and tested with two others
-const SAFE=2,FLOOR=.7
+const SAFE=2,FLOOR=.7,SEAMS=.985
 export function runner(gl){
- const e=converter(gl),F=flow(e);let cam=null,video=null,slots=[null,null],ring=[null,null,null],level=null,last=null
+ const e=converter(gl),F=flow(e);let cam=null,video=null,slots=[null,null],ring=[null,null,null],level=null,bright=null,last=null
  const forget=()=>{slots=[null,null];ring=[null,null,null];last=null}
  // cameras: result of source() and target() in convert-setup.js
- function set(src,dst,v=video){const pair=P.pair(src,dst);if(!cam||v!==video||JSON.stringify([src.width,src.height,src.curve,src.contrast,src.corner])!==JSON.stringify([cam.src.width,cam.src.height,cam.src.curve,cam.src.contrast,cam.src.corner]))forget();cam=pair;video=v;e.use(cam);return cam}
+ function set(src,dst,v=video){const pair=P.pair(src,dst);if(!cam||v!==video||JSON.stringify([src.width,src.height,src.curve,src.contrast,src.corner,src.seam])!==JSON.stringify([cam.src.width,cam.src.height,cam.src.curve,cam.src.contrast,cam.src.corner,cam.src.seam]))forget();cam=pair;video=v;e.use(cam);return cam}
  async function fetch_(i,slot){if(slots[slot]===i)return;const im=await video.get(i);if(im.rgba)e.load(im.rgba,slot);else e.load(im,slot);slots[slot]=i;if(ring[i%3]!==i){F.remember(i%3);ring[i%3]=i}}
  // picture k of the target camera. scale: 1 full size, 2 half size ... for a quick look
  async function picture(k,{scale=1,exposure=null,smooth=false,noise=true,movement=true,seed=1,tone={},step=1}={}){
   const S=cam.src,D=cam.dst,at=C.timing(S,D,k*step,video.count),i=at.frame,t0=performance.now()
   let now=slots.indexOf(i);if(now<0)now=slots[0]===null?0:slots[1]===null?1:slots[0]<slots[1]?0:1;const next=1-now
   if(movement&&video.count>1){if(i>0&&ring[(i-1)%3]!==i-1)await fetch_(i-1,next);await fetch_(i,now);if(i+1<video.count)await fetch_(i+1,next)}else await fetch_(i,now)
-  e.use(cam);const q=meter(now),mean=smooth&&level&&last!==null&&Math.abs(k-last)<=2?level+(q.mean-level)*Math.min(1,step/D.fps/.25):q.mean;level=mean;last=k
+  e.use(cam);const q=meter(now),slow=(v,old)=>smooth&&old&&last!==null&&Math.abs(k-last)<=2?old+(v-old)*Math.min(1,step/D.fps/.25):v,mean=slow(q.mean,level),top=slow(q.top,bright);level=mean;bright=top;last=k
   const shot=exposure?P.fixed(cam,exposure):P.shoot(cam,{mean});let moving=false;if(movement&&video.count>1)moving=F.measure(i%3,i+1<video.count?(i+1)%3:null,i>0?(i-1)%3:null)
-  e.use(P.exposed(cam,shot));e.convert({...shot,frame:k,shift:at.time*S.fps-i,flow:moving,scale},{noise,seed,from:now});e.develop({white:shot.white,...tone});return {k,source:i,time:at.time,shift:at.time*S.fps-i,shot,mean:q.mean,clipped:q.clipped,histogram:q.histogram,ms:performance.now()-t0,slot:now,cam,moving,other:slots[next]===i+1?1:slots[next]===i-1?-1:0}
+  e.use(P.exposed(cam,shot));e.convert({...shot,frame:k,shift:at.time*S.fps-i,flow:moving,scale},{noise,seed,from:now});e.develop({white:shot.white,...tone});return {k,source:i,time:at.time,shift:at.time*S.fps-i,shot,mean:q.mean,toned:{mean,top},clipped:q.clipped,histogram:q.histogram,ms:performance.now()-t0,slot:now,cam,moving,other:slots[next]===i+1?1:slots[next]===i-1?-1:0}
  }
  // brightness of the video in light: mean, share burnt out, how often each brightness occurs (32 steps of the root)
- function meter(slot){const m=e.meter(slot),n=m.data.length/4,h=new Float32Array(32);let s=0,c=0;for(let i=0;i<n;i++){const y=.2126*m.data[4*i]+.7152*m.data[4*i+1]+.0722*m.data[4*i+2];s+=y;c+=m.data[4*i+3];h[Math.min(31,Math.floor(Math.sqrt(Math.max(0,y))*32))]+=1/n}return {mean:Math.max(1e-4,s/n),clipped:c/n,histogram:h}}
- // sharpness and noise of the video, from some pictures spread over it and nine parts of each
- async function study(src,{pictures=5,part=320}={}){
-  const cam0=cam,v=video,noise=[],edges=[];e.use(P.pair(src,cam?.dst??P.target({px:[1920,1280],pitch:3,well:84000,read:1.5,db:120})));const W=src.width,H=src.height,a=Math.min(part,Math.floor(W/3)),b=Math.min(part,Math.floor(H/3));
-  for(let p=0;p<pictures;p++){const i=Math.floor((p+.5)/pictures*v.count),im=await v.get(i);e.load(im.rgba??im,0);for(let y=0;y<3;y++)for(let x=0;x<3;x++){const X=Math.floor((W-a)*x/2),Y=Math.floor((H-b)*y/2),d=e.region('light',X,Y,a,b);noiseSamples(d,a,b,noise);edgeSamples(d,a,b,edges,Math.hypot(X+a/2-W/2,Y+b/2-H/2)/Math.hypot(W/2,H/2))}}
-  const plain=P.noiseOfVideo({...src,noise8:0}),n=noiseTable(noise,plain.map(x=>x*.5)),s=sharpnessOf(edges);forget();if(cam0){cam=cam0;e.use(cam)}return {noise:n.table,common:n.common,sharp:s,blocks:noise.length}
+ function meter(slot){const m=e.meter(slot),n=m.data.length/4,h=new Float32Array(32),all=new Float32Array(n);let s=0,c=0;for(let i=0;i<n;i++){const y=.2126*m.data[4*i]+.7152*m.data[4*i+1]+.0722*m.data[4*i+2];s+=y;all[i]=m.data[4*i+3]>.5?1:y;c+=m.data[4*i+3];h[Math.min(31,Math.floor(Math.sqrt(Math.max(0,y))*32))]+=1/n}all.sort();return {mean:Math.max(1e-4,s/n),top:all[Math.floor(.995*(n-1))],clipped:c/n,histogram:h}}
+ // sharpening, sharpness and noise of the video, from some pictures spread over it and nine parts of each. The sharpening is measured first and taken off; the rest is measured without it. seam: given by hand, not measured
+ async function study(src,{pictures=6,part=320,seam}={}){
+  const cam0=cam,v=video,noise=[],edges=[],list=[],to=C.curve(src.curve,src.contrast).to,use=s=>e.use(P.pair(s,cam0?.dst??P.target({px:[1920,1280],pitch:3,well:84000,read:1.5,db:120})));const W=src.width,H=src.height,a=Math.min(part,Math.floor(W/3)),b=Math.min(part,Math.floor(H/3)),parts=f=>{for(let y=0;y<3;y++)for(let x=0;x<3;x++){const X=Math.floor((W-a)*x/2),Y=Math.floor((H-b)*y/2);f(X,Y,e.region(e.lightOf(0),X,Y,a,b))}};
+  for(let p=0;p<pictures;p++)list.push(await v.get(Math.floor((p+.5)/pictures*v.count)));const look=q=>{const o=[];use({...src,seam:q});for(const im of list){e.load(im.rgba??im,0);parts((X,Y,d)=>seamSamples(d,a,b,to,o))}return seamsOf(o)},found=look(null)
+  // SEAMS: from this ratio on nothing is left to explain. On videos with known sharpening the strength comes out 15 to 20 % too small, so nothing is taken off that was not put on. A seam below 4 % of the edge is not trusted: compression makes such seams too
+  if(seam===undefined){seam=null;if(found&&found.ratio<.8&&found.seen>.04){const radius=Math.max(.8,found.radius);let lo=0,hi=5;for(let i=0;i<5;i++){const m=(lo+hi)/2,q=look({amount:m,radius});if(q&&q.ratio<SEAMS)lo=m;else hi=m}seam={amount:(lo+hi)/2,radius}}}
+  const clean=seam?look(seam):found
+  src={...src,seam};use(src)
+  for(const im of list){e.load(im.rgba??im,0);parts((X,Y,d)=>{noiseSamples(d,a,b,noise);edgeSamples(d,a,b,edges,Math.hypot(X+a/2-W/2,Y+b/2-H/2)/Math.hypot(W/2,H/2))})}
+  const plain=P.noiseOfVideo({...src,noise8:0}),n=noiseTable(noise,plain.map(x=>x*.5)),s=sharpnessOf(edges);forget();if(cam0){cam=cam0;e.use(cam)}return {noise:n.table,common:n.common,sharp:s,seam,found,clean,blocks:noise.length}
  }
  // error of every part of the picture in units of the ruler: 1 = as far from the camera as a second picture of the same camera. Parts of 16 x 16 target pixels. The video tells its own error by the comparison of two pictures.
  // Compression can wipe the same faint texture out of both pictures; they then agree and are both wrong. and compression hands errors on from picture to picture. Therefore: the larger of the part and its neighbourhood (5 x 5 parts), not less than FLOOR times the middle of the picture, and SAFE times that. steps is the plain estimate of the middle part, without these margins
