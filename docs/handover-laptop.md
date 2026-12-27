@@ -24,7 +24,7 @@ The owner (the PI) has the last word. Between the two agents, the main agent dec
 2. Clone into a normal local folder. **Never put a `.git` folder into Google Drive.**
    `git clone https://github.com/sayoood/TanitSim C:\work\TanitSim`
 3. Copy the files that are not public from the project folder on Google Drive. This only reads there:
-   `node tools/clone-setup.mjs "G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA"`
+   `node tools/clone-setup.mjs "<project folder on the shared drive>"`
 4. `node server.mjs 4173`, then open `http://127.0.0.1:4173/look.html`. Hall 4 with driving robots must appear.
 5. `npm test`. Write the result into your coordination file **before** you change anything. That is your baseline.
 6. Build the engine: `pip install ziglang`, then `PY=python ARCH=native sh gym/build.sh native` in Git Bash. The default `ARCH=alderlake` is the processor of the workstation and may not run on the laptop. `-DW=8` needs AVX2.

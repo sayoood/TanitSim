@@ -57,3 +57,12 @@ test('a filmed car seen from a side that the film never saw is drawn as a model'
  assert.equal(aloft(1.5),0);assert.equal(aloft(4),1);assert.ok(aloft(2.8)>.2&&aloft(2.8)<.6)
  assert.equal(unfilmed({...a,h:Math.PI},eye(0,20)),false);assert.equal(unfilmed({...a,sides:undefined},eye(0,20)),false)               // turned round; without a measurement nothing changes
 })
+
+test('119: far beside the filmed way the clean models lead, not on it, beside it or beyond its end',async()=>{
+ const {astray}=await import('../src/real-world.js'),x=[],z=[],h=[];for(let i=0;i<60;i++){x.push(i);z.push(0);h.push(Math.PI/2)}for(let i=1;i<60;i++){x.push(59);z.push(i);h.push(Math.PI)}
+ const ego={x,z,h},at=(a,b)=>astray(ego,{x:a,z:b})
+ assert.equal(at(20,0),0);assert.equal(at(20,-3.6),0);assert.equal(at(20,3.9),0)      // on the way and in the next lane
+ assert.ok(at(20,-6)>0&&at(20,-6)<at(20,-7));assert.equal(at(20,-9.5),1)              // in a side street
+ assert.equal(at(-30,0),0);assert.equal(at(59,90),0)                                  // before the start and beyond the end
+ assert.ok(at(75,0)>.9)                                                               // straight on where the film turned
+})

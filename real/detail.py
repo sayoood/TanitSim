@@ -7,7 +7,7 @@ from common import *
 from dots import undot
 c,folder=sys.argv[1:3]; o=dict(quality=82,skip=0)
 for a in sys.argv[3:]: k,v=a.split('='); o[k]=v if k=='extra' else int(v)
-D=WORK+c+'/'; OUT='G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/'; S=json.load(open(OUT+'scene.json')); film=json.load(open(OUT+'film.json')); z=np.load(D+'scene.npz'); keys=z['keys']; num={int(k):int(v['n']) for k,v in json.load(open(D+'numbers.json')).items()} if os.path.exists(D+'numbers.json') else {}; path=S['camera']['path']; park=set(REVIEW.get(c,{}).get('parked',[]))
+D=WORK+c+'/'; OUT=PUBLIC+c+'/'; S=json.load(open(OUT+'scene.json')); film=json.load(open(OUT+'film.json')); z=np.load(D+'scene.npz'); keys=z['keys']; num={int(k):int(v['n']) for k,v in json.load(open(D+'numbers.json')).items()} if os.path.exists(D+'numbers.json') else {}; path=S['camera']['path']; park=set(REVIEW.get(c,{}).get('parked',[]))
 dots=np.load(D+'dots.npy',mmap_mode='r'); glass=cv2.imread(OUT+'glass.jpg')[...,::-1]/255.; dark=cv2.imread(OUT+'glass-dark.jpg')[...,::-1][...,:1]/255.; up=lambda a: cv2.resize(a.astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR).reshape(H,W,-1); glass,dark=up(glass),1-up(dark)*.25
 # the reflection in the windscreen wanders and changes its strength from picture to picture (pattern.py)
 PT=None

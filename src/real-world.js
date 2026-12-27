@@ -64,6 +64,11 @@ export function startReal(sim){
 }
 /** 0 at the height of the filming car, 1 from 3.5 m above the ground: there the clean models take over from the film points for everything near. */
 export function aloft(h){const u=max(0,min(1,(h-2.3)/1.2));return u*u*(3-2*u)}
+/** 0 on the filmed way and in the lane beside it, 1 from 9 m to the side of it, as after a turn the film did not take: the points were never checked from there. Beyond the ends of the film only the way to the side counts. */
+export function astray(ego,at){
+ const {x,z,h}=ego;let k=0,best=1e18;for(let i=0;i<x.length;i++){const a=at.x-x[i],b=at.z-z[i],d=a*a+b*b;if(d<best){best=d;k=i}}
+ const side=k>0&&k<x.length-1?Math.sqrt(best):abs((at.x-x[k])*cos(h[k])+(at.z-z[k])*sin(h[k])),u=max(0,min(1,(side-4)/5));return u*u*(3-2*u)
+}
 /** True when an eye looks at a road user from a side the film never saw (real/sides.py), from high above or from much nearer. Its points would show gaps there; a clean model stands in. strict: the eye is already above the street, where the smooth bodies of houses stand around it. */
 export function unfilmed(a,eye,strict=false){
  const s=a.sides;if(!s)return false
@@ -76,11 +81,13 @@ const WINTER=['male-adult-10','female-adult-12','business-female-02','male-adult
 const KIND={van:'car',motorbike:'cyclist',bike:'cyclist',person:'person',car:'car',truck:'truck',bus:'bus'}
 // which model stands for a filmed car, where it is seen from a side that the film never saw
 const FORMS={sedan:'realistic-modern-car',wagon:'luxury-station-wagon',hatch:'cream-hatchback-car',small:'brown-hatchback-car',van:'white-delivery-van'}
+/** The cars of this street for which a model can stand in: their models are loaded in advance, so that nobody sees a car without its model. */
+export const standIns=sim=>sim.world.real.scene.actors.filter(a=>a.form&&!a.none).map(a=>appear(sim,a))
 function appear(sim,a){
  const e=sim.site.real.edits.actors?.[a.id]??{},walker=a.kind==='person',o=walker?{id:BASE+a.id,kind:'person'}:size({id:BASE+a.id,kind:KIND[a.kind]??'car'})
  Object.assign(o,{w:a.size[1],height:a.size[2],l:a.size[0],label:a.kind,v:0,s:0,d:0,off:0,dir:1,track:0,style:.5,brake:false,indicator:0,scripted:true,pinned:true,real:a.n,realId:a.id,still:!!a.still,parked:!!a.still&&!walker,wait:0})
  if(o.kind==='car')o.roll=[0,0,0,0,0]
- if(a.view)o.sides={view:a.view,near:a.near,none:!!a.none}
+ if(a.view)o.sides={view:a.view,near:a.near,none:!!a.none,after:a.after}
  if(a.stand)o.stand=a.stand
  if(walker)o.avatar=WINTER[a.id%WINTER.length]
  if(o.kind==='car'&&a.form)o.look={model:FORMS[a.form],...(a.paint?{paint:a.paint}:{})}
@@ -120,7 +127,7 @@ export function realTraffic(sim,dt){
  const R=sim.site.real,{scene}=sim.world.real,E=R.edits,o=sim.world.net.origin
  R.t+=dt;if(R.t>scene.duration)R.over=true
  const ego=atTime(scene.ego,min(R.t,scene.duration)),e=sim.ego
- R.away=hypot(ego.x-e.x,ego.z-e.z);if(R.away>1.2)R.apart=true
+ R.away=hypot(ego.x-e.x,ego.z-e.z);if(R.replay)R.apart=false;else if(R.away>1.2)R.apart=true // a jump in time is not a car that left the way
  // Whoever was changed or added, and the car itself once it left its recorded place, is somebody to react to.
  const foreign=[...(R.apart?[{...e,w:1.96,l:4.93,kind:'ego'}]:[]),...sim.cars.filter(c=>c.real==null||c.changed),...sim.people.filter(c=>c.real==null||c.changed),...(sim.objects??[])]
  for(const a of scene.actors){

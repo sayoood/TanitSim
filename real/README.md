@@ -79,7 +79,9 @@ A film from a car shows every house from one side. Points learned from it are sm
 | k | `clearhouses.py` or `limits.py` | from which side and distance a filmed point may be drawn |
 | l | `houses.py <clip> <world> <blender out> <folder>` | page file `houses.bin` with its picture pages |
 | m | `sides.py <clip>` | from which side every car was filmed, its colour, how a parked car stands. From other sides the page draws a clean car model |
-| n | `pack.py … road=<folder>` | one hue for the tar; afterwards `plates.mjs`, `steady.py`, `pattern.py`, `detail.py` measure the fine structure again on top of the finished models |
+| n | `pack.py … road=<folder> chain=.2 blots=17 bonnet=5` | `road`: one hue for the tar, and no points in the space that filmed cars drove through; `chain`: long points become chains of short ones (`chains.py`); `blots`: soft points in the air fade this many degrees earlier; `bonnet`: road points nearer than this many metres give way to the modelled ground |
+| o | `ends.py <clip>` | corrects the end of a way where the picture edge cut the box of a road user (`common.py`: `ends`) |
+| p | `plates.mjs`, `steady.py`, `pattern.py`, `detail.py` | measure the fine structure again on top of the finished models. **Always the last step**: every change before it changes what is missing |
 
 Look at the result from the filmed places first (`shoot.mjs`, with and without `stage.bodies`): there nothing may change. Then look back, to both sides, and into the new streets.
 

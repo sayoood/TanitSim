@@ -2,7 +2,7 @@
 // Everything is drawn with camera colours. Meshes of TaniWorld are lit by the filmed street itself: a small cube picture of it is taken while driving.
 import * as T from 'three'
 import {readWorld,realSplats} from './real-splats.js'
-import {filmed,unfilmed,aloft,atTime} from './real-world.js'
+import {filmed,unfilmed,aloft,astray,atTime} from './real-world.js'
 import {realSolid} from './real-solid.js'
 import {parseDetail,realDetail,realPlate} from './real-detail.js'
 import {realLight} from './real-light.js'
@@ -84,8 +84,10 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  /** True when this road user is drawn from the film and not as a model. */
  const natural=a=>(a.real>0||a.still&&a.realId!=null)&&!a.swap&&!a.loose&&!a.fall&&!strange(a)
  /** How far the eye has left the filmed way: the clean models take over earlier then. [angle taken off every limit, metres within which only models show] */
- const leaving=(sim,at)=>{const h=at.y-sim.world.land.height(at.x,at.z),u=houses&&api.bodies&&at.y>-1e5?aloft(h):0;return [0,u*api.around]}
- const eyeAt=new T.Vector3(0,-1e6,0),strange=a=>api.models!==false&&!(filming&&data?.follows)&&eyeAt.y>-1e5&&unfilmed(a,eyeAt,splat?.uniforms.leave.value.y>0)
+ const leaving=(sim,at)=>{if(!houses||!api.bodies||at.y<-1e5)return [0,0];const h=at.y-sim.world.land.height(at.x,at.z);return [0,max(aloft(h),sim.site.real.replay?0:astray(sim.world.real.scene.ego,at))*api.around]}
+ // sides.after: from this second on only sides that the film never saw were in its picture (real/ends.py)
+ let moment=0
+ const eyeAt=new T.Vector3(0,-1e6,0),strange=a=>api.models!==false&&unseen(a)&&(!api.standing||api.standing(a)),unseen=a=>(moment>a.sides?.after||!(filming&&data?.follows)&&eyeAt.y>-1e5&&unfilmed(a,eyeAt,splat?.uniforms.leave.value.y>0))
  let now={...LOOKS.filmed,k:0}
  // ---- lamps in front of the filmed traffic lights; they show only while the user has chosen another state
  const heads=new T.Group();heads.visible=false;root.add(heads);let headsOf=null
@@ -99,7 +101,7 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  /** Places, looks, lights and shadows for one moment. */
  function update(sim,w,far,eyes){
   if(!splat||id!==sim.world.real.id)return null
-  if(eyes)eyeAt.setFromMatrixPosition(eyes.matrixWorld);splat.uniforms.leave.value.set(...(api.leave??leaving(sim,eyeAt)));{const R=sim.site.real,q=R.replay?atTime(sim.world.real.scene.ego,R.t):null;data.follows=!!q&&!R.apart&&hypot(sim.ego.x-q.x,sim.ego.z-q.z)<.6} // the exact replay shows filmed road users only; not so a camera at the side of the car (R.apart, real/data.mjs)
+  if(eyes)eyeAt.setFromMatrixPosition(eyes.matrixWorld);splat.uniforms.leave.value.set(...(api.leave??leaving(sim,eyeAt)));{const R=sim.site.real,q=R.replay?atTime(sim.world.real.scene.ego,R.t):null;moment=R.t;data.follows=!!q&&!R.apart&&hypot(sim.ego.x-q.x,sim.ego.z-q.z)<.6} // the exact replay shows filmed road users only; not so a camera at the side of the car (R.apart, real/data.mjs)
   const U=splat.uniforms,R=w.real??{},L=LOOKS[R.look]??LOOKS.filmed,k=clamp(R.mix??1,0,1),e=sim.ego;now={...L,k};seen.clear();const actorsNow=new Map();for(const a of sim.cars)if(a.realId!=null)actorsNow.set(a.realId,a)
   for(const a of [...sim.cars,...sim.people]){if(!natural(a)||!(a.real>0))continue;E.set(a.pitch??0,-a.h,0);m.compose(v.set(a.x,a.ground,a.z),q.setFromEuler(E),one);splat.place(a.real,m);splat.paint(a.real,a.paint??null);const o=data.actorOf?.get(a.real),g=o?.lit,s=o?.swing,t=sim.site.real.t,x=s?again(s.t,t):0;splat.lit(a.real,g?valueAt(g,t):0,s?valueAt({t:s.t,v:s.a},x):0,s?valueAt({t:s.t,v:s.b},x):0);seen.add(a.real)}
   for(const a of data.scene.actors){if(a.n&&!seen.has(a.n))splat.place(a.n,null)
@@ -172,7 +174,7 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  }
  // ---- the eye of the phone: same place, same lens, same moment, and the reflections in the windscreen
  const pane=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,toneMapped:false,uniforms:{glass:{value:black},dark:{value:black},add:{value:0},move:{value:new T.Vector3(0,0,1)}},vertexShader:'varying vec2 p;void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader:'uniform sampler2D glass,dark;uniform float add;uniform vec3 move;varying vec2 p;void main(){vec2 q=p-move.xy;gl_FragColor=add>.5?vec4(textureLod(glass,q,0.).rgb*move.z,1.):vec4(vec3(1.-textureLod(dark,q,0.).r*.25),1.);}'})),flat=new T.OrthographicCamera(-1,1,1,-1,0,1),front=new T.Scene();pane.frustumCulled=false;front.add(pane)
+  fragmentShader:'uniform sampler2D glass,dark;uniform float add;uniform vec3 move;varying vec2 p;void main(){vec2 q=p-move.xy;gl_FragColor=add>.5?vec4(textureLod(glass,q,0.).rgb*move.z,1.):vec4(vec3(1.-textureLod(dark,q,0.).r*.25*move.z),1.);}'})),flat=new T.OrthographicCamera(-1,1,1,-1,0,1),front=new T.Scene();pane.frustumCulled=false;front.add(pane)
  /** Puts the camera where the phone was; after leaving the filmed way it stays fixed to the car. */
  function eye(cam,sim,aspect){
   paneTime=sim.site.real.t
@@ -183,9 +185,10 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  }
  let paneTime=0
  function windscreen(){
-  if(!film)return;const m=pane.material,auto=renderer.autoClear;renderer.autoClear=false;m.uniforms.glass.value=film.glass;m.uniforms.dark.value=film.dark
+  // it mirrors the dashboard in the light of the film, so it goes when the light changes
+  const own=now&&(now.style||now.at)?1-now.k:1;if(!film||own<=0)return;const m=pane.material,auto=renderer.autoClear;renderer.autoClear=false;m.uniforms.glass.value=film.glass;m.uniforms.dark.value=film.dark
   // the phone steadies its picture, so the reflection wanders a little (real/pattern.py)
-  if(film.pane){const t=data&&min(paneTime,data.scene.duration),a=[0,1,2].map(i=>valueAt({t:film.t,v:film.pane.map(r=>r[i])},t));m.uniforms.move.value.set(a[0]/1920,-a[1]/1080,1)}else m.uniforms.move.value.set(0,0,1)
+  if(film.pane){const t=data&&min(paneTime,data.scene.duration),a=[0,1,2].map(i=>valueAt({t:film.t,v:film.pane.map(r=>r[i])},t));m.uniforms.move.value.set(a[0]/1920,-a[1]/1080,own)}else m.uniforms.move.value.set(0,0,own)
   m.blending=T.CustomBlending;m.blendEquation=T.AddEquation;m.blendSrc=T.ZeroFactor;m.blendDst=T.SrcColorFactor;m.uniforms.add.value=0;m.needsUpdate=true;renderer.render(front,flat);m.blendSrc=T.OneFactor;m.blendDst=T.OneFactor;m.uniforms.add.value=1;m.uniformsNeedUpdate=true;renderer.render(front,flat);renderer.autoClear=auto
  }
  /** Solid surfaces instead of the picture, for sensors that measure distances. */
@@ -193,6 +196,6 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  let plates=null
  /** Filmed colour, distance and road user for an eye (used to make detail.bin). */
  const plateOf=(cam,W,H)=>{plates??=realPlate(renderer,splat);if(houses&&api.bodies)plates.bodies=houses.plate;const p=plates.draw(cam,W,H);if(houses){plates.bodies=null;if(detail)detail.bodies=houses.plate}return p}
- const api={fineness:.42,around:400,leave:null,bodies:true,models:true,housesReady:Promise.resolve(false),get houses(){return houses},root,bones,solid,plateOf,get detail(){return detail},detailReady:Promise.resolve(false),eye,windscreen,get mirrored(){return cube},get filming(){return filming},set filming(x){filming=!!x},prepare,update,before,light,natural,get now(){return now},get looks(){return [...(rules?.looks??[]),...(splat?.world.styles._light?['sun-anywhere']:[])]},lamp:relight,get splat(){return splat},get data(){return data},get ready(){return !!splat},set exact(x){exact=x;if(splat)splat.exact=x},filmed:t=>filmed(data,t)}
+ const api={fineness:.42,around:400,leave:null,bodies:true,models:true,modelsReady:false,standing:null,housesReady:Promise.resolve(false),get houses(){return houses},root,bones,solid,plateOf,get detail(){return detail},detailReady:Promise.resolve(false),eye,windscreen,get mirrored(){return cube},get filming(){return filming},set filming(x){filming=!!x},prepare,update,before,light,natural,get now(){return now},get looks(){return [...(rules?.looks??[]),...(splat?.world.styles._light?['sun-anywhere']:[])]},lamp:relight,get splat(){return splat},get data(){return data},get ready(){return !!splat},set exact(x){exact=x;if(splat)splat.exact=x},filmed:t=>filmed(data,t)}
  return api
 }

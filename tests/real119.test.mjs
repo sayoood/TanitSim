@@ -18,6 +18,11 @@ for(const id of clips){
   for(let i=0;i<60*Math.min(20,S.duration-3);i++){step(s,none);const q=atTime(S.ego,s.site.real.t);far=Math.max(far,hypot(q.x-s.ego.x,q.z-s.ego.z));high=Math.max(high,abs(q.y-s.ego.body.y));speed=Math.max(speed,abs(q.v-s.ego.v))}
   assert.ok(far<.02,'way '+far);assert.ok(high<.02,'height '+high);assert.ok(speed<.05,'speed '+speed);assert.equal(s.contacts,0)
  })
+ test(id+': a jump in time stays a replay; only a car that really left the way counts as apart',()=>{
+  const s=start(id),R=s.site.real;for(let i=0;i<30;i++)step(s,none)
+  for(const at of [15,4,22]){R.t=at;for(let i=0;i<3;i++)step(s,none);assert.ok(!R.apart,'jump to '+at)}
+  assert.ok(takeWheel(s));for(let i=0;i<240;i++)step(s,{steer:0,throttle:0,brake:1});assert.ok(R.away>1.2&&R.apart)
+ })
  test(id+': every recorded road user stands where it was filmed',()=>{
   const s=start(id);for(let i=0;i<600;i++)step(s,none)
   let n=0;for(const a of S.actors){const q=recorded(a,s.site.real.t),c=[...s.cars,...s.people].find(c=>c.realId===a.id);assert.equal(!!q,!!c,'road user '+a.id);if(!c)continue;n++;assert.ok(c.id<65533);assert.ok(hypot(c.x-q.x,c.z-q.z)<.12,a.id+' off by '+hypot(c.x-q.x,c.z-q.z))}

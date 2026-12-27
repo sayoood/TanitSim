@@ -8,7 +8,7 @@ from scipy.ndimage import distance_transform_edt, binary_dilation, binary_fill_h
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from common import *
-c,src,more,film=sys.argv[1:5]; D=WORK+c+'/'; OUT='G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/'; t0=time.time(); say=lambda *a: print(*a,round(time.time()-t0),'s',flush=True)
+c,src,more,film=sys.argv[1:5]; D=WORK+c+'/'; OUT=PUBLIC+c+'/'; t0=time.time(); say=lambda *a: print(*a,round(time.time()-t0),'s',flush=True)
 F=np.load(src+'/faces.npz'); E=np.load(more+'/extra.npz'); MH=json.load(open(src+'/materials.json')); ME=json.load(open(more+'/extra.json')); q=np.load(film); v,f,co=q['v'],q['f'],q['c']
 card=np.abs(E['off']).sum((1,2))>0; name=np.array([m['name'] for m in ME]); kind=name[E['m']]; ground=np.array([n.startswith(('yard','meadow')) for n in name])[E['m']]&~card; other=~ground&~card
 # ---- colours of the bodies: their pictures, seen from far away

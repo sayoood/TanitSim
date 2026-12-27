@@ -70,6 +70,7 @@ def land(p): p=np.asarray(p,float); q=((p-lo)/C5).astype(np.float32); return cv2
 HB=[corners(h,.8) for h in json.load(open(B+'houses.json'))+(json.load(open(B+'clones.json')) if os.path.exists(B+'clones.json') else [])]
 def inhouse(p):
     r=np.zeros(len(p),bool)
+    for k in MA.J.get('free',[]): r|=np.array([cv2.pointPolygonTest(np.float32(k),(float(a_),float(b_)),False)>=0 for a_,b_ in p])   # branches.json: places where no piece of another street may stand
     for k in HB: a_,b_=k[1]-k[0],k[3]-k[0]; q=p-k[0]; u=q@a_/(a_@a_); v=q@b_/(b_@b_); r|=(u>0)&(u<1)&(v>0)&(v<1)
     return r
 # ---- strips
@@ -137,6 +138,12 @@ if os.path.exists(B+'posts.json'):
             for i in range(1,len(V)-1):
                 for tri in ((V[0],V[i],V[i+1]),): T.append(tri); U.append(((.5,.5),(.6,.5),(.6,.6))); M.append(back); O.append([(0,0)]*3); K.append(0); FAR.append(far)
     for nr,q in enumerate(json.load(open(B+'posts.json'))): s_,d_=np.array([q['s']]),np.array([q['d']]); post(q,MA.place(s_,d_)[0],float(MA.height(s_,d_)[0]),0.,nr); again(lambda x,h_,ang,ok,q=q,nr=nr: post(q,x[0],float(h_[0]),ang,nr),s_,d_,None,8.)
+if os.path.exists(B+'posts.json'):   # traffic lights (scene.json): an arm to the nearest mast, or an own pole, behind every head
+    SC=json.load(open(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/public/real/'+clip+'/scene.json')); L_=json.load(open(B+'posts.json')); XY=np.array([MA.place(np.array([q['s']]),np.array([q['d']]))[0] for q in L_])
+    for h_ in [h for g in SC.get('signals') or [] for h in g.get('heads',[])]:
+        k_=h_.get('size',1); c=np.array([h_['x']-SC['origin']['x'],SC['origin']['z']-h_['z'],h_['y']]); back_=np.array([math.sin(h_['h']),math.cos(h_['h']),0]); c=c+back_*.1; far_=np.linalg.norm(XY-c[:2],axis=1); far_=np.where([q.get('h',0)>5 and not q.get('head') for q in L_],far_,99); i=int(far_.argmin())
+        if far_[i]<8: g_=c+np.array([0,0,.30*k_]); m_=np.r_[XY[i],g_[2]]; tube(m_,g_+(g_-m_)/max(np.linalg.norm(g_-m_),.1)*.12,.045 if far_[i]>2 else .03,zinc)
+        else: s_=np.linspace(MA.s0,MA.s1,4000) if hasattr(MA,'s0') else np.linspace(float(y['s0']),float(y['s1']),4000); a_=MA.place(s_,np.zeros_like(s_)); n_=MA.frame(s_)[1]; n_=np.stack([-n_[:,1],n_[:,0]],-1); d_=((c[:2]-a_)*n_).sum(1); j=int(np.argmin(np.linalg.norm(a_+n_*d_[:,None]-c[:2],axis=1)+abs(d_)*.02)); z_=float(MA.height(s_[j:j+1],d_[j:j+1])[0]); e_=np.array([math.cos(h_['h']),-math.sin(h_['h']),0])*.26*k_; tube(np.r_[c[:2]+e_[:2],z_-.1],c+e_+np.array([0,0,.6*k_]),.055,zinc); tube(c+e_+np.array([0,0,.3*k_]),c+np.array([0,0,.3*k_]),.03,zinc)
 if BURN: json.dump([dict(x=p[0],y=p[1],z=p[2]) for p in BURN],open(os.environ['REAL_WORK']+'/'+clip+'/lamps-posts.json','w')); print('lamps on posts',len(BURN))
 # ---- plants: upright cards that turn to the viewer; far away in the haze of the film
 pics={}

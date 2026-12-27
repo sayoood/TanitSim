@@ -23,7 +23,7 @@ if o['posts']:  # around a modelled post (street3d.py) only 12 degrees more: a m
     import json; from branches import Main
     ma=Main(o['posts']+'/'); post=np.array([ma.place([q['s']],[q['d']])[0] for q in json.load(open(o['posts']+'/posts.json'))]); hit=torch.tensor((np.linalg.norm(xy[:,None,:2]-post[None],axis=2).min(1)<1.7))&~flat; cone=torch.where(hit,wide+math.radians(12),cone); print('beside posts',int(hit.sum()))
 cone[idle]=0; least=torch.where((near>o['far'])&~idle,near*.9,torch.zeros_like(near))
-SC='G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/scene.json'
+SC=PUBLIC+c+'/scene.json'
 if o['posts'] and os.path.exists(SC):  # what the cut (cut.py) left of a parked car goes together with its filmed side (sides.py)
     import json; up=xy[:,2]-g['height'][iy,ix]; free=(torch.load(D+world+'/parked.pt',map_location='cpu',weights_only=False)['owner'].numpy()[:n]==0)&(up>.25)&(up<2.4); q0=json.load(open(SC)); k0=0
     for a in q0['actors']:

@@ -5,7 +5,7 @@ import path from 'node:path'
 import {createHash} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 const [,,from,flag]=process.argv,here=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..')
-if(!from||!fs.existsSync(path.join(from,'src/sim.js'))){console.log('Give the project folder, for example: node tools/clone-setup.mjs "G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA"');process.exit(1)}
+if(!from||!fs.existsSync(path.join(from,'src/sim.js'))){console.log('Give the project folder, for example: node tools/clone-setup.mjs "D:/path/to/TanitSimA"');process.exit(1)}
 if(path.resolve(from)===here){console.log('This is the project folder itself; nothing to do.');process.exit(0)}
 const list=['public/streetRough.png','public/q4-body.glb','public/look-rig.glb','public/look-rig-shadow.png','public/gym-rig.glb','public/gym-rig-shadow.png','real/streets.json'],sha=f=>createHash('sha256').update(fs.readFileSync(f)).digest('hex')
 const walk=d=>fs.existsSync(path.join(from,d))?fs.readdirSync(path.join(from,d),{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+'/'+e.name):[d+'/'+e.name]):[]

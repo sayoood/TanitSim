@@ -4,7 +4,7 @@ Seen from the way of the film a body is not drawn (limit per corner), so the fil
 import sys, os, json, math, struct, numpy as np, cv2, torch
 from scipy.spatial import cKDTree
 from common import *
-c,world,src,*r=sys.argv[1:]; more=r.pop(0)+'/' if r and '=' not in r[0] else None; o=dict(dot=.02,page=4096,quality=92); [o.__setitem__(k,float(v)) for k,v in (a.split('=') for a in r)]; D=WORK+c+'/'; OUT='G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/'; F=np.load(src+'/faces.npz'); MT=json.load(open(src+'/materials.json')); PG=int(o['page']); nh=len(MT); EX=np.load(more+'extra.npz') if more else None; MT=[dict(q,scale=.02/o['dot']) for q in MT]+([dict(q,scale=1.) for q in json.load(open(more+'extra.json'))] if more else [])
+c,world,src,*r=sys.argv[1:]; more=r.pop(0)+'/' if r and '=' not in r[0] else None; o=dict(dot=.02,page=4096,quality=92); [o.__setitem__(k,float(v)) for k,v in (a.split('=') for a in r)]; D=WORK+c+'/'; OUT=PUBLIC+c+'/'; F=np.load(src+'/faces.npz'); MT=json.load(open(src+'/materials.json')); PG=int(o['page']); nh=len(MT); EX=np.load(more+'extra.npz') if more else None; MT=[dict(q,scale=.02/o['dot']) for q in MT]+([dict(q,scale=1.) for q in json.load(open(more+'extra.json'))] if more else [])
 # ---- picture pages: every texture with a rim of repeated edge pixels, so that small versions do not mix neighbours
 GAP=24; items=[]
 for j,m in enumerate(MT):

@@ -5,7 +5,7 @@ import sys, os, json, time, struct, numpy as np, torch
 from concurrent.futures import ThreadPoolExecutor
 from common import *
 from lookfield import *
-c,world,actors,folder,*rest=sys.argv[1:]; o=dict(skip='',sky='0',clouds=WORK+'skies',more=''); [o.__setitem__(*a.split('=',1)) for a in rest]; D=WORK+c+'/'; OUT='G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/'; t0=time.time(); P=Pairs(c,folder); names=P.names(); W0=torch.load(D+world+'/world.pt',map_location='cpu',weights_only=False); P.tone=W0.get('look')
+c,world,actors,folder,*rest=sys.argv[1:]; o=dict(skip='',sky='0',clouds=WORK+'skies',more=''); [o.__setitem__(*a.split('=',1)) for a in rest]; D=WORK+c+'/'; OUT=PUBLIC+c+'/'; t0=time.time(); P=Pairs(c,folder); names=P.names(); W0=torch.load(D+world+'/world.pt',map_location='cpu',weights_only=False); P.tone=W0.get('look')
 with ThreadPoolExecutor(10) as p: I=dict(zip(names,p.map(P.load,names)))
 s=W0['splats']; X=s['means'].numpy().astype(np.float32); k=code(X,STEP[0]); cells,own,n=np.unique(k,return_inverse=True,return_counts=True); mid=np.stack([np.bincount(own,X[:,a]) for a in range(3)],-1)/n[:,None]; A=torch.load(D+actors+'/actors.pt',map_location='cpu',weights_only=False) if actors!='-' else None; ids=list(A['ids']) if A is not None else []
 # more pictures of the same looks, painted by our own network (looknet.py) from other places: they count half

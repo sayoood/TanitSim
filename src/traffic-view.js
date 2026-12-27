@@ -19,7 +19,7 @@ export function trafficKit({maps,lightField}){
  function choose(a,region){
   if(a.kind==='bus')return byKey.coach?{key:'coach'}:null
   if(a.kind==='truck')return null
-  const swap=a.look?.model?vehicles.findIndex(v=>v[0]===a.look.model):-1,index=swap>=0&&swap<6?swap:kindIndex(a.id),q=hash(a.id),job=a.blue?[1,region==='us'?'police-us':'police-de']:(duty[region]??[]).find(([share])=>q<share)
+  const swap=a.look?.model?vehicles.findIndex(v=>v[0]===a.look.model):-1,index=swap>=0&&swap<6?swap:kindIndex(a.id),q=hash(a.id),job=a.realId!=null?null:a.blue?[1,region==='us'?'police-us':'police-de']:(duty[region]??[]).find(([share])=>q<share)
   if(!fits(modelFor(a.id,index,region),index))return null
   return {classIndex:index,livery:index===5?undefined:a.model==='gvt'?undefined:job?.[1]}
  }
@@ -45,5 +45,7 @@ export function trafficKit({maps,lightField}){
   if(o.userData.garage&&!o.userData.stats().loaded)return
   if(crumple(o,d?.dents)&&d&&o.userData.crack&&d.level>.35)o.userData.crack(d.level)
  }
- return {make,pose,damage,stats,async ready(){while(waiting.size)await Promise.all([...waiting])},preload:g.preload}
+ return {make,pose,damage,stats,async ready(){while(waiting.size)await Promise.all([...waiting])},preload:g.preload,
+  /** Loads the models of these cars in advance. */
+  prepare:(list,region)=>g.preload([...new Set(list.map(a=>{const c=choose(a,region);return c&&(c.key??modelFor(a.id,c.classIndex,region).key)}).filter(Boolean))])}
 }

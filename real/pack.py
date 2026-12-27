@@ -7,7 +7,7 @@ from common import *
 from export import write, from_torch, quat_mul
 c,world,actors=sys.argv[1:4]; o=dict(cut=.02,cap=1800000,road='',chain=0.,blots=0.,bonnet=0.); 
 for a in sys.argv[4:]: k,v=a.split('=',1); o[k]=v if o[k]=='' else type(o[k])(float(v))
-D=WORK+c+'/'; OUT='G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/'; W0=torch.load(D+world+'/world.pt',map_location='cpu',weights_only=False); g=np.load(groundfile(c)); z=np.load(D+'scene.npz')
+D=WORK+c+'/'; OUT=PUBLIC+c+'/'; W0=torch.load(D+world+'/world.pt',map_location='cpu',weights_only=False); g=np.load(groundfile(c)); z=np.load(D+'scene.npz')
 s=W0['splats']; op=torch.sigmoid(s['opacities']).numpy(); keep=op>o['cut']
 if W0.get('limit'): keep&=W0['limit']['cone'].numpy()>.02  # no camera ever saw these
 # camera places as measured again during the training, for the replay (scene.py)
@@ -19,20 +19,57 @@ if keep.sum()>o['cap']:
     nf=int(W0.get('filmed',len(op))); size=np.sort(np.exp(s['scales'].numpy()),1)[:,1:].prod(1)**.5; v=W0['share'].numpy().copy() if 'share' in W0 else op*size
     if nf<len(op): v[:nf]=np.inf
     keep&=v>=np.partition(v[keep],-int(o['cap']))[-int(o['cap'])]; print('filmed points kept',int(keep[:nf].sum()),'imagined',int(keep[nf:].sum()),'of',len(op)-nf)
-CUT=torch.load(D+world+'/parked.pt',map_location='cpu',weights_only=False) if os.path.exists(D+world+'/parked.pt') else None; owner=CUT['owner'].numpy() if CUT is not None else np.zeros(len(op),np.int32); own=keep&(owner>0); keep&=owner==0; number={}
+CUT=torch.load(D+world+'/parked.pt',map_location='cpu',weights_only=False) if os.path.exists(D+world+'/parked.pt') else None; owner=CUT['owner'].numpy().copy() if CUT is not None else np.zeros(len(op),np.int32)
+for n_,b_ in enumerate(CUT['boxes'] if CUT is not None else []):   # whatever is inside its box belongs to a parked car, also where another car hid it in the film (cut.py goes by outlines)
+    if b_['id'] in REVIEW[c].get('place',{}): b_['x'],b_['y']=REVIEW[c]['place'][b_['id']]
+    u_=REVIEW[c].get('box',{}).get(b_['id'],(.15,.15,.15)); m_=s['means'].numpy(); e_=m_[:,:2]-[b_['x'],b_['y']]; f_=e_[:,0]*math.cos(b_['yaw'])+e_[:,1]*math.sin(b_['yaw']); l_=e_[:,1]*math.cos(b_['yaw'])-e_[:,0]*math.sin(b_['yaw']); i_=np.flatnonzero((owner==0)&(np.abs(f_)<b_['size'][0]/2+u_[0])&(np.abs(l_)<b_['size'][1]/2+u_[1])); h_=m_[i_,2]-g['height'][((m_[i_,1]-g['y0'])/g['step']).astype(int).clip(0,g['height'].shape[0]-1),((m_[i_,0]-g['x0'])/g['step']).astype(int).clip(0,g['height'].shape[1]-1)]; owner[i_[(h_>.12)&(h_<b_['size'][2]+u_[2])]]=n_+1; j_=i_[np.abs(h_)<=.12]; b0=s['sh0'].numpy()[j_]@np.float32([.3,.59,.11])*.28209479+.5; bright=j_[b0>.36]; keep[bright]=False   # road under a parked car is in its shadow: what is bright there is the colour of its bumper, seen in line with the road
+own=keep&(owner>0); keep&=owner==0; number={}
 def calm(q):
     """One hue along the tar. The training hides a part of the windscreen's colours in the road: patches of violet and green, a few steps strong, which the film does not have. Every road point keeps
     its brightness; its hue goes to the middle of the 24 m around it, unless it is really coloured (red cycle path, leaves). The exact replay gets its own colours back through the fine structure."""
     from branches import Main
     m=Main(o['road']+'/'); y=np.load(o['road']+'/yard.npz'); road=y['road']; X=q['means']; St=float(g['step']); j=((X[:,1]-g['y0'])/St).astype(int).clip(0,g['height'].shape[0]-1); i=((X[:,0]-g['x0'])/St).astype(int).clip(0,g['height'].shape[1]-1); low=np.flatnonzero(np.abs(X[:,2]-g['height'][j,i])<.2)
-    t,d,_=m.at(X[low,:2]); a=((t-m.s0)/m.CE).astype(int).clip(0,road.shape[0]-1); b=((d+m.WD)/m.CE).astype(int).clip(0,road.shape[1]-1); on=(road[a,b]>0)&(np.abs(d)<m.WD-1); k,t=low[on],t[on]; C_=q['rgb'][k].astype(np.float64); h=np.c_[C_[:,0]-C_[:,1],C_[:,2]-C_[:,1]]; Y_=C_@[.3,.59,.11]
+    t,d,_=m.at(X[low,:2]); a=((t-m.s0)/m.CE).astype(int).clip(0,road.shape[0]-1); b=((d+m.WD)/m.CE).astype(int).clip(0,road.shape[1]-1); on=(road[a,b]>0)&(np.abs(d)<m.WD-1); k,t=low[on],t[on]
+    # A colour that changes with the direction is only known for the directions of the film. Near the car the road is seen steeper than there, and grey tar turned blue. So the colour is fixed to the middle direction of the film
+    if q['sh'] is not None: v=-q['limit'][k,:3]; f=q['sh'][k]; q['rgb'][k]=(q['rgb'][k]+.85*.4886025*(-v[:,1:2]*f[:,0]+v[:,2:3]*f[:,1]-v[:,0:1]*f[:,2])*(q['limit'][k,3:4]<3.1)).clip(0,1).astype(q['rgb'].dtype); q['sh'][k]=f*.15
+    C_=q['rgb'][k].astype(np.float64); h=np.c_[C_[:,0]-C_[:,1],C_[:,2]-C_[:,1]]; Y_=C_@[.3,.59,.11]
     at=np.arange(t.min(),t.max()+4,4.); mid=np.array([np.median(h[np.abs(t-v)<12],0) if (np.abs(t-v)<12).sum()>30 else [np.nan]*2 for v in at]); ok=~np.isnan(mid[:,0]); mid=np.stack([np.interp(t,at[ok],mid[ok,u]) for u in (0,1)],-1); e=h-mid; r=np.linalg.norm(e,axis=1); u=np.clip((r-14/255)/(12/255),0,1); w=.9*(1-u*u*(3-2*u))
     h2=h-e*w[:,None]; G=Y_-.3*h2[:,0]-.11*h2[:,1]; q['rgb'][k]=np.stack([G+h2[:,0],G,G+h2[:,1]],-1).clip(0,1).astype(q['rgb'].dtype)
     if q['sh'] is not None: v=q['sh'][k]; f=v.mean(2,keepdims=True); q['sh'][k]=f+(v-f)*(1-.8*w)[:,None,None]
-    print('one hue on the road:',len(k),'points, before',np.quantile(r*255,[.5,.9]).round(1),'after',np.quantile(np.linalg.norm(h2-mid,axis=1)*255,[.5,.9]).round(1)); return q
+    print('one hue on the road:',len(k),'points, before',np.quantile(r*255,[.5,.9]).round(1),'after',np.quantile(np.linalg.norm(h2-mid,axis=1)*255,[.5,.9]).round(1))
+    # Long points in the road that are clearly brighter or darker than the clean ground picture (put together from many pictures) hold the sky's mirror image of one moment or the edge of the bonnet: they take its brightness
+    J_=json.load(open(o['road']+'/yard-pieces.json')); dot=float(y['dot']); P_=np.hstack([cv2.imread(f"{o['road']}/full/yard-{n_}.png")[:,:J_['step']+(0 if n_<J_['pieces']-1 else 9999)] for n_ in range(J_['pieces'])]).astype(np.float32); P_=cv2.GaussianBlur(P_@np.float32([.11,.59,.3]),(0,0),2)/255
+    lg=q['scales'][k].max(1)>.45; k3,t3,d3=k[lg],t[lg],d[on][lg]; e3=(q['rgb'][k3].astype(np.float64)@[.3,.59,.11])-P_[((m.WD-d3)/dot).astype(int).clip(0,P_.shape[0]-1),((t3-m.s0)/dot).astype(int).clip(0,P_.shape[1]-1)]
+    off=np.array([np.median(e3[np.abs(t3-v)<12]) if (np.abs(t3-v)<12).sum()>30 else np.nan for v in at]); ok=~np.isnan(off); e3-=np.interp(t3,at[ok],off[ok]); u=np.clip((np.abs(e3)-10/255)/(14/255),0,1); w3=.9*u*u*(3-2*u); q['rgb'][k3]=(q['rgb'][k3]-(e3*w3)[:,None]).clip(0,1).astype(q['rgb'].dtype)
+    if q['sh'] is not None: q['sh'][k3]=q['sh'][k3]*(1-.7*w3)[:,None,None].astype(q['sh'].dtype)
+    print('bands in the road:',int((w3>.3).sum()),'of',len(k3),'long points'); return q
+def driven(q):
+    """The car itself and the other filmed cars drove through the space over their ways, so nothing stands there. The training still puts pale lines of many metres into it, which rise out of the tar towards the camera: the sky's mirror
+    image in wet tar, reflections of the windscreen. From the filmed place they lie on the road, from beside it they are bands in the air."""
+    from scipy.spatial import cKDTree
+    V=[(np.load(D+'pose.npz')['C'][:,:2],1.4)]
+    if os.path.exists(OUT+'scene.json'):
+        S_=json.load(open(OUT+'scene.json')); O_=S_['origin']
+        for a in S_['actors']:
+            if not a['still'] and a['kind']!='person' and a.get('path'): p=a['path']; u=np.array(p['t'])<=a['seen'][1]; V.append((np.stack([np.array(p['x'])[u]-O_['x'],O_['z']-np.array(p['z'])[u]],1),a['size'][1]/2-.1))
+    W=[]
+    for C,half in V:
+        if len(C)<3: continue
+        F=np.gradient(C,axis=0); go=np.linalg.norm(F,axis=1)>.02; F=F[go]/np.linalg.norm(F[go],axis=1)[:,None]; W.append(np.c_[C[go],F,np.full(go.sum(),half)])
+    W=np.concatenate(W); C,F,half=W[:,:2],W[:,2:4],W[:,4]; mine=np.arange(len(W))<np.count_nonzero(half==1.4); T_=cKDTree(C[:,:2]); X=q['means']; S_=q['scales']; Q_=q['quats']/np.linalg.norm(q['quats'],axis=1,keepdims=True); w,x,y,z_=Q_.T
+    M=np.stack([1-2*(y*y+z_*z_),2*(x*y-w*z_),2*(x*z_+w*y),2*(x*y+w*z_),1-2*(x*x+z_*z_),2*(y*z_-w*x),2*(x*z_-w*y),2*(y*z_+w*x),1-2*(x*x+y*y)],1).reshape(-1,3,3); n_=np.arange(len(X)); ax=M[n_,:,S_.argmax(1)]*S_.max(1)[:,None]; hit=np.zeros(len(X),bool)
+    from branches import Main
+    m=Main(o['road']+'/'); road=np.load(o['road']+'/yard.npz')['road']; lying=np.flatnonzero((S_.max(1)>.6)&(np.abs(ax[:,2])<.6*S_.max(1)))
+    for u in (-2,-1.5,-1,-.5,0,.5,1,1.5,2):
+        P=X+ax*u; d,k=T_.query(P[:,:2],workers=8,distance_upper_bound=2.); ok=np.flatnonzero(np.isfinite(d)); r=P[ok,:2]-C[k[ok],:2]; f=F[k[ok]]; side=np.abs(f[:,0]*r[:,1]-f[:,1]*r[:,0]); al=np.abs((f*r).sum(1)); j=((P[ok,1]-g['y0'])/g['step']).astype(int).clip(0,g['height'].shape[0]-1); i=((P[ok,0]-g['x0'])/g['step']).astype(int).clip(0,g['height'].shape[1]-1); h=P[ok,2]-g['height'][j,i]; hit[ok[(side<half[k[ok]])&(al<1.5)&(h>.13)&(h<1.3)&(mine[k[ok]]|(S_[ok].max(1)>.6))]]=True   # the ways of others are less exact: only long points go there
+        P=P[lying]; t_,d_,in_=m.at(P[:,:2]); a=((t_-m.s0)/m.CE).astype(int).clip(0,road.shape[0]-1); b=((d_+m.WD)/m.CE).astype(int).clip(0,road.shape[1]-1); h=P[:,2]-g['height'][((P[:,1]-g['y0'])/g['step']).astype(int).clip(0,g['height'].shape[0]-1),((P[:,0]-g['x0'])/g['step']).astype(int).clip(0,g['height'].shape[1]-1)]; hit[lying[in_&(road[a,b]>0)&(np.abs(d_)<m.WD-1)&(h>.13)&(h<1.3)]]=True   # over the rest of the road nothing metre-long lies in the air
+    # what the wet tar mirrors stands upside down under the road; near the car, where the road's own points give way to the modelled road, it would shine through
+    h=X[:,2]-g['height'][((X[:,1]-g['y0'])/g['step']).astype(int).clip(0,g['height'].shape[0]-1),((X[:,0]-g['x0'])/g['step']).astype(int).clip(0,g['height'].shape[1]-1)]; deep=np.flatnonzero((h<-.1)&(h>-30)); t_,d_,in_=m.at(X[deep,:2]); a=((t_-m.s0)/m.CE).astype(int).clip(0,road.shape[0]-1); b=((d_+m.WD)/m.CE).astype(int).clip(0,road.shape[1]-1); deep=deep[in_&(road[a,b]>0)&(np.abs(d_)<m.WD-1)]; q['opacities'][deep]=0; print('mirror images under the road:',len(deep))
+    hit&=owner==0   # parked cars
+    q['opacities'][hit]=0; print('points in the space that filmed cars drove through:',int(hit.sum()),'longest',np.quantile(S_.max(1)[hit],[.5,.9,1]).round(2) if hit.any() else ''); return q
 part=from_torch(W0,g,-1.); zone=W0['limit'].get('zone') if W0.get('limit') else None; GT=W0['limit'].get('gates') if W0.get('limit') else None
 if zone is not None: q=zone.numpy().astype(int); part['kind']=(part['kind'].astype(int)|(np.abs(q)<<1)|((q<0)<<6)).astype(np.uint8)
-if o['road']: part=calm(part)
+if o['road']: part=driven(calm(part)); keep&=part['opacities']>o['cut']
 if o['blots']:
     # Big soft points away from every measured surface: haze between branches, bits of sky, things that the film saw only in passing. In the film's own view they belong to the picture, from the side they are blots.
     from scipy.spatial import cKDTree
@@ -44,7 +81,12 @@ if o['bonnet']:
 whole=part; part={k:(v[keep] if v is not None else None) for k,v in part.items()}; at_=np.arange(len(part['means']))
 if o['chain']:
     from chains import chains
-    part,at_=chains(part,np.load(D+'pose.npz')['C'],o['chain'])
+    was=part['scales'].max(1); q=part['quats']/np.linalg.norm(part['quats'],axis=1,keepdims=True); w,x,y_,z_=q.T; lying=(was>.6)&(np.abs(np.stack([2*(x*z_-w*y_),2*(y_*z_+w*x),1-2*(x*x+y_*y_)],1)[np.arange(len(was)),part['scales'].argmax(1)])<.6); part,at_=chains(part,np.load(D+'pose.npz')['C'],o['chain'])
+    if o['road']:   # the same rule for every piece: over the road lies nothing metre-long, and under it nothing is seen
+        from branches import Main
+        m=Main(o['road']+'/'); road=np.load(o['road']+'/yard.npz')['road']; X=part['means']; h=X[:,2]-g['height'][((X[:,1]-g['y0'])/g['step']).astype(int).clip(0,g['height'].shape[0]-1),((X[:,0]-g['x0'])/g['step']).astype(int).clip(0,g['height'].shape[1]-1)]; cut_=lying[at_]&(part['scales'].max(1)<was[at_]*.99); sheen=cut_&(np.abs(h)<=.13)&(part['rgb'][:,2]-part['rgb'][:,0]>.045)   # sheen: a long blue piece in the surface is the sky mirrored in it, not paint
+        i=np.flatnonzero((h<-.07)&(h>-30)|(h>.13)&(h<1.3)&cut_|sheen)
+        t_,d_,in_=m.at(X[i,:2]); a=((t_-m.s0)/m.CE).astype(int).clip(0,road.shape[0]-1); b=((d_+m.WD)/m.CE).astype(int).clip(0,road.shape[1]-1); i=i[in_&(road[a,b]>0)&(np.abs(d_)<m.WD-1)]; stay=np.ones(len(X),bool); stay[i]=False; part={k:(v[stay] if v is not None else None) for k,v in part.items()}; at_=at_[stay]; print('pieces over and under the road that went:',len(i))
 parts=[part]; styles={}; S=torch.load(D+world+'/styles.pt') if os.path.exists(D+world+'/styles.pt') else {}
 if actors!='-':
     A=torch.load(D+actors+'/actors.pt',map_location='cpu',weights_only=False); a=A['splats']; ao=torch.sigmoid(a['opacities']).numpy(); k2=ao>.03; m=a['means'].numpy()[k2]; q=a['quats'].numpy()[k2]; q=q/np.linalg.norm(q,axis=1,keepdims=True); n=len(m)

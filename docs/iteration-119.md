@@ -111,6 +111,12 @@ In the page: `src/real-world.js` (replay, taking over, changes), `src/real-view.
 - **One hue for the tar.** The training hid colours of the windscreen in the road, patches of violet and green. `pack.py road=…` moves every road point to the middle hue of its 24 m; brightness and red cycle paths stay.
 - **Doubles look like parked cars.** Four of the parked cars in the village were second readings of other cars. They are listed in `common.py` and gone.
 - **Test pictures can hide the fault.** The pictures of the way back moved all cars away to show the houses, so nobody saw how bad the parked cars looked.
+- **Compare every picture of the replay with the film, block by block.** Mean values were good, and still three seconds of the city showed a smeared car. A list of the worst blocks (96 px) in time shows such places at once.
+- **A jump in time is not a car that left its way.** The page noted for good that the car had left the filmed way when the time bar was moved. Then clean models stood in for filmed cars in the replay, and the fine structure was measured on them. The replay now takes the note back (`src/real-world.js`, test in `tests/real119.test.mjs`).
+- **A box cut by the picture edge says nothing about the place.** A car that we pass seemed to drive on in front of us. Its wheels on the ground gave its true way: it rolled out at 1 m/s and stopped (`real/ends.py`).
+- **Where cars drove, nothing stands.** The training put pale lines of up to 12 m into the air over the road: the sky's mirror image in wet tar. From the filmed place they lie on the road, from beside it they are bands. `pack.py` removes points in the space that filmed cars drove through. A first rule that only corrected the brightness of road points took the contrast from the lane lines and was dropped.
+- **Look at the moment of turning.** The new streets were clean, but the first two seconds of a turn showed the old points from a side that the film never saw. From 4 to 9 m beside the filmed way the models now take over (`astray()`).
+- **The reflection of the dashboard belongs to the filmed light.** It was also drawn over rain, night and snow.
 - **One graphics card, several projects.** Two trainings at the same time stopped each other for lack of memory. All sessions on this computer now take a common lock file first.
 
 ## Privacy

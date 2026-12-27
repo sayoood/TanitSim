@@ -1,6 +1,6 @@
 """Paths and helpers of the real-drive pipeline. Working data stays outside the project (REAL_WORK), only results are copied to public/real."""
 import os, json, math, numpy as np
-WORK=os.environ.get('REAL_WORK','C:/Users/Admin/AppData/Local/Temp/claude/s/977782174111/scratchpad/rd')+'/'
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace('\\','/')+'/'; PUBLIC=ROOT+'public/real/'; WORK=os.environ.get('REAL_WORK',ROOT+'work/real').replace('\\','/')+'/'
 CLIPS={'city':dict(start=74,length=46,step=3),'village':dict(start=80,length=38,step=3)}
 W,H=1920,1080
 def times(c): return np.loadtxt(WORK+c+'/times.txt')
@@ -20,6 +20,9 @@ REVIEW={'village':dict(ghosts=[12,13,15,17],nomodel=[21],
     kind={6:'truck',24:'truck',11:'van',35:'van'},
     size={1:(7.6,2.50,3.45),2:(4.53,1.83,1.66),3:(4.42,1.81,1.51),4:(5.40,1.95,1.92),5:(4.55,1.84,1.68),6:(8.2,2.50,3.35),7:(4.40,1.82,1.62),24:(8.6,2.50,3.40),32:(4.71,1.85,1.41),39:(4.69,1.83,1.47),45:(3.97,1.68,1.46),11:(4.90,1.90,1.97),8:(2.70,1.56,1.54),35:(4.40,1.85,1.84)}),
  'city':dict(
+    # the end of a way that was measured from boxes cut by the picture edge: [seconds, x, y, heading] from its wheels on the ground (ends.py); after: from here only its unfilmed flank is in the picture
+    ends={1:dict(after=39.35,paint=[.16,.17,.19],way=[[38.5,57.23,69.77,.263],[38.8,57.33,70.06,.20],[39.1,57.39,70.34,.14],[39.4,57.41,70.61,.09],[39.7,57.40,70.90,.05],[40.0,57.38,71.17,.02],[41.0,57.36,72.0,-.03],[42.5,57.31,72.8,-.06],[44.0,57.29,73.1,-.065],[60.0,57.29,73.1,-.065]])},
+    hidden={97:99.,70:16.}, place={70:(56.52,78.86)}, box={70:(.35,.25,.6)},   # place: middle of a parked car, read from its points where the box was wrong; box: how much larger than its box it is cut out (length, width, height); hidden: a part of it stood behind another car in the whole film: outside the replay a model from nearer than this (metres)
     parked=[13,21,23,70,71,73,77,78,80,84,97,115,126, 87,89,90,93],  # the last four: people who wait at the left bus stop
     # far parked cars and the group at the right bus stop (their tracks change places): they stand still, so they are simply part of the street
     none=[8,20,22,29,33,40,51,54,62,65,66,82,85,86,103,106,107,117, 3,12,14,17,18,19,27,28,30,31,92,98,101,111,116,118,119,121,124,128,130, 99,100,102,105,108,109,120],

@@ -3,7 +3,7 @@ python tools/real_tables.py <work folder of real/> <data.json of the report> [da
 Adds D.real (numbers) and D.tables.realDrives, realTraining, realFine, realFidelity, realData. What was not measured is not written, so that the report build stops there."""
 import sys, os, json, numpy as np
 work,out,*sets=sys.argv[1:]; N=dict(village='Village',city='City'); load=lambda p: json.load(open(p,encoding='utf8')) if os.path.exists(p) else {}
-D=load(out); T=D.setdefault('tables',{}); F=load('docs/paper-119/facts.json'); B={c:load(f'{work}/{c}/bench.json') for c in N}; R={c:load(f'{work}/{c}/page.json') for c in N}
+D=load(out); T=D.setdefault('tables',{}); F=load('docs/paper-119/facts.json'); B={c:load(f'{work}/{c}/bench-all.json') for c in N}; R={c:load(f'{work}/{c}/page.json') for c in N}
 D['real']={k+n:F[c][q] for c,k in (('village','v'),('city','c')) if c in F for n,q in (('Pixel','pixel'),('Road','road'))}
 if all(c in F for c in N):
     r=lambda n,k,u='': [n]+[f"{F[c][k]}{u}" for c in N]

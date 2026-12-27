@@ -6,7 +6,7 @@ check: full path tracing for these suns (azimuth:height) against the fast formul
 import sys, os, json, math, time, struct, numpy as np, torch
 from common import *
 from lightlib import *
-c,world,actors,lib,*rest=sys.argv[1:]; o=dict(check='',faces='700000'); [o.__setitem__(*a.split('=',1)) for a in rest]; D=WORK+c+'/'; OUT='G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/'; s=torch.load(D+world+'/world.pt',map_location='cpu',weights_only=False)['splats']; f=D+world+'/styles.pt'; out=torch.load(f) if os.path.exists(f) else {}
+c,world,actors,lib,*rest=sys.argv[1:]; o=dict(check='',faces='700000'); [o.__setitem__(*a.split('=',1)) for a in rest]; D=WORK+c+'/'; OUT=PUBLIC+c+'/'; s=torch.load(D+world+'/world.pt',map_location='cpu',weights_only=False)['splats']; f=D+world+'/styles.pt'; out=torch.load(f) if os.path.exists(f) else {}
 for k in ('clear','gold'): out.pop(k,None)
 for k,v in out.items():
     if 'flat' in v: v['world']=v.pop('flat'); v['users']=v.pop('users_flat')

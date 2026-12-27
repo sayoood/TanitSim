@@ -1,0 +1,582 @@
+{
+ "title": "TanitSim technical report",
+ "build": "0.119.0",
+ "tests": {
+  "total": 743,
+  "pass": 739,
+  "skip": 4,
+  "fail": 0
+ },
+ "size": {
+  "src": 320,
+  "srcMB": 4.0
+ },
+ "core": [
+  {
+   "n": "Central Boulevard",
+   "a": 9.6,
+   "b": 22.8
+  },
+  {
+   "n": "Orchard Circle",
+   "a": 10.1,
+   "b": 23.1
+  },
+  {
+   "n": "Palm Promenade",
+   "a": 12.3,
+   "b": 31.6
+  },
+  {
+   "n": "Ring Motorway",
+   "a": 43.5,
+   "b": 58.3
+  }
+ ],
+ "captions": {
+  "h2": "Hall 2: share of robots that do the whole task without help, during one training from zero. Each point is a test of a saved state with 1,024 robots.",
+  "alg": "Four learning methods with the same robots, reward, settings and 600 seconds. Average success of getting in and getting out for every run, about 4,200 tries per test."
+ },
+ "tables": {
+  "speed": {
+   "head": [
+    "Program",
+    "Robots per instruction",
+    "Threads",
+    "Decisions per second",
+    "Robots in real time"
+   ],
+   "rows": [
+    [
+     "C++, physics only",
+     "8",
+     "1",
+     "103,000",
+     "2,070"
+    ],
+    [
+     "C++, physics only, narrower registers",
+     "4",
+     "1",
+     "55,000",
+     "1,100"
+    ],
+    [
+     "Browser, physics and network",
+     "4",
+     "1",
+     "41,000",
+     "820"
+    ],
+    [
+     "C++, training: physics, network and learning",
+     "8",
+     "8",
+     "222,000",
+     "4,440"
+    ]
+   ],
+   "note": "One decision is 20 ms, that is four physics steps. Median of five runs on an i9-12900F, with about 30 % load from other programs; the training over its whole 35 minutes. In the first two rows the robots stand next to the car without a policy. One step takes 19.4 µs for eight robots and 18.2 µs for four. The finer contact shapes of build 0.115 cost 28 % of the physics speed: the engine of 0.114, measured alternately on the same PC, reached 144,000 decisions per second in the first row."
+  },
+  "mujoco": {
+   "head": [
+    "Policy",
+    "Getting in",
+    "Getting out"
+   ],
+   "rows": [
+    [
+     "First version of 0.114, before the door check",
+     "11 of 12 plans",
+     "5 of 12 plans"
+    ],
+    [
+     "Door expert of 0.115, a forearm could still work the latch",
+     "7 of 12 plans",
+     "12 of 12 plans"
+    ],
+    [
+     "The same policy, only a hand works the latch",
+     "<b>12 of 12 plans</b>",
+     "<b>12 of 12 plans</b>"
+    ],
+    [
+     "One network of hall 3 (the drive in the middle was not tested here)",
+     "<b>12 of 12 plans</b>",
+     "<b>12 of 12 plans</b>"
+    ]
+   ],
+   "note": "MuJoCo with steps of 1 ms, friction 0.9, without pushes and sensor noise. One try for each of the 12 motion plans. The second row is no weakness of the policy: MuJoCo showed a fault in the rule of the latch, which both simulators shared."
+  },
+  "through": {
+   "dense": true,
+   "head": [
+    "Drawn parts",
+    "0.114",
+    "0.115"
+   ],
+   "rows": [
+    [
+     "Fingers / rim",
+     "36.3 %, up to 10 mm",
+     "19.4 %, up to 7 mm"
+    ],
+    [
+     "Palm / rim",
+     "23.9 %, up to 21 mm",
+     "0 %, up to 4 mm"
+    ],
+    [
+     "Fingers / door",
+     "16.6 %, up to 13 mm",
+     "under 0.1 %, up to 5 mm"
+    ],
+    [
+     "Palm / spokes and hub",
+     "15.2 %, up to 21 mm",
+     "never over 3 mm"
+    ],
+    [
+     "Palm / door",
+     "14.6 %, up to 21 mm",
+     "never over 3 mm"
+    ],
+    [
+     "Fingers / spokes and hub",
+     "11.4 %, up to 13 mm",
+     "0.2 %, up to 8 mm"
+    ],
+    [
+     "Fingers / outer handle",
+     "7.4 %, up to 13 mm",
+     "under 0.1 %, up to 5 mm"
+    ],
+    [
+     "Fingers / inner pull",
+     "6.6 %, up to 10 mm",
+     "0.1 %, up to 6 mm"
+    ],
+    [
+     "Lower arm / rim",
+     "5.6 %, up to 23 mm",
+     "never over 3 mm"
+    ],
+    [
+     "Palm / outer handle",
+     "3.3 %, up to 20 mm",
+     "never over 3 mm"
+    ],
+    [
+     "Leg / body, sill, dashboard",
+     "1.7 %, up to 47 mm",
+     "3.1 %, up to 15 mm"
+    ],
+    [
+     "Fingers / steering column",
+     "1.9 %, up to 13 mm",
+     "never over 3 mm"
+    ],
+    [
+     "Lower arm / spokes and hub",
+     "1.8 %, up to 19 mm",
+     "never over 3 mm"
+    ],
+    [
+     "Fingers / body, sill, dashboard",
+     "1.6 %, up to 12 mm",
+     "never over 3 mm"
+    ],
+    [
+     "Palm / body, sill, dashboard",
+     "1.5 %, up to 21 mm",
+     "never over 3 mm"
+    ],
+    [
+     "Palm / inner pull",
+     "1.3 %, up to 20 mm",
+     "0.1 %, up to 5 mm"
+    ],
+    [
+     "Lower arm / body, sill, dashboard",
+     "1.3 %, up to 31 mm",
+     "never over 3 mm"
+    ],
+    [
+     "Trunk and upper arm / body, sill, dashboard",
+     "1.3 %, up to 52 mm",
+     "never over 3 mm"
+    ],
+    [
+     "Palm / steering column",
+     "0.8 %, up to 20 mm",
+     "never over 3 mm"
+    ],
+    [
+     "Lower arm / door",
+     "0.2 %, up to 14 mm",
+     "never over 3 mm"
+    ]
+   ],
+   "note": "Share of the postures in which one drawn surface lies more than 5 mm inside the other, and the deepest case. 12 robots of hall 3, one posture every 0.2 s for 60 s, both builds tested in the same way."
+  },
+  "hands": {
+   "head": [
+    "Measured on 96 robots of hall 3",
+    "0.114",
+    "0.115"
+   ],
+   "rows": [
+    [
+     "Middle of the right hand to the core of the rim, median",
+     "61.5 mm",
+     "<b>11.2 mm</b>"
+    ],
+    [
+     "Middle of the left hand to the core of the rim, median",
+     "12.1 mm",
+     "<b>9.5 mm</b>"
+    ],
+    [
+     "Right hand more than 40 mm away",
+     "89.5 % of the time",
+     "<b>0 %</b>"
+    ],
+    [
+     "Both hands on the rim when the drive begins",
+     "0 of 99",
+     "<b>96 of 96</b>"
+    ],
+    [
+     "Tilting of the body: legs out",
+     "86.7 °/s",
+     "<b>21.4 °/s</b>"
+    ],
+    [
+     "Tilting of the body: stand up",
+     "53.4 °/s",
+     "<b>23.8 °/s</b>"
+    ],
+    [
+     "Tilting of the body: sit down",
+     "37.3 °/s",
+     "<b>28.8 °/s</b>"
+    ],
+    [
+     "Tilting of the body: legs in",
+     "50.5 °/s",
+     "<b>16.3 °/s</b>"
+    ]
+   ],
+   "note": "Test in the browser engine with half of the sensor noise and without pushes. Tilting is the root mean square of the rotation without the turning around the vertical axis. A hand that holds the rim is about 11 mm from its core, because the measuring point lies in the closed hand."
+  },
+  "realDrives": {
+   "head": [
+    "",
+    "Village",
+    "City"
+   ],
+   "rows": [
+    [
+     "Length",
+     "38.0 s",
+     "46.0 s"
+    ],
+    [
+     "Way",
+     "474 m",
+     "395 m"
+    ],
+    [
+     "Pictures used for learning",
+     "381",
+     "461"
+    ],
+    [
+     "Moving vehicles, people and bikes",
+     "11",
+     "22"
+    ],
+    [
+     "Parked vehicles",
+     "13",
+     "17"
+    ],
+    [
+     "Error of the camera path",
+     "0.37 pixels",
+     "0.41 pixels"
+    ],
+    [
+     "Road surface, middle error at independent points",
+     "5.6 cm",
+     "4.8 cm"
+    ]
+   ]
+  },
+  "realFine": {
+   "dense": true,
+   "head": [
+    "Method",
+    "Village: PSNR / SSIM / LPIPS",
+    "City: PSNR / SSIM / LPIPS"
+   ],
+   "rows": [
+    [
+     "Nearest film picture",
+     "19.2 dB / 0.672 / 0.191",
+     "18.4 dB / 0.613 / 0.167"
+    ],
+    [
+     "Optical flow between two film pictures",
+     "20.9 dB / 0.752 / 0.147",
+     "21.9 dB / 0.795 / 0.114"
+    ],
+    [
+     "Film pictures moved through our distances",
+     "25.1 dB / 0.791 / 0.122",
+     "25.5 dB / 0.816 / 0.111"
+    ],
+    [
+     "3DGS",
+     "24.8 dB / 0.805 / 0.281",
+     "23.2 dB / 0.804 / 0.261"
+    ],
+    [
+     "3DGS-MCMC",
+     "26.1 dB / 0.826 / 0.228",
+     "25.5 dB / 0.838 / 0.207"
+    ],
+    [
+     "Our points only",
+     "27.4 dB / 0.859 / 0.192",
+     "25.7 dB / 0.843 / 0.179"
+    ],
+    [
+     "<b>Our points and fine structure</b> (in the build)",
+     "28.6 dB / 0.875 / 0.108",
+     "27.9 dB / 0.887 / 0.098"
+    ]
+   ],
+   "note": "Film pictures that were left out of everything. The nearest used pictures are 0.1 s before and after. PSNR and SSIM: more is better. LPIPS (difference as people see it): less is better."
+  },
+  "realTraining": {
+   "head": [
+    "",
+    "Village",
+    "City"
+   ],
+   "rows": [
+    [
+     "Points of the still street",
+     "1.6 million",
+     "1.6 million"
+    ],
+    [
+     "Points of the road users",
+     "300 thousand",
+     "450 thousand"
+    ],
+    [
+     "Training of the road users",
+     "27 min",
+     "48 min"
+    ]
+   ],
+   "note": "One RTX 4060 with 8 GB."
+  },
+  "realPainters": {
+   "head": [
+    "23 pictures of the new village street",
+    "Way in",
+    "Way back",
+    "Sharpness (film = 1)"
+   ],
+   "rows": [
+    [
+     "Film pixels carried over (our C++ program)",
+     "39 ± 4",
+     "68 ± 3",
+     "0.78"
+    ],
+    [
+     "Nano Banana on our drawn view",
+     "37 ± 4",
+     "40 ± 2",
+     "1.67"
+    ],
+    [
+     "<b>Film pixels where they exist, Nano Banana elsewhere</b> (in the build)",
+     "28 ± 4",
+     "28 ± 2",
+     "1.32"
+    ]
+   ],
+   "note": "Kernel distance to the film (times 1000), less is better. Film against film: 1."
+  },
+  "realLooks": {
+   "dense": true,
+   "head": [
+    "Look",
+    "Film as it is",
+    "One rule for the street",
+    "One rule per half metre",
+    "With contrast",
+    "<b>With our small network</b> (in the build)"
+   ],
+   "rows": [
+    [
+     "Evening",
+     "20.9 / 0.206",
+     "12.7 / 0.162",
+     "10.2 / 0.161",
+     "10.1 / 0.157",
+     "8.7 / 0.148"
+    ],
+    [
+     "Night",
+     "52.2 / 0.389",
+     "20.3 / 0.319",
+     "18.0 / 0.301",
+     "17.9 / 0.273",
+     "14.7 / 0.254"
+    ],
+    [
+     "Rain",
+     "27.6 / 0.237",
+     "19.8 / 0.222",
+     "19.2 / 0.228",
+     "18.7 / 0.218",
+     "13.0 / 0.196"
+    ],
+    [
+     "Snow",
+     "46.7 / 0.329",
+     "37.8 / 0.354",
+     "28.8 / 0.355",
+     "29.1 / 0.335",
+     "21.9 / 0.289"
+    ],
+    [
+     "Autumn",
+     "26.5 / 0.288",
+     "24.6 / 0.265",
+     "20.9 / 0.258",
+     "21.5 / 0.248",
+     "16.9 / 0.234"
+    ]
+   ],
+   "note": "Difference to painted pictures that the rules never saw (5 per look): mean of 255 / LPIPS. Less is better."
+  },
+  "realTar": {
+   "dense": true,
+   "head": [
+    "Contrast of the road in percent, by size of the grains",
+    "8 to 16 mm",
+    "16 to 32 mm",
+    "32 to 64 mm",
+    "64 to 128 mm"
+   ],
+   "rows": [
+    [
+     "Film picture",
+     "0.3",
+     "0.9",
+     "1.1",
+     "1.1"
+    ],
+    [
+     "Evening, painted sharp",
+     "1.4",
+     "4.2",
+     "4.5",
+     "4.0"
+    ],
+    [
+     "Evening, live page",
+     "2.1",
+     "4.9",
+     "6.2",
+     "5.3"
+    ],
+    [
+     "Night, painted sharp",
+     "2.9",
+     "7.1",
+     "7.2",
+     "5.4"
+    ],
+    [
+     "Night, live page",
+     "3.2",
+     "7.5",
+     "9.5",
+     "8.2"
+    ],
+    [
+     "Rain, painted sharp",
+     "1.8",
+     "4.1",
+     "4.1",
+     "3.5"
+    ],
+    [
+     "Rain, live page",
+     "1.7",
+     "4.0",
+     "5.0",
+     "4.4"
+    ],
+    [
+     "Autumn, painted sharp",
+     "3.9",
+     "7.0",
+     "6.5",
+     "4.8"
+    ],
+    [
+     "Autumn, live page",
+     "2.6",
+     "6.1",
+     "7.6",
+     "6.6"
+    ]
+   ],
+   "note": "Road from above, 4.5 to 7.5 m in front of the camera, median of 6 places (real/tar.py)."
+  }
+ },
+ "look": {
+  "whole": "With the whole body, where hands turn the wheel and feet press the pedals, 64 robots reach 79 % (mean of two runs of five minutes).",
+  "loop": "After these three changes we let the robots drive again, 440 situations for each kind of eyes. With the real detector 73 ± 2 % go right, with the error model 84 ± 2 %, and with perfect eyes 87 ± 2 %. So 11 points are still open. Most of them are lost in the roundabout (41 instead of 85 %), when turning left (57 instead of 86 %) and with the ambulance (67 instead of 97 %), where several road users move across at the same time.",
+  "verdict": "<p>The learned head is as safe as the one that was taught like in a driving school (81.9 and 82.3 %), but its eyes are off the road for 5 % of the time instead of 32 %. A head that never moves reaches 77.9 %. The difference is large where a driver has to look: in lane changes to the left, merging, crossing and turning right, 79 % go right with the free head and 69 % with the fixed one. Before a change to the right lane it looks right in only 34 to 50 % of the cases, and it loses nothing by that. The line \"told about everybody\" shows how much room is left for better eyes and a better memory: 92 %.</p>",
+  "lasting": [
+   [
+    "Found or missed",
+    "0.73",
+    "0.57",
+    "0.42"
+   ],
+   [
+    "Error of the distance",
+    "0.66",
+    "0.46",
+    "0.24"
+   ],
+   [
+    "Error of the speed",
+    "0.92",
+    "0.83",
+    "0.70"
+   ]
+  ],
+  "lastingNote": "5,760 pictures of 24 robots that drive with the detector"
+ },
+ "charge": {
+  "verdict": "<p>Without protection the policy forgets at once: it can no longer get in or out of the car. With locked nodes the old skills are the same digit by digit. <b>Mixing old lessons into the practice was better at learning the new skill</b> in this short comparison (61, 82 and 63 % against 40, 0 and 0.2 %), and lost at most two points of an old skill. It gives no guarantee, but it is the first thing to try for the next skill, with the tests of all old skills as a gate. With longer practice the locked way reached 97.9 % for \"plug in\".</p>"
+ },
+ "real": {
+  "vPixel": 0.37,
+  "vRoad": 5.6,
+  "cPixel": 0.41,
+  "cRoad": 4.8
+ }
+}

@@ -3,7 +3,7 @@
 python sides.py <clip>  ->  <work>/<clip>/sides.json {id: {view: [from, to] (bearing of the camera seen from the vehicle, radians, 0 = ahead, positive = right), near, paint: linear RGB, form}}, written into scene.json as well"""
 import sys, os, json, math, numpy as np, cv2
 from common import *
-c=sys.argv[1]; D=WORK+c+'/'; F='G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/scene.json'; S=json.load(open(F)); z=np.load(D+'scene.npz'); K,R,t,keys,C=z['K'],z['R'],z['t'],z['keys'],z['C']; O=S['origin']; hood=cv2.imread(D+'uhood.png',0) if os.path.exists(D+'uhood.png') else None
+c=sys.argv[1]; D=WORK+c+'/'; F=PUBLIC+c+'/scene.json'; S=json.load(open(F)); z=np.load(D+'scene.npz'); K,R,t,keys,C=z['K'],z['R'],z['t'],z['keys'],z['C']; O=S['origin']; hood=cv2.imread(D+'uhood.png',0) if os.path.exists(D+'uhood.png') else None
 T=np.interp(np.arange(len(keys)),np.arange(len(keys)),np.linspace(0,S['duration'],len(keys)))
 e=S['ego']; T=np.array([e['t'][int(np.argmin(np.hypot(np.array(e['x'])-O['x']-q[0],O['z']-np.array(e['z'])-q[1])+abs(np.array(e['t'])-T[i])*.02))] for i,q in enumerate(C)])  # second of the recording of every picture
 def at(a,s):
@@ -47,7 +47,8 @@ for a in S['actors']:
     if not B: print(a['id'],a['kind'],'never in a picture'); continue
     B=np.sort(np.mod(B,2*np.pi)); gap=np.diff(np.r_[B,B[0]+2*np.pi]); k=int(np.argmax(gap)); lo=B[(k+1)%len(B)]; hi=B[k]; hi+=2*np.pi*(hi<lo); v=dict(view=[round(float(lo),3),round(float(hi),3)],near=round(near,1)); f=form(a)
     if a['id'] in REVIEW.get(c,{}).get('nomodel',[]): v['none']=1   # shown from its filmed side only, nothing from elsewhere
-    f=f; p=paint(a,L or [(i,1) for i in range(0)])
+    v['near']=REVIEW.get(c,{}).get('hidden',{}).get(a['id'],v['near'])   # a part of it was hidden in the whole film: the model stands in outside the replay
+    p=paint(a,L or [(i,1) for i in range(0)])
     if f: v['form']=f
     if p: v['paint']=p
     if a.get('still') and a['kind']!='person': v['stand']=stand(a)

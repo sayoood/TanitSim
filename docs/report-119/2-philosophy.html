@@ -1,0 +1,18 @@
+<section id="philosophy">
+<h1>Design philosophy</h1>
+<p class="lead">Eight rules decided most questions. They are simple, and they are the reason why a project of this size stays fast and correctable.</p>
+<h2>The rules</h2>
+<ol>
+<li><b>Evidence before integration.</b> A change goes in only when a comparison under equal conditions shows that it is better. When no improvement can be shown, the old state stays. New picture and physics models therefore have a switch back to the original, and the original is checked against the old build.</li>
+<li><b>Same state, same result.</b> The physics step is always 1/60 s. No module in the core reads a clock or the random generator of the browser. Random numbers come from small generators whose state belongs to the simulation, so a copy of the world continues exactly like the original.</li>
+<li><b>One source for each fact.</b> One function decides about light, and sky, reflections, haze and exposure all read it. One function knows the phase of a traffic light, and lamp, countdown, driver and pedestrian all ask it. One table has the size of each car. Two copies of a fact will differ one day.</li>
+<li><b>Simulation without pictures, pictures without decisions.</b> The core knows nothing about graphics. The renderer reads the state and never changes it. This allows running without a picture, in background threads and in tests.</li>
+<li><b>Say what is missing.</b> An imported map or scenario can contain things that TanitSim cannot simulate. Each one is named in a list of warnings. Damaged recordings are refused with a reason. Nothing is skipped in silence.</li>
+<li><b>Measure first, then optimise.</b> Translating the core to C++ looked like the obvious way to more speed. The measurement showed a gain of 2 to 5 %. It was not done. Better data layout in JavaScript gave a factor of 2.3 to 2.7 in the towns.</li>
+<li><b>Few dependencies.</b> Three.js draws, fflate packs files. The rest is own code. All of it lies in the project folder and works without internet.</li>
+<li><b>Write down the limits next to the feature.</b> Each iteration has a document with results, failures and open points for the next developer.</li></ol>
+<h2>An example: the photographic picture</h2>
+<p>Build 0.110 replaced the whole picture pipeline. The rules shaped the way it was done. The old picture stayed as an option and was compared in 22 views: at most 0.0004 % of the pixels differ visibly. All light comes from one function of the weather. No filter uses earlier frames, although such filters are cheaper, because a camera packet must be repeatable. An object detector was run as an independent judge, it found <em>no</em> improvement, and the report says so.</p>
+<h2>An example: the door that rolled away</h2>
+<p>The robots of hall 2 reached more than 90 % in our own physics engine. Then the same policy was tested in a second simulator, and getting out failed in 7 of 12 cases. The reason was a small helpful error of our own engine. Without the rule of evidence, this number would have been published. With it, the door got a real door check, and the policy became better in both simulators (chapter 8).</p>
+</section>

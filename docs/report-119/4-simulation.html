@@ -1,0 +1,73 @@
+<section id="simulation">
+<h1>The simulation core and its mathematics</h1>
+<p class="lead">This chapter gives the equations as they stand in the code, with the real constants, and says where a model is simplified.</p>
+
+<h2>The car as a rigid body</h2>
+<p>The car is one rigid body with six degrees of freedom. Its orientation is a unit quaternion \(Q\). A step of 1/60 s is split into four substeps of \(h=1/240\) s. The scheme is semi-implicit: speeds first, then positions with the new speeds. It does not gain energy like the simple explicit method.</p>
+<div class="eq">$$v\leftarrow v+\frac{h}{m}F,\qquad \omega\leftarrow\omega+h\,I^{-1}\bigl(T-\omega\times I\omega\bigr),\qquad x\leftarrow x+h\,v,\qquad Q\leftarrow\operatorname{norm}\bigl(Q+\tfrac{h}{2}\,\omega\,Q\bigr)$$</div>
+<table><thead><tr><th>Quantity</th><th>Audi Q4</th><th>Other Audi</th><th>Standard car</th></tr></thead><tbody>
+<tr><td>Mass</td><td>2,150 kg</td><td>2,250 kg</td><td>1,750 kg</td></tr>
+<tr><td>Wheelbase</td><td>2.764 m</td><td>2.95 m</td><td>2.80 m</td></tr>
+<tr><td>Peak power</td><td>210 kW</td><td>270 kW</td><td>330 kW</td></tr>
+<tr><td>Spring, damper per wheel</td><td colspan="2">52 kN/m, 4.3 kN·s/m</td><td>46 kN/m, 4.3 kN·s/m</td></tr>
+<tr><td>Height of the centre of mass</td><td colspan="2">0.55 m</td><td>0.48 m</td></tr></tbody></table>
+
+<h3>Load on the wheels</h3>
+<p>Every wheel is a spring with a damper and a connection to its partner on the other side, the anti-roll bar. With compression \(s_i\) of wheel \(i\):</p>
+<div class="eq">$$N_i=N_{0,i}+k\,s_i+c\,\dot s_i+k_{arb}\,(s_i-s_{partner}),\qquad N_{0,front}=\frac{m g\,b}{2L},\quad N_{0,rear}=\frac{m g\,a}{2L}$$</div>
+<p>There is no separate formula for load transfer. When the car brakes, its nose goes down, the front springs shorten, and the front wheels carry more. The same mechanism lifts a wheel over a kerb or turns the car over.</p>
+
+<h3>Tyre forces</h3>
+<p>A tyre can push forwards and sideways, but the sum is limited by friction. Both demands are first expressed as normalised slips, then one curve gives the used share of the limit \(\mu N\):</p>
+<div class="eq">$$s_x=\frac{F_{x}^{demand}}{\mu N},\qquad s_y=\frac{12.5\,v_y}{\max(1.6,|v_x|)\,\max(0.35,\mu)},\qquad \rho=\sqrt{s_x^2+s_y^2}$$</div>
+<div class="eq">$$c(\rho)=\frac{\rho}{(1+\rho^4)^{1/4}}\Bigl(1-0.14\operatorname{clip}\frac{\rho-1.2}{5}\Bigr),\qquad F_x=\mu N\,c(\rho)\,\frac{s_x}{\rho},\qquad F_y=-\mu N\,c(\rho)\,\frac{s_y}{\rho}$$</div>
+<p>For small slip the tyre is linear. Its best value is 96 % of the limit near \(\rho=2\), and a tyre that slides fully falls to 86 %. Because both directions share one \(\rho\), hard braking takes away steering, as in reality. The curve has the shape of the well-known tyre models, but it is an own, simple function and is not fitted to measured tyre data.</p>
+{{chart:tyre|The tyre curve. The used share of the friction limit over the normalised slip.}}
+<p>The friction value depends on the ground and the weather: dry asphalt 1.02, wet asphalt 0.74, gravel 0.63, wet grass 0.33, snow at most 0.30. Rain \(w\) and snow \(n\) mix them:</p>
+<div class="eq">$$\mu=\bigl(\mu_{dry}+(\mu_{wet}-\mu_{dry})\,w\bigr)(1-n)+\min(\mu_{wet},\,0.30)\,n$$</div>
+
+<h3>Driving, braking and stability control</h3>
+<ul>
+<li>Drive: \(F=\min(4.3\,m\,u,\;P/\max(6,|v|))\), limited by traction at low and by power at high speed.</li>
+<li>Brakes: up to 9.5 m/s², shared by wheel load. The anti-lock function keeps each wheel below 97 % of its friction limit.</li>
+<li>Stability control compares the turning rate with the one the driver asks for and adds a corrective torque:</li></ul>
+<div class="eq">$$\dot\psi^{*}=\operatorname{clip}\Bigl(\frac{v\tan\delta}{L+0.0026\,v^2},\;\pm\frac{\mu g}{v}\Bigr),\qquad M_z=\operatorname{clip}\bigl(16000\,(\dot\psi-\dot\psi^{*}),\;\pm0.36\,\mu m g\bigr)$$</div>
+<p>Air drag is \(a=0.00115\,v|v|\). This value was tuned for a pleasant top speed. It is higher than the drag of a real car and must not be used for energy studies.</p>
+<p>A simpler kinematic car is kept as reference for old recordings. It moves its rear axle exactly along a circular arc, without slip.</p>
+
+<h3>Impacts</h3>
+<p>Two boxes that overlap get a normal from the separating axis test and a contact point from the clipped overlap. The impulse is</p>
+<div class="eq">$$J=-\frac{(1+e)\,v_n}{k_a+k_b},\qquad k=\frac1m+(r\times n)^{\top}I^{-1}(r\times n),\qquad e=\operatorname{clip}(0.34-0.022\,|v_n|,\;0.06,\;0.32)$$</div>
+<p>Fast impacts bounce less, because crumple zones swallow the energy. Friction acts along the surface with 0.42. Dents show the impulse, but the car keeps working.</p>
+
+<h2>Traffic</h2>
+<p>In the second world cars follow the Intelligent Driver Model. With gap \(s\), speed \(v\) and speed difference \(\Delta v\) to the car ahead:</p>
+<div class="eq">$$a=A\Bigl[1-\Bigl(\frac{v}{v_0}\Bigr)^4-\Bigl(\frac{s^{*}}{s}\Bigr)^2\Bigr],\qquad s^{*}=s_0+\max\Bigl(0,\;vT+\frac{v\,\Delta v}{2\sqrt{AB}}\Bigr)$$</div>
+<p>Every driver has a style between 0 and 1. It sets the time gap \(T\) from 0.95 to 1.7 s and the acceleration \(A\) from 1.5 to 2.4 m/s², with \(B=2.6\) m/s² and \(s_0=1.9\) m. Curves limit the speed to \(\sqrt{2.5/\kappa}\). A lane change needs safe gaps to the cars in front and behind on the new lane,</p>
+<div class="eq">$$g_{back}>2.5+\frac{\max(0,v_b-v)^2}{4}+0.7\,v_b,\qquad g_{front}>1.8+2.6\max(0,v-v_f)+0.45\,v$$</div>
+<p>and smaller ones when the own lane ends. These rules are our own. The first world has older rules for following and stopping, which are kept so that old recordings can be repeated.</p>
+<p><b>Signals</b> are pure functions of time: \(t'=(t+\text{shift})\bmod\text{cycle}\). Green lasts 13 s, amber 3 s, all red 1.6 s, and red-amber 1 s only in Germany. A car in front of amber stops when it can stop with 3.6 m/s². <b>Pedestrians</b> walk on a graph of pavements and crossings. They enter a crossing without signals only when each approaching car can still stop.</p>
+
+<h2>Roads</h2>
+<p>A road is a reference line with lanes beside it. Lines, arcs, clothoids and cubic curves follow OpenDRIVE. In a clothoid the curvature grows linearly, so its heading is a square function and its position an integral without closed form:</p>
+<div class="eq">$$\theta(u)=\theta_0+u\bigl(\kappa_0+\tfrac12\,r\,u\bigr),\qquad x(s)=x_0+\int_0^s\cos\theta(u)\,du,\qquad y(s)=y_0+\int_0^s\sin\theta(u)\,du$$</div>
+<p>It is solved with three-point Gauss-Legendre integration on pieces of at most 8 m, with an error below a tenth of a millimetre. For cubic curves the exported length must be the true arc length. An inverse table with cubic interpolation takes care of this; before it was added, 216 of 394 roads differed from the independent program esmini by more than 25 mm, afterwards none.</p>
+<p><b>Routes</b> are shortest paths on the lane graph (Dijkstra), where a turn costs 12 m and a lane change 25 m extra. The <b>route pilot</b> steers at a point ahead on the lane, with look-ahead distance \(\ell\) and direction error \(\alpha\):</p>
+<div class="eq">$$\delta=\arctan\frac{2L\sin\alpha}{\ell},\qquad \ell=\operatorname{clip}(3.6+0.62\,v,\;4.2,\;26)\ \text{m}$$</div>
+
+<h2>Sensors</h2>
+<h3>Cameras</h3>
+<p>A pinhole camera with lens distortion, either with one radial coefficient or with the five of Brown and Conrady. With \(u=x/z,\ v=y/z,\ r^2=u^2+v^2\):</p>
+<div class="eq">$$\begin{aligned}u_d&=u\,(1+k_1r^2+k_2r^4+k_3r^6)+2p_1uv+p_2(r^2+2u^2)\\ v_d&=v\,(1+k_1r^2+k_2r^4+k_3r^6)+p_1(r^2+2v^2)+2p_2uv\end{aligned}$$</div>
+<p>Depth is stored in centimetres with 16 bits, object identity with 16 bits, without smoothing at the edges.</p>
+<h3>Lidar</h3>
+<p>The graphics card draws the ranges around the sensor. Then every beam gets a signal strength, a chance to be detected and noise, from data sheet values of five products:</p>
+<div class="eq">$$S=\frac{\rho}{0.1}\Bigl(\frac{R_{10}}{r}\Bigr)^2e^{-2\alpha r},\qquad P_d=\frac{1}{1+e^{-3(\ln S+\frac13\ln 9)}},\qquad \sigma_r=\sigma\,\frac{0.6+0.4/\sqrt{S}}{\sqrt{\cos\beta}}$$</div>
+<p>\(R_{10}\) is the range at which a dark target with 10 % reflectivity is found in 90 % of the cases, and \(\alpha\) grows with fog, rain and snow. Noise is a function of step, sensor and beam, so a scan can be repeated exactly. Echoes over several surfaces are not simulated.</p>
+<h3>IMU and GPS</h3>
+<p>The acceleration sensor measures specific force, so a standing car shows +9.81 m/s² upwards. True values pass through scale errors \(S\), axis errors \(M\), a constant offset, a slowly drifting offset and white noise:</p>
+<div class="eq">$$\begin{aligned}\tilde f&=(I+S+M)\,R^{\top}(a-g)+b_0+b_k+n_k,\qquad n_k\sim\mathcal N\Bigl(0,\tfrac{N^2}{\Delta t}\Bigr)\\ b_{k+1}&=e^{-\Delta t/\tau}b_k+\sigma_b\sqrt{1-e^{-2\Delta t/\tau}}\;\xi_k\end{aligned}$$</div>
+<p>The strength of the drift follows from the bias instability of the data sheet, \(\sigma_b=BI/0.437\). GPS errors have a slow and a fast part. Between houses the visible part of the sky decides about satellites, reflections and loss of signal. Each sensor comes in three grades. When the data sheets had no value, an assumption was made and marked in the code.</p>
+<table><thead><tr><th>GPS grade</th><th>Error, open sky</th><th>Error, between houses</th></tr></thead><tbody><tr><td>Consumer</td><td>2.05 m</td><td>3.82 m</td></tr><tr><td>Automotive</td><td>1.15 m</td><td>1.78 m</td></tr><tr><td>RTK</td><td>9 mm</td><td>0.31 m</td></tr></tbody></table>
+<p class="note">Horizontal error (root mean square) of 40 simulated receivers over 5 minutes.</p>
+</section>

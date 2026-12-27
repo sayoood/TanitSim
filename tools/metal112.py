@@ -22,7 +22,7 @@ for k in T:
     # Seamless: cross-fade each border with the shifted picture.
     s=np.roll(g,(512,512),(0,1));x=np.abs(np.linspace(-1,1,1024));w=np.clip((x-.72)/.24,0,1);w=np.maximum(w[None],w[:,None]);w=w*w*(3-2*w);g=g*(1-w)+s*w
     sd=g.std();g=1+(g-1)*min(3,.20/sd);L.append(np.clip(g*127,0,255));print(k,round(sd,3))
-Image.fromarray(np.dstack(L).astype(np.uint8)).save(r'G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/patina.jpg',quality=90,subsampling=0)
+Image.fromarray(np.dstack(L).astype(np.uint8)).save(__file__.replace('\\','/').rsplit('/tools/',1)[0]+'/public/patina.jpg',quality=90,subsampling=0)
 s=Image.new('RGB',(1500,500))
 for i,k in enumerate(T):s.paste(Image.open(O+k+'.png').convert('RGB').resize((500,500)),(i*500,0))
 s.save(O+'z.jpg')

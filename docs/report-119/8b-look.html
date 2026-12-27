@@ -1,0 +1,74 @@
+<section id="look">
+<h1>Hall 4: robots that learn where to look</h1>
+<p class="lead">Drivers do not only steer. They look into the mirror before a lane change and to both sides at a crossing. In hall 4 the robots learn this by themselves, while hands and feet keep the car on the road. Nobody tells them where to look. In this build they see with a real detector, have a cabin mirror, and meet eleven situations by day and night.</p>
+{{fig:gym-hall4|Hall 4. Every robot has the whole front of a car. The ring of light shows the street and the traffic of this one robot.}}
+<h2>The place and the eyes</h2>
+<p>Each place has both doors, both windows, three mirrors, wheel, pedals and two displays. The head turns up to 110° to each side. The normal G1 has no neck joint, the version G1+ has one with these limits. In our model it is a servo and not a part of the body physics.</p>
+<p>The picture from the eyes is calculated for the exact position and direction of the head. The mirrors are real reflections: for a point \(p\) of the glass with the normal \(n\), and the eye at \(e\),</p>
+$$ r = d - 2\,(d\cdot n)\,n, \qquad d=\frac{p-e}{\lVert p-e\rVert}, \qquad n \propto n_0 + \frac{p-p_0}{R}, \qquad R = 1.4\ \text{m} $$
+<p>The second term of the normal is the curvature of the outer mirrors. The cabin mirror is flat (\(R=\infty\)) and shows about 18° straight behind the car.</p>
+{{fig:gym-eyes|Through the eyes of a robot. The boxes are the answers of the detector, right is what the robot has in mind.}}
+<h2>Eleven situations</h2>
+<p>Follow, change lane to the left and to the right, merge, crossing with six different rules, turn right over the bike path, turn left, zebra crossing, pass an obstacle, roundabout, and make way for an ambulance. Each one comes by day, at dusk, at night, in rain or in fog. Cars, vans, coaches, motorcycles, cyclists and walking people take part.</p>
+<h2>The detector</h2>
+<p>A small network finds the road users in the picture of the eyes. It gets the present picture (512 × 320 points), two older ones that are turned by the movement of the head, and four numbers. It has 0.42 million parameters, needs 295 million multiplications for one picture, and runs in the browser as plain C++ with SIMD. For each thing it answers: kind, bearing, distance, speed, their uncertainty, and brake light or indicator. A thing in a mirror is calculated back to its true place in the street.</p>
+{{table:lookDetector}}
+<p>It learned from 56,000 pictures of our own renderer with labels from the engine. Every picture has another camera look: lens, noise, blur, exposure.</p>
+<h3>Why the training uses numbers instead of pictures</h3>
+<p>The training needs about 110,000 decisions per second, and no detector is that fast on one PC. So we measured the detector on test pictures: how often it finds something with a certain width, kind, light and mirror, and how wrong distance and speed are. In the training the robots see with these errors, ghosts included. The robot in front of the visitor sees with the real detector.</p>
+<h3>Closing the gap between model and truth</h3>
+<p>The first version of this model was too kind: 81.8 % of the situations right in the model, 70.8 % with the real detector. We wrote down picture by picture what the detector said, what the robot had in mind, and what was there. There were three causes.</p>
+<p><b>Errors last.</b> A car that is missed now is mostly missed in the next picture too, and a wrong speed stays wrong for seconds. The first model drew every error new. Now each error \(e_t\) has a slow part \(s_t\) that belongs to the road user, and a part \(n_t\) that is new every time:</p>
+$$ s_t = a\,s_{t-1} + \sqrt{1-a^2}\;\xi_t, \qquad e_t = \sigma\left(\rho\,s_t + \sqrt{1-\rho^2}\;n_t\right) $$
+{{table:lookLasting}}
+<p><b>The speed of crossing cars was missing.</b> The detector found only 32 % of it. The average error hid this, because only 6 % of the road users drive across. The network may say how unsure it is, and "very unsure" was a cheap way out: the learning signal for the speed faded. A second price for the plain error, more weight for crossing cars and more pictures with them brought 77 %. The typical error of a crossing car within 25 m fell from 5.5 to 0.95 m/s.</p>
+<p><b>The memory believed too much.</b> It took the wrong speed as new evidence in every picture. The next section describes the filter that replaced it.</p>
+<p>{{look.loop}}</p>
+<h2>The mental map</h2>
+<p>What was seen goes into a memory of up to 12 road users. Each one has a small Kalman filter. Between two looks the place moves on with the last speed \(v\), and the uncertainty \(P\) grows with the time \(\Delta t\):</p>
+$$ \hat p \leftarrow \hat p + v\,\Delta t, \qquad P \leftarrow F P F^{\top} + Q, \qquad K = \frac{P}{P+R_{meas}}, \qquad \hat p \leftarrow \hat p + K\,(z-\hat p) $$
+<p>Three rules make this filter fit to a camera:</p>
+<ul>
+<li><b>Two errors, not one.</b> A camera knows the direction to a car much better than its distance. With the direction \(u\) of the view, \(R_{meas} = \sigma_r^2\,uu^{\top} + \sigma_t^2\,(I-uu^{\top})\), where \(\sigma_t\) is about 0.3 m at 20 m.</li>
+<li><b>The stated speed counts fully only at the first sight.</b> After \(n\) pictures its variance is multiplied by \(1+2n\), and the speed comes from the movement of the places.</li>
+<li><b>Some doubt stays.</b> Ten pictures with the same lasting error are not ten pieces of evidence: \(P \ge 0.4\,R_{meas}\). A car that is overlooked for a moment stays in the map for up to 1.5 s.</li></ul>
+<p>\(R_{meas}\) is the uncertainty that the detector itself reports. A driver knows how fast the own car gets away. For the way \(s\) from the speed \(v\), with \(a = 2.3\ \text{m/s}^2\) and a reaction time \(t_0\), the robot expects to need</p>
+$$ T(s) = t_0 + \frac{\sqrt{v^2+2as}-v}{a} $$
+<p>Every known road user then leaves a certain room: either the robot is through before it arrives, or it arrives after the other has gone. The tightest one counts, separately for each side:</p>
+$$ m_i = \max\left(t_i^{\,in}-T^{\,out},\; T^{\,in}-t_i^{\,out}\right), \qquad r_{side} = \min_{i\,\in\,side} m_i $$
+<p>Somebody who was never seen is not in this number. That is why the map also holds, for each of six places, <b>how long ago</b> the robot looked there. "Nothing there" and "not looked" are different things.</p>
+<h2>Two brains</h2>
+{{svg:minds}}
+<p>The looking brain has eight outputs: go, drive slower, and one wish for each of the six places. The strongest wish wins, and the eyes stay there for at least 0.4 s. While the robots learn, the place is drawn with a probability that grows with the wish:</p>
+$$ P(g=j\mid o) = \frac{e^{\mu_j}}{\sum_k e^{\mu_k}} \;\Longleftrightarrow\; g = \arg\max_j\,(\mu_j - \log(-\log u_j)), \qquad u_j \sim \mathcal U(0,1) $$
+<p>What has no effect at a time step (the eyes are still moving, the decision is already made) is left out of the probability of the action, so chance there does not disturb the gradient.</p>
+<h2>What is paid</h2>
+{{table:lookReward}}
+<p>The rules of traffic and the places to look at are <b>not</b> in this table. The robot pays for time with the eyes off the road, and pays more when one single look lasts long, because long looks are the dangerous ones <a href="#r16">[16]</a>:</p>
+$$ c(t) = \lambda\left(1 + 2\,\max(0,\; t_{away} - 0.8\ \text{s})\right) \ \text{per second} $$
+<h2>Practice where it goes wrong</h2>
+<p>40 % of the tries go to the situations that fail most at this moment. With \(f_n\) as the share of failed tries of situation \(n\) in the last seconds, its chance is</p>
+$$ P(n) = 0.6\,P_0(n) + 0.4\,\frac{f_n}{\sum_m f_m} $$
+<p>With the same 240 million decisions this raised the result from 79.9 to 82.8 %, and turning right over the bike path from 58 to 82 %. It was the biggest single step of this build.</p>
+<h2>Results</h2>
+<p>The brain of the hall learned from {{look.steps}} million decisions in {{look.time}}. It does <b>{{look.right}} %</b> of the situations right (mean of the eleven situations), and its eyes are off the road for <b>{{look.away}} %</b> of the time, {{look.length}} s per look. {{look.whole}}</p>
+{{table:lookWhere}}
+<p>Where they look depends on the situation and on the rule of the crossing. Nobody told them.</p>
+<h3>Safety, and how long the eyes are off the road</h3>
+{{table:lookHeads}}
+{{look.verdict}}
+<p>These numbers cannot be compared with the 97 % of build 0.116. There the robots recognised every car without a fault, by day, in six situations.</p>
+<h2>What we learned from the failures</h2>
+<ul>
+<li><b>Looks die out.</b> With a price from the start, or with too much random looking until the end, the robots end up looking only at the road. Now the price comes only in the second half of the training. Helpers that were told about everybody, or whose eyes jumped by chance, were tested too and turned out not to be needed.</li>
+<li><b>A model that is too kind.</b> Errors that were drawn new in every picture made the training 11 points better than the truth. The comparison with the real detector in the loop showed it, no test of single pictures did.</li>
+<li><b>Looks get shorter in a second step.</b> A policy that was already safe practised again with a higher price for long looks. Safety stayed, the time with the eyes off the road fell from 11.2 to 5.0 %, and a look from 1.1 to 0.6 s.</li>
+<li><b>A person saw what no number showed.</b> The coach drove backwards, and the cyclist sat the wrong way round. Now a test checks direction and lamps of every vehicle.</li></ul>
+<h2>Honest limits</h2>
+<ul>
+<li>18 % of the situations still go wrong, and 27 % with the real detector. The task was made hard on purpose: dense traffic, hidden road users, no second try. Hardest are the roundabout, passing an obstacle and turning left.</li>
+<li>The detector knows only our own pictures and was not tested with photos. It misses people beyond 30 m often.</li>
+<li>The detector does not use its two older pictures: with those of another robot its answers stay the same. It guesses the speed from the shape and direction of a car.</li>
+<li>The map contains human knowledge: roles of road users, times, room. The robot learns when to look where and when to go.</li>
+<li>The neck is not part of the body physics. No test with a real robot.</li></ul>
+</section>

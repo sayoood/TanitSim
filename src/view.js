@@ -48,6 +48,7 @@ export {skies}
 export const droneDefault={lift:8,back:9.55,height:3.58,side:0,tilt:8.7,fov:57}
 const qualityProfiles={Eco:[.68,180,0],Balanced:[1,300,2048],Ultra:[1.4,440,4096]}
 import {rearOffset,isAudi} from './catalog.js'
+import {standIns} from './real-world.js'
 
 import {makeA6} from './a6.js'
 import {makeEgo} from './ego.js'
@@ -110,9 +111,12 @@ export async function makeView(canvas){
  const wetPlate=new T.WebGLRenderTarget(960,540,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  const optics=cameraPipeline(renderer),screenLook=viewLook(renderer)
  // Loads the surfaces of the second world once. Resolves when it can draw.
+ // clean models for the sides of cars that the film never saw; until they are loaded the filmed points stay
+ let standInsOf=null;const wanted=new Set(),stood=new Map();stage.standing=a=>{const m=stood.get(a.realId);if(m&&(!m.userData.garage||m.userData.stats().loaded))return true;if(a.realId!=null)wanted.add(a.realId);return false}
+ function loadStandIns(sim){const {id}=sim.world.real;if(standInsOf===id)return;standInsOf=id;wanted.clear();stood.clear();stage.modelsReady=false;traffic.prepare(standIns(sim),regionOf(sim)).then(()=>{if(standInsOf===id)stage.modelsReady=true},()=>{})}
  function prepareSite(sim){
   if(!sim?.site)return Promise.resolve(false)
-  if(sim.world.real)return stage.prepare(sim).then(()=>{siteKey=sim.world;return true})
+  if(sim.world.real){loadStandIns(sim);return stage.prepare(sim).then(()=>{siteKey=sim.world;return true})}
   siteLoading??=netWorld(scene,A,{illuminance:world.illuminance,lightField,trees:world.treeKit}).then(s=>{site=s;return s})
   return siteLoading.then(s=>{s.load(sim.world);world.illuminance.useSite(s.lamps());siteKey=sim.world;return true})
  }
@@ -120,6 +124,7 @@ export async function makeView(canvas){
  function showSite(on,sim){
   const film=on&&!!sim.world.real;stage.root.visible=film&&stage.ready
   if(film){
+   loadStandIns(sim)
    if(!stage.ready||stage.data.id!==sim.world.real.id)stage.prepare(sim).catch(()=>{})
    if(!siteActive){for(const o of legacy)if(o.visible&&o.parent===scene){hiddenLegacy.set(o,true);o.visible=false}siteActive=true}
    if(site)site.root.visible=false
@@ -426,7 +431,8 @@ export async function makeView(canvas){
   for(const a of [...sim.cars,...sim.people,...(sim.objects||[]),...(sim.elevated||[])]){
    if(a.kerb&&parkedByID.has(a.id)&&!sim.site)continue
    if((a.x-e.x)**2+(a.z-e.z)**2>Math.min(sim.site?340:190,far)**2)continue
-   if(street&&(stage.natural(a)||a.sides?.none))continue
+   const waits=street&&stage.natural(a)   // drawn from the film; a wanted stand-in is made in the background
+   if(street&&(a.sides?.none||waits&&!wanted.has(a.realId)))continue
    const ped=a.kind==='person',alive=!!(photo||street)&&!a.object&&(a.kind==='robot'||a.kind==='rider'||a.kind==='cyclist'||ped||a.target)
    const scan=!!(photo||street)&&(a.kind==='car'||a.kind==='bus')&&!a.object
    const key=(alive?'p':scan?'g'+(sim.site?regionOf(sim):'fr'):'')+(sim.site?a.kind+(a.avatar??'')+a.id:a.appearance?a.id+'/'+a.appearance:a.id)+(a.look||a.avatar||a.vehicle||a.model?'|'+[a.kind,a.avatar,a.vehicle,a.model,a.look?.model,a.look?.paint?.join(',')].join():'')
@@ -438,6 +444,8 @@ export async function makeView(canvas){
     if(m.userData.garage)traffic.pose(m,a,Math.hypot(a.x-e.x,a.z-e.z),sim.time)
     scene.add(m);fleet.set(key,m)
    }
+   if(a.realId!=null)stood.set(a.realId,fleet.get(key))
+   if(waits)continue
    const o=fleet.get(key)
    const body=o.children[0]
    if(body?.material?.glareSource)body.material=body.material.glareSource

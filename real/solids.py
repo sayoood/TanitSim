@@ -6,7 +6,7 @@ from scipy import ndimage
 from common import *
 c=sys.argv[1]; o=dict(faces=220000)
 for a in sys.argv[2:]: k,v=a.split('='); o[k]=int(v)
-D=WORK+c+'/'; OUT='G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/'; q=np.load(D+'shell-clean.npz' if os.path.exists(D+'shell-clean.npz') else rawfile(c)); V,F_,C=q['v'],q['f'],q['c']; EVEN=q['p'] if 'p' in q.files else None; g={k:v for k,v in np.load(pageground(c)).items()}; gs=float(g['step'])  # unpacked once: every g[...] of the file would unpack it again
+D=WORK+c+'/'; OUT=PUBLIC+c+'/'; q=np.load(D+'shell-clean.npz' if os.path.exists(D+'shell-clean.npz') else rawfile(c)); V,F_,C=q['v'],q['f'],q['c']; EVEN=q['p'] if 'p' in q.files else None; g={k:v for k,v in np.load(pageground(c)).items()}; gs=float(g['step'])  # unpacked once: every g[...] of the file would unpack it again
 def gz(x,y): i=np.clip((x-g['x0'])/gs,0,g['height'].shape[1]-1).astype(int); j=np.clip((y-g['y0'])/gs,0,g['height'].shape[0]-1).astype(int); return g['height'][j,i]
 # crumbs that float in the air go away
 from scipy.sparse import coo_matrix

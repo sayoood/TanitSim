@@ -10,7 +10,7 @@ python dataq.py <clip> <data folder> [scenario ...]   ->  <data folder>/quality.
  sharp     energy of the fine structure against the film (1 = the same)"""
 import sys, os, json, zlib, struct, math, numpy as np, torch, cv2
 from common import *
-c,folder,*only=sys.argv[1:]; D=WORK+c+'/'; dev='cuda' if torch.cuda.is_available() else 'cpu'; OUT='G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/'
+c,folder,*only=sys.argv[1:]; D=WORK+c+'/'; dev='cuda' if torch.cuda.is_available() else 'cpu'; OUT=PUBLIC+c+'/'
 scen=[s for s in sorted(os.listdir(folder)) if os.path.exists(f'{folder}/{s}/frames.jsonl') and (not only or s in only)]
 # ---- film: places and distance maps
 raw=open(OUT+'detail.bin','rb').read(); _,l=struct.unpack('<II',raw[:8]); head=json.loads(raw[8:8+l]); base=8+l; items=[q for q in head['items'] if q.get('t') is not None][::3]; mw,mh=head['mw'],head['mh']

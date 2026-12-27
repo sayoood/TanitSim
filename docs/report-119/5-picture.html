@@ -1,0 +1,94 @@
+<section id="picture">
+<h1>The picture: from light to pixel</h1>
+<p class="lead">TaniWorld treats the picture as a photograph. Light is computed in high dynamic range, falls on physically based materials, goes through a lens and is developed with a film-like curve. This chapter follows one frame and gives the formulas with the real constants of the code.</p>
+
+<h2>One frame, step by step</h2>
+<table><thead><tr><th>Step</th><th>Target</th><th>Purpose</th></tr></thead><tbody>
+<tr><td>Sky solution</td><td>9 coefficients, 1024 × 512 panorama</td><td>only when weather or time change: diffuse light, reflections and haze from the same sky</td></tr>
+<tr><td>Wet mirror</td><td>960 × 540, half float, with blur levels</td><td>only in rain: the scene seen from below the road plane</td></tr>
+<tr><td>Sun shadow</td><td>2048² or 4096² depth</td><td>one box of 96 × 96 m around the car, 4.7 or 2.3 cm per texel</td></tr>
+<tr><td>Main picture</td><td>full size, half float, 4 samples per pixel</td><td>all surfaces in linear light. The fourth channel stores how much of the light is direct</td></tr>
+<tr><td>Normal and depth</td><td>half size, 32 bit float</td><td>input for the contact shading</td></tr>
+<tr><td>Contact shading and two blurs</td><td>half size, 8 bit</td><td>dark corners and gaps where no sky light arrives</td></tr>
+<tr><td>Sun probe</td><td>1 pixel</td><td>visible share of the sun disc for glare</td></tr>
+<tr><td>Glow</td><td>up to 6 sizes, half float</td><td>light that scatters in the lens</td></tr>
+<tr><td>Development</td><td>screen</td><td>local contrast, contact shading, glow, glare, white balance, exposure, tone curve</td></tr>
+<tr><td>Sensor (recordings)</td><td>JPEG or linear data</td><td>distortion, vignetting, exposure control and noise of a chosen camera</td></tr></tbody></table>
+<p>No step remembers an earlier frame. There is no temporal anti-aliasing and no history buffer. This is a deliberate choice for a simulator: the same state always gives the same pixels, moving objects leave no trails, and a dataset can be rendered again at any time.</p>
+
+<h2>Sun and sky</h2>
+<p>The sky is not painted. Thirteen high dynamic range photographs of real skies (CC0) are mixed according to cloud cover and height of the sun. The glow around the sun in the photograph is moved to the simulated position of the sun. From this one source come the visible sky, the reflections, the soft light on every surface and the colour of the haze. They can therefore never contradict each other.</p>
+<p>The sun loses light on its way through the air. With height \(h\) in degrees, the path length through the atmosphere and the colour are</p>
+<div class="eq">$$m=\frac{1}{\sin h+0.50572\,(h+6.07995)^{-1.6364}},\qquad L_{sun,i}=S\;e^{-\tau_i m}\,k_i,\qquad \tau=(0.0445,\;0.089,\;0.196)$$</div>
+<p>Blue is weakened more than red. At a height of 57° the light is nearly white, at 4° it is orange. The path length is the formula of Kasten and Young; the three \(\tau\) are tuned by eye and by photographs, not taken from an atmospheric model.</p>
+<p>The soft light of sky and ground is projected on spherical harmonics up to second order, nine numbers per colour. A surface with normal \(n\) then gets its irradiance from a short polynomial instead of an integral over the sky:</p>
+<div class="eq">$$E(n)=\sum_{l=0}^{2}\sum_{m=-l}^{l}A_l\,L_{lm}\,Y_{lm}(n),\qquad A=(\pi,\;\tfrac{2\pi}{3},\;\tfrac{\pi}{4})$$</div>
+
+<h2>Surfaces</h2>
+<p>All materials use the microfacet model with the GGX distribution, Smith masking and Schlick's Fresnel term, as in film and games:</p>
+<div class="eq">$$f(l,v)=\frac{\rho}{\pi}+\frac{D(h)\,G(l,v)\,F(v,h)}{4\,(n\cdot l)(n\cdot v)},\qquad D=\frac{\alpha^2}{\pi\,[(n\cdot h)^2(\alpha^2-1)+1]^2},\qquad F=F_0+(1-F_0)(1-v\cdot h)^5$$</div>
+<p>Special surfaces extend it:</p>
+<ul>
+<li><b>Car paint</b> has a second, very smooth layer: \(F_c=0.042+0.958\,(1-n\cdot v)^5\). The colour below is weakened by \(1-F_c\), the sky and a sharp sun glint are added on top.</li>
+<li><b>Car glass</b> mixes the view of the cabin and the reflected sky with the reflection of both glass faces, \(R=\frac{2F}{1+F}\).</li>
+<li><b>Leaves</b> let light through: a surface that turns away from the sun still gets 62 % of the light it would get from the front, coloured yellow-green.</li>
+<li><b>Skin</b> takes light that wraps around the edge, \(\operatorname{clip}\frac{n\cdot l+0.26}{1.26}\), with more red in the soft zone. This imitates scattering inside the skin; it does not compute it.</li>
+<li><b>Traffic signs</b> send the light of the headlights back to the driver, with a lobe \(\cos^{54}\) around the lamp direction.</li></ul>
+
+<h3>The wet road</h3>
+<p>Rain is a state of the surface, not a filter. Every point has a height in the coarse relief of the asphalt. Water fills the hollows first:</p>
+<div class="eq">$$w=S\!\left(0.93,\,1.16,\;\text{wet}+\text{hollow}+0.05\,(1-\text{stone})\right)\cdot S(0.12,\,0.4,\;\text{wet})$$</div>
+<p>\(S\) is a smooth step. Then three things change together. The pores get dark, because light is trapped in the water film (colour × 0.47 when damp, × 0.38 in a puddle). The roughness falls from about 0.8 to 0.40 on damp stone and to 0.055 in standing water. And the reflection follows Fresnel for water,</p>
+<div class="eq">$$F=0.02+0.98\,\Bigl(1-\sqrt{\min(1,\cos^2\theta+0.034\,(1-w))}\Bigr)^5,\qquad C=(1-F)\,C_{road}+F\,C_{mirror}$$</div>
+<p>The second term under the root lets the stones stand out of the film. Without it, every damp road looks like a mirror, the typical mistake of games. The mirrored picture is blurred along the vertical, because small waves stretch reflections in that direction only.</p>
+{{pair:wet-before,wet-after|Rain at night on the first test drive, before (0.108, left) and after (0.110, right) the photographic light. Same place, same time, same weather.}}
+
+<h2>Air</h2>
+<p>Haze follows the law of Beer and Lambert, with blue light lost faster than red:</p>
+<div class="eq">$$\begin{aligned}C'&=C\,T+C_{haze}(\varphi)\,(1-T),\qquad T=e^{-d\,\sigma\,(0.82,\;1,\;1.24)}\\ \sigma&=0.00036+0.034\,f^{2.2}+0.0027\,r+0.0032\,s\quad [1/\text{m}]\end{aligned}$$</div>
+<p>\(f,r,s\) are fog, rain and snow between 0 and 1. The colour of the haze depends on the angle \(\varphi\) to the sun, so the air is brighter towards the light. Shafts of light are added by 14 to 24 samples of the sun shadow along the first 54 m of every ray, with the forward scattering of Henyey and Greenstein, \(g=0.64\).</p>
+
+<h2>Contact shading</h2>
+<p>A car without darkness below it floats. The shading looks from each pixel along three directions in the depth picture and finds on both sides the horizon angles \(h_1,h_2\) under which the sky is hidden. With \(\gamma\) as the angle of the surface, the open part of the light has an exact solution for every slice:</p>
+<div class="eq">$$a=\tfrac14\bigl(-\cos(2h_1-\gamma)+\cos\gamma+2h_1\sin\gamma\bigr)+\tfrac14\bigl(-\cos(2h_2-\gamma)+\cos\gamma+2h_2\sin\gamma\bigr)$$</div>
+<p>It is applied to the indirect light only, because sunlight has its own shadow. This is why the main picture stores the direct share of each pixel. The usual shortcut, darkening everything, makes sunny corners dirty.</p>
+
+<h2>Camera</h2>
+<p><b>Exposure.</b> The live picture uses a fixed programme, not a control loop, so nothing pumps when a white truck drives by. With direct light \(D\) and sky light \(A\):</p>
+<div class="eq">$$X=\operatorname{clip}\bigl(2.72\,(0.42\,D+A)^{-0.42},\;1.5,\;3.3\bigr)$$</div>
+<p>The size of the exponent, 0.42, is less than one on purpose: a camera brightens dark scenes, but not completely, and an evening should still look like an evening. Recording cameras can switch to a real exposure control with metering field and limited speed (3 stops per second), because perception software has to survive that behaviour.</p>
+<p><b>White balance</b> is partial for the same reason. Under a clear sky the camera removes 30 to 72 % of the colour of the light, more under clouds, and only 12 % at night. Shade stays cool, evening stays warm.</p>
+<p><b>Glare.</b> When the sun is in or near the picture, a probe counts how much of its disc is visible. The veil falls with the square of the angle, as in the glare law of the CIE, and the exposure closes by up to 26 %. When a tree covers the sun, both disappear.</p>
+<p><b>Tone curve.</b> The curve works like AgX in modern film software. It mixes the colour channels a little, compresses 16.5 stops with a logarithm and an S-shaped polynomial \(P\), and separates the channels again:</p>
+<div class="eq">$$x=\frac{\log_2(M_{in}\,X\,C)+12.474}{16.5},\qquad y=0.03+0.97\,P(x)^{1.2},\qquad C_{out}=\bigl(M_{out}\,[\,\bar y+1.3\,(y-\bar y)\,]\bigr)^{2.2}$$</div>
+<p>Bright colours lose saturation on their way to white, as on film. A clear blue sky stays blue and a red brake light does not turn into a flat patch.</p>
+<p><b>Sensor model for recordings.</b> The picture is computed larger than needed and then bent by a radial or a calibrated Brown-Conrady lens, darkened to the corners, blurred by the point spread of the lens and disturbed by noise that grows with the square root of the signal:</p>
+<div class="eq">$$p'=p\,(1+k\,r^2),\qquad \sigma_{px}=255\,n\,(1+1.5\,d)\,\bigl(0.35+0.65\sqrt{L+0.02}\bigr)$$</div>
+<h3>Camera looks after real sensors</h3>
+<p>Since build 0.118 the live picture, every recording camera and the eyes of the robots can take the look of a real camera. With the signal \(L\) (1 = full), \(N\) electrons in a full pixel, a gain of \(g\) decibels, read noise \(\sigma_r\) and the difference between pixels \(u\):</p>
+<div class="eq">$$\sigma^2(L)=\frac{L}{N_g}+\Bigl(\frac{\sigma_r}{N_g}\Bigr)^2+(u\,L)^2,\qquad N_g=N\cdot10^{-g/20},\qquad r_d=\frac{\arctan(a\,r_u)}{a}$$</div>
+<p>The second formula is the bent lens. Unlike a polynomial it can be turned round exactly, so labels follow the picture without error. The noise of the picture agrees with the formula within 2 %, except near black, where 8 bits are too coarse. Every effect can be set from 0 to 3 times its value, or switched off.</p>
+<h3>Every camera with its own imager</h3>
+<p>For each camera of a rig the user chooses the image sensor ("imager") from a list of 13 real automotive parts, a cheap dash camera, or a clean picture. The program then offers the picture sizes of this part and tells the focal length, the pixels per degree, and how tall a person 100 m away is in the picture. "Compare imagers" shows the same moment through six of them.</p>
+{{fig:imagers|One moment, six imagers. The windows show the same 8° of the street, pixel by pixel. At the dash camera the bright sky burns out.}}
+{{table:imagers}}
+<p>Two effects matter most for cars, and both are simulated:</p>
+<ul>
+<li><b>Brightness range.</b> One exposure covers \(20\log_{10}(N/\sigma_r)\) decibels. What the published range \(D\) has more is room above white, \(h=10^{(D-20\log_{10}(N/\sigma_r))/20}\). Light above \(h\) burns out.</li>
+<li><b>LED flicker.</b> A traffic light with LEDs is switched on and off about 100 times per second. With the shutter open for only 0.4 ms by day, the lamp is dark in about 7 of 10 pictures. Imagers for cars have a mode against it. For some of them it costs range: the IMX735 has 130 dB without this mode and 106 dB with it.</li></ul>
+{{fig:led|The same imager with (left) and without (right) the mode against LED flicker, four moments one below the other. All three lights are red the whole time.}}
+<p><b>Only the noise of the IMX490 comes from a published measurement (EMVA 1288).</b> Pixels, pixel size and range are published for most parts. Electrons, noise and lenses of the others are estimates, and the panel and every recording say so. Two parts with the same pixel size and range therefore look nearly the same here. Rolling shutter is not simulated. Sources: <code>docs/notes-118/imagers.md</code>.</p>
+<p>Motion blur in recordings is not a filter. The scene is rendered 2 to 6 times within the shutter time and averaged.</p>
+
+<h2>Night</h2>
+<p>Street lamps have their own light in the shaders of road, walls and people: the 12 nearest lamps within 37 m, with a cone and an inverse square law. The headlights of the car are two spot lights with a cut-off that every material respects,</p>
+<div class="eq">$$c(\epsilon)=\frac{0.024+0.976\;S(-0.032,\,0.026,\;\epsilon)}{1+182\,\max(0,\epsilon-0.023)^2}$$</div>
+<p>with \(\epsilon\) as the vertical direction of the light. The right lamp aims higher and to the kerb, like the dipped beam in right-hand traffic. The pattern is shaped by hand. It is not a measured light distribution of a real lamp.</p>
+<h2>A cabin that follows one line</h2>
+<p>The cabin of the A6 was rebuilt after photographs of the real car. In this car the dashboard runs into the doors without a break. So the model has one line \(r(s)\), seen from above, from the left rear door along the dashboard to the right rear door. Every part is a small profile that moves along this line. A place is given by the way \(s\) along the line, the distance \(d\) towards the people and the height \(y\):</p>
+$$ p(s,d,y) = r(s) + d\,n(s) + y\,e_y, \qquad n(s) = e_y \times r'(s) $$
+<p>The metal band, the fabric with its double seam, the light line and the armrests use the same line, so they always fit together. The instrument panel is an outline with soft corners, bent around the driver. Its edge has a real radius that catches the light.</p>
+{{fig:cabin|The cabin before (left) and after (right). Below: a tube ran through the mirror screen, and two plates stood beside it. Now screen, vent, handle and door are one shape.}}
+<p>A test looks from the eye of the driver at every point of the mirror screens and displays and fails if something stands in front of them. On the way we found an old mistake: the LiDAR on the roof of the A6 fell through the glass roof onto the centre console, because glass did not count as a part of the car.</p>
+{{fig:cabin-night|At night the light inside goes down with the light outside. All displays show live values.}}
+</section>

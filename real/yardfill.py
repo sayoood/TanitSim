@@ -2,7 +2,8 @@
 python yardfill.py <folder with yard-raw.npz, yard.json> [clip]   -> full/yard-<n>.png (pieces of 60 m, d from the left edge down)
 yard.json: {keep:[polygon in (s,d),..], drop:[polygon,..], src:{name:[s0,s1,d0,d1]}, areas:[[name, polygon],..], rest: name; later areas win; holes: name for gaps inside the road;
 dull: 0..1 how much colour the road loses (a wet road shows the sky and the brake lights of that moment, not its own colour), vivid: [polygon,..] painted areas that keep it; stone: [names] made grey;
-lines: [{p:[[s,d],..], w: width, clear: half width of the strip that is laid new, dash?: [length, period, first]},..] painted lines that the measuring made wavy}"""
+lines: [{p:[[s,d],..], w: width, clear: half width of the strip that is laid new, dash?: [length, period, first]},..] painted lines that the measuring made wavy;
+kerbs: [{p:[[s,d],..] smooth way through these places, w?: width of the stone, side?: 1 | -1 on which side of the way the gutter lies}] kerbs that the film shows at a wrong place}"""
 import sys, os, json, numpy as np, cv2
 from concurrent.futures import ThreadPoolExecutor
 from dress import quilt
@@ -97,6 +98,11 @@ q_=rd&~known; f=8
 if q_.any():
     def low(x,m,s): w=sm(m); return np.stack([b(sm(x[...,k]*m),s*1.6,s) for k in range(3)],-1)/np.maximum(b(w,s*1.6,s),1e-4)[...,None],b(w,s*1.6,s)
     A,wa=low(img,known&rd,9); F_,wf=low(out,q_,3); w=(np.clip(wa/.04,0,1)*np.clip(wf/.02,0,1))[...,None]; add=cv2.resize(((A-F_)*w).astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR); soft=cv2.GaussianBlur(q_.astype(np.float32),(0,0),3)[...,None]*q_[...,None]; out=out+add*soft
+for q_ in J.get('kerbs',[]):
+    from scipy.interpolate import PchipInterpolator
+    p=np.array(q_['p'],float); l_=np.r_[0,np.cumsum(np.hypot(*np.diff(p,axis=0).T))]; t_=np.arange(0,l_[-1],.05); c_=np.stack([PchipInterpolator(l_,p[:,k])(t_) for k in (0,1)],1); uv=np.stack([(c_[:,0]-s0)/dot,(wide-c_[:,1])/dot],1); a_,b_=np.floor(uv.min(0)-40).astype(int),np.ceil(uv.max(0)+40).astype(int); X_,Y_=np.meshgrid(np.arange(a_[0],b_[0]),np.arange(a_[1],b_[1])); from scipy.spatial import cKDTree
+    n_,i_=cKDTree(uv).query(np.stack([X_.ravel(),Y_.ravel()],1)); tn=np.gradient(uv,axis=0); tn/=np.linalg.norm(tn,axis=1)[:,None]; r_=np.stack([X_.ravel(),Y_.ravel()],1)-uv[i_]; lat=((tn[i_,0]*r_[:,1]-tn[i_,1]*r_[:,0])*q_.get('side',1)*dot).reshape(X_.shape); al=t_[i_].reshape(X_.shape); far_=(n_.reshape(X_.shape)*dot>np.abs(lat)+.03); w_=q_.get('w',.15); rn=np.random.default_rng(7); noise=cv2.GaussianBlur(rn.normal(size=X_.shape).astype(np.float32),(0,0),1.2)*9+cv2.GaussianBlur(rn.normal(size=X_.shape).astype(np.float32),(0,0),9)*40
+    ends=np.clip(np.minimum(al,l_[-1]-al)/.5,0,1)*~far_; stone=np.clip((w_/2-np.abs(lat))/dot+.5,0,1)*ends; gutter=np.exp(-np.clip(lat-w_/2,0,9)/.16)*(lat>w_/2)*ends*.45; joint=1-.35*np.exp(-(((al+.5)%1-.5)/.012)**2); o_=out[a_[1]:b_[1],a_[0]:b_[0]]; o_=o_*(1-gutter[...,None]); out[a_[1]:b_[1],a_[0]:b_[0]]=o_*(1-stone[...,None])+((np.array(q_.get('colour',[128,127,122]))[::-1]+noise[...,None])*joint[...,None])*stone[...,None]
 os.makedirs(B+'full',exist_ok=True); [os.remove(B+'full/'+f) for f in os.listdir(B+'full') if f.startswith('yard-')]
 for i,x0 in enumerate(range(0,W,step)): cv2.imwrite(f'{B}full/yard-{i}.png',np.clip(out[:,x0:x0+step],0,255).astype(np.uint8))
 json.dump(dict(step=step,pieces=len(range(0,W,step)),width=W),open(B+'yard-pieces.json','w')); print('from the film',round(float(known.mean()),2))

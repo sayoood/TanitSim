@@ -1,0 +1,16 @@
+<section id="convert">
+<h1>Camera converter: a video as an automotive camera would see it</h1>
+<p class="lead">Drive videos are easy to get, pictures of automotive cameras are not. The page <code>camera.html</code> opens a video from the own disk and takes the picture again with one of sixteen automotive imagers. Nothing is added to the scene, and the video never leaves the computer.</p>
+{{fig:converter|The same moment: left the video, right the automotive camera. Below: how true this picture is.}}
+<p>Exact is only possible where the video knows at least as much as the target camera would. For a detail size with the frequency \(f\) this can be calculated:</p>
+$$ \frac{\mathrm{MTF}_{video}^2(f)}{\mathrm{NPS}_{video}(f)}\ \ge\ \frac{\mathrm{MTF}_{camera}^2(f)}{\mathrm{NPS}_{camera}(f)} $$
+<p>MTF is the contrast that is left at this size of detail, NPS the noise. Where this holds, the right blur and the right noise give the true statistics of the camera. Where it does not hold, the page says so and does not invent anything.</p>
+<table><thead><tr><th>Test in a simulated world, where both cameras are known</th><th>Result</th></tr></thead><tbody>
+<tr><td>Place of every pixel</td><td>0.036 pixels difference</td></tr>
+<tr><td>Sharpness, where the video covers it</td><td>within 2.9 %</td></tr>
+<tr><td>Noise on test charts, where the video covers it</td><td>within 0.8 %</td></tr>
+<tr><td>Whole drive at night under street lamps</td><td>differs 1.04 times as much as two pictures of the camera from each other</td></tr>
+<tr><td>Whole drive by day, 4K video</td><td>2.7 times, limit 1.5: <b>not reached</b></td></tr>
+<tr><td>Whole drive by day, 1080p video</td><td>4.7 times, limit 1.5: <b>not reached</b></td></tr></tbody></table>
+<p>By day the compression of the video is stronger than the noise of a good camera. The complete work is in <code>docs/report-convert/main.pdf</code>.</p>
+</section>

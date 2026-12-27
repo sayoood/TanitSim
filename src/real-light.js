@@ -121,7 +121,8 @@ void main(){
   const mat2 turned=mat2(.819,.574,-.574,.819);float s0=textureGrad(grain,G.xz/3.1,px/3.1,py/3.1).r-.502,s1=textureGrad(grain,turned*G.xz/9.7+.37,turned*px/9.7,turned*py/9.7).r-.502,green=smoothstep(.03,.08,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)))*step(c.b,max(c.r,c.g))*smoothstep(.4,.2,tar);
   L*=clamp(1.+rough*green*(1.7*s0+1.5*s1),.25,2.2);}
  // fresh snow on all that looks up to an open sky; on the road the wheels take half of it away
- if(snow>0.){float g=noise(G.xz*.9)*.5+noise(G.xz*3.7)*.3+noise(G.xz*13.)*.2,up=smoothstep(.30,.72,N.y*min(1.,len*1.2)+(g-.5)*.35),free=smoothstep(.22,.55,sky),m=snow*up*free*mix(.93,.30+.55*smoothstep(.35,.62,g),step(.5,tar));vec3 white=enc(vec3(.74,.775,.82)*pow(clamp(cloud,.2,1.1),.8)*(.93+.14*noise(G.xz*21.)));L=mix(L,white*mix(1.,clamp(.72+.45*dot(c,vec3(.333)),0.,1.),.35),m);}
+ if(snow>0.){const vec3 lw=vec3(.3,.59,.11);float was=dot(c,lw),most=was*1.25+.05,have=dot(L,lw);if(have>most)L=mix(L,mix(L*most/have,c*most/max(was,.03),.5),snow); // the rule of a snowy place must not brighten tyres, windows and walls
+  float g=noise(G.xz*.9)*.5+noise(G.xz*3.7)*.3+noise(G.xz*13.)*.2,up=smoothstep(.30,.72,N.y*min(1.,len*1.2)+(g-.5)*.35),free=smoothstep(.22,.55,sky),m=snow*up*free*mix(.93,.30+.55*smoothstep(.35,.62,g),step(.5,tar));vec3 white=enc(vec3(.74,.775,.82)*pow(clamp(cloud,.2,1.1),.8)*(.93+.14*noise(G.xz*21.)));L=mix(L,white*mix(1.,clamp(.72+.45*dot(c,vec3(.333)),0.,1.),.35),m);}
  // wet road: darker, and a mirror at flat angles; water stands where the road is low
  if(wet>0.&&tar>.1){float flat1=1.-clamp(-e.y,0.,1.),grain=noise(G.xz*2.3)*.5+noise(G.xz*.7+3.)*.5,pool=smoothstep(.48,.80,noise(G.xz*.23+11.)*.55+noise(G.xz*1.1+7.)*.3+noise(G.xz*4.)*.15),f=.02+.98*pow(flat1,5.),m=clamp(tar*wet*f*mix(mix(.75,1.3,grain),1.7,pool),0.,.92);
   // rough tar smears what it mirrors into upright streaks; standing water shows it clearly

@@ -5,7 +5,7 @@ Writes <out folder>/views.json (for plates.mjs) and <out folder>/extra.json (for
  python extra.py village X g;  node plates.mjs village X <port> 1 X/views.json;  python detail.py village <plates> extra=X"""
 import sys, os, json, math, numpy as np
 from common import *
-c,out,*rounds=sys.argv[1:]; every=next((int(a[6:]) for a in rounds if a.startswith('every=')),1); rounds=[a for a in rounds if '=' not in a]; D=WORK+c+'/'; g=np.load(D+'ground.npz'); S=json.load(open('G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/scene.json')); o=S['origin']; A=np.array([[1.,0,0],[0,0,1],[0,-1,0]]); w,h,FX=VW,VH,VF; os.makedirs(out,exist_ok=True); views=[]; extra=[]
+c,out,*rounds=sys.argv[1:]; every=next((int(a[6:]) for a in rounds if a.startswith('every=')),1); rounds=[a for a in rounds if '=' not in a]; D=WORK+c+'/'; g=np.load(D+'ground.npz'); S=json.load(open(PUBLIC+c+'/scene.json')); o=S['origin']; A=np.array([[1.,0,0],[0,0,1],[0,-1,0]]); w,h,FX=VW,VH,VF; os.makedirs(out,exist_ok=True); views=[]; extra=[]
 for r in rounds:
     for v in json.load(open(f'{D}{r}/views.json'))[::every]:
         new='M' in v; p=v['picture'] if new else f"{D}{r}/{v['name']}-join.png"  # new: a picture of a street from dense.py, with its own camera

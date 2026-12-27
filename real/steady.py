@@ -4,7 +4,7 @@ python steady.py <clip> <world> <folder of real/plates.mjs> [smooth=1.0]   ->  l
 import sys, os, json, numpy as np, cv2, torch
 from concurrent.futures import ThreadPoolExecutor
 from common import *
-c,world,folder,*r=sys.argv[1:]; o=dict(smooth='1.0'); [o.__setitem__(*a.split('=',1)) for a in r]; D=WORK+c+'/'; OUT='G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/'; z=np.load(D+'scene.npz'); keys=z['keys']; n=len(keys)
+c,world,folder,*r=sys.argv[1:]; o=dict(smooth='1.0'); [o.__setitem__(*a.split('=',1)) for a in r]; D=WORK+c+'/'; OUT=PUBLIC+c+'/'; z=np.load(D+'scene.npz'); keys=z['keys']; n=len(keys)
 up=lambda a: cv2.resize(a.astype(np.float32),(W//8,H//8),interpolation=cv2.INTER_AREA).reshape(H//8,W//8,-1); glass=up(cv2.imread(OUT+'glass.jpg')[...,::-1]/255.); dark=1-up(cv2.imread(OUT+'glass-dark.jpg')[...,::-1][...,:1]/255.)*.25; hood=cv2.resize(cv2.dilate((cv2.imread(D+'uhood.png',0)>0).astype(np.uint8),np.ones((25,25))),(W//8,H//8),interpolation=cv2.INTER_NEAREST)>0
 def one(i):
     f=f'{folder}/{i:04d}.png'

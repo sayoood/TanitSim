@@ -1,0 +1,11 @@
+<section id="truck">
+<h1>Hall 5: from the car to the 40-tonne road train</h1>
+<p class="lead">The robot that learned to drive a car sits down in a truck. Can it keep what it knows? The vehicle grows during the training: one number moves size, mass, delays, mirrors, wheel and pedals from the car to the truck.</p>
+<p>Two networks learn along this family: one for eyes and decisions, ten times per second, and one for the whole body, fifty times per second. They start exactly as the car driver. A pull towards the car driver holds them, and it fades while the vehicle grows. Wheel, pedals and movement of the truck were compared with published measurements in real trucks.</p>
+<table><thead><tr><th>Driver, full physics, mean of three trainings</th><th>Road train</th><th>Car</th><th>Four vehicles never practised</th><th>Lost wheels per hour, road train</th></tr></thead><tbody>
+<tr><td>Car driver of hall 4, not trained again</td><td>44.1 %</td><td>79.7 %</td><td>51.2 %</td><td>14.1</td></tr>
+<tr><td>Trained in the truck at once</td><td>72.7 %</td><td>32.1 %</td><td>65.7 %</td><td>0.6</td></tr>
+<tr><td>Growing vehicle, without the pull</td><td>71.4 %</td><td>46.9 %</td><td>67.5 %</td><td>2.4</td></tr>
+<tr><td><b>Growing vehicle with the pull (in the hall)</b></td><td><b>81.6 %</b></td><td><b>76.5 %</b></td><td><b>77.5 %</b></td><td><b>0.3</b></td></tr></tbody></table>
+<p>The numbers are the share of whole traffic situations that end right. Our limit was 85 %, so this part is <b>not passed</b>. The weak point is the right turn past cyclists: in one of five turns somebody has to brake hard, and the training did not change that. In MuJoCo, a second simulator, 119 of 120 drives were finished without new training. The complete work is described in <code>docs/notes-truck/paper</code>.</p>
+</section>
