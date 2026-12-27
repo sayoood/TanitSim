@@ -37,7 +37,7 @@ export function onCar(e,w,[L,W,H],plain=false){
 }
 export const COAT=`vec3 coat(vec3 rgb,vec3 own,vec3 big,vec3 was,vec3 paint){
  vec3 Y=vec3(.3,.59,.11);float l=dot(rgb,Y),l0=max(dot(was,Y),.05),k=l/l0,h=own.y/big.z,u=abs(own.z)/(.5*big.x),v=abs(own.x)/(.5*big.y),pale=smoothstep(.55,.72,l0);
- float alike=1.-smoothstep(.1,.26,length(rgb-l-(was-l0)*clamp(k,.3,1.6))),red=smoothstep(.12,.3,rgb.r-max(rgb.g,rgb.b)-max(was.r-max(was.g,was.b),0.)),front=smoothstep(.8,.88,u)*(1.-smoothstep(.56,.64,h));
+ float alike=1.-smoothstep(.1,.26,length(rgb-l-(was-l0)*clamp(k,.3,1.6))),red=smoothstep(.12,.3,rgb.r-max(rgb.g,rgb.b)-max(was.r-max(was.g,was.b),0.)),front=smoothstep(.8,.88,u)*(1.-smoothstep(.5,.55,h));
  float body=max(smoothstep(.12,.2,h),alike*smoothstep(.6,.8,k)*smoothstep(.04,.08,h))*(1.-red)*mix(1.,alike,pale)*smoothstep(.2,.45,k);
  float clear=smoothstep(.08,.16,max(was.r,max(was.g,was.b))-min(was.r,min(was.g,was.b)))*step(was.b,max(was.r,was.g));body*=1.-smoothstep(.6,.66,h)*(1.-smoothstep(.9,.95,h))*(1.-clear*alike*smoothstep(.65,.85,k)); // windows; white, grey and bluish paint looks like glass with the sky in it, so there the film stays
  float hub=length(vec2(abs(own.z)-.3*big.x,own.y-.33));body*=1.-smoothstep(.5,.66,v)*mix(1.-smoothstep(.34,.41,hub),1.-smoothstep(.29,.34,hub),alike*smoothstep(.55,.75,k)); // wheels; the arch round the dark tyre is body

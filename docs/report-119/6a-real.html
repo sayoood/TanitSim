@@ -52,10 +52,11 @@ $$ C(p)=\hat C(p)+\frac{\sum_k w_k\,v_k(X)\,D_k(\pi_k(X))}{\sum_k w_k\,v_k(X)} $
 <li><b>Cars.</b> The program knows from which side each car was filmed. From every other side the page shows a clean car of the same class, size and colour.</li></ol>
 <p><b>Who is drawn?</b> Each film point \(i\) keeps the mean direction \(a_i\) from which the film saw it and the widest angle \(\theta_i\) of all these views. For an eye in the direction \(e\) its strength is</p>
 $$ \alpha_i' = \alpha_i\Big(1-S\big(\angle(e,a_i)-\theta_i-\delta_i\big)\Big) $$
-<p>with a soft step \(S\). The margin \(\delta_i\) is 26° for points on a surface and 9° for big soft points in the air. The clean models start 8° outside the filmed views, so that both overlap and no gap opens. The replay from the driver's eye does not change. Above 3.5 m over the ground the film never looked down, and there the models lead everywhere.</p>
+<p>with a soft step \(S\). The margin \(\delta_i\) is 26° for points on a surface and 9° for big soft points in the air. The clean models start 8° outside the filmed views, so that both overlap and no gap opens. In the exact replay from the driver's eye no modelled house, plant or post is drawn inside the picture, only flat ground where no point is. There is one exception: a car that we pass shows a side at the edge of the picture that no training could learn. For half a second a clean model stands in. Above 3.5 m over the ground the film never looked down, and there the models lead everywhere.</p>
 {{fig:real-back|Driving back against the film. Left: only the points. Right: with the modelled sides.}}
 <p><b>Long points become chains.</b> The training makes points up to 23 m long for lane lines and kerbs. A Gaussian is drawn with one distance for its whole length. As soon as the camera looks to the side, it stands in the picture as a slanted bar. So every point longer than a fifth of its distance is cut into a chain of short ones. Their opacity is solved so that the chain is as dense as the point.</p>
 {{fig:real-side|What the side cameras see. No camera ever looked in this direction.}}
+<p><b>Is anything missing?</b> A test program stands in every lane every 16 metres, also in the new streets, looks in four directions and counts places on the ground where nothing is drawn. In 1,244 pictures 0.02 percent of the ground is open. Three pictures have more than 2 percent.</p>
 <p>Far walls, gardens and new streets are plausible and not measured. They are made in the style of the street and are no map of the real place.</p>
 <p>How good are painted pictures instead? For the village we measured it. The number compares the look of many pictures with the look of the film (kernel distance, 0 is the same). On the way in, film pixels and the picture model Nano Banana are equally good. On the way back only the picture model helps. Both were replaced by the modelled houses, because single good pictures did not make one solid street.</p>
 {{table:realPainters}}
@@ -74,10 +75,13 @@ $$ M_c=\arg\min_M\sum_p w_p\,\lVert M\tilde C_p-Y_p\rVert^2+\lambda\,\lVert M-M_
 <h2>Changing the drive</h2>
 <ul>
 <li><b>Light and weather:</b> as filmed, a sun that can be moved, evening, night, rain, snow, fog, autumn. The strength is free.</li>
-<li><b>Road users:</b> remove, stop, slow down, paint or exchange a vehicle; add cones, people, parked cars or trucks. A parked car that is removed leaves clean road behind.</li>
+<li><b>Road users:</b> remove, stop, slow down, paint or exchange a vehicle; add cones, people, parked cars or trucks. A parked car that is removed leaves clean road behind. In random variations parked cars stay, because nobody filmed what is behind them.</li>
 <li><b>Traffic lights:</b> as filmed, red, yellow, green or off. Filmed cars obey a changed light.</li>
 <li><b>Variations:</b> one number gives one complete change of the drive. The same number always gives the same drive, so a test can be repeated.</li></ul>
 {{fig:real-looks|The same moment in different weather and light.}}
+{{fig:real-paint|New paint, drawn live: as filmed, red, yellow and white. Wheels, windows and lamps stay as filmed.}}
+<p><b>New paint needs a true place.</b> When all cars were painted red for a test, the boxes of the parked cars turned out wrong: up to 2.4 m off along the line of sight, and one row was turned by 30 to 40 degrees. Now four measurements work together: the outline in up to twelve pictures, the learned surface, the ground, and the wheel hubs. Each one counts as much as it can know. Hubs decide for a car that shows its side at 13 m. The outline decides for a car that stands head-on at 26 m, where one pixel is half a metre.</p>
+<p><b>Which car is this pixel?</b> The picture of car numbers is blended like a colour. Between car 30 and car 36 it said 33, which is a car forty metres behind. Now a pixel goes to the car whose simple shape, a body with a slanted cabin, stands at the drawn distance. The labels of the camera data use the same rule.</p>
 <h2>Analysis works as in every other place</h2>
 <p>The reconstructed street has lanes, crossings, traffic lights and a solid surface. So the pilot, the recording, the lidar, the ground truth and the collision check work there too. The pilot was tested with people who step out and with objects on the lane.</p>
 <h2>Virtual camera data: from one phone to eight cameras</h2>

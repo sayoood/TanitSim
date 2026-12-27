@@ -298,8 +298,13 @@
     ],
     [
      "Parked vehicles",
-     "13",
-     "17"
+     "12",
+     "13"
+    ],
+    [
+     "People who wait",
+     "0",
+     "4"
     ],
     [
      "Error of the camera path",
@@ -493,10 +498,10 @@
     ],
     [
      "Evening, live page",
-     "2.1",
-     "4.9",
-     "6.2",
-     "5.3"
+     "2.6",
+     "5.0",
+     "5.3",
+     "4.0"
     ],
     [
      "Night, painted sharp",
@@ -507,10 +512,10 @@
     ],
     [
      "Night, live page",
-     "3.2",
+     "3.9",
      "7.5",
-     "9.5",
-     "8.2"
+     "8.0",
+     "6.0"
     ],
     [
      "Rain, painted sharp",
@@ -521,10 +526,10 @@
     ],
     [
      "Rain, live page",
-     "1.7",
-     "4.0",
-     "5.0",
-     "4.4"
+     "2.0",
+     "3.8",
+     "3.9",
+     "3.0"
     ],
     [
      "Autumn, painted sharp",
@@ -535,10 +540,10 @@
     ],
     [
      "Autumn, live page",
-     "2.6",
-     "6.1",
-     "7.6",
-     "6.6"
+     "3.2",
+     "6.2",
+     "6.6",
+     "5.0"
     ]
    ],
    "note": "Road from above, 4.5 to 7.5 m in front of the camera, median of 6 places (real/tar.py)."
@@ -558,27 +563,27 @@
     [
      "PSNR",
      "28.7 dB",
-     "27.6 dB"
+     "28.1 dB"
     ],
     [
      "SSIM",
      "0.871",
-     "0.876"
+     "0.881"
     ],
     [
      "LPIPS",
      "0.086",
-     "0.097"
+     "0.092"
     ],
     [
      "Vehicles that a detector finds in the film, found again",
-     "246 of 253",
-     "272 of 324"
+     "245 of 253",
+     "288 of 324"
     ],
     [
      "People, found again",
      "1 of 2",
-     "57 of 91"
+     "65 of 91"
     ]
    ]
   }

@@ -120,9 +120,9 @@ void main(){
  broad/=max(wb,1e-9);broad=mix(broad,vec3(dot(broad,vec3(.3,.59,.11))),calm*ground);vec3 det=wf>0.?fine/wf*top+broad*topB:vec3(0.);
  vec3 base=texelFetch(colour,pt,0).rgb/D.w;det*=amount;
  // a car in another paint: the film picture is complete here (points and fine structure), so every pixel can tell body from wheel, window and lamp.
- // The drawn distance is too rough for that; where the view meets the shape of this car is better
+ // The drawn distance is too rough for that (what the paint mirrors lies metres inside the car); where the view meets the shape of this car is better
  if(fresh.a>0.){vec3 big=texelFetch(moves,ivec2(${SLOTS*3+5},id),0).xyz,e=inCar(id,vec4(E,1.)),w=inCar(id,vec4(v,0.)),own=e+w*d,room=max(abs(own-vec3(0.,big.z*.5,0.))-vec3(big.y,big.z,big.x)*.5,0.);float t0=onCar(e,w,big,false);
-  if(t0>1e8?length(room)<.45:abs(t0-d)*length(v)<1.5+.05*far)det=coat(clamp(base+det,0.,1.),t0>1e8?own:e+w*t0,big,texelFetch(moves,ivec2(${SLOTS*3+4},id),0).rgb,fresh.rgb)-base;}
+  if(t0>1e8?length(room)<.45:abs(t0-d)*length(v)<(abs(D.z/D.y*255.-float(id))<.06?6.:1.5+.05*far))det=coat(clamp(base+det,0.,1.),t0>1e8?own:e+w*t0,big,texelFetch(moves,ivec2(${SLOTS*3+4},id),0).rgb,fresh.rgb)-base;}
  det*=exp(-haze.w*far);
  gl_FragDepth=clamp((clip.x/max(.02,d*.985-.04)+clip.y)*.5+.5,0.,1.);
  if(mode==0){vec3 g=det*gain;if(linear>.5){vec3 c=base*gain;result=vec4(lin(c+g)-lin(c),0.);}else result=vec4(max(g*sign,0.),0.);}
