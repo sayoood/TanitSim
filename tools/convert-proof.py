@@ -47,7 +47,7 @@ def nps(im,B=64):
 def noise():
     res={}
     for n,q in info['noise'].items():
-        W,H=q['W'],q['H'];im=pic('noise-'+n,W,H);lens=pic(f'noise-{n}-lens',W,H);lv=q['levels'];src=np.array(q['from']);rows=[];cells=q['cells'];white=q['white']
+        W,H=q['W'],q['H'];im=pic('noise-'+n,W,H);have=pic(f'noise-{n}-have',W,H);none=pic(f'noise-{n}-none',W,H);top=pic(f'noise-{n}-top',W,H);lv=q['levels'];src=np.array(q['from']);rows=[];cells=q['cells'];white=q['white']
         for i,L in enumerate(lv):
             xs=np.where((src>(i/8+.012)*q['srcW'])&(src<((i+1)/8-.012)*q['srcW']))[0]
             if len(xs)<80:continue
@@ -56,10 +56,10 @@ def noise():
             bal=np.zeros_like(roi,'f8');ref=np.zeros_like(bal)
             for k in range(4):
                 a,b=k//2,k%2;s=white[cells[k]];part=roi[a::2,b::2];bal[a::2,b::2]=part/s;ref[a::2,b::2]=chip(L*s,q['captures'],q['prnu'],part.size).reshape(part.shape)/s
-            P,Q=nps(bal),nps(ref);R=radial(P,12)/radial(Q,12);z=lens[200:H-200,x0:x1].std()/L
-            rows.append(dict(level=L,sigma=float(t.std()),error=float(g.std()/t.std()-1),mean=float(g.mean()/t.mean()-1),video=float(z*L*white[1]/t.std()),spectrum=[float(x) for x in R],kl=kl(g.ravel(),t)))
+            P,Q=nps(bal),nps(ref);R=radial(P,12)/radial(Q,12);G=lambda a:a[200//2*2:(H-200)//2*2,x0:x1][y0::2,o0::2];z=float(G(have).mean())
+            rows.append(dict(level=L,sigma=float(t.std()),error=float(g.std()/t.std()-1),mean=float(g.mean()/t.mean()-1),video=z,none=float(G(none).std()/t.std()-1),top=float(G(top).std()/t.std()-1),kl_none=kl(G(none).ravel(),t),kl_top=kl(G(top).ravel(),t),spectrum=[float(x) for x in R],kl=kl(g.ravel(),t)))
         res[n]=dict(rows=rows,t=q['t'],gain=q['gain']);say(f"  {n}: open {q['t']*1e3:.2f} ms, gain {q['gain']:.1f}, electrons at white {white[1]:.0f}")
-        for r in rows:say(f"    light {r['level']:.2f}: {r['sigma']:8.1f} e-, strength {100*r['error']:+5.1f} %, spectrum {100*(min(r['spectrum'])-1):+5.1f} to {100*(max(r['spectrum'])-1):+5.1f} %, noise already in the video {100*r['video']:.0f} % of it, KL {r['kl']:.4f}")
+        for r in rows:say(f"    light {r['level']:.2f}: {r['sigma']:8.1f} e-, strength {100*r['error']:+5.1f} %, spectrum {100*(min(r['spectrum'])-1):+5.1f} to {100*(max(r['spectrum'])-1):+5.1f} %, noise already in the video {100*r['video']:.0f} % of it, KL {r['kl']:.4f}; controls: nothing added {100*r['none']:+.0f} % (KL {r['kl_none']:.3f}), everything on top {100*r['top']:+.0f} % (KL {r['kl_top']:.3f})")
     return res
 def kl(a,b,n=60):
     lo,hi=np.quantile(b,[.0005,.9995]);e=np.linspace(lo,hi,n+1);p=np.histogram(b,e)[0]+.5;q=np.histogram(a,e)[0]+.5;p=p/p.sum();q=q/q.sum();return float((p*np.log(p/q)).sum())
