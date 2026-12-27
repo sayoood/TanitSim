@@ -6,6 +6,7 @@ import {filmed} from './real-world.js'
 import {realSolid} from './real-solid.js'
 import {parseDetail,realDetail,realPlate} from './real-detail.js'
 import {realLight} from './real-light.js'
+import {loadHouses} from './real-houses.js'
 const {sin,cos,abs,min,max,hypot,exp,ceil,PI}=Math,clamp=(v,l,h)=>max(l,min(h,v))
 // How much of the film's fine structure fits to a look (1 = all).
 const FINE={snow:.6}
@@ -23,7 +24,7 @@ export function realStage(renderer,scene){
  let grainPicture=null;new T.TextureLoader().loadAsync(new URL('../public/road-grain.jpg',import.meta.url).href).then(t=>{t.colorSpace=T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=renderer.capabilities.getMaxAnisotropy();grainPicture=t},()=>{})
  const root=new T.Group();root.name='real';root.visible=false;scene.add(root)
  const bones=realSolid(scene)
- let film=null,filming=false,detail=null
+ let film=null,filming=false,detail=null,houses=null
  let id=null,splat=null,data=null,loading=null,skies={},exact=false,shots=0
  const black=new T.DataTexture(new Uint8Array([140,150,160,255]),1,1);black.needsUpdate=true
  // ---- sky: two maps that can be mixed, always around the eye
@@ -42,7 +43,7 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  const target=(t,w,h,o)=>{if(t&&t.width===w&&t.height===h)return t;t?.dispose();return new T.WebGLRenderTarget(w,h,o)}
  /** What is drawn next: 'plain' the street with its look, 'film' only as filmed (for the light pass), 'pass' the finished picture. */
  function show(what){
-  const D=dome.material.uniforms,on=what==='pass';splat.mesh.visible=!on;dome.visible=!on;relight.quad.visible=on;if(on&&detail)detail.group.visible=false;splat.mesh.userData.encoded=what==='film';if(detail)detail.group.userData.encoded=what==='film';D.k.value=what==='film'||!changed?0:now.k;heads.visible=what!=='film'&&headsOn;for(const g of [glows])g.visible=what!=='film'
+  const D=dome.material.uniforms,on=what==='pass';splat.mesh.visible=!on;if(houses)houses.mesh.visible=!on&&api.bodies;dome.visible=!on;relight.quad.visible=on;if(on&&detail)detail.group.visible=false;splat.mesh.userData.encoded=what==='film';if(detail)detail.group.userData.encoded=what==='film';D.k.value=what==='film'||!changed?0:now.k;heads.visible=what!=='film'&&headsOn;for(const g of [glows])g.visible=what!=='film'
   const m=what!=='film'&&changed&&now.style?rules?.whole[now.style]:null;splat.rule(m,now.k)
  }
  let headsOn=false;const glows=new T.Group();root.add(glows)
@@ -72,7 +73,7 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
   const real=sim.world.real;if(id===real.id&&splat)return Promise.resolve(true);if(loading?.id===real.id)return loading.task
   const base=new URL('../public/real/'+real.id+'/',import.meta.url).href
   const task=Promise.all([readWorld(base+'world.tsr',progress),load(base+'sky.jpg')]).then(async([world,sky])=>{
-   if(detail){root.remove(detail.group);detail.dispose();detail=null}if(splat){root.remove(splat.mesh);splat.dispose()}for(const t of Object.values(skies))t.dispose();skies={filmed:sky};id=real.id;data=real;data.actorOf=new Map(real.scene.actors.filter(a=>a.n).map(a=>[a.n,a]));splat=realSplats(world,renderer);root.add(splat.mesh);film=null;Promise.all([fetch(base+'film.json').then(r=>r.json()),load(base+'glass.jpg'),load(base+'glass-dark.jpg')]).then(([a,g,d])=>{film={...a,glass:g,dark:d}},()=>{});api.detailReady=fetch(base+'detail.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(!b||id!==real.id)return false;detail=realDetail(renderer,splat,data,parseDetail(b),sim.world.net.origin);root.add(detail.group);relight.uniforms.road.value=detail.uniforms.road.value;relight.uniforms.field.value.copy(detail.uniforms.field.value);return true}).catch(e=>{console.warn('No fine detail',e);return false});fetch(base+'caster.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(id===real.id)relight.load(b)},()=>{});fetch(base+'shell.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(id===real.id)bones.load(real.id,b)},()=>{});envAt.set(1e9,0,0)
+   if(detail){root.remove(detail.group);detail.dispose();detail=null}if(splat){root.remove(splat.mesh);splat.dispose()}for(const t of Object.values(skies))t.dispose();skies={filmed:sky};id=real.id;data=real;data.actorOf=new Map(real.scene.actors.filter(a=>a.n).map(a=>[a.n,a]));splat=realSplats(world,renderer);root.add(splat.mesh);relight.more(null);houses?.dispose();houses=null;api.housesReady=loadHouses(renderer,base,splat.uniforms,()=>!!splat.mesh.userData.encoded).then(h=>{if(!h||id!==real.id){h?.dispose();return false}houses=h;root.add(h.mesh);lampScene?.add(h.lamp);relight.more(h.shadow);if(detail)detail.bodies=h.plate;envAt.set(1e9,0,0);return true}).catch(e=>{console.warn('No bodies of the houses',e);return false});film=null;Promise.all([fetch(base+'film.json').then(r=>r.json()),load(base+'glass.jpg'),load(base+'glass-dark.jpg')]).then(([a,g,d])=>{film={...a,glass:g,dark:d}},()=>{});api.detailReady=fetch(base+'detail.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(!b||id!==real.id)return false;detail=realDetail(renderer,splat,data,parseDetail(b),sim.world.net.origin);if(houses)detail.bodies=houses.plate;root.add(detail.group);relight.uniforms.road.value=detail.uniforms.road.value;relight.uniforms.field.value.copy(detail.uniforms.field.value);return true}).catch(e=>{console.warn('No fine detail',e);return false});fetch(base+'caster.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(id===real.id)relight.load(b)},()=>{});fetch(base+'shell.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(id===real.id)bones.load(real.id,b)},()=>{});envAt.set(1e9,0,0)
    rules?.tables.forEach(t=>t.dispose());rules=await fetch(base+'looks.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>b?readRules(b):null).catch(e=>{console.warn('No looks',e);return null});if(lampScene){lampScene.children[0].material.dispose();lampScene=null}
    await Promise.all([...(rules?.looks??[]).map(s=>load(base+'sky-'+s+'.jpg').then(t=>{skies[s]=t},()=>{})),load(base+'clouds.jpg').then(t=>{skies.clouds=t},()=>{})])
    loading=null;return true
@@ -151,10 +152,10 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  let keepOut=false
  /** The filmed picture aside, what the light must know next to it, then the pass that puts the new light on every pixel. */
  function light1(cam,W,H,fine){
-  const K=fine?1:api.fineness,P=relight.uniforms,w=max(2,Math.round(W*K)),h=max(2,Math.round(H*K)),half={type:T.HalfFloatType,format:T.RGBAFormat,depthBuffer:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter}
-  if(!lampScene){lampScene=new T.Scene;lampScene.add(splat.twin(true))}
+  const K=fine?1:api.fineness,P=relight.uniforms,w=max(2,Math.round(W*K)),h=max(2,Math.round(H*K)),half={type:T.HalfFloatType,format:T.RGBAFormat,minFilter:T.LinearFilter,magFilter:T.LinearFilter}
+  if(!lampScene){lampScene=new T.Scene;lampScene.add(splat.twin(true));if(houses)lampScene.add(houses.lamp)}
   lampPlate=target(lampPlate,w,h,{...half,count:8});const clear=renderer.getClearColor(new T.Color),alpha=renderer.getClearAlpha();renderer.setClearColor(0,0);relight.into(lampPlate,lampScene,cam);renderer.setClearColor(clear,alpha)
-  relight.before(cam,w,h);show('film');if(detail)detail.before(cam,W,H,fine,lampPlate);filmPlate=target(filmPlate,W,H,half);const models=[];for(const o of root.children)if(o!==dome&&o!==splat.mesh&&o!==detail?.group&&o.visible){models.push(o);o.visible=false}
+  relight.before(cam,w,h);show('film');if(detail)detail.before(cam,W,H,fine,lampPlate);filmPlate=target(filmPlate,W,H,half);const models=[];for(const o of root.children)if(o!==dome&&o!==splat.mesh&&o!==houses?.mesh&&o!==detail?.group&&o.visible){models.push(o);o.visible=false}
   relight.into(filmPlate,root,cam);for(const o of models)o.visible=true
   if(P.wet.value>.02){keepOut=true;show('plain');const y=splat.uniforms.carSize.value[0].z;mirrorCam.copy(cam);mirrorCam.position.setFromMatrixPosition(cam.matrixWorld);mirrorCam.position.y=2*y-mirrorCam.position.y;const r=new T.Euler().setFromQuaternion(cam.getWorldQuaternion(new T.Quaternion),'YXZ');mirrorCam.rotation.set(-r.x,r.y,-r.z,'YXZ');mirrorCam.updateMatrixWorld();const u=splat.uniforms,sh=u.shine.value;u.only.value=2;u.shine.value=0;relight.into(wetPlate,scene,mirrorCam);u.only.value=-1;u.shine.value=sh;P.mirror.value=wetPlate.texture;keepOut=false}
   const t=lampPlate.textures,e=cam.projectionMatrix.elements;P.film.value=filmPlate.texture;P.plate.value=t[1];P.rule0.value=t[2];P.rule1.value=t[3];P.rule2.value=t[4];P.rule3.value=t[5];P.turn.value=t[6];P.sees.value=t[7];P.toWorld.value.copy(cam.matrixWorld);P.open.value.set(1/e[0],1/e[5]);P.clip.value.set(e[14],-e[10]);show('pass')
@@ -188,6 +189,6 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  let plates=null
  /** Filmed colour, distance and road user for an eye (used to make detail.bin). */
  const plateOf=(cam,W,H)=>(plates??=realPlate(renderer,splat)).draw(cam,W,H)
- const api={fineness:.42,root,bones,solid,plateOf,get detail(){return detail},detailReady:Promise.resolve(false),eye,windscreen,get mirrored(){return cube},get filming(){return filming},set filming(x){filming=!!x},prepare,update,before,light,natural,get now(){return now},get looks(){return [...(rules?.looks??[]),...(splat?.world.styles._light?['sun-anywhere']:[])]},lamp:relight,get splat(){return splat},get data(){return data},get ready(){return !!splat},set exact(x){exact=x;if(splat)splat.exact=x},filmed:t=>filmed(data,t)}
+ const api={fineness:.42,bodies:true,housesReady:Promise.resolve(false),get houses(){return houses},root,bones,solid,plateOf,get detail(){return detail},detailReady:Promise.resolve(false),eye,windscreen,get mirrored(){return cube},get filming(){return filming},set filming(x){filming=!!x},prepare,update,before,light,natural,get now(){return now},get looks(){return [...(rules?.looks??[]),...(splat?.world.styles._light?['sun-anywhere']:[])]},lamp:relight,get splat(){return splat},get data(){return data},get ready(){return !!splat},set exact(x){exact=x;if(splat)splat.exact=x},filmed:t=>filmed(data,t)}
  return api
 }

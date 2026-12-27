@@ -1,0 +1,90 @@
+// Houses of a filmed street as clean bodies (blender/houses.py, real/houses.py), painted with straightened film pictures.
+// The film sees every house from one side only. These bodies show the rest: seen from behind, from the side and from above. Within the way the film looked they are not
+// drawn at all, so the filmed views stay exactly as they were. They lie in the same depth picture as the points, so both hide each other correctly.
+import * as T from 'three'
+/** houses.bin: head as text, then corners (place, picture place, turn, way of the film with its limit, light, rule), triangles. */
+export function parseHouses(buf){
+ const d=new DataView(buf);if(d.getUint32(0,true)!==0x31534f48)throw Error('Not a file with houses')
+ const l=d.getUint32(4,true),head=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,8,l)));let at=8+l;at+=(4-at%4)%4
+ const get=(C,n)=>{const a=new C(buf,at,n);at+=a.byteLength;at+=(4-at%4)%4;return a},n=head.corners
+ const parts={head,pos:get(Float32Array,n*3),uv:get(Float32Array,n*3),turn:get(Int8Array,n*4),aim:get(Int8Array,n*4),light:get(Uint8Array,n*4),card:get(Float32Array,n*2),rule:get(Uint32Array,n),index:get(Uint32Array,head.triangles*3)};parts.tone=head.tone?get(Uint8Array,n*4):new Uint8Array(n*4).fill(128);return parts
+}
+/** How much of a body shows for an eye: 0 within the limit around the way of the film, 1 from ten degrees outside, and 1 where the eye is nearer than the film ever was (close, metres; 0: no such rule). */
+export function showing(to,aim,limit,close=0){
+ const a=Math.hypot(...aim);if(a<1e-6)return 1
+ if(close>0){const w=close>8?.06:.14,f=Math.max(0,Math.min(1,(Math.hypot(...to)-close*(1-w))/(close*w))),n=1-f*f*(3-2*f);return Math.max(n,showing(to,aim,limit))}
+ const c=(to[0]*aim[0]+to[1]*aim[1]+to[2]*aim[2])/(a*Math.hypot(...to)),k=Math.max(0,Math.min(1,(Math.acos(Math.max(-1,Math.min(1,c)))-limit)/.1745));return k*k*(3-2*k)
+}
+const VERTEX=`precision highp float;precision highp int;in vec3 position;in vec3 place;in vec4 turn,aim,light;in vec2 card;in vec4 tone;out vec3 tint;uniform mat4 viewMatrix;uniform mat4 modelViewMatrix,projectionMatrix,modelMatrix;uniform vec3 eye;out vec3 at,world,film;out float limit;
+#ifdef PLATE
+out float deep;
+#endif
+#ifdef LAMP
+in uint rule;uniform highp sampler2D rules;uniform int hasRule;out vec3 r0,r1,r2,r3,turnN,seeE;
+#endif
+out float close;
+void main(){close=light.w*255.;tint=tone.rgb*(255./128.);world=(modelMatrix*vec4(position,1.)).xyz;vec3 away=eye-world;
+ // plants: a card that turns to the viewer
+ if(card.y!=0.||card.x!=0.)world+=card.x*normalize(vec3(away.z,0.,-away.x)+vec3(1e-6))+vec3(0.,card.y,0.);
+ vec4 v=viewMatrix*vec4(world,1.);gl_Position=projectionMatrix*v;at=place;film=aim.xyz;limit=(aim.w*127.+127.)/254.*3.14159265;
+#ifdef PLATE
+ deep=-v.z;
+#endif
+#ifdef LAMP
+ // twigs and leaves take light from every side: a short turn says so (real-light.js)
+ turnN=dot(turn.xyz,turn.xyz)<.1?.48*normalize(vec3(away.x,.6*length(away),away.z)):normalize(mat3(modelMatrix)*turn.xyz);seeE=light.xyz;r0=vec3(1.,0.,0.);r1=r0.yxy;r2=r0.yyx;r3=vec3(0.);
+ if(hasRule>0){int i=int(rule);ivec2 t=ivec2((i%512)*3,i/512);vec4 a=texelFetch(rules,t,0),b=texelFetch(rules,t+ivec2(1,0),0),c=texelFetch(rules,t+ivec2(2,0),0);r0=a.xyz;r1=vec3(a.w,b.xy);r2=vec3(b.zw,c.x);r3=c.yzw;}
+#endif
+}`
+const FRAGMENT=`precision highp float;precision highp int;precision highp sampler2DArray;in vec3 at,world,film,tint;in float limit,close;uniform sampler2DArray pages;uniform vec3 eye,gain,lift;uniform vec4 haze;uniform mat4 whole;uniform float mixA,linear,snow;
+#ifdef PLATE
+in float deep;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;
+#ifdef LAMP
+in vec3 r0,r1,r2,r3,turnN,seeE;layout(location=2) out vec4 o2;layout(location=3) out vec4 o3;layout(location=4) out vec4 o4;layout(location=5) out vec4 o5;layout(location=6) out vec4 o6;layout(location=7) out vec4 o7;
+#endif
+#else
+out vec4 o0;
+#endif
+void main(){
+ vec3 to=eye-world;float far=length(to);
+ if(dot(film,film)>.01){float a=acos(clamp(dot(to,film)/(far*length(film)),-1.,1.)),k=max(smoothstep(limit,limit+.1745,a),close>0.?1.-smoothstep(close*(close>8.?.94:.86),close,far):0.);if(k<=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;}
+ vec4 q=texture(pages,at);vec3 c=min(q.rgb*tint,1.);float a=1.;
+#ifdef SOFT
+ a=clamp(q.a*1.15,0.,1.);if(a>=.6||a<.03)discard;
+#else
+ if(q.a<.52)discard;
+#endif
+#ifdef PLATE
+ // the third number says: a body, so the fine structure of the film stays away (real-detail.js)
+ o0=vec4(c,1.)*a;o1=vec4(deep,0.,-1.,1.)*a;
+#ifdef LAMP
+ o2=vec4(r0,1.)*a;o3=vec4(r1,1.)*a;o4=vec4(r2,1.)*a;o5=vec4(r3,1.)*a;o6=vec4(turnN,1.)*a;o7=vec4(seeE,1.)*a;
+#endif
+#else
+ if(mixA>0.)c=mix(c,clamp((whole*vec4(c,1.)).rgb,0.,1.),mixA);
+ c=max(c*gain+lift,0.);if(haze.w>0.)c=mix(c,haze.rgb,1.-exp(-haze.w*far));if(linear>.5)c=mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));o0=vec4(c*a,a);
+#endif
+}`
+// what the bodies hide from the sun: the closed ones as they are, plants and fences with their open places; a plant turns to the sun
+const SHADOW=`precision highp float;in vec3 position;in vec3 place;in vec2 card;uniform mat4 viewMatrix,projectionMatrix,modelMatrix;uniform vec3 sunTo;out vec3 at;void main(){vec3 w=(modelMatrix*vec4(position,1.)).xyz;if(card.x!=0.||card.y!=0.)w+=card.x*normalize(vec3(sunTo.z,0.,-sunTo.x)+vec3(1e-6))+vec3(0.,card.y,0.);at=place;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`
+const HOLES=`precision highp float;precision highp sampler2DArray;in vec3 at;uniform sampler2DArray pages;out vec4 o;void main(){if(textureLod(pages,at,1.).a<.5)discard;o=vec4(1.);}`
+/** U: the values of the points (real-splats.js), which the bodies share: eye, gain, haze, rules. */
+export function realHouses(renderer,file,pictures,U,encoded){
+ const {head,pos,uv,turn,aim,light,card,rule,index,tone}=file,g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('place',new T.BufferAttribute(uv,3))
+ g.setAttribute('turn',new T.BufferAttribute(turn,4,true));g.setAttribute('aim',new T.BufferAttribute(aim,4,true));g.setAttribute('light',new T.BufferAttribute(light,4,true));g.setAttribute('card',new T.BufferAttribute(card,2));g.setAttribute('tone',new T.BufferAttribute(tone,4,true));const r=new T.BufferAttribute(rule,1);r.gpuType=T.IntType;g.setAttribute('rule',r);g.setIndex(new T.BufferAttribute(index,1));
+ // parts with open places (fences, plants) are drawn twice: what is dense like all others, then the soft edge on top
+ const g2=new T.BufferGeometry();for(const [k,a] of Object.entries(g.attributes))g2.setAttribute(k,a);g2.setIndex(new T.BufferAttribute(index.slice((head.triangles-head.soft)*3),1))
+ const size=head.page,all=new Uint8Array(size*size*4*pictures.length),board=new OffscreenCanvas(size,size),draw=board.getContext('2d',{willReadFrequently:true});const take=p=>{draw.drawImage(p,0,0);p.close?.();return draw.getImageData(0,0,size,size).data};pictures.forEach(([p,h],i)=>{const o=i*size*size*4;all.set(take(p),o);if(h){const a=take(h);for(let k=0;k<a.length;k+=4)all[o+k+3]=a[k]}})
+ const pages=new T.DataArrayTexture(all,size,size,pictures.length);pages.colorSpace=T.NoColorSpace;pages.format=T.RGBAFormat;pages.minFilter=T.LinearMipmapLinearFilter;pages.magFilter=T.LinearFilter;pages.generateMipmaps=true;pages.anisotropy=renderer.capabilities.getMaxAnisotropy();pages.needsUpdate=true;pages.onUpdate=()=>{pages.image.data=null}
+ const own={...U,pages:{value:pages}},make=(kind,soft)=>new T.RawShaderMaterial({name:'real-houses-'+kind,glslVersion:T.GLSL3,uniforms:own,defines:{...(kind==='lamp'?{PLATE:1,LAMP:1}:kind==='plate'?{PLATE:1}:{}),...(soft?{SOFT:1}:{})},vertexShader:VERTEX,fragmentShader:FRAGMENT,side:T.FrontSide,depthTest:true,depthWrite:!soft,...(soft?{transparent:true,premultipliedAlpha:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendEquation:T.AddEquation}:{}),toneMapped:false,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:4})
+ const one=(kind,soft)=>{const m=new T.Mesh(soft?g2:g,make(kind,soft));m.frustumCulled=false;m.name='real-houses';m.renderOrder=soft?-8:-9;m.onBeforeRender=(r,s,cam)=>{cam.getWorldPosition(U.eye.value);U.linear.value=kind==='film'&&r.getRenderTarget()&&!encoded()?1:0;m.material.uniformsNeedUpdate=true};return m},mesh=kind=>{const q=new T.Group();q.name='real-houses';q.add(one(kind,false));if(head.soft)q.add(one(kind,true));return q}
+ const body=mesh('film'),lamp=mesh('lamp'),plate=mesh('plate')
+ // for the picture from the sun (real-light.js): closed bodies, and what has open places
+ const closed=(head.triangles-(head.soft??0))*3,g3=new T.BufferGeometry();g3.setAttribute('position',g.attributes.position);g3.setIndex(new T.BufferAttribute(index.subarray(0,closed),1))
+ const whole=new T.Mesh(g3,new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false})),leaves=new T.Mesh(g2,new T.RawShaderMaterial({name:'real-houses-shadow',glslVersion:T.GLSL3,uniforms:{pages:{value:pages},sunTo:{value:new T.Vector3(0,1,0)}},vertexShader:SHADOW,fragmentShader:HOLES,side:T.DoubleSide,colorWrite:false}));whole.frustumCulled=leaves.frustumCulled=false;leaves.visible=!!head.soft
+ return {mesh:body,lamp,plate,shadow:{whole,leaves,box:head.box},head,pages,dispose(){g3.dispose();whole.material.dispose();leaves.material.dispose();g.dispose();g2.dispose();pages.dispose();for(const m of [body,lamp,plate]){m.removeFromParent();for(const c of m.children)c.material.dispose()}}}
+}
+export async function loadHouses(renderer,base,U,encoded){
+ const r=await fetch(base+'houses.bin');if(!r.ok)return null
+ const file=parseHouses(await r.arrayBuffer()),picture=n=>fetch(base+n).then(q=>{if(!q.ok)throw Error(n+': '+q.status);return q.blob()}).then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'})),pictures=await Promise.all(file.head.pages.map((n,i)=>Promise.all([picture(n),file.head.holes?.[i]?picture(file.head.holes[i]):null])));return realHouses(renderer,file,pictures,U,encoded)
+}

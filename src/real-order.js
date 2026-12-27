@@ -2,7 +2,7 @@
 // limits ({aim,range}, see real-splats.js): points that their limits hide from this eye are left out, with a small reserve because the eye moves on.
 // pose: 12 numbers per object (rows of the turn, then the place); an object whose place is below -1e6 is hidden. Returns the number of drawn points.
 const count=new Uint32Array(1<<16),NEAR=Math.log2(.3),K=65534/(Math.log2(1400)-NEAR)
-const WIDEST=Float32Array.from({length:256},(_,c)=>{const a=(c-1)/254*Math.PI+.1;return c&&a<Math.PI?Math.cos(a):-2}),NEAREST=Float32Array.from({length:256},(_,c)=>c?(.8*.25*2**((c-1)/24))**2:0)
+const WIDEST=Float32Array.from({length:256},(_,c)=>{const a=(c-1)/254*Math.PI+.1;return c&&a<Math.PI?Math.cos(a):-2}),NEAREST=Float32Array.from({length:256},(_,c)=>{const n=.25*2**((c-1)/24);return c?((n>30?.95:n>8?.92:.8)*n)**2:0})
 /** How far a gate is open for an eye, 0 to 1: closed on the filmed way, open as soon as the eye is inside a street that the film never entered. reserve: metres that the eye may still move. */
 export function opening(g,x,z,reserve=0){
  const f=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t)},s=(x-g.x)*g.dx+(z-g.z)*g.dz,l=Math.abs((x-g.x)*g.dz-(z-g.z)*g.dx),w=8+.3*Math.max(s,0)

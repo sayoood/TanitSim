@@ -37,12 +37,12 @@ export function chooseExtra(items,x,y,z,fx,fz,most=2){
 export function roadOf(real){const g=real.scene.ground,n=g.nx*g.ny,a=new Float32Array(n*2);for(let i=0;i<n;i++){a[i*2]=real.H[i]/500;a[i*2+1]=real.kind[i]?1:0}const t=new T.DataTexture(a,g.nx,g.ny,T.RGFormat,T.FloatType);t.internalFormat='RG32F';t.minFilter=t.magFilter=T.NearestFilter;t.needsUpdate=true;return t}
 /** Filmed colour, distance and road user of every pixel for an eye. */
 export function realPlate(renderer,splat){
- let plate=null;const scene=new T.Scene,twin=splat.twin();scene.add(twin)
+ let plate=null;const scene=new T.Scene,twin=splat.twin();scene.add(twin);let bodies=null
  function draw(cam,W,H){
-  if(!plate||plate.width!==W||plate.height!==H){plate?.dispose();plate=new T.WebGLRenderTarget(W,H,{count:2,type:T.HalfFloatType,format:T.RGBAFormat,minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:false})}
+  if(!plate||plate.width!==W||plate.height!==H){plate?.dispose();plate=new T.WebGLRenderTarget(W,H,{count:2,type:T.HalfFloatType,format:T.RGBAFormat,minFilter:T.NearestFilter,magFilter:T.NearestFilter})}
   const old=renderer.getRenderTarget(),clear=renderer.getClearColor(new T.Color),alpha=renderer.getClearAlpha(),tone=renderer.toneMapping,shadows=renderer.shadowMap.autoUpdate,auto=renderer.autoClear;renderer.shadowMap.autoUpdate=false;renderer.toneMapping=T.NoToneMapping;renderer.autoClear=true;renderer.setClearColor(0,0);renderer.setRenderTarget(plate);renderer.clear();renderer.render(scene,cam);renderer.setRenderTarget(old);renderer.setClearColor(clear,alpha);renderer.toneMapping=tone;renderer.shadowMap.autoUpdate=shadows;renderer.autoClear=auto;return plate
  }
- return {draw,dispose(){plate?.dispose();twin.material.dispose()}}
+ return {draw,set bodies(b){if(bodies)scene.remove(bodies);bodies=b;if(b)scene.add(b)},dispose(){plate?.dispose();twin.material.dispose()}}
 }
 export function realDetail(renderer,splat,real,file,origin={x:0,z:0}){
  const {w,h,mw,mh,f}=file,gl=renderer.getContext(),items=file.items.map(q=>{const m=new T.Matrix4().fromArray(q.m);return {...q,world:m,view:m.clone().invert(),x:q.m[12],y:q.m[13],z:q.m[14],fx:-q.m[8]/hypot(q.m[8],q.m[10]),fz:-q.m[10]/hypot(q.m[8],q.m[10])}})
@@ -77,7 +77,7 @@ float edge(float x){float k=clamp(x/(lens.y*2.)*32.,0.,31.99);int i=int(k);retur
 // Nothing is seen behind the measured road
 ${MEET}
 void main(){
- vec2 s=gl_FragCoord.xy/screen;ivec2 pt=ivec2(s*vec2(textureSize(depth,0)));vec4 D=texelFetch(depth,pt,0);if(D.w<.6)discard;
+ vec2 s=gl_FragCoord.xy/screen;ivec2 pt=ivec2(s*vec2(textureSize(depth,0)));vec4 D=texelFetch(depth,pt,0);if(D.w<.6||D.z<-.3*D.w)discard;
  float d=D.x/D.w;bool mover=D.y>.5*D.w;int id=mover?int(D.z/D.y*255.+.5):0;
  vec3 E=toWorld[3].xyz,v=mat3(toWorld)*vec3((s*2.-1.)*open,-1.);float ground=0.;if(!mover){float g=meet(E,v,d);if(g<1e8)ground=1.-smoothstep(.05,.12,abs(d-g)/g);if(d>g*.95)d=g;}vec3 X=E+v*d;float far=length(X-E);
  vec3 fine=vec3(0.),broad=vec3(0.);float wf=0.,wb=0.,top=0.,topB=0.,grey=0.;
@@ -139,5 +139,5 @@ void main(){
  }
  /** Waits until all pictures for this eye are on the card (kept pictures, films). */
  async function settle(cam){for(let k=0;k<4;k++){const list=select(cam);await Promise.all(list.map(q=>open(q.i)));fill(list);if(list.every(q=>slots.some(s=>s.i===q.i)))return true}return false}
- return {group,items,set,before,settle,select,uniforms:U,get wanted(){return wanted},dispose(){for(const v of cache.values())v.done?.slice(0,2).forEach(b=>b.close());for(const a of [pictures,soft,maps]){gl.deleteTexture(a.t)}plates.dispose();texM.dispose();tri.dispose();for(const q of [plus,plus2,minus])q.material.dispose()}}
+ return {group,items,set bodies(b){plates.bodies=b},set,before,settle,select,uniforms:U,get wanted(){return wanted},dispose(){for(const v of cache.values())v.done?.slice(0,2).forEach(b=>b.close());for(const a of [pictures,soft,maps]){gl.deleteTexture(a.t)}plates.dispose();texM.dispose();tri.dispose();for(const q of [plus,plus2,minus])q.material.dispose()}}
 }

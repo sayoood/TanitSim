@@ -23,11 +23,17 @@ Set `WORK` in `common.py` to the working folder. `<clip>` is `village` or `city`
 | 10 | first once `dots.py <clip>` (regular dots of a reflection in the windscreen, `dots.npy`); then `plan.py`, `grow.py` (starts `growgl.py`, uses `film.py` and `houses.py`) | T + G | the street beyond the film, view by view: known parts stay; what the film pictures show from the new side is fetched from them (`film.py`: real walls and windows, only stretched) and cleaned by a picture model, which also fills the rest after the ground plan, new parts become points with a side. `extend.py` is the older way (whole views in one go), kept for comparison |
 | 10b | new side streets, see *A new street from the filmed one* below | T + G | whole streets of about 100 m, with shapes from the film |
 | 11 | `cut.py` | T | parked cars become objects of their own, with clean road below |
-| 12 | `styles.py` | T, G | sun, evening, night, rain, snow, autumn |
-| 13 | `shell.py`, `solids.py` | G, T | solid street for LiDAR and collisions |
+| 12 | `solid.py`, `solids.py` | T | one clean surface from all measured distances (library of `cpp/light.cpp` and `cpp/fuse.cpp`), solid bodies for LiDAR and collisions |
+| 13 | `light.py` | T | for every point: direction of the surface, open sky, light under the cloud of the film; the surface that throws shadows |
 | 14 | `pack.py`, then 7 again | T | one file for the browser |
-| 15 | `plates.mjs`, `detail.py` | node, T | fine structure: what the page misses in every film picture, with a map of distance and road user |
-| 16 | `shoot.mjs`, `measure.py` | node, T | compares the page with the film |
+| 15 | `extra.py`, `plates.mjs` | T, node | what the page shows at every film picture and at every picture of a new street, with a map of distance and road user |
+| 15b | `steady.py`, `pattern.py`, `detail.py` | T | brightness of the phone over time; reflection of the windscreen; fine structure: what the page misses in every picture |
+| 15c | `carpet.py`, then 13 again | T | flat points just below the road, drawn only from sides the film never had: a driver who turns around sees a closed road |
+| 16 | `looks.py` (uses `lookfield.py`), then 14 again | T | evening, night, rain, snow, sun, autumn as rules on the street, with their skies |
+| 17 | `lamps.py`, `scene.py` | T, G | street lamps, from the pictures painted as night |
+| 18 | `shoot.mjs`, `measure.py`, `pagelook.py`, `robot.mjs` | node, T | compares the page with the film and with the painted pictures; a test robot looks for holes and steps in every lane |
+
+For the looks some pictures of the street must first exist in another weather. `looknet.py` learns the change from one painted street and carries it to every other street, without a picture model. `skies.py` paints the wide skies, once for all streets. `asphalt.py` makes the surface of the tar, once for all streets.
 
 `train.py` and `actors.py` write a save point every 1500 to 2000 steps. Start the same command again and they go on.
 
@@ -72,6 +78,7 @@ So the page draws the points, and lays on top what the nearest film pictures sho
 3. While driving, a plate gives distance and road user of every pixel. Its place in up to six film pictures follows from that. The map of each film picture tells if it really saw this place, or something in front of it.
 4. Road users have their own movement: the place is first moved back to where the road user was in the film picture.
 5. Distances on the road come from the measured road, not from the points.
+6. The windscreen mirrors the dashboard, and the phone steadies its picture, so the reflection wanders by up to 40 dots. `pattern.py` finds the pattern and its place in every picture. It is taken off the street and drawn again only in the exact replay.
 
 Run step 15 again after every change of `world.tsr`, otherwise the difference does not fit.
 

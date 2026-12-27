@@ -48,6 +48,8 @@ void main(){vec2 s=gl_FragCoord.xy/vec2(768.,192.);float a=(s.x*2.-1.)*3.1415926
  // ---- shadow of the measured street: one picture from the sun, made again only when the sun moves
  let caster=null,shade=null;const shadeScene=new T.Scene,shadeCam=new T.OrthographicCamera,shadeMat=new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false})
  function load(buf){if(caster){shadeScene.remove(caster);caster.geometry.dispose();caster=null}if(!buf)return;const s=readShell(buf),g=new T.BufferGeometry;g.setAttribute('position',new T.BufferAttribute(s.pos,3));g.setIndex(new T.BufferAttribute(s.index,1));g.computeBoundingBox();caster=new T.Mesh(g,shadeMat);caster.frustumCulled=false;shadeScene.add(caster);key=''}
+ // modelled bodies (real-houses.js) throw their own shadows
+ let bodies=null;function more(b){if(bodies)shadeScene.remove(bodies.whole,bodies.leaves);bodies=b;if(b)shadeScene.add(b.whole,b.leaves);key=''}
  const U={film:{value:none},plate:{value:null},rule0:{value:null},rule1:{value:null},rule2:{value:null},rule3:{value:null},turn:{value:null},sees:{value:null},skyA:{value:none},skyB:{value:none},air:{value:skyMap.texture},shade:{value:none},solid:{value:none},mirror:{value:none},cloudy:{value:0},grain:{value:none},rough:{value:0},crisp:{value:0},snow:{value:0},road:{value:none},field:{value:new T.Vector4(0,0,1,0)},
   toWorld:{value:new T.Matrix4},open:{value:new T.Vector2},clip:{value:new T.Vector2},screen:{value:new T.Vector2},linear:{value:0},gain:{value:new T.Vector3(1,1,1)},lift:{value:new T.Vector3},
   mode:{value:new T.Vector4},sunTo:{value:new T.Vector3(0,1,0)},sunLight:{value:new T.Vector3},skyLight:{value:new T.Vector3},wb:{value:new T.Vector3(1,1,1)},expose:{value:1},shadeOf:{value:new T.Matrix4},shadeSize:{value:new T.Vector4},
@@ -69,8 +71,9 @@ vec3 clearSky(vec3 e){float y=max(e.y,0.);vec3 c=textureLod(air,vec2(atan(e.x,-e
 float inside(vec3 o,vec3 d,vec3 b){vec3 k=1./(abs(d)+1e-5)*sign(d+1e-9),a=(vec3(-b.x,.12,-b.y)-o)*k,c=(vec3(b.x,b.z,b.y)-o)*k,n=min(a,c),f=max(a,c);return max(0.,min(f.x,min(f.y,f.z))-max(0.,max(n.x,max(n.y,n.z))));}
 // a measured wall is crumpled by some decimetres; under a flat sun it would shade itself, so the look for blockers starts further away from it, and much further where the wall disagrees with itself (a short turn, real/light.py)
 // 0: in the shade, 1: the sun gets here. Edges are softer far from what throws the shadow
+bool exact=false; // a modelled body: its surface is where it says, only plants need room
 float sunny(vec3 X,vec3 N,int id,float ground,float sure){
- vec4 q=shadeOf*vec4(X+N*mix(.35+1.1*(1.-smoothstep(.05,.75,dot(N,sunTo))),.10,ground)+sunTo*(id>0?.05:mix(mix(1.8,.85,smoothstep(.66,.95,sure)),.12,ground)),1.);vec3 s=q.xyz/q.w*.5+.5;float turnBy=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),block=0.,n=0.;
+ vec4 q=shadeOf*vec4(exact?X+N*.09+sunTo*mix(1.5,.10,smoothstep(.6,.9,sure)):X+N*mix(.35+1.1*(1.-smoothstep(.05,.75,dot(N,sunTo))),.10,ground)+sunTo*(id>0?.05:mix(mix(1.8,.85,smoothstep(.66,.95,sure)),.12,ground)),1.);vec3 s=q.xyz/q.w*.5+.5;float turnBy=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),block=0.,n=0.;
  if(s.x<=0.||s.y<=0.||s.x>=1.||s.y>=1.||s.z>=1.)return 1.;
  for(int i=0;i<8;i++){float r=sqrt((float(i)+.5)/8.),a=turnBy+float(i)*2.39996323,z=textureLod(shade,s.xy+vec2(cos(a),sin(a))*r*.7*shadeSize.xy,0.).r;if(z<s.z){block+=s.z-z;n+=1.;}}
  if(n<.5)return 1.;float wide=clamp(.05+block/n*shadeSize.z*.024,mix(.22,.07,ground),.75),v=0.;
@@ -92,8 +95,9 @@ void main(){
  vec3 c=al>.02?clamp((F-(1.-al)*filmSky)/max(al,.2),0.,1.):F,L=c;if(al<=.02){vec3 k=mix(filmSky,newSky,mode.z);if(haze.w>0.)k=mix(k,haze.rgb,clamp((1.-exp(-haze.w*160.))*exp(-max(e.y,0.)*2.2),0.,1.));result=vec4(linear>.5?lin(k):k,1.);return;}
  vec4 Q=textureLod(turn,s,0.),R=textureLod(sees,s,0.);float w=max(Q.w,.02),len=length(Q.xyz)/w,sure=clamp(len*1.15,0.,1.),sky=R.x/w,cloud=max(R.y/w*1.25,.13),tar=R.z/w;vec3 N=len>.05?normalize(Q.xyz):vec3(0.,1.,0.),X=E+v*d;
  // the points tell only roughly how far a pixel is; the measured surface knows it. A point behind that surface can not be right
- float same=0.,d1=1e9;vec3 Y=X;if(id==0&&(mode.y>.5||snow>0.||wet>0.||rough>0.)){float z1=texelFetch(solid,ivec2(s*vec2(textureSize(solid,0))),0).r*2.-1.;d1=clip.x/(z1-clip.y);if(z1<.9999&&(d1<d||d1-d<.4+.08*d)){same=1.;Y=E+v*d1;}}
- vec3 G=Y;if(id==0&&(snow>0.||wet>0.||rough>0.)){float g=meet(E,v,d);if(g<1e8){tar=max(tar,max(smoothstep(.84,.92,d/g),smoothstep(.10,.05,abs(d1/g-1.))));if(tar>.4)G=E+v*g;}}
+ // (a modelled body, real-houses.js, is exact: neither its depth nor what is road has to be guessed)
+ float body=clamp(-D0.z/max(D0.w,.02),0.,1.),same=0.,d1=1e9;vec3 Y=X;if(id==0&&body<.5&&(mode.y>.5||snow>0.||wet>0.||rough>0.)){float z1=texelFetch(solid,ivec2(s*vec2(textureSize(solid,0))),0).r*2.-1.;d1=clip.x/(z1-clip.y);if(z1<.9999&&(d1<d||d1-d<.4+.08*d)){same=1.;Y=E+v*d1;}}
+ exact=body>.5;vec3 G=Y;if(body>.5)tar*=smoothstep(.55,.8,N.y);if(id==0&&body<.5&&(snow>0.||wet>0.||rough>0.)){float g=meet(E,v,d);if(g<1e8){tar=max(tar,max(smoothstep(.84,.92,d/g),smoothstep(.10,.05,abs(d1/g-1.))));if(tar>.4)G=E+v*g;}}
  // plain grey tar has no colour of its own: what is left of it comes from the phone
  float grey=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));c=mix(c,vec3(dot(c,vec3(.3,.59,.11))),.85*mode.z*min(rough,1.)*clamp(tar,0.,1.)*(1.-smoothstep(.03,.075,grey)));L=c;
  // the rule of this place
@@ -127,21 +131,23 @@ void main(){
 void main(){vec2 s=gl_FragCoord.xy/vec2(1024.,512.);float a=(s.x-.5)*6.2831853,y=(s.y-.5)*3.14159265;vec3 e=vec3(cos(y)*sin(a),sin(y),-cos(y)*cos(a)),c=textureLod(air,vec2(s.x,max(y,0.)/1.57079633),0.).rgb;float t=degrees(acos(clamp(dot(e,sunTo),-1.,1.)));c+=(.9*exp(-t/1.1)+.22*exp(-t/4.))*sunLight*.6;o=vec4(enc(camera(c*wb*expose*${SKY})),1.);}`}));lookQuad.frustumCulled=false;lookScene.add(lookQuad)
  let key='',now=null,front=null
  /** Distance of the measured surface for this eye. */
- function before(cam,w,h){if(!caster||U.mode.value.y<.5&&!U.snow.value&&!U.wet.value&&!U.rough.value)return;if(!front||front.width!==w||front.height!==h){front?.dispose();front=new T.WebGLRenderTarget(w,h,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthTexture:new T.DepthTexture(w,h,T.UnsignedIntType)})}into(front,shadeScene,cam);U.solid.value=front.depthTexture}
+ function before(cam,w,h){if(!caster||U.mode.value.y<.5&&!U.snow.value&&!U.wet.value&&!U.rough.value)return;if(!front||front.width!==w||front.height!==h){front?.dispose();front=new T.WebGLRenderTarget(w,h,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthTexture:new T.DepthTexture(w,h,T.UnsignedIntType)})}const leaves=bodies?.leaves;if(leaves)leaves.visible=false;into(front,shadeScene,cam);if(leaves)leaves.visible=!!leaves.geometry.index.count;U.solid.value=front.depthTexture}
  const into=(target,scene,cam)=>{const old=renderer.getRenderTarget(),auto=renderer.autoClear,tone=renderer.toneMapping,sh=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;renderer.toneMapping=T.NoToneMapping;renderer.autoClear=true;renderer.setRenderTarget(target);renderer.clear();renderer.render(scene,cam);renderer.setRenderTarget(old);renderer.autoClear=auto;renderer.toneMapping=tone;renderer.shadowMap.autoUpdate=sh}
  /** Puts the sun: azimuth in degrees from east over north, height in degrees. */
  function sun(azimuth,height,exposure=1){
-  const k=[azimuth,height,exposure,caster?.uuid].join();if(k===key)return now;key=k;const a=azimuth*PI/180,h=max(1.5,height)*PI/180,d=[cos(h)*cos(a),sin(h),-cos(h)*sin(a)];now=shot(d,exposure)
+  const k=[azimuth,height,exposure,caster?.uuid,bodies?.whole.uuid].join();if(k===key)return now;key=k;const a=azimuth*PI/180,h=max(1.5,height)*PI/180,d=[cos(h)*cos(a),sin(h),-cos(h)*sin(a)];now=shot(d,exposure)
   U.sunTo.value.set(...d);U.sunLight.value.set(...now.light);U.skyLight.value.set(...now.open);U.wb.value.set(...now.wb);U.expose.value=now.e;airU.sun.value.set(...d);airU.direct.value.set(...now.light);into(skyMap,airScene,flat);into(skyLook,lookScene,flat)
   if(caster){
    // the picture from the sun just holds the street: 7 cm per dot, or as fine as the card allows
+   if(bodies)bodies.leaves.material.uniforms.sunTo.value.set(...d)
    const b=caster.geometry.boundingBox,L=new T.Vector3(...d),R=new T.Vector3(-d[2],0,d[0]).normalize(),V=new T.Vector3().crossVectors(L,R),lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9],p=new T.Vector3
    // turn around the sun until the picture is smallest
    let best=1e18,turn=0;const corner=i=>p.set(i&1?b.max.x:b.min.x,i&2?b.max.y:b.min.y,i&4?b.max.z:b.min.z);for(let q=0;q<180;q+=3){const c=cos(q*PI/180),s=sin(q*PI/180);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;const P=caster.geometry.attributes.position;for(let i=0;i<P.count;i+=997){p.fromBufferAttribute(P,i);const x=p.dot(R),y=p.dot(V),u=x*c+y*s,w=y*c-x*s;x0=min(x0,u);x1=max(x1,u);y0=min(y0,w);y1=max(y1,w)}const f=(x1-x0)*(y1-y0);if(f<best){best=f;turn=q*PI/180}}
    const A=R.clone().multiplyScalar(cos(turn)).addScaledVector(V,sin(turn)),B=V.clone().multiplyScalar(cos(turn)).addScaledVector(R,-sin(turn));for(let i=0;i<caster.geometry.attributes.position.count;i+=7){p.fromBufferAttribute(caster.geometry.attributes.position,i);[A,B,L].forEach((q,k)=>{const v=p.dot(q);lo[k]=min(lo[k],v);hi[k]=max(hi[k],v)})}
+   for(const q of bodies?.box??[]){p.set(...q);[A,B,L].forEach((a,k)=>{const v=p.dot(a);lo[k]=min(lo[k],v);hi[k]=max(hi[k],v)})}
    const w=hi[0]-lo[0]+4,g=hi[1]-lo[1]+4,z=hi[2]-lo[2]+4,big=min(8192,renderer.capabilities.maxTextureSize),dot=max(.07,w/big,g/big),W=ceil(w/dot),G=ceil(g/dot);shade?.dispose();shade=new T.WebGLRenderTarget(W,G,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthTexture:new T.DepthTexture(W,G,T.UnsignedIntType)})
    Object.assign(shadeCam,{left:-w/2,right:w/2,top:g/2,bottom:-g/2,near:0,far:z});shadeCam.updateProjectionMatrix();const mid=new T.Vector3().addScaledVector(A,(lo[0]+hi[0])/2).addScaledVector(B,(lo[1]+hi[1])/2).addScaledVector(L,hi[2]+2);shadeCam.matrixAutoUpdate=false;shadeCam.matrix.makeBasis(A,B,L).setPosition(mid);shadeCam.matrixWorldNeedsUpdate=true;shadeCam.updateMatrixWorld(true);into(shade,shadeScene,shadeCam);U.shade.value=shade.depthTexture;U.shadeOf.value.multiplyMatrices(shadeCam.projectionMatrix,shadeCam.matrixWorldInverse);U.shadeSize.value.set(1/w,1/g,z,dot)}
   return now
  }
- return {quad,uniforms:U,load,sun,before,skyLook:skyLook.texture,get size(){return shade?[shade.width,shade.height,U.shadeSize.value.w]:null},into,dispose(){load(null);shade?.dispose();front?.dispose();skyMap.dispose();skyLook.dispose();material.dispose();tri.dispose()}}
+ return {quad,uniforms:U,load,more,sun,before,skyLook:skyLook.texture,get size(){return shade?[shade.width,shade.height,U.shadeSize.value.w]:null},into,dispose(){load(null);shade?.dispose();front?.dispose();skyMap.dispose();skyLook.dispose();material.dispose();tri.dispose()}}
 }

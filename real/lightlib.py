@@ -37,6 +37,9 @@ class Street:
     def own(s,k): s.light(k); s.L.street_own(s.w,ctypes.c_float(float(k.open().mean())))
     def points(s,p,k,reach=.45,rays=48,sunrays=12):
         p=np.ascontiguousarray(p,np.float32); n=len(p); o=dict(normal=np.zeros((n,3),np.float32),dist=np.zeros(n,np.float32),open=np.zeros(n,np.float32),sun=np.zeros(n,np.float32),soft=np.zeros((n,3),np.float32)); s.L.street_points(s.w,ptr(p),ctypes.c_int64(n),*k.args,ctypes.c_float(reach),rays,sunrays,*[ptr(o[q]) for q in ('normal','dist','open','sun','soft')]); return o
+    def given(s,p,normal,k,away=.04,rays=256):
+        """sky and light at places whose turn is known"""
+        p,normal=(np.ascontiguousarray(a,np.float32) for a in (p,normal)); o,l=np.zeros(len(p),np.float32),np.zeros((len(p),3),np.float32); s.L.street_given(s.w,ptr(p),ptr(normal),ctypes.c_int64(len(p)),*k.args,ctypes.c_float(away),rays,ptr(o),ptr(l)); return o,l
     def picture(s,R,C,lens,w,h,k,sunrays=8): out=np.zeros((h,w,3),np.float32); d=np.zeros((h,w),np.float32); pose=np.concatenate([np.asarray(R).reshape(-1),np.asarray(C)]).astype(np.float32); s.L.street_picture(s.w,ptr(pose),ptr(np.array(lens,np.float32)),w,h,*k.args,sunrays,ptr(out),ptr(d)); return out,d
     def close(s): s.L.street_close(s.w); s.w=None
 def facing(q,k):

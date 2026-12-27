@@ -6,12 +6,12 @@ from scipy import ndimage
 from common import *
 c=sys.argv[1]; o=dict(faces=220000)
 for a in sys.argv[2:]: k,v=a.split('='); o[k]=int(v)
-D=WORK+c+'/'; OUT='G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/'; q=np.load(rawfile(c)); V,F_,C=q['v'],q['f'],q['c']; g={k:v for k,v in np.load(groundfile(c)).items()}; gs=float(g['step'])  # unpacked once: every g[...] of the file would unpack it again
+D=WORK+c+'/'; OUT='G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/'; q=np.load(D+'shell-clean.npz' if os.path.exists(D+'shell-clean.npz') else rawfile(c)); V,F_,C=q['v'],q['f'],q['c']; EVEN=q['p'] if 'p' in q.files else None; g={k:v for k,v in np.load(pageground(c)).items()}; gs=float(g['step'])  # unpacked once: every g[...] of the file would unpack it again
 def gz(x,y): i=np.clip((x-g['x0'])/gs,0,g['height'].shape[1]-1).astype(int); j=np.clip((y-g['y0'])/gs,0,g['height'].shape[0]-1).astype(int); return g['height'][j,i]
 # crumbs that float in the air go away
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
-e=np.r_[F_[:,[0,1]],F_[:,[1,2]]]; n,lab=connected_components(coo_matrix((np.ones(len(e),np.int8),(e[:,0],e[:,1])),shape=(len(V),len(V))),directed=False); size=np.bincount(lab); keep=size[lab]>400; F_=F_[keep[F_].all(1)]; used=np.unique(F_); re=np.full(len(V),-1); re[used]=np.arange(len(used)); V,C,F_=V[used],C[used],re[F_]; print('surface',len(V),len(F_))
+e=np.r_[F_[:,[0,1]],F_[:,[1,2]]]; n,lab=connected_components(coo_matrix((np.ones(len(e),np.int8),(e[:,0],e[:,1])),shape=(len(V),len(V))),directed=False); size=np.bincount(lab); keep=size[lab]>(400 if EVEN is None else 0); F_=F_[keep[F_].all(1)]; used=np.unique(F_); re=np.full(len(V),-1); re[used]=np.arange(len(used)); V,C,F_=V[used],C[used],re[F_]; print('surface',len(V),len(F_))
 # inside a lane stands nothing: vehicles are objects of their own (cut.py), what is left above the road there are smears of points seen from the side
 LANES=[np.array(l['p'])[:,:2] for l in json.load(open(D+'lanes.json'))]; fine=np.concatenate([np.stack([np.interp(np.arange(0,s[-1],.25),s,p[:,k]) for k in (0,1)],1) for p in LANES for s in [np.r_[0,np.cumsum(np.linalg.norm(np.diff(p,axis=0),axis=1))]]]); up=V[:,2]-gz(V[:,0],V[:,1]); bad=(up>.12)&(up<3.2)&(cKDTree(fine).query(V[:,:2],distance_upper_bound=1.5,workers=8)[0]<1.45); F_=F_[~bad[F_].any(1)]; used=np.unique(F_); re=np.full(len(V),-1); re[used]=np.arange(len(used)); V,C,F_=V[used],C[used],re[F_]; print('smears above the lanes removed',int(bad.sum()))
 v,f=V,F_
@@ -21,6 +21,8 @@ col=C[cKDTree(V).query(v)[1]]; lo,hi=v.min(0),v.max(0); pos=np.round((v-lo)/(hi-
 with open(OUT+'shell.bin','wb') as fo: fo.write(struct.pack('<III',0x31485354,len(v),len(f))+np.r_[lo,hi].astype(np.float32).tobytes()+f.astype(np.uint32).tobytes()+pos.tobytes()+rgb.tobytes())
 print('shell.bin',len(v),'points',len(f),'faces',round(os.path.getsize(OUT+'shell.bin')/1e6,1),'MB')
 # ---- boxes: cells with something between knee and roof height
+# (a modelled wall has corners only at its ends: clean.py gives points spread evenly over it)
+if EVEN is not None: up=EVEN[:,2]-gz(EVEN[:,0],EVEN[:,1]); V=EVEN[~((up>.12)&(up<3.2)&(cKDTree(fine).query(EVEN[:,:2],distance_upper_bound=1.5,workers=8)[0]<1.45))]
 S=.25; h=V[:,2]-gz(V[:,0],V[:,1]); m=(h>.35)&(h<2.); x0,y0=V[:,:2].min(0); nx,ny=np.ceil((V[:,:2].max(0)-(x0,y0))/S).astype(int)+1; ix=((V[m,0]-x0)/S).astype(int); iy=((V[m,1]-y0)/S).astype(int); cnt=np.zeros((ny,nx),int); np.add.at(cnt,(iy,ix),1); hi_=np.zeros((ny,nx),np.float32); m2=(h>.35)&(h<9); np.maximum.at(hi_,(((V[m2,1]-y0)/S).astype(int),((V[m2,0]-x0)/S).astype(int)),h[m2]); occ=cnt>=4
 z=np.load(D+'scene.npz'); free=np.zeros_like(occ,np.uint8); px=lambda p: tuple(int(round(v)) for v in ((p[0]-x0)/S,(p[1]-y0)/S))
 for a,b in zip(z['C'][:-1],z['C'][1:]): cv2.line(free,px(a),px(b),1,int(2.2/S))
