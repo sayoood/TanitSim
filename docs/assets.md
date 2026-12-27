@@ -165,6 +165,6 @@ No video, model or picture was downloaded. The numbers of the imagers come from 
 
 | File | Made from | By |
 |---|---|---|
-| `public/convert-drive.mp4` | example drive, 3 s: **own rendering** of TaniWorld (zone of the day drive), seen by a simulated phone and compressed as H.264. Rendered with `--free`: a plain grey stands for the texture `streetRough.png`, whose rights are not confirmed | `tools/convert-drive.mjs`, `tools/convert-drive.cpp` |
+| `public/convert-drive.mp4` | example drive, 2.5 s: **own rendering** of TaniWorld (zone of the day drive), seen by a simulated phone and compressed as H.264. Rendered with `--free`: a plain grey stands for the texture `streetRough.png`, whose rights are not confirmed | `tools/convert-drive.mjs`, `tools/convert-drive.cpp` |
 
 The pictures in the report `docs/report-convert/` and in the film come from the same drives and from the page itself.

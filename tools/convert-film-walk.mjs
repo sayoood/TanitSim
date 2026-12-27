@@ -23,6 +23,6 @@ say('Choose one of sixteen imagers',3);await choose('#tKey','imx728');await hold
 say('Choose the light: the exposure follows',3.4);await choose('#tScene','street');await hold(2)
 say('Raw pixels, as the chip counts them',3.6);await press('[data-view=raw]');{const s=await p.locator('#view').boundingBox();await go([s.x+s.width*.62,s.y+s.height*.47],.6);for(let i=0;i<16;i++){await p.mouse.wheel(0,-120);await p.waitForTimeout(60);await hand();await shoot()}await hold(1.6);for(let i=0;i<22;i++)await p.mouse.wheel(0,120);await p.waitForTimeout(200)}
 say('Weak spots: where the video is not good enough',3.8);await press('[data-view=weak]');await hold(1);await choose('#tScene','cloud');await hold(1.6)
-say('Every picture gets a note that says how true it is',3.4);{const b=await p.locator('#proof').boundingBox();await go([b.x+b.width*.12,b.y+b.height*.55],.7);await go([b.x+b.width*.88,b.y+b.height*.55],1.6);await hold(1)}
+say('Every picture gets an estimate of how true it is',3.4);{const b=await p.locator('#proof').boundingBox();await go([b.x+b.width*.12,b.y+b.height*.55],.7);await go([b.x+b.width*.88,b.y+b.height*.55],1.6);await hold(1)}
 await p.click('[data-view=wipe]');await settle();say('Save the video, raw pictures or all settings',3);await go(await middle('#saveVideo'),.8);await hold(1.6)
 writeFileSync(work+'/walk.json',JSON.stringify({secs:+t.toFixed(2),frames,says},null,1));console.log(frames.length,'pictures',t.toFixed(1),'s','errors',l.errors);await l.close()
