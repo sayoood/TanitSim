@@ -42,39 +42,34 @@ q=R['emva']['imx490'];v('emva/gain',f'{q["gain"]:.3f}');v('emva/dark',f'{q["dark
 for k in('ar0233','auto1h1'):v(f'emva/{k}',f1(R['emva'][k]['range']))
 v('raw/pixels',f'{sum(q["pixels"] for q in R["raw"].values())/1e6:.1f}');v('raw/wrong',sum(q['wrong'] for q in R['raw'].values()));v('dev/same',f1(100*min(q['same'] for q in R['develop'].values())));v('dev/largest',max(q['largest'] for q in R['develop'].values()))
 
-# whole drives
-label={'day':'Day, phone 1080p → OX03C10','fine':'Day, phone 4K → OX03C10','night':'Night, phone 1080p → AR0233'}
-if D:
-    fg,ax=plt.subplots(1,2,figsize=(7.1,2.5),gridspec_kw={'wspace':.62,'width_ratios':[1,1]});a=ax[0]
-    for i,(k,d) in enumerate(D.items()):
-        W=d['rows'];m={n:np.mean([r[n]['mean'] for r in W]) for n in('full','still','resize')}
-        for j,(n,c) in enumerate((('full',green),('still',blue),('resize',orange))):
-            a.barh(i*4+j,m[n],height=.8,color=c);a.text(m[n]+.3,i*4+j,f1(m[n]),va='center',fontsize=7.4)
-        for n in m:v(f'{k}/{n}',f1(m[n]));v(f'{k}/{n}db',f1(np.mean([r[n]['psnr'] for r in W])))
-        v(f'{k}/used',f'{100*np.mean([r["used"] for r in W]):.0f}');v(f'{k}/pictures',len(W))
-        for lux in('10000','15'):
-            q=[r['raw'+lux] for r in W];v(f'{k}/raw{lux}',f2(np.mean([z['converted']/z['pair'] for z in q])));v(f'{k}/rawmax{lux}',f2(max(z['converted']/z['pair'] for z in q)));v(f'{k}/rawresize{lux}',f1(np.mean([z['resize']/z['pair'] for z in q])));v(f'{k}/noise{lux}',f'{100*(np.mean([z["noise_converted"]/z["noise_direct"] for z in q])-1):+.0f}');v(f'{k}/level{lux}',f1(100*max(abs(z['level']-1) for z in q)))
-        for n in('full','still','resize'):v(f'{k}/kl{n}',f'{np.mean([r["detail_kl"][n] for r in W]):.3f}')
-        c=d['certificate'];v(f'{k}/certsharp',f'{100*c["sharpness"]:.0f}');v(f'{k}/certnoise',f'{100*c["noise"]:.0f}');v(f'{k}/certhigh',f'{100*c["highlights"]:.0f}');v(f'{k}/sigma',f2(d['study']['sharp']['sigma']));v(f'{k}/edge',f2(d['study']['sharp']['edge']));v(f'{k}/toldsigma',f2(d['told']['sigma']));v(f'{k}/tolded',f2(d['told']['edge']))
-    a.set_yticks([i*4+1 for i in range(len(D))],[label[k].replace(', ','\n',1) for k in D]);a.invert_yaxis();a.set_xlim(0,24);a.grid(axis='y',visible=False);a.set_title('Light, mean error in steps of 255')
-    for n,c in(('converter',green),('without movement',blue),('plain resize',orange)):a.scatter([],[],s=26,marker='s',color=c,label=n)
-    a.legend(frameon=False,fontsize=7,loc='upper center',bbox_to_anchor=(.4,-.1),ncol=3,handletextpad=.1,columnspacing=1)
-    a=ax[1];i=0;T=[]
-    for k,d in D.items():
-        for lux in('10000','15'):
-            q=[r['raw'+lux] for r in d['rows']];c=[z['converted']/z['pair'] for z in q];s=np.mean([z['resize']/z['pair'] for z in q]);a.plot([1,s],[i,i],color=grid,lw=1.4,zorder=1);a.scatter([s],[i],s=30,color=orange,zorder=3,edgecolor='white',lw=.7);a.scatter([np.mean(c)],[i],s=36,color=green,zorder=4,edgecolor='white',lw=.7);a.text(np.mean(c),i-.28 if i else i+.42,f'{np.mean(c):.2f}',fontsize=7.2,ha='center');T.append(f'{label[k].split(" →")[0]}, {int(lux):,} lux');i+=1
-    a.axvspan(1,1.5,color=green,alpha=.13,lw=0);a.set_xscale('log');a.set_xticks([1,1.5,2,5,10,20],['1','1.5','2','5','10','20']);a.minorticks_off();a.set_yticks(range(i),T,fontsize=7.4);a.invert_yaxis();a.set_ylim(i-.4,-.7);a.grid(axis='y',visible=False);a.set_title('Raw numbers, 1 = the camera against itself');save('fig-drive')
-# light level, and the certificate against the truth
-L={k:json.load(open(f'{work}/{k}/drive-light.json')) for k in('fine','day') if os.path.exists(f'{work}/{k}/drive-light.json')}
-fg,ax=plt.subplots(1,2,figsize=(7.1,2.6),gridspec_kw={'wspace':.24});a=ax[0];a.axhspan(.9,1.5,color=green,alpha=.13,lw=0)
-for (k,d),c,n in zip(L.items(),(green,blue),('phone 4K','phone 1080p')):
-    lux=sorted((int(q[3:]) for q in d['rows'][0] if q.startswith('raw')));y=[np.mean([r[f'raw{l}']['converted']/r[f'raw{l}']['pair'] for r in d['rows']]) for l in lux];s=[np.mean([r[f'raw{l}']['resize']/r[f'raw{l}']['pair'] for r in d['rows']]) for l in lux]
-    a.plot(lux,y,'-o',color=c,lw=1.8,ms=4,mec='white',mew=.8,label=n);a.plot(lux,s,'--',color=c,lw=1,alpha=.8);j=max((i for i in range(len(lux)) if y[i]<=1.5),default=0);v(f'light/{k}',f'{lux[j]:,}'.replace(',','\\,'));v(f'light/{k}next',f'{lux[j+1]:,}'.replace(',','\\,') if j+1<len(lux) else '--')
-a.plot([],[],'--',color=mut,lw=1,label='plain resize');a.set_xscale('log');a.set_yscale('log');a.set_xticks([5,30,100,1000,10000],['5','30','100','1,000','10,000']);a.set_yticks([1,1.5,2,3,5,10,20],['1','1.5','2','3','5','10','20']);a.minorticks_off();a.set_ylim(.92,24);a.legend(frameon=False,fontsize=7,loc='upper left');a.set_xlabel('light on the street, lux');a.set_title('Raw error, 1 = the camera against itself')
-a=ax[1];lim=(.95,30);a.plot(lim,lim,color=mut,lw=.8,ls=(0,(4,3)));a.axvspan(lim[0],1.5,color=green,alpha=.10,lw=0)
-for (k,d),c in zip(D.items(),(blue,green,orange)):
-    Q=np.load(f'{work}/{k}/drive-result-parts.npz');say=np.concatenate([Q[l][0] for l in Q.files]);was=np.concatenate([Q[l][1] for l in Q.files]);e=np.geomspace(1,20,13);m=[(np.sqrt(p*q),*np.quantile(was[(say>=p)&(say<q)],[.1,.5,.9])) for p,q in zip(e,e[1:]) if ((say>=p)&(say<q)).sum()>200];m=np.array(m);a.fill_between(m[:,0],m[:,1],m[:,3],color=c,alpha=.14,lw=0);a.plot(m[:,0],m[:,2],color=c,lw=1.6,label=label[k].split(' →')[0])
-    for l in Q.files:s,w=Q[l][0],Q[l][1];C_=s<=1.5;v(f'cert/{k}{l}inside',f2(np.sqrt((Q[l][5][C_]**2).sum()/(Q[l][4][C_]**2).sum())));v(f'cert/{k}{l}',f1(100*((s<=1.5)&(w>1.5)).mean()));v(f'cert/{k}{l}false',f1(100*((s>1.5)&(w<=1.5)).mean()));v(f'cert/{k}{l}true',f'{100*(w<=1.5).mean():.0f}');v(f'cert/{k}{l}said',f'{100*(s<=1.5).mean():.0f}');v(f'cert/{k}{l}ratio',f2(np.median(s/w)));v(f'cert/{k}{l}n',f'{len(s)/1000:.0f}\\,000')
-a.set_xscale('log');a.set_yscale('log');t=[1,1.5,2,3,5,10,20];a.set_xticks(t,[str(q) for q in t]);a.set_yticks(t,[str(q) for q in t]);a.minorticks_off();a.set_xlim(*lim);a.set_ylim(*lim);a.legend(frameon=False,fontsize=7,loc='upper left');a.set_xlabel('error that the converter states');a.set_title('True error of every part of the picture');save('fig-light')
+# whole drives: light, and raw numbers at eight levels of light
+label={'day':'Day, phone 1080p','fine':'Day, phone 4K','night':'Night, phone 1080p'};col={'fine':'#C2447A','day':'#A07800','night':'#4F46C8'};to={'day':'OX03C10','fine':'OX03C10','night':'AR0233'}
+D={k:D[k] for k in('fine','day','night') if k in D};LUX=[5,15,30,100,300,1000,3000,10000];tl=['5','15','30','100','300','1,000','3,000','10,000'];num=lambda n:f'{n:,}'.replace(',','\\,')
+fg,ax=plt.subplots(1,2,figsize=(7.1,2.6),gridspec_kw={'wspace':.24,'width_ratios':[1,1.15]});a=ax[0];b=ax[1];b.axhspan(.9,1.5,color=green,alpha=.13,lw=0);film={}
+for i,(k,d) in enumerate(D.items()):
+    W=d['rows'];m={n:np.mean([r[n]['mean'] for r in W]) for n in('full','still','resize')}
+    for j,(n,c) in enumerate((('full',green),('still',blue),('resize',orange))):a.barh(i*4+j,m[n],height=.8,color=c);a.text(m[n]+.3,i*4+j,f1(m[n]),va='center',fontsize=7.4)
+    for n in m:v(f'{k}/{n}',f1(m[n]));v(f'{k}/{n}db',f1(np.mean([r[n]['psnr'] for r in W])));v(f'{k}/kl{n}',f'{np.mean([r["detail_kl"][n] for r in W]):.3f}')
+    v(f'{k}/used',f'{100*np.mean([r["used"] for r in W]):.0f}');v(f'{k}/pictures',len(W));c=d['certificate'];v(f'{k}/certsharp',f'{100*c["sharpness"]:.0f}');v(f'{k}/sigma',f2(d['study']['sharp']['sigma']));v(f'{k}/toldsigma',f2(d['told']['sigma']))
+    y,z=[],[]
+    for lux in LUX:
+        q=[r[f'raw{lux}'] for r in W];y.append(np.mean([t['converted']/t['pair'] for t in q]));z.append(np.mean([t['resize']/t['pair'] for t in q]));v(f'{k}/raw{lux}',f2(y[-1]));v(f'{k}/rawresize{lux}',f1(z[-1]));v(f'{k}/noise{lux}',f'{100*(np.mean([t["noise_converted"]/t["noise_direct"] for t in q])-1):+.0f}');v(f'{k}/level{lux}',f1(100*max(abs(t['level']-1) for t in q)))
+    b.plot(LUX,y,'-o',color=col[k],lw=1.8,ms=4,mec='white',mew=.8,label=label[k]);b.plot(LUX,z,'--',color=col[k],lw=1,alpha=.75);film[k]=[[l,round(float(q),3)] for l,q in zip(LUX,y)];film[k+'resize']=[[l,round(float(q),3)] for l,q in zip(LUX,z)];ok=[l for l,q in zip(LUX,y) if q<=1.5];v(f'light/{k}',num(max(ok)) if ok else '--')
+a.set_yticks([i*4+1 for i in range(len(D))],[label[k].replace(', ',',\n')+'\n→ '+to[k] for k in D],fontsize=7.6);a.invert_yaxis();a.set_xlim(0,1.18*max(np.mean([r['resize']['mean'] for r in d['rows']]) for d in D.values()));a.grid(axis='y',visible=False);a.set_title('Light, mean error in steps of 255')
+for n,c in(('converter',green),('without movement',blue),('plain resize',orange)):a.scatter([],[],s=26,marker='s',color=c,label=n)
+a.legend(frameon=False,fontsize=7,loc='upper center',bbox_to_anchor=(.4,-.1),ncol=3,handletextpad=.1,columnspacing=1)
+b.plot([],[],'--',color=mut,lw=1,label='plain resize');b.set_xscale('log');b.set_yscale('log');b.set_xticks(LUX,tl,fontsize=7.4);b.set_yticks([1,1.5,2,3,5,10,20],['1','1.5','2','3','5','10','20']);b.minorticks_off();b.set_ylim(.92,26);b.legend(frameon=False,fontsize=7,loc='upper left');b.set_xlabel('light on the street, lux');b.set_title('Raw numbers, 1 = the camera against itself');save('fig-drive')
+# the certificate against the truth
+fg,ax=plt.subplots(1,2,figsize=(7.1,2.6),gridspec_kw={'wspace':.24});a=ax[0];lim=(.95,30);a.plot(lim,lim,color=mut,lw=.8,ls=(0,(4,3)));a.fill_between([.95,1.5],1.5,30,color=orange,alpha=.16,lw=0);a.text(1.0,22,'missed',fontsize=7.4,color=ink);b=ax[1]
+for k in D:
+    Q=np.load(f'{work}/{k}/drive-result-parts.npz');say=np.concatenate([Q[l][0] for l in Q.files]);was=np.concatenate([Q[l][1] for l in Q.files]);e=np.geomspace(1,28,14);m=np.array([(np.sqrt(p*q),*np.quantile(was[(say>=p)&(say<q)],[.1,.5,.9])) for p,q in zip(e,e[1:]) if ((say>=p)&(say<q)).sum()>200]);a.fill_between(m[:,0],m[:,1],m[:,3],color=col[k],alpha=.13,lw=0);a.plot(m[:,0],m[:,2],color=col[k],lw=1.6,label=label[k])
+    miss,wrong,said,true,inside=[],[],[],[],[]
+    for lux in LUX:
+        s_,w_,_,_,pa,pc=Q[str(lux)][:6];C_=s_<=1.5;miss.append(100*(C_&(w_>1.5)).mean());wrong.append(100*((~C_)&(w_<=1.5)).mean());said.append(100*C_.mean());true.append(100*(w_<=1.5).mean());inside.append(np.sqrt((pc[C_]**2).sum()/max(1e-9,(pa[C_]**2).sum())) if C_.sum()>50 else np.nan);v(f'cert/{k}{lux}',f1(miss[-1]));v(f'cert/{k}{lux}false',f'{wrong[-1]:.0f}');v(f'cert/{k}{lux}said',f'{said[-1]:.0f}');v(f'cert/{k}{lux}true',f'{true[-1]:.0f}');v(f'cert/{k}{lux}inside',f2(inside[-1]))
+    v(f'cert/{k}worst',f1(max(miss)));v(f'cert/{k}worstfalse',f'{max(wrong):.0f}');v(f'cert/{k}insideworst',f2(np.nanmax(inside)));v(f'cert/{k}parts',num(len(say)));v(f'cert/{k}ratio',f1(np.median(say/was)));b.plot(LUX,true,'--',color=col[k],lw=1.2);b.plot(LUX,said,'-o',color=col[k],lw=1.8,ms=4,mec='white',mew=.8)
+a.set_xscale('log');a.set_yscale('log');t=[1,1.5,2,3,5,10,20];a.set_xticks(t,[str(q) for q in t]);a.set_yticks(t,[str(q) for q in t]);a.minorticks_off();a.set_xlim(*lim);a.set_ylim(*lim);a.legend(frameon=False,fontsize=7,loc='upper left',bbox_to_anchor=(.15,1));a.set_xlabel('error that the converter states');a.set_title('True error of every part of the picture')
+b.plot([],[],'--',color=mut,lw=1.2,label='truth');b.plot([],[],'-o',color=mut,lw=1.8,ms=4,mec='white',mew=.8,label='stated by the converter');b.set_xscale('log');b.set_xticks(LUX,tl,fontsize=7.4);b.minorticks_off();b.set_ylim(0,104);b.legend(frameon=False,fontsize=7,loc='upper right');b.set_xlabel('light on the street, lux');b.set_title('Share of the picture inside the limit, %');save('fig-light')
 q=[e['promised'] for n,q in R['lens'].items() if '0820' in str(q)+n or n=='dashcam-0820' for e in q['edges']] or [e['promised'] for e in list(R['lens'].values())[2]['edges']];v('dash/low',f'{100*min(q):.0f}');v('dash/high',f'{100*max(q):.0f}')
+F=json.load(open(work+'/film.json')) if os.path.exists(work+'/film.json') else {}
+F.update(light=film,noise={n:[[z['level'],1+z[k]] for z in N['phone-day']['rows']] for n,k in(('none','none'),('top','top'),('ours','error'))},rows={'before':f1(S['2.4']['still']),'after':f1(S['2.4']['edge'])});json.dump(F,open(work+'/film.json','w'),indent=1)
 open(out+'/values.tex','w',encoding='utf8').write('% written by tools/convert-report.py\n'+''.join(f'\\expandafter\\def\\csname v:{k}\\endcsname{{{x}}}\n' for k,x in V.items()));print(len(V),'values');[print(k,x) for k,x in V.items()]

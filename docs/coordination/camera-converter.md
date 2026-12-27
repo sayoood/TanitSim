@@ -6,7 +6,7 @@ Branch: `camera-converter`. It comes before requests 8 and 9 and hall 6 of `deci
 
 ## What it is, in one paragraph
 
-A new page `camera.html`. The user opens a video from the own disk; it never leaves the computer. The page undoes the source camera as far as the video allows (tone curve, lens, dark corners, time of every row) and takes the picture again with one of the automotive imagers: lens, sharpness, exposure, electrons, noise, colour filters, several exposures for the brightness range, rows read one after the other, LED flicker, raw numbers, development. Every result carries a **certificate**: which part is covered by the source video, which part is limited by it, and which numbers are estimates.
+A new page `camera.html`. The user opens a video from the own disk; it never leaves the computer. The page undoes the source camera as far as the video allows (tone curve, lens, dark corners, time of every row) and takes the picture again with one of the automotive imagers: lens, sharpness, exposure, electrons, noise, colour filters, several exposures for the brightness range, rows read one after the other, raw numbers, development. Every result carries a **certificate**: which part is covered by the source video, which part is limited by it, and which numbers are estimates.
 
 ## Theory in three lines
 
@@ -41,9 +41,30 @@ Mine: `camera.html`, `src/convert-*.js`, `src/convert.css`, `tools/convert-*`, `
 
 ## What I need from the main agent, not urgent
 
-1. `server.mjs` line 11: `camera\.html|` in the list of pages. Until then I test with my own small server.
+1. `server.mjs`: `camera\.html|` in the list of pages, and `mp4: 'video/mp4'` among the file types for the example drive. Until then `node tools/convert-serve.mjs` starts a small server for the page. **Please do this together with the merge:** the test "110: the server delivers every asset that the sources load" fails on this branch until `server.mjs` knows `mp4`. The test is right, I did not work around it.
 2. A link to the page: a button "Camera converter" beside "Gym" in `index.html`, and an entry in the notes of the release.
+3. The proof tools film TaniWorld through `/?bench&test`. The switch `fixed`, which `gym/tools/film-imagers.mjs` uses, does nothing in the present version.
+
+## Facts about imagers that differ from `notes-118`
+
+Read in data sheets, press texts and drivers on 2026-12-26, sources in `docs/notes-convert/imagers.md`. I did not change `src/imagers.js`.
+
+| Imager | Here | Remark |
+|---|---|---|
+| IMX390 | 120 dB, 110 dB with LED mode | notes-118: 110 for both |
+| IMX735 | 45 pictures per second with three exposures, 40 with four | notes-118: not read |
+| IMX728 | 45 pictures per second | notes-118: not read |
+| OX08D10 | about 149 dB | derived from 2.9 times the range of the OX08B40, notes-118: 140 |
+
+## Results in short
+
+All in `docs/report-convert/main.pdf`; numbers come from `tools/convert-report.py`.
 
 ## Log
 
 - 2026-12-26: plan written, research about imagers, source cameras and methods of proof started.
+- 2026-12-26: engine, page, tests, theory, proofs of the single parts. LED flicker left out: a video does not contain it, and it could only be painted in.
+- 2026-12-27: whole drives as proof (day 1080p, day 4K, night). The first certificate looked only at noise and missed most errors of compression by day; now the converter measures its own error with two neighbouring pictures. Report, film.
+- 2026-12-27: the example drive of the page is rendered without `streetRough.png` (`--free`), because the rights of that texture are not confirmed.
+- 2026-12-27: two night recordings were replaced. Cause 1: world steps of 1/240 s; with 16 ms open time the true picture consisted of four separate copies instead of an even streak. Cause 2: `--speed` does not hold the car in the cities (zone 27 drives by its own route), so the drives ran at 170 to 240 km/h and more. Zone 0 (both day drives) was checked: the car drives exactly the set speed. New switch `--clock`: the recorder serves `src/sim.js` with a finer `DT`, no file of the simulator is changed, and everything drives at its true speed. With the first recording the certificate missed 3.8 % of the parts at 300 lux (limit 2 %, at the other seven light levels at most 1.3 %). The new recording has steps of 1/720 s. No constant of the certificate was changed after the first look at the night. The movement is now used only where the ways to the next and to the last picture agree: in the far too fast drives this removed wrong shifts (five of six pictures better, up to 0.35 steps of 255), in the good ones it costs at most 0.05.
+- 2026-12-27: deleted, all my own: `C:\work\merged` and `C:\work\render` (copies of the repository for the merge test, checked: no file existed only there) and my copies of the two old 0.118 films (the originals are in `evidence/` on the Drive, same size).

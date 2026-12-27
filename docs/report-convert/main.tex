@@ -1,0 +1,202 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[a4paper,left=22mm,right=22mm,top=20mm,bottom=22mm]{geometry}
+\usepackage{newtxtext}
+\usepackage{amsmath,graphicx,booktabs,xcolor,microtype,array,tabularx,enumitem}
+\usepackage{newtxmath}
+\usepackage{fontspec}\setsansfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic,Scale=.9]\setmonofont{texgyrecursor}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,Scale=.82]
+\usepackage{placeins}
+\renewcommand{\topfraction}{.92}\renewcommand{\bottomfraction}{.6}\renewcommand{\textfraction}{.06}\renewcommand{\floatpagefraction}{.85}\setcounter{topnumber}{3}\setcounter{totalnumber}{4}
+\usepackage[hidelinks]{hyperref}
+\usepackage[font=small,labelfont={bf,sf},textfont=normalfont]{caption}
+\usepackage{titlesec,fancyhdr}
+\usepackage{tikz}\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{ink}{HTML}{1F2A30}\definecolor{mut}{HTML}{5F6E75}\definecolor{blu}{HTML}{2A78D6}\definecolor{ora}{HTML}{EB6834}\definecolor{grn}{HTML}{14875F}\definecolor{amb}{HTML}{B06F00}\definecolor{pale}{HTML}{EFF5F3}
+\color{ink}\graphicspath{{figures/}}
+\titleformat{\section}{\sffamily\bfseries\large\color{ink}}{\thesection}{.7em}{}\titleformat{\subsection}{\sffamily\bfseries\normalsize\color{ink}}{\thesubsection}{.7em}{}
+\titlespacing*{\section}{0pt}{12pt plus 2pt}{4pt}\titlespacing*{\subsection}{0pt}{8pt plus 2pt}{2pt}
+\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[L]{\sffamily\footnotesize\color{mut}TaniWorld camera converter, technical report}\fancyfoot[R]{\sffamily\footnotesize\color{mut}\thepage}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt plus 1pt}\setlist{topsep=2pt,itemsep=2pt,parsep=0pt,leftmargin=1.3em}
+\newcommand{\val}[1]{\ifcsname v:#1\endcsname\csname v:#1\endcsname\else\textcolor{red}{[#1]}\fi}
+\newcommand{\yes}{\textcolor{grn}{\textbf{reached}}}\newcommand{\no}{\textcolor{ora}{\textbf{not reached}}}\newcommand{\partly}{\textcolor{amb}{\textbf{partly}}}\newcommand{\nd}{\textcolor{mut}{not done}}
+\input{values.tex}
+\begin{document}
+\begin{flushleft}
+{\sffamily\color{mut}\small TaniWorld \textbar{} Technical report \textbar{} December 2026}\\[6pt]
+{\sffamily\bfseries\LARGE From Any Drive Video to an Automotive Camera}\\[5pt]
+{\sffamily\large\color{mut} A converter that states how true its pictures are}\\[8pt]
+{\small The TanitSim Project. Software, experiments and text were made with the help of an AI system (Claude, Anthropic). Not peer reviewed.}
+\end{flushleft}
+\vspace{2pt}
+\colorbox{pale}{\parbox{\dimexpr\textwidth-2\fboxsep}{\vspace{3pt}
+{\sffamily\bfseries Summary.} The converter turns a video from a phone, an action camera or a dashcam into the picture that one of sixteen automotive imagers would have taken from the same place: resolution, field of view, lens, sharpness, exposure, electrons, noise, colour filters, brightness range, raw numbers and the time of every row. It adds nothing to the scene.
+
+A conversion can only be exact where the video holds at least as much information as the target camera would. We turn this statement into numbers, use it to build every step, and show it for every picture as a \emph{certificate}.
+
+\textbf{Main results.} We filmed the same simulated drives with an ordinary camera and with the automotive camera itself, using a second program, and gave the converter only the compressed video. Places agree within \val{place/rms}~pixels, sharpness within \val{mtf/covered}\,\% and noise within \val{noise/worst}\,\% wherever the video covers the target; raw numbers are identical. At the light of street lamps, a converted raw picture of the night drive differs from the camera only \val{night/raw15} times as much as the camera differs from itself. In daylight this factor is \val{fine/raw10000} for a 4K video and \val{day/raw10000} for a 1080p video: there the noise and the compression of the video are larger than the noise of the automotive camera. The certificate reports this for every part of the picture.
+
+\textbf{What is still missing.} No comparison with a \emph{real} automotive camera beside a real phone was possible: we found no open recording of such a pair.\vspace{3pt}}}
+
+\section{Task}
+Drive videos are easy to get, raw data of automotive cameras are not. Perception software, however, sees the world through one particular camera. The task: open a finished video, choose an automotive camera, and get its picture and its raw data. The place of the camera stays where it was and no objects are added.
+
+Generative networks can do this in a way that looks convincing. Sensor2Sensor~\cite{sensor2sensor} turns one dashcam video into the cameras and the lidar of one fleet, and its authors report 19\,dB PSNR. Such a network needs data of the target camera, learns one target, and may paint what was never filmed. We take the opposite way: published numbers instead of training, any target, and no invented detail. The closest relative is found in medicine. Mammograms of one detector were converted into the look of another by matching sharpness and adding noise with the right spectrum, and the smallest visible detail then agreed with real pictures within 4\,\% at normal dose and 11\,\% at worst~\cite{mackenzie}. Low-dose tomography is simulated in the same way~\cite{yu}.
+
+\section{Theory: when is a conversion exact?}
+\label{sec:theory}
+\subsection{Two cameras are two experiments}
+The light $L$ of the street is unknown. The video camera $S$ and the target camera $T$ each give random numbers whose distribution depends on $L$. Blackwell's theorem~\cite{blackwell} says: $T$ can be imitated from $S$ for every $L$ and every later use of the picture exactly if there is a random step $K$, independent of $L$, with $T=K(S)$. Then $S$ is \emph{at least as informative} as $T$. If there is no such $K$, some task exists for which the imitation is worse than the camera, however good it looks.
+
+Near one place and one brightness, a camera is a linear filter with noise: $s=A_SL+n_S$ and $t=A_TL+n_T$. We look for $K$ as a filter $C$ plus own noise $m$. Mean and covariance of $t'=Cs+m$ are those of $t$ for every $L$ if
+\begin{equation}
+C A_S=A_T ,\qquad \operatorname{Cov}(m)=\Sigma_T-C\,\Sigma_S\,C^{\!\top}\succeq 0 .
+\label{eq:order}
+\end{equation}
+Noise can be added, but not taken away. If the noise is even over a small part of the picture, the matrices become numbers per spatial frequency $f$. With the contrast transfer $\mathrm{MTF}$ and the noise power $\mathrm{NPS}$:
+\begin{equation}
+C=\frac{\mathrm{MTF}_T}{\mathrm{MTF}_S},\quad \mathrm{NPS}_m=\mathrm{NPS}_T-C^2\,\mathrm{NPS}_S\ \ge 0
+\quad\Longleftrightarrow\quad \frac{\mathrm{MTF}_S^2}{\mathrm{NPS}_S}\ \ge\ \frac{\mathrm{MTF}_T^2}{\mathrm{NPS}_T}.
+\label{eq:neq}
+\end{equation}
+Both sides on the right are the noise-equivalent quanta (NEQ), the usual measure for the information in a picture. \textbf{Where the video has at least the NEQ of the target, filter and noise from Eq.~\eqref{eq:neq} give the target camera in its mean and covariance; with Gaussian noise that is the whole distribution. Where it has less, no method can do it.} The converter does the first and reports the second.
+
+\subsection{Sharpness as covariance}
+A spread function is described by its $2\times2$ covariance in pixels\textsuperscript{2}. Covariances of blurs in a row add up: lens $\sigma^2I$, square pixel $I/12$, movement $\mathbf v\mathbf v^{\!\top}t^2/12$ for speed $\mathbf v$ and open time $t$. With the local stretch $J$ of the change of lens, the video needs the additional blur
+\begin{equation}
+D=J\,\Sigma_T\,J^{\!\top}-\Sigma_S+\mathbf v\mathbf v^{\!\top}\,(t_T^2-t_S^2)/12 .
+\end{equation}
+If $D$ is positive, an oval Gaussian with this covariance is applied~\cite{ewa}; movement is made as an even streak. If $D$ is negative in a direction, the video is less sharp than the target. The converter does not sharpen; the loss goes into the certificate. Matching the covariance matches the MTF up to terms of fourth order in $f$; Section~\ref{sec:results} shows how good this is in practice.
+
+\subsection{Light, electrons and noise}
+A white surface under $E$ lux gives $e=E\,\frac{T}{4N^2}\,t\,p^2\,Q$ electrons, with transmission $T$ and f-number $N$ of the lens, pixel size $p$ and the electrons per lux, second and area $Q$ from the spectrum behind each colour filter. \textbf{A finished video does not know $E$.} The user chooses it (sun, clouds, dusk, street lamps, country road) and the exposure control of the camera follows: first the time, up to 16\,ms, then the gain, up to 30\,dB.
+
+The chip is then simulated electron by electron: Poisson light, noise of reading, spread between pixels, full pixels, steps of the converter, as described by EMVA~1288~\cite{emva}. Automotive imagers take several exposures of one picture; they are joined with a soft change before a pixel is full. The noise $V_S$ that is left from the video after the filter is known from a table, and the chip only adds what is missing: $n=n_\mathrm{chip}\sqrt{1-V_S/V_T}$.
+
+\subsection{Colour and time}
+A filter sees the whole spectrum, a video has three numbers. The way from video to filters is the best linear guess over 24 street surfaces and 240 random ones, with white kept exactly. The rest is a true loss: different spectra can have the same three numbers.
+
+Every row of a rolling shutter has its own moment. Row $r$ of the target needs the light at $T_T(r)$, the video has it at $T_S(q)$. Movement between pictures is measured from coarse to fine~\cite{lk}, and each point is taken from where it was at its own moment. Where near and far things meet, the near one wins. The movement is measured twice, towards the next picture and towards the one before. In 1/30\,s hardly anything changes its speed, so both must agree; where they do not, the movement is unknown and is not used.
+
+\section{The converter}
+\begin{figure}[t]\centering
+\begin{tikzpicture}[font=\sffamily\footnotesize,>={Stealth[length=2mm]},b/.style={draw=#1,line width=.8pt,rounded corners=2pt,fill=#1!7,align=center,inner sep=4pt,minimum height=13mm,minimum width=29.5mm,text=ink},f/.style={->,line width=.8pt,draw=ink!70}]
+\node[b=amb](v){\textbf{Video}\\[1pt]\scriptsize exact pictures\\[-2pt]\scriptsize and times};
+\node[b=blu,right=6mm of v](u){\textbf{Back to light}\\[1pt]\scriptsize tone curve,\\[-2pt]\scriptsize dark corners};
+\node[b=blu,right=6mm of u](m){\textbf{Measure}\\[1pt]\scriptsize blur, noise,\\[-2pt]\scriptsize movement};
+\node[b=blu,right=6mm of m](l){\textbf{Lens and time}\\[1pt]\scriptsize place, blur, row by row,\\[-2pt]\scriptsize $D$ from Eq.~(3)};
+\node[b=grn,below=8mm of l](c){\textbf{Chip}\\[1pt]\scriptsize filters, electrons,\\[-2pt]\scriptsize missing noise};
+\node[b=grn,left=6mm of c](r){\textbf{Raw numbers}\\[1pt]\scriptsize published curve,\\[-2pt]\scriptsize 12 bits};
+\node[b=grn,left=6mm of r](d){\textbf{Development}\\[1pt]\scriptsize colour, tone,\\[-2pt]\scriptsize 8 bits};
+\node[draw=ink,dashed,line width=.8pt,rounded corners=2pt,align=center,inner sep=4pt,minimum height=13mm,minimum width=29.5mm,left=6mm of d](z){\textbf{Certificate}\\[1pt]\scriptsize Eq.~(2) for every\\[-2pt]\scriptsize place and brightness};
+\draw[f](v)--(u);\draw[f](u)--(m);\draw[f](m)--(l);\draw[f](l)--(c);\draw[f](c)--(r);\draw[f](r)--(d);\draw[f,dashed](d)--(z);
+\end{tikzpicture}
+\caption{The way of a picture. Blue: what the video says about the light. Green: the automotive camera. Everything runs on the graphics card of the user's computer; the video never leaves it.}\label{fig:way}\end{figure}
+
+Fig.~\ref{fig:way} shows the steps. The program runs in the browser as \texttt{camera.html}. It reads MP4 files itself, so that every picture has its exact number and time.
+
+\textbf{The video is measured, not believed.} Sharpness is found at strong, lonely edges by blurring the picture once more by a known amount and comparing the slopes~\cite{zhuo}; noise is found in the calmest small blocks~\cite{immerkaer}. Phones sharpen and smooth, and compression removes fine grain, so data sheets of phones do not help here. In the two compressed day drives the converter found a blur of \val{day/sigma} and \val{fine/sigma} pixels in the middle where \val{day/toldsigma} had been used.
+
+\textbf{Cameras.} Table~\ref{tab:imagers} lists the targets. Every number in the program carries a label: published, derived, or estimated. Readout time and raw curve of the OX03C10 come from the driver of a sold product~\cite{openpilot}, the raw curve of the IMX728 from a public Linux driver~\cite{imx728}, electrons and noise of the IMX490 from a measured data sheet~\cite{lucid}. For most parts, the full pixel and the noise of single exposures are not published; they are derived from papers of the makers about the same family of pixels, or estimated. The blur of the lens is always an estimate.
+\begin{table}[t]\centering\small\caption{Automotive imagers in the converter. Range and readout: P published, D derived, E estimated. The letter c: read column by column. Filters: all that are sold with the part.}\label{tab:imagers}
+\input{tab-imagers.tex}\end{table}
+
+\begin{figure}[t]\centering\includegraphics[width=\textwidth]{fig-page.jpg}\caption{The page. Left the video and what was measured in it, in the middle the comparison with a line that can be moved, right the chosen camera. Below the picture: the certificate.}\label{fig:page}\end{figure}
+
+\textbf{The page} (Fig.~\ref{fig:page}) compares video and result with a movable line, side by side, as raw pixels, or as a map of the weak spots. The user sets imager, lens, field of view, light, exposure, LED mode, colour filter, pictures per second, shutter and joining of pixels. It saves the converted video, raw pictures of 16 bits with a full description, and all settings.
+
+\textbf{The certificate} answers six questions: how much of the picture was filmed at all; how much of the target's MTF50 the video reaches; how large the error of the video is beside the noise of the camera; whether the video has enough pictures and a short enough shutter; how much is burnt out; and how large the colour error is.
+
+\textbf{How the converter knows its own error.} The noise table of the video does not contain what compression has destroyed. A first version of the certificate looked only at noise, and in daylight it failed: it did not announce more than half of the places with wrong noise. The final version adds up three errors for every part of $16\times16$ pixels:
+\begin{itemize}
+\item \emph{Noise and compression.} Two neighbouring pictures of the video are laid on top of each other along the movement, small shifts are taken out, and half of the squared difference is counted.
+\item \emph{Missing detail.} It is the same in both pictures and therefore invisible to the first step, but it can be calculated: where $D$ in Eq.~(3) is negative, the lost light is $\tfrac12|D|\,\nabla^2 s$.
+\item \emph{Noise of the video above the noise of the chip}, from Eq.~\eqref{eq:neq}.
+\end{itemize}
+Compression hands errors on from picture to picture, so two pictures still agree too well. The converter therefore takes the larger value of a part and its neighbourhood, not less than 0.7 times the middle of the picture, and \textbf{doubles it}. Both factors were set with one drive (day, 1080p) and tested with the two others.
+
+\section{Method of the proof}
+\label{sec:method}
+\textbf{Ruler.} No standard says how close a simulated camera must be to the real one; NVIDIA says the same about its own camera models and takes differences between real cameras as the limit~\cite{nvidia}. We do the same: two pictures of the \emph{same} camera differ, because light is random. This difference is the unit.
+
+\textbf{Two ways to the same picture.} The world is known: test charts from formulas, and drives through TaniWorld in linear light, taken before any development. A separate C++ program films it twice. Camera A is a phone with own noise, tone curve and H.264 compression. Camera B is the automotive camera, calculated directly: own lens, own blur, own rows. The converter gets the video of A and must reach B. The program shares no code with the converter, only the data of both cameras; the measurements are a third program in Python.
+
+\textbf{Limits first.} All limits in Table~\ref{tab:limits} were written into the project's log before the first measurement. They come from the repeatability of real measurements, for example 5 to 6\,\% for the MTF50 of one camera~\cite{roland}, and from earlier conversions.
+
+\textbf{Controls that must fail.} A test that accepts everything proves nothing. We therefore also measure a plain resize, a conversion without movement, one without added noise and one with the full noise on top. The drives are judged at eight levels of light, from 5 to 10,000 lux.
+
+\section{Results}
+\label{sec:results}
+\begin{table}[t]\centering\small\caption{Limits that were fixed before the first measurement, and what was measured. ``Covered'': the video has at least the information of the target, Eq.~\eqref{eq:neq}.}\label{tab:limits}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{37mm}>{\raggedright\arraybackslash}p{33mm}>{\raggedright\arraybackslash}Xl@{}}\toprule
+\textbf{What}&\textbf{Limit}&\textbf{Measured}&\\\midrule
+Electron model against the published IMX490&3\,\%&gain \val{emva/gain} (1), dark noise \val{emva/dark}\,e$^-$ (0.54), range \val{emva/range}\,dB (123.6)&\yes\\
+Place of a pixel&0.25\,px RMS, 0.5\,px at worst&\val{place/rms}\,px RMS, \val{place/max}\,px at worst, \val{place/spots} spots, four pairs of cameras&\yes\\
+Sharpness, covered&MTF50 5\,\%&\val{mtf/covered}\,\% at worst&\yes\\
+Strength of the noise, covered&5\,\%&\val{noise/worst}\,\% at worst, \val{noise/fields} fields&\yes\\
+Spectrum of the noise, covered&10\,\%&$-$\val{noise/speclow} to +\val{noise/spechigh}\,\%&\yes\\
+Time of every row&0.5\,ms&\val{rows/ms}\,ms; columns (IMX735) \val{side/ms}\,ms&\yes\\
+Colour of 24 surfaces&mean $\Delta E_{2000}$ below 2&\val{colour/low} to \val{colour/high}; RCCB by day misses the limit&\partly\\
+Raw numbers&exact&\val{raw/wrong} of \val{raw/pixels} million differ&\yes\\
+Page against second program&1 step of 255&\val{dev/largest} step at worst&\yes\\
+Whole drive, raw error against the ruler, covered parts&1.5 times&at worst \val{cert/fineinsideworst} (day, 4K), \val{cert/dayinsideworst} (day, 1080p), \val{cert/nightinsideworst} (night), at all light levels with covered parts&\yes\\
+Certificate, parts with an error above 1.5 times the ruler&missed below 2\,\%&at worst \val{cert/nightworst}\,\% (night), \val{cert/fineworst}\,\% (day, 4K), \val{cert/dayworst}\,\% (day, 1080p, used for setting)&\yes\\
+LED lamps, share of dark pictures&3 points&cannot be recovered from a video, see Section~\ref{sec:cannot}&\nd\\\bottomrule
+\end{tabularx}\end{table}
+
+\subsection{Single properties}
+Table~\ref{tab:limits} gives the overview.
+\begin{figure}[t]\centering\includegraphics[width=\textwidth]{fig-place.pdf}\caption{Left: the certificate promises how much of the target's sharpness is reached; twenty measured edges agree with it. Middle: a moving pole, seen by the rolling shutter of the OX03C10. Right: colour error of the conversion alone, for four filter patterns and two kinds of light. The dashed line is the limit.}\label{fig:place}\end{figure}
+
+\textbf{Place and sharpness.} A plain resize puts the same spots \val{place/control} to \val{place/controlmax} pixels away. Where the video is sharp enough, MTF50 agrees within \val{mtf/covered}\,\%. Where it is not, the certificate says in advance how much is missing, and is right within \val{mtf/promise} points (Fig.~\ref{fig:place}, left).
+
+\textbf{Rows.} The moving pole leans by \val{rows/direct}\,ms from the first to the last row in the target camera. Without the correction the time is wrong by \val{rows/stillms}\,ms and edges by \val{rows/stillpx} pixels at the highest speed. With it, \val{rows/px} pixels remain. The width of the blurred edges agrees within \val{rows/blur}\,\%.
+
+\textbf{Colour.} The conversion adds a mean error of \val{colour/low} to \val{colour/high}. RCCB in daylight lies above the limit: its clear filter sees more of the spectrum than a video can tell. Single strong colours can be far worse, up to \val{colour/worst} for a blue sign under LED light. For comparison: the filter patterns themselves differ from the eye by \val{colour/chiplow} to \val{colour/chiphigh}.
+
+\begin{figure}[t]\centering\includegraphics[width=\textwidth]{fig-noise.pdf}\caption{Noise of converted pictures against pictures of the camera itself. Left: strength for a phone video by day, the hardest case, because the video already brings much noise. The band is the limit. The first field is not covered: there the video is noisier than the target. Right: spectrum for four pairs of cameras, mean and range of all covered fields.}\label{fig:noise}\end{figure}
+\textbf{Noise.} Fig.~\ref{fig:noise} shows why the missing noise has to be calculated. If the whole noise of the chip is put on top, daylight pictures are \val{noise/toplow} to \val{noise/tophigh}\,\% too noisy. If nothing is added, \val{noise/none} to \val{noise/noneworst}\,\% are missing. The converter stays within \val{noise/worst}\,\% in all \val{noise/fields} covered fields, and the distribution of the values agrees too (KL divergence at most \val{noise/kl}). In the one field that is not covered, the darkest one by day, the result is \val{noise/open}\,\% too noisy.
+
+\textbf{Largest signal to noise ratio.} The simulated IMX490 reaches \val{emva/snr}\,dB, its data sheet says 50.8\,dB. The program changes to the next exposure before the pixel is quite full; the real chip seems to use the pixel up to its end.
+
+\subsection{Whole drives}
+\begin{figure}[t]\centering\includegraphics[width=\textwidth]{fig-truth.jpg}\caption{Night drive. Top: converted from the compressed phone video, and filmed by the camera itself. Bottom: differences to the camera, five times enlarged, for the conversion, for a second picture of the same camera, and for a plain resize.}\label{fig:truth}\end{figure}
+\begin{figure}[t]\centering\includegraphics[width=\textwidth]{fig-drive.pdf}\caption{Whole drives, only places that were filmed and are not burnt out. Left: error of the light before the chip. Right: error of the raw numbers in units of the ruler, for the same videos at eight levels of light. The band is the limit of 1.5. A picture without any noise has an advantage in this number: perfect light without noise would reach 0.71. This helps the plain resize at night.}\label{fig:drive}\end{figure}
+Table~\ref{tab:limits} is about single properties. In a drive everything happens at once: compression, movement in all directions, things that hide others. Figs.~\ref{fig:truth} and~\ref{fig:drive} compare \val{fine/pictures} pictures of a day drive filmed with a 4K phone, \val{day/pictures} of a day drive in 1080p and \val{night/pictures} of a night drive in 1080p.
+
+\textbf{At night the converted raw picture is almost as close to the camera as the camera is to itself.} At 15 lux the error is \val{night/raw15} times the ruler for the night drive and \val{fine/raw15} times for the 4K video; a plain resize has \val{night/rawresize15} and \val{fine/rawresize15}. The noise of the automotive camera is then much stronger than all errors of the video.
+
+\textbf{By day the video is the limit.} At 10,000 lux and an open time of 11\,ms the noise of the automotive camera is less than one step of an 8-bit video. The error of the light is \val{fine/full} steps of 255 for the 4K video and \val{day/full} for the 1080p video, against \val{fine/resize} and \val{day/resize} for a plain resize. That is \val{fine/raw10000} and \val{day/raw10000} times the ruler. Only calm bright places such as the sky are covered.
+
+\textbf{Where is the border?} Taken over the whole picture, the error at 100 lux is \val{fine/raw100} times the ruler with the 4K video and \val{day/raw100} times with the 1080p video. At 300 lux it is \val{fine/raw300} and \val{day/raw300} times. So the limit of 1.5 is met up to a little above 100 lux with 1080p, and up to 300 lux with 4K (Fig.~\ref{fig:drive}, right). This is what Section~\ref{sec:theory} says: the less light the target camera has, the more videos are good enough for it.
+
+\begin{figure}[t]\centering\includegraphics[width=\textwidth]{fig-light.pdf}\caption{Does the certificate tell the truth? Left: what the converter states about its own error, against the true error, for parts of $16\times16$ pixels; line: middle, area: 80\,\% of the parts. Right: share of the picture that is inside the limit, truth and statement.}\label{fig:light}\end{figure}
+\textbf{Does the certificate tell the truth?} Fig.~\ref{fig:light} compares its statement with the true error. Parts that are called good and are not: at worst \val{cert/nightworst}\,\% in the night drive and \val{cert/fineworst}\,\% in the 4K drive, which were not used to set anything. \textbf{The price is caution.} Near the border the converter warns too often: at worst \val{cert/nightworstfalse}\,\% (night), \val{cert/dayworstfalse}\,\% (1080p) and \val{cert/fineworstfalse}\,\% (4K) of the parts are good and not called good. A statement of the certificate that a part is good can be trusted; a warning means ``not sure''.
+
+\FloatBarrier
+\section{What cannot be recovered}
+\label{sec:cannot}
+\begin{itemize}
+\item \textbf{Detail the video does not have.} A wide 4K dashcam reaches only \val{dash/low} to \val{dash/high}\,\% of the sharpness of an 8\,MP front camera. The page shows this and does not sharpen.
+\item \textbf{Burnt-out places} stay at the white of the video. The large brightness range of the target helps nothing there.
+\item \textbf{Flicker of LED lamps.} A lamp pulses faster than any video; the video has averaged or missed the pulses. It could only be painted in with an assumed frequency. We left it out. The LED mode of the converter changes exposure and range, not flicker.
+\item \textbf{True light level.} It is chosen by the user. Noise and exposure depend on it, places and sharpness do not.
+\item \textbf{Local tone curves of phones.} The converter turns back one curve for the whole picture. Newer phones brighten parts of a picture; this stays as a wrong brightness of large areas and is not seen by the certificate.
+\item \textbf{Flare, ghosts and dirt} of the target lens are not simulated: no maker publishes them.
+\end{itemize}
+
+\section{Limits of this proof}
+\begin{itemize}
+\item \textbf{Both cameras of the proof are simulated.} The proof shows that the converter reaches a camera with these numbers. It does not show that a real OX03C10 has exactly these numbers. Only the IMX490 has a public measurement to compare with.
+\item \textbf{The phone of the proof is friendlier than a real one}: known tone curve, no local brightening, no picture stabiliser with changing crop, no strong sharpening.
+\item \textbf{The recorded world moves in small steps}: 1/480\,s for the 4K day drive, 1/240\,s for the 1080p day drive, 1/720\,s for the night drive. Two earlier night recordings were thrown away. In the first one the steps were 1/240\,s, so that with an open time of 16\,ms the true picture was made of four separate copies instead of an even streak; and in both the car was far too fast, because the recording tool did not hold its speed in that city. Such a truth is wrong, whatever the converter does. The tool now writes down how far the car really drove.
+\item \textbf{No test with a detector.} The question whether a detector behaves the same on converted and on real pictures stays open; we had no suitable detector offline.
+\item \textbf{Covariance is not everything.} Two blurs with the same covariance can differ in shape. For strong movement and for sharp lenses the shapes used here are assumptions.
+\end{itemize}
+\textbf{The next step} closes the first two points: a phone and an automotive camera beside each other behind the same windscreen, a few minutes by day and at night, the automotive camera in raw. The measuring programs of this report can be used without change.
+
+\section{Repeat it}
+All tools are in the folder \texttt{tools/} of the repository: \texttt{convert-truth.cpp} and \texttt{convert-drive.cpp} are the second program, \texttt{convert-proof} and \texttt{convert-drive-proof} the proofs, \texttt{convert-report.py} writes the figures and all measured numbers of this text. Fast tests: \texttt{tests/convert.test.mjs}. Sources of all camera numbers, with a note how each one was read: \texttt{docs/notes-convert/}. Colour differences were checked with the published test pairs~\cite{sharma}; the development of the raw picture follows~\cite{malvar}. The noise model for finished pictures is of the usual kind~\cite{foi,brooks}, and a similar simulation of a phone camera agreed with the real one to about 9\,\% in its raw values~\cite{iset}.
+
+{\small\bibliographystyle{ieeetr}\bibliography{refs}}
+\end{document}

@@ -86,7 +86,7 @@ Every row of a rolling shutter has its own moment. For row r of the target and r
 
     Δt = T_T(r) - T_S(q)
 
-The point is looked for where it was at the moment of the source row, along the movement measured between the pictures (Lucas and Kanade, from coarse to fine). Where a near and a far thing meet, the faster one wins if it agrees with itself: near things cover far ones. What was hidden behind a near thing in all pictures stays unknown.
+The point is looked for where it was at the moment of the source row, along the movement measured between the pictures (Lucas and Kanade, from coarse to fine). Where a near and a far thing meet, the faster one wins if it agrees with itself: near things cover far ones. What was hidden behind a near thing in all pictures stays unknown. The movement is measured towards the next picture and towards the one before. In 1/30 s hardly anything changes its speed, so x + y must be about 0. In a neighbourhood, |x + y|² / (|x|² + |y|²) above .2 lowers the use of the movement, above .5 it is not used at all.
 
 More pictures per second than the video has are calculated by the same movement. The certificate says how many were filmed.
 

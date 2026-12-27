@@ -4,7 +4,8 @@ import {flow} from './convert-flow.js'
 import * as P from './convert-setup.js'
 import * as C from './convert-core.js'
 import {noiseSamples,noiseTable,edgeSamples,sharpnessOf} from './convert-source.js'
-const FLOOR=.7
+// the converter's judgement of itself (errors): SAFE times the measured error, at least FLOOR times the middle one. Both were set with one recorded drive (day, 1080p) and tested with two others
+const SAFE=2,FLOOR=.7
 export function runner(gl){
  const e=converter(gl),F=flow(e);let cam=null,video=null,slots=[null,null],ring=[null,null,null],level=null,last=null
  const forget=()=>{slots=[null,null];ring=[null,null,null];last=null}
@@ -29,7 +30,7 @@ export function runner(gl){
   const plain=P.noiseOfVideo({...src,noise8:0}),n=noiseTable(noise,plain.map(x=>x*.5)),s=sharpnessOf(edges);forget();if(cam0){cam=cam0;e.use(cam)}return {noise:n.table,common:n.common,sharp:s,blocks:noise.length}
  }
  // error of every part of the picture in units of the ruler: 1 = as far from the camera as a second picture of the same camera. Parts of 16 x 16 target pixels. The video tells its own error by the comparison of two pictures.
- // Compression can wipe the same faint texture out of both pictures; they then agree and are both wrong. Therefore no part is taken to be better than FLOOR times the middle error of the whole picture. FLOOR was set with one recorded drive (day, 1080p) and tested with others
+ // Compression can wipe the same faint texture out of both pictures; they then agree and are both wrong. and compression hands errors on from picture to picture. Therefore: the larger of the part and its neighbourhood (5 x 5 parts), not less than FLOOR times the middle of the picture, and SAFE times that. steps is the plain estimate of the middle part, without these margins
  function errors(r,part=16){
   const S=cam.src,D=cam.dst,map=cam.map,w=r.shot.white[Math.min(1,r.shot.white.length-1)],m0=map.data[4*Math.floor(map.n*.35)+2],block=Math.max(8,Math.round(8*S.width/1920)),q=r.moving&&r.other?F.agree(r.slot,1-r.slot,r.other,block,m0):null,g=e.noiseLeft(Math.max(0,cam.spreads[0]*m0*m0-cam.spreads[2])),a=Math.floor(D.width/part),b=Math.floor(D.height/part),out=new Float32Array(a*b).fill(-1);
   // the comparison was made with less smoothing than the lens step of the target: the rest of it takes away as much of the error as of the noise
@@ -37,9 +38,12 @@ export function runner(gl){
   for(let j=0;j<b;j++)for(let i=0;i<a;i++){const o=j*a+i,x=(i+.5)*part,y=(j+.5)*part,[u,v]=C.mapPoint(map,S,D,x,y);if(!(u>=0&&v>=0&&u<S.width&&v<S.height))continue;const k=4*(Math.floor(v/block)*q.width+Math.floor(u/block));if(q.data[k+2]<.5)continue
    const r2=((x-D.width/2)**2+(y-D.height/2)**2)*D.fall[0],sh=1+r2*(D.fall[1]+r2*(D.fall[2]+r2*D.fall[3])),l=q.data[k+1],W=w*sh,N=(S.noise(l)*W)**2*g;T[o]=C.hdrVariance(r.shot.captures,l*W,{prnu:D.prnu})
    // T: noise of the camera. E: what the video brings beyond it, both in electrons squared. Z: from electrons squared to steps of an 8-bit picture, squared
-   E[o]=Math.max(0,N-T[o])+Math.max(0,q.data[k]*less*W*W-N);Z[o]=255**2/(4*Math.max(.002,l*sh)*w*w);seen.push(E[o]*Z[o]);own.push(T[o]*Z[o])}
-  seen.sort((x,y)=>x-y);const low=FLOOR**2*(seen[seen.length>>1]??0);for(let o=0;o<n;o++)if(Z[o])out[o]=Math.sqrt((2*T[o]+Math.max(E[o],low/Z[o]))/(2*T[o]))
-  own.sort((x,y)=>x-y);return {width:a,height:b,part,data:out,steps:Math.sqrt(seen[seen.length>>1]??0),grain:Math.sqrt(own[own.length>>1]??0)}
+   // detail that the target would show and the video does not have, the same in both pictures: half the missing spread times the curvature
+   const R2=((u-S.width/2)**2+(v-S.height/2)**2)*4/(S.width**2+S.height**2),rr=Math.min(1,Math.hypot(x-D.cx,y-D.cy)/map.R),z=4*Math.round(rr*(map.n-1)),h=[map.data[z+1],map.data[z+2]],want=(cam.spreads[0]+(cam.spreads[1]-cam.spreads[0])*rr*rr)*(h[0]**2+h[1]**2)/2,have=cam.spreads[2]+(cam.spreads[3]-cam.spreads[2])*R2,gap=Math.max(0,have-want)/4**q.level
+   E[o]=Math.max(0,N-T[o])+Math.max(0,q.data[k]*less*W*W-N)+gap*gap/4*Math.max(0,q.data[k+3]-10*S.noise(l)**2)*W*W;Z[o]=255**2/(4*Math.max(.002,l*sh)*w*w);seen.push(E[o]*Z[o]);own.push(T[o]*Z[o])}
+  const wide=new Float32Array(n),pick=q=>q.sort((x,y)=>x-y)[q.length>>1]??0,low=FLOOR**2*pick(seen);for(let j=0;j<b;j++)for(let i=0;i<a;i++){if(!Z[j*a+i])continue;let s=0,m=0;for(let v=Math.max(0,j-2);v<=Math.min(b-1,j+2);v++)for(let u=Math.max(0,i-2);u<=Math.min(a-1,i+2);u++)if(Z[v*a+u]){s+=E[v*a+u];m++}wide[j*a+i]=SAFE**2*Math.max(E[j*a+i],s/m,low/Z[j*a+i])}
+  for(let o=0;o<n;o++)if(Z[o])out[o]=Math.sqrt(1+wide[o]/(2*T[o]))
+  return {width:a,height:b,part,data:out,steps:Math.sqrt(pick(seen)),grain:Math.sqrt(pick(own))}
  }
  // how good this conversion is, in shares from 0 to 1 and plain numbers
  function certificate(r){

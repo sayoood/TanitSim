@@ -65,7 +65,7 @@ function meters(){
  if(!shown)return;const c=R.certificate(shown),D=R.cam.dst,S=R.cam.src,pc=x=>(x>=.995?100:x<.1?(x*100).toFixed(1):floor(x*100))+' %',list=[
   ['Field of view',c.field,pc(c.field),c.field>.995?'The video fills the whole picture':'The black part was never filmed'],
   ['Sharpness',c.sharpness,pc(c.sharpness),c.sharpness>.95?'As sharp as this camera':'The video has less detail than this camera'],
-  c.close===null?['Noise',c.noise,pc(c.noise),c.noise>.95?'Noise of the chip is right everywhere':'In the rest, the noise of the video is stronger']:['Accuracy',c.error<=1.5?1:1.5/c.error,`±${c.steps.toFixed(1)} of 255`,`Error of the video. Noise of this camera: ±${c.grain.toFixed(1)}`],
+  c.close===null?['Noise',c.noise,pc(c.noise),c.noise>.95?'Noise of the chip is right everywhere':'In the rest, the noise of the video is stronger']:['Accuracy',c.error<=1.5?1:1.5/c.error,`about ${c.steps.toFixed(1)} of 255`,`Error of the video, estimated. Noise of this camera: ${c.grain.toFixed(1)}`],
   ['Movement',S.fps>=D.fps-.05?(c.blur<.98?max(.6,c.blur):1):c.pictures,S.fps>=D.fps-.05?(c.blur<.98?'softer':'real'):`${round(S.fps)} of ${D.fps}`,S.fps>=D.fps-.05?(c.blur<.98?'Fast things: open longer than this camera':'Every picture was filmed'):'The pictures between are calculated'],
   ['Highlights',c.highlights,pc(c.highlights),c.highlights>.995?'Nothing important is burnt out':'Burnt out in the video, stays white'],
   ['Colour',max(0,1-c.colour/10),`ΔE ${c.colour.toFixed(1)}`,c.colour<2?'Hardly visible difference':'Visible difference for some colours']]
