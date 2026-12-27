@@ -68,7 +68,9 @@ export function colourWay(pattern='RGGB',light='day'){
  const key=pattern+light;if(cache.has(key))return cache.get(key)
  const names=channels(pattern),list=[...Object.values(SURFACES),...randomSurfaces()],rgb=list.map(s=>videoOf(s,light)),sig_=list.map(s=>signalOf(s,light,names))
  const to=fit(rgb,sig_),back=fit(sig_,rgb),errors=list.map((s,i)=>deltaE(rgb[i],mul(back,sig_[i]))),known=Object.keys(SURFACES).map((name,i)=>({name,rgb:rgb[i],raw:sig_[i],error:errors[i]}))
- const out={names,to,back,known,mean:errors.reduce((a,b)=>a+b)/errors.length,worst:max(...errors.slice(0,known.length)),per:Object.fromEntries(names.map(n=>[n,perLux(n,light)]))};cache.set(key,out);return out
+ // guess: error of the converter itself, on the 24 named surfaces: filters guessed from the video against filters that see the surface
+ const guess=known.reduce((a,k)=>a+deltaE(mul(back,k.raw),mul(back,mul(to,k.rgb.map(x=>max(0,x))))),0)/known.length
+ const out={names,to,back,known,guess,mean:errors.reduce((a,b)=>a+b)/errors.length,worst:max(...errors.slice(0,known.length)),per:Object.fromEntries(names.map(n=>[n,perLux(n,light)]))};cache.set(key,out);return out
 }
 // least squares Y = M X with the side condition that all ones become all ones; a small ridge keeps patterns with fewer than three different filters stable
 export function fit(X,Y){

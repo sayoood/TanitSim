@@ -3,7 +3,7 @@ import {readMp4} from './convert-mp4.js'
 const matrixOf=(m,h)=>/2020/.test(m??'')?'bt2020':/170m|470|601/.test(m??'')?'bt601':m?'bt709':h<720?'bt601':'bt709'
 export async function openVideo(file,{plain=false}={}){
  let mp4=null,why='';if(!plain&&globalThis.VideoDecoder)try{mp4=await readMp4(file)}catch(e){why=e.message}else why='This browser has no WebCodecs.'
- if(mp4){const config={codec:mp4.codec,codedWidth:mp4.width,codedHeight:mp4.height,...(mp4.description?{description:mp4.description}:{})};let ok=false;try{ok=(await VideoDecoder.isConfigSupported(config)).supported}catch{}if(ok)return exact(mp4,config);why='The browser cannot decode '+mp4.codec+' exactly.'}
+ if(mp4?.rotation)why='The picture is stored turned by '+mp4.rotation+'°.';else if(mp4){const config={codec:mp4.codec,codedWidth:mp4.width,codedHeight:mp4.height,...(mp4.description?{description:mp4.description}:{})};let ok=false;try{ok=(await VideoDecoder.isConfigSupported(config)).supported}catch{}if(ok)return exact(mp4,config);why='The browser cannot decode '+mp4.codec+' exactly.'}
  return plainVideo(file,why,mp4)
 }
 // pictures by number, in the order in which they are shown

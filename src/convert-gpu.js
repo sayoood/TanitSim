@@ -90,12 +90,17 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec3 c=lin(p);const vec3 L=vec3(.2126
  c=max(c,vec3(0.))*tone.x;float y=dot(c,L);
  if(style==0){float t=y>1e-5?shoulder(y*1.0)/y:1.;c*=t;y=dot(c,L);c=mix(vec3(y),c,tone.w);vec3 g=srgb(c);g=g+tone.z*g*(1.-g)*(2.*g-1.)*2.;o=vec4(clamp(g,0.,1.),1.);}
  else if(style==1)o=vec4(srgb(c),1.);else o=vec4(clamp(c,0.,1.),1.);if(grey>.5)o.rgb=vec3(dot(o.rgb,L));if(texelFetch(s,p,0).a<.5)o.rgb=vec3(0.);}`
+// the video itself for comparison, with its own numbers: seen through the lens of the target (whole 0) or as it is (whole 1)
+SH.same=HEAD+`uniform sampler2D s,map,numbers;uniform vec2 centre,from,size,scale;uniform float reach,mapN;uniform vec4 fall;uniform int whole;out vec4 o;
+float num(float x){float q=sqrt(clamp(x,0.,1.))*1023.;int i=min(1022,int(q));return mix(texelFetch(numbers,ivec2(i,0),0).r,texelFetch(numbers,ivec2(i+1,0),0).r,q-float(i));}
+void main(){vec2 p=gl_FragCoord.xy*scale,c=p;bool out_=false;if(whole==0){vec2 d=p-centre;float r=length(d),x=min(mapN-1.001,r/reach*(mapN-1.));int i=int(x);vec4 m=mix(texelFetch(map,ivec2(i,0),0),texelFetch(map,ivec2(i+1,0),0),x-float(i));c=from+(r>1e-4?d/r:vec2(0.))*m.x;out_=m.w>.5;}
+ if(out_||c.x<0.||c.y<0.||c.x>size.x||c.y>size.y){o=vec4(0.);return;}vec2 d=c-from;float r=dot(d,d)*fall.x,k=1.+r*(fall.y+r*(fall.z+r*fall.w));vec3 v=texture(s,c/size).rgb*max(.05,k);o=vec4(num(v.r),num(v.g),num(v.b),1.);}`
 // what the page shows: source and result over each other or side by side, any part of them, and views of the raw numbers and of the certificate
 SH.show=HEAD+cl+`uniform sampler2D a,b,raw,info;uniform vec4 partA,partB,area;uniform vec2 view;uniform float split,top;uniform int mode,smoothA,smoothB;uniform ivec4 cells;uniform vec3 tints[4];uniform vec2 sizeB;out vec4 o;
 vec3 take(sampler2D t,vec2 q,int soft){vec2 z=vec2(textureSize(t,0));if(q.x<0.||q.y<0.||q.x>=z.x||q.y>=z.y)return vec3(.035,.05,.06);if(soft==0)return texelFetch(t,ivec2(q),0).rgb;vec2 dx=dFdx(q),dy=dFdy(q);float w=max(1.,max(length(dx),length(dy)));int n=int(min(6.,ceil(w)));vec3 c=vec3(0.);for(int j=0;j<n;j++)for(int i=0;i<n;i++)c+=texture(t,(q+dx*((float(i)+.5)/float(n)-.5)+dy*((float(j)+.5)/float(n)-.5))/z).rgb;return c/float(n*n);}
 void main(){vec2 u=vec2(gl_FragCoord.x-area.x,view.y-gl_FragCoord.y-area.y)/area.zw;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)discard;vec2 qa=partA.xy+u*partA.zw,qb=partB.xy+u*partB.zw;
  vec3 A=take(a,qa,smoothA),B=take(b,qb,smoothB);if(mode==1){ivec2 q=ivec2(qb);if(qb.x>=0.&&qb.y>=0.&&qb.x<sizeB.x&&qb.y<sizeB.y){float x=pow(clamp(texelFetch(raw,q,0).r/top,0.,1.),.4545);B=tints[cells[(q.x&1)+2*(q.y&1)]]*x;}}
- if(mode==2){vec4 i=texture(info,qb/sizeB);float bad=clamp(i.z*1.4,0.,1.);B=mix(B,vec3(1.,.62,.2)*(.25+.75*dot(B,vec3(.3,.6,.1))),bad*.85);if(i.y>.5)B=mix(B,vec3(1.,.25,.45),.7);}
+ if(mode==2&&texelFetch(raw,lim(ivec2(qb),ivec2(sizeB)),0).a>.5){vec4 i=texture(info,qb/sizeB);float bad=smoothstep(.06,.5,1.-1./sqrt(1.+i.z));B=mix(B,vec3(1.,.62,.2)*(.25+.75*dot(B,vec3(.3,.6,.1))),bad*.85);if(i.y>.5)B=mix(B,vec3(1.,.25,.45),.7);}
  o=vec4(u.x<split?A:B,1.);}`
 // weights of the grid filter: 1 / Gaussian as far as the video carries detail, then softly over to the exact values at the pixels
 export function gridWeights(v=GRID,n=TAPS){
@@ -110,7 +115,7 @@ export function gains(spread=0,n=256){
 }
 export function converter(gl){
  if(!gl.getExtension('EXT_color_buffer_float'))throw Error('This graphics card cannot draw into pictures with decimals (EXT_color_buffer_float).');gl.getExtension('OES_texture_float_linear')
- const w=gridWeights(),defs={W0:w[0].toFixed(9),WEIGHTS:w.slice(1).map(x=>x.toFixed(9)).join(','),LV:LEVELS,KN:KNEES,GRID:GRID.toFixed(3),TAPS},prog={},tex={},fb=gl.createFramebuffer(),vao=gl.createVertexArray();let size={},cam=null,slot=0;const at=l=>'s'+l+(slot?'b':'')
+ const w=gridWeights(),defs={W0:w[0].toFixed(9),WEIGHTS:w.slice(1).map(x=>x.toFixed(9)).join(','),LV:LEVELS,KN:KNEES,GRID:GRID.toFixed(3),TAPS},prog={},tex={},fb=gl.createFramebuffer(),vao=gl.createVertexArray();let size={},cam=null,slot=0,table=null,spreadOf=null;const at=l=>'s'+l+(slot?'b':''),lit=()=>slot?'lightb':'light'
  const compile=(type,code)=>{const s=gl.createShader(type);gl.shaderSource(s,code);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s)+code.split('\n').map((l,i)=>i+1+' '+l).slice(0,6).join('\n'));return s}
  const program=name=>prog[name]??=(()=>{let code=SH[name];for(const k in defs)code=code.replaceAll(new RegExp('\\b'+k+'\\b','g'),defs[k]);code=code.replace('uniform vec2 centre,from,size;','uniform vec2 centre,from,size,full;')
   const p=gl.createProgram();gl.attachShader(p,compile(gl.VERTEX_SHADER,V));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,code));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(name+': '+gl.getProgramInfoLog(p));const at={};for(let i=0,n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i<n;i++){const a=gl.getActiveUniform(p,i),k=a.name.replace('[0]','');at[k]={at:gl.getUniformLocation(p,a.name),type:a.type,size:a.size}}return {p,at}})()
@@ -127,7 +132,7 @@ export function converter(gl){
  }
  fill('none',1,1,'rgba32',new Float32Array(4))
  // cam: result of setup() in convert-setup.js
- function use(c){cam=c;fill('gains',256,1,'r32',gains(c.src.noiseSpread??0));fill('table',1024,1,'r32',c.table);fill('map',c.map.n,1,'rgba32',c.map.data)}
+ function use(c){cam=c;if(spreadOf!==(c.src.noiseSpread??0)){spreadOf=c.src.noiseSpread??0;table=gains(spreadOf)}fill('gains',256,1,'r32',table);fill('table',1024,1,'r32',c.table);if(c.numbers)fill('numbers',1024,1,'r32',c.numbers);fill('map',c.map.n,1,'rgba32',c.map.data)}
  const matrices={bt601:[1.402,.344136,.714136,1.772],bt709:[1.5748,.187324,.468124,1.8556],bt2020:[1.4746,.164553,.571353,1.8814]}
  // a picture of the video. planes from WebCodecs ({format:'I420'|'NV12'|'I420P10', width, height, y:{data, stride}, ...}) or anything a browser can draw
  function load(im,to=0){slot=to;
@@ -137,13 +142,13 @@ export function converter(gl){
    else{fill('y',W,H,'r8',im.y.data,undefined,im.y.stride);if(im.v){fill('u',...c,'r8',im.u.data,gl.LINEAR,im.u.stride);fill('v',...c,'r8',im.v.data,gl.LINEAR,im.v.stride);n.kind=1}else{fill('u',...c,'rg8',im.u.data,gl.LINEAR,im.u.stride/2);n.kind=2}}
    n.range=im.full?[0,1,1]:[16/255,255/219,255/224];n.matrix=matrices[im.matrix??'bt709'];reads={y:'y',u:'u',v:'v',table:'table'}}
   else{const t=texture('rgb',W,H,'rgba8',gl.LINEAR);gl.bindTexture(gl.TEXTURE_2D,t.id);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);if(ArrayBuffer.isView(im))gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,im);else gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,im);reads={y:'rgb',table:'table'}}
-  texture('light',W,H,'rgba16',gl.LINEAR);pass('linear',reads,{...n,centre:[cam.src.cx,cam.src.cy],fall:cam.src.fall},'light',W,H);prepare()
+  texture(lit(),W,H,'rgba16',gl.LINEAR);pass('linear',reads,{...n,centre:[cam.src.cx,cam.src.cy],fall:cam.src.fall},lit(),W,H);prepare()
  }
  // light comes from elsewhere (tests: linear numbers without a video)
- function loadLinear(data,to=0){slot=to;const {width:W,height:H}=cam.src;fill('light32',W,H,'rgba32',data);texture('light',W,H,'rgba16',gl.LINEAR);const id=tex.light;delete tex.light;tex.light=tex.light32;delete tex.light32;gl.deleteTexture(id.id);prepare()}
- function prepare(){const {width:W,height:H}=cam.src;for(const k of ['g',at(0)])texture(k,W,H,'rgba16');pass('grid',{s:'light'},{step_:[1,0]},'g',W,H);pass('grid',{s:'g'},{step_:[0,1]},at(0),W,H);let a=W,b=H,from='light';for(let l=1;l<LEVELS;l++){a=Math.max(1,a>>1);b=Math.max(1,b>>1);texture(at(l),a,b,'rgba16');pass('half',{s:from},{},at(l),a,b);from=at(l)}}
+ function loadLinear(data,to=0){slot=to;const {width:W,height:H}=cam.src;fill('light32',W,H,'rgba32',data);const k=lit();if(tex[k])gl.deleteTexture(tex[k].id);tex[k]=tex.light32;delete tex.light32;prepare()}
+ function prepare(){const {width:W,height:H}=cam.src;for(const k of ['g',at(0)])texture(k,W,H,'rgba16');pass('grid',{s:lit()},{step_:[1,0]},'g',W,H);pass('grid',{s:'g'},{step_:[0,1]},at(0),W,H);let a=W,b=H,from=lit();for(let l=1;l<LEVELS;l++){a=Math.max(1,a>>1);b=Math.max(1,b>>1);texture(at(l),a,b,'rgba16');pass('half',{s:from},{},at(l),a,b);from=at(l)}}
  // small copy of the light for the exposure control
- function meter(){const t=tex[at(LEVELS-1)],d=new Float32Array(t.W*t.H*4);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t.id,0);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,null,0);gl.readBuffer(gl.COLOR_ATTACHMENT0);gl.readPixels(0,0,t.W,t.H,gl.RGBA,gl.FLOAT,d);return {width:t.W,height:t.H,data:d}}
+ function meter(from=slot){const t=tex['s'+(LEVELS-1)+(from?'b':'')],d=new Float32Array(t.W*t.H*4);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t.id,0);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,null,0);gl.readBuffer(gl.COLOR_ATTACHMENT0);gl.readPixels(0,0,t.W,t.H,gl.RGBA,gl.FLOAT,d);return {width:t.W,height:t.H,data:d}}
  const flat=(rows,n=4)=>{const o=new Float32Array(12);rows.slice(0,n).forEach((r,i)=>o.set(r,i*3));return o},pad=(a,n=4,v=0)=>[...a,...Array(n).fill(v)].slice(0,n)
  // shot: {frame, shift, t (seconds open), white (electrons at white per filter), flow}
  function convert(shot,{noise=true,seed=1,from=slot}={}){slot=from;
@@ -157,6 +162,9 @@ export function converter(gl){
  function develop(o={}){const {w,h}=size,D=cam.dst,n=cam.colour.back[0].length,b=new Float32Array(12);for(let j=0;j<n;j++)for(let i=0;i<3;i++)b[3*j+i]=cam.colour.back[i][j];texture('rgb1',w,h,'rgba16',gl.LINEAR);texture('out',w,h,'rgba8',gl.LINEAR)
   pass('colour',{s:'chip'},{cells:cam.cells,per:pad(o.white.map(x=>x*(D.width/w)**2),4,1),centre:[w/2,h/2],fall:[D.fall[0]*(D.width/w)**2,...D.fall.slice(1)],back:b,kind:cam.kind,unshade:o.unshade??.5},'rgb1',w,h)
   pass('develop',{s:'rgb1'},{tone:[o.brightness??1,o.shoulder??4,o.contrast??.12,o.colour??1],sharp:o.sharp??D.sharp??0,grey:cam.kind===2?1:0,style:o.style??0},'out',w,h);return size}
+ function same(){const S=cam.src,D=cam.dst,{w,h}=size,z={from:[S.cx,S.cy],size:[S.width,S.height],reach:cam.map.R,mapN:cam.map.n,fall:S.fall,centre:[D.cx,D.cy]};texture('same',w,h,'rgba8',gl.LINEAR);pass('same',{s:lit(),map:'map',numbers:'numbers'},{...z,scale:[D.width/w,D.height/h],whole:0},'same',w,h);const q=Math.max(1,Math.round(S.width/1920)),a=Math.round(S.width/q),b=Math.round(S.height/q);texture('video',a,b,'rgba8',gl.LINEAR);pass('same',{s:lit(),map:'map',numbers:'numbers'},{...z,scale:[S.width/a,S.height/b],whole:1},'video',a,b)}
  const read=(name,type='u8')=>{const t=tex[name],d=type==='u8'?new Uint8Array(t.W*t.H*4):new Float32Array(t.W*t.H*4);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t.id,0);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,null,0);gl.readBuffer(gl.COLOR_ATTACHMENT0);gl.readPixels(0,0,t.W,t.H,gl.RGBA,type==='u8'?gl.UNSIGNED_BYTE:gl.FLOAT,d);return {width:t.W,height:t.H,data:d}}
- return {gl,at,use,load,loadLinear,meter,convert,raw,develop,read,pass,texture,fill,tex,get size(){return size},get cam(){return cam},dispose(){for(const k in tex)gl.deleteTexture(tex[k].id)}}
+ // part of a picture with decimals
+ function region(name,x,y,w,h){const d=new Float32Array(w*h*4);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex[name].id,0);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,null,0);gl.readBuffer(gl.COLOR_ATTACHMENT0);gl.readPixels(x,y,w,h,gl.RGBA,gl.FLOAT,d);return d}
+ return {gl,at,lightOf:lit,use,load,region,noiseLeft:v=>table[Math.min(255,Math.round(Math.sqrt(Math.max(0,v))*32))],loadLinear,meter,convert,raw,develop,same,read,pass,texture,fill,tex,get size(){return size},get cam(){return cam},dispose(){for(const k in tex)gl.deleteTexture(tex[k].id)}}
 }

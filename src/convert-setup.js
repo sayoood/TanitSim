@@ -34,9 +34,11 @@ export function shoot(cam,{mean=.18,lux}={}){
  const captures=capsOf(D,e.gain)
  return {...e,captures,white:names.map(n=>e.white*cam.colour.per[n]/per)}
 }
+// exposure by hand: open time in seconds and gain in dB
+export function fixed(cam,{t,gainDb=0}){const D=cam.dst,names=cam.colour.names,gain=10**(gainDb/20);return {t,gain,gainDb,captures:capsOf(D,gain),white:names.map(n=>C.imageLux(D.lux,{N:D.N,T:D.T})*D.pitchOut**2*cam.colour.per[n]*t)}}
 export function pair(src,dst){
  const S=src.f?src:source(src),D=dst.f?dst:target(dst),colour=colourWay(D.pattern,D.light),names=channels(D.pattern),sp=(c,s)=>[c.sigma**2+C.BOX,s**2+C.BOX]
- return {src:S,dst:D,colour,cells:PATTERNS[D.pattern].cells.map(c=>names.indexOf(c)),kind:names.length===3?0:names.length===2?1:2,map:C.radialMap(S,D),spreads:[...sp(D,D.edge),...sp(S,S.edge)],table:C.curveTable(C.curve(S.curve,S.contrast)),fringe:[0,0]}
+ return {src:S,dst:D,colour,cells:PATTERNS[D.pattern].cells.map(c=>names.indexOf(c)),kind:names.length===3?0:names.length===2?1:2,map:C.radialMap(S,D),spreads:[...sp(D,D.edge),...sp(S,S.edge)],table:C.curveTable(C.curve(S.curve,S.contrast)),numbers:Float32Array.from({length:1024},((c,_,i)=>c.to((i/1023)**2)).bind(null,C.curve(S.curve,S.contrast))),fringe:[0,0]}
 }
 // the pair with one exposure applied: what the engine gets
 export function exposed(cam,shot){return {...cam,dst:{...cam.dst,captures:shot.captures,t:shot.t,top:C.hdrTop(shot.captures),unit:C.hdrTop(shot.captures)/2**(shot.captures.length>1?Math.min(cam.dst.wideBits,24):cam.dst.bits)}}}

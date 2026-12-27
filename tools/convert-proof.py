@@ -73,7 +73,7 @@ def colour():
 def raw():
     res={}
     for k,q in info['raw'].items():
-        x=pic(f'raw-{k}-chip',q['W'],q['H']).astype('f8');r=np.fromfile(f'raw-{k}.u16','u2').reshape(q['H'],q['W']).astype(int);kn=np.array(q['knees']);n=np.floor(x/q['unit']+.5).astype('i8');kn=kn.astype('i8');n=np.minimum(n,kn[-1,0]);i=np.clip(np.searchsorted(kn[:,0],n,'left'),1,len(kn)-1);a,b,A,B=kn[i-1,0],kn[i,0],kn[i-1,1],kn[i,1];w=A+(2*(n-a)*(B-A)+(b-a))//(2*(b-a))  # whole numbers only;d=np.abs(w-r);res[k]=dict(wrong=int((d>0).sum()),largest=int(d.max()),pixels=int(d.size),codes=int(len(np.unique(r))));say(f"  {k}: {res[k]['wrong']} of {d.size} numbers differ, largest difference {d.max()}, {res[k]['codes']} different numbers used")
+        x=pic(f'raw-{k}-chip',q['W'],q['H']).astype('f8');r=np.fromfile(f'raw-{k}.u16','u2').reshape(q['H'],q['W']).astype(int);kn=np.array(q['knees']);n=np.floor(x/q['unit']+.5).astype('i8');kn=kn.astype('i8');n=np.minimum(n,kn[-1,0]);i=np.clip(np.searchsorted(kn[:,0],n,'left'),1,len(kn)-1);a,b,A,B=kn[i-1,0],kn[i,0],kn[i-1,1],kn[i,1];w=A+(2*(n-a)*(B-A)+(b-a))//(2*(b-a));d=np.abs(w-r);res[k]=dict(wrong=int((d>0).sum()),largest=int(d.max()),pixels=int(d.size),codes=int(len(np.unique(r))));say(f"  {k}: {res[k]['wrong']} of {d.size} numbers differ, largest difference {d.max()}, {res[k]['codes']} different numbers used")
     return res
 
 def lens():
