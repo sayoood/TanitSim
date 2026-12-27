@@ -1,6 +1,8 @@
 """Completes the ground picture of yard.py: keeps the film where it is really ground (kept areas), continues the rest with the right material taken from the film itself.
 python yardfill.py <folder with yard-raw.npz, yard.json> [clip]   -> full/yard-<n>.png (pieces of 60 m, d from the left edge down)
-yard.json: {keep:[polygon in (s,d),..], drop:[polygon,..], src:{name:[s0,s1,d0,d1]}, areas:[[name, polygon],..], rest: name}; later areas win"""
+yard.json: {keep:[polygon in (s,d),..], drop:[polygon,..], src:{name:[s0,s1,d0,d1]}, areas:[[name, polygon],..], rest: name; later areas win; holes: name for gaps inside the road;
+dull: 0..1 how much colour the road loses (a wet road shows the sky and the brake lights of that moment, not its own colour), vivid: [polygon,..] painted areas that keep it; stone: [names] made grey;
+lines: [{p:[[s,d],..], w: width, clear: half width of the strip that is laid new, dash?: [length, period, first]},..] painted lines that the measuring made wavy}"""
 import sys, os, json, numpy as np, cv2
 from concurrent.futures import ThreadPoolExecutor
 from dress import quilt
@@ -14,9 +16,32 @@ names=list(J['src']); kind=np.full((H,W),names.index(J['rest']),np.uint8)
 for n,p in J['areas']: kind[poly(p)]=names.index(n)
 def patch(n):
     a,b,c,d=J['src'][n]; x=img[int((wide-d)/dot):int((wide-c)/dot),int((a-s0)/dot):int((b-s0)/dot)].copy(); low=cv2.GaussianBlur(x,(0,0),18,borderType=cv2.BORDER_REFLECT); return x-low+(.35*low+.65*np.median(x.reshape(-1,3),0) if n in J.get('uneven',[]) else np.median(x.reshape(-1,3),0))
-SRC=[patch(n) for n in names]; [print(n,p.shape[:2],np.median(p.reshape(-1,3),0).round()[::-1]) for n,p in zip(names,SRC)]
+SRC=[patch(n) for n in names]
+for j,n in enumerate(names):
+    if n in J.get('stone',[]): m_=np.median(SRC[j].reshape(-1,3),0); SRC[j]=SRC[j]+(m_.mean()+.25*(m_-m_.mean())-m_)
+[print(n,p.shape[:2],np.median(p.reshape(-1,3),0).round()[::-1]) for n,p in zip(names,SRC)]
 rd=np.zeros((H,W),bool)
 for p in J.get('road',[]): rd|=poly(p)
+if J.get('holes'): kind[rd]=names.index(J['holes'])
+if J.get('dull'):
+    dull=rd.copy()
+    for p in J.get('greyed',[]): dull|=poly(p)   # pavements and paths that shine as well
+    dull&=known
+    for p in J.get('vivid',[]): dull&=~poly(p)
+    m_=cv2.erode(dull.astype(np.uint8),np.ones((3,3)))>0; med_=np.median(img[m_][::97],0); med_=med_-med_.mean(); grey=img.mean(-1,keepdims=True); w_=cv2.GaussianBlur(dull.astype(np.float32),(0,0),4)[...,None]*float(J['dull']); img=(img*(1-w_)+(grey+med_)*w_).astype(np.float32); print('colour of the road without reflections',med_.round(1)[::-1])
+def strip(q_):
+    """the ground along a painted line: columns, rows, how far across (dots)"""
+    p=np.array(q_['p'],float); xs_=np.arange(max(0,int((p[0,0]-s0)/dot)),min(W,int((p[-1,0]-s0)/dot))); from_=(wide-np.interp(s0+(xs_+.5)*dot,p[:,0],p[:,1]))/dot; c_=int(q_['clear']/dot); y_=np.arange(-c_-6,c_+7)[:,None]; at_=np.clip(np.round(from_)[None,:]+y_,0,H-1).astype(int); return xs_,from_,c_,y_,at_,np.broadcast_to(xs_[None],at_.shape)
+if J.get('lines'):   # the old line goes: the lane on its left and its right closes over it
+    lum_=img.mean(-1); free_=known&(lum_-cv2.GaussianBlur(lum_,(0,0),22)<12); free_=cv2.erode(free_.astype(np.uint8),np.ones((5,9)))>0
+    for q_ in J['lines']:
+        xs_,from_,c_,y_,at_,X_=strip(q_); up_=np.clip(at_-2*c_-14,0,H-1); dn_=np.clip(at_+2*c_+14,0,H-1); k_=np.clip((y_+c_)/(2.*c_),.02,.98); a_,b_=(1-k_)*free_[up_,X_],k_*free_[dn_,X_]; g_=lambda x: cv2.GaussianBlur(x.astype(np.float32),(0,0),sigmaX=40,sigmaY=3); low_=g_(img[up_,X_]*a_[...,None]+img[dn_,X_]*b_[...,None])/np.maximum(g_(a_+b_),1e-3)[...,None]; ok_=g_(a_+b_)>.05
+        fine_=np.where(free_[up_,X_][...,None],img[up_,X_]-cv2.GaussianBlur(img[up_,X_],(0,0),6),np.where(free_[dn_,X_][...,None],img[dn_,X_]-cv2.GaussianBlur(img[dn_,X_],(0,0),6),0)); e_=(np.clip((c_+6-np.abs(y_))/6.,0,1)*ok_)[...,None]; img[at_,X_]=img[at_,X_]*(1-e_)+(low_+np.clip(fine_,-14,14))*e_; known[at_,X_]|=(np.abs(y_)<=c_)&ok_
+def paintlines(o):
+    for q_ in J.get('lines',[]):
+        xs_,from_,c_,y_,at_,X_=strip(q_); ln=np.clip(q_['w']/2/dot+.8-np.abs(at_-from_[None]),0,1)
+        if q_.get('dash'): a_,b_,f_=q_['dash']; ph=(s0+(xs_+.5)*dot-f_)%b_; ln=ln*np.clip(np.minimum(ph,a_-ph)/.05,0,1)[None]
+        n1_=cv2.GaussianBlur(np.random.default_rng(4).normal(size=ln.shape).astype(np.float32),(0,0),3)*6; ln=(ln*np.clip(.86+n1_*.12,.45,1))[...,None]; o[at_,X_]=o[at_,X_]*(1-ln)+np.array(q_.get('colour',[196,198,197]))[::-1]*ln
 # gaps in the road (where filmed cars drove) are closed with the same lane a little before and after: wheel tracks and tones run on
 lm=img.mean(-1); mark=(lm-cv2.GaussianBlur(lm,(0,0),22)>16)&rd; mark=cv2.dilate(mark.astype(np.uint8),np.ones((5,9)))>0   # painted lines are never copied
 n_,lab_,st_,_=cv2.connectedComponentsWithStats(cv2.dilate((rd&~known).astype(np.uint8),np.ones((25,61))),connectivity=8); closed=0
@@ -54,6 +79,7 @@ def piece(x0):
 known_all=known
 with ThreadPoolExecutor(6) as ex:
     for x0,a,o in ex.map(piece,range(0,W,step)): e=min(W,x0+step); out[:,x0:e]=o[:,x0-a:e-a]
+paintlines(out)
 # where a side street begins (or the way before and after the film) nothing is known: the piece of the filmed street that is laid there (branches.py) goes on into this picture
 if os.path.exists(B+'branches.json'):
     from branches import load

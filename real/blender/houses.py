@@ -1,7 +1,7 @@
 """Clean models of the houses along a filmed street, built in Blender from measured planes and painted with straightened film pictures.
 blender -b --python-exit-code 1 -P houses.py -- <folder with houses.json and full/> <out folder> [render=<views.json>] [only=L1,L4]
 clones.json (branches.py): the same bodies again at other places, 'like' names the house whose pictures they take
-houses.json: [{name, o:[x,y] corner of near and street wall, X, Y directions along and away from the street, Lx, Ly, eaves, ground, tilt, ridge:'x'|'y', roof?:'hip'|'flat' (tilt 0, a low wall around it), chimneys?:[[x,y,size,height]], over?}]
+houses.json: [{name, o:[x,y] corner of near and street wall, X, Y directions along and away from the street, Lx, Ly, eaves, ground, tilt, ridge:'x'|'y', roof?:'hip'|'flat' (tilt 0, a low wall around it), chimneys?:[[x,y,size,height]], balconies?:[[wall near|street, u, v of the rail below the top of the wall, width, height, depth],..], over?}]
 bridges.json: [{name, p:[[x,y],[x,y]] lower edge of the face that the film saw, from left to right, out:[x,y] direction away from the viewer, wide, z: [underside, top of the concrete, top of the steel plate, top of the lattice],
  ribs: distance of the ribs on the steel plate, field: length of one V of the lattice, rows:[distance of every lattice from the face,..], columns:[[along, away, ground],..], rise?:[[along, top],..] top of the steel plate of the seen face where it is not level, foot?: lower end of the lattice, colours?:{concrete,steel,lattice,under,edge,column}}], full/<name>-face.png: its face
 full/<name>-<near|street|roofnear|roofstreet>.png: textures, 2 cm per dot. The wall that no picture ever showed is the mirror image of the near one, and so is the far half of the roof.
@@ -81,6 +81,13 @@ def house(h):
         b.tube(P(L-.25,-.07,z),P(L-.25,-.07,g+.2),.045,zinc)
     top=lambda x,y: e+(0 if flat else min(x,L-x,y,D-y) if hip else min(x,L-x) if ry else min(y,D-y))*t
     for x,y,w,hh in h.get('chimneys',[]): zt=top(L/2 if ry else x,y if ry else D/2)+hh; z0=top(x,y)-.3; b.box(P(x,y,(zt+z0)/2),X*w/2,Y*w/2,Z*(zt-z0)/2,brick); b.box(P(x,y,zt+.05),X*(w/2+.06),Y*(w/2+.06),Z*.05,cap)
+    # balconies stand out of the wall; their front is the film picture of that place
+    for wl,u,v,w_,hh,dp in h.get('balconies',[]):
+        near=wl=='near'; WW,T_=(D,nt) if near else (L,st); at=(lambda a,out,z: P(-out,a,z)) if near else (lambda a,out,z: P(a,-out,z)); z1=T_-v; z0=z1-hh; uvf=lambda a,z: (a/WW,(z-g)/(T_-g)); mt=NEAR if near else STREET; slab_=material('balcony',None,(.62,.59,.54)); side=material('rail',None,(.20,.18,.17)); fc=lambda p,uv,m_: b.face(p[::-1] if near else p,(uv[::-1] if near else uv) if uv else None,m_)
+        c4=[(u,z0),(u+w_,z0),(u+w_,z1),(u,z1)]; fc([at(a,dp,z) for a,z in c4],[uvf(*q) for q in c4],mt)
+        for a in (u,u+w_): p4=[at(a,0,z0),at(a,dp,z0),at(a,dp,z1),at(a,0,z1)]; b.face(p4,None,side); b.face(p4[::-1],None,side)
+        fc([at(u,dp-.05,z0+.15),at(u+w_,dp-.05,z0+.15),at(u+w_,dp-.05,z1),at(u,dp-.05,z1)][::-1],None,side)
+        for z,up in ((z0,False),(z0+.15,True)): p4=[at(u,0,z),at(u+w_,0,z),at(u+w_,dp,z),at(u,dp,z)]; b.face(p4,None,slab_); b.face(p4[::-1],None,slab_)
     return b.done()
 def bridge(q):
     """a railway bridge: concrete edge, steel plate with ribs, a lattice of beams, cross beams below, cast columns"""

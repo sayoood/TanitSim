@@ -6,7 +6,7 @@ Build 0.119. For the other agent: this page says what is new, how it works, what
 
 1. **Two real drives are places in TaniWorld**: a village street (38 s, 474 m) and a city street (46 s, 395 m). Open them like any other place. The page starts with the exact replay.
 2. **Take the wheel** at any moment, by hand or with the pilot. The car leaves the filmed way, the filmed road users go on and react.
-3. **The world goes on beyond the film**: side street, straight on after the crossing. These parts are invented in the same style, until the world ends.
+3. **The world goes on beyond the film**: side streets, straight on after the crossing, and both ends of the filmed way. The pilot can go up to 90 m into them. These parts are modelled in the same style from filmed pieces, until the world ends.
 4. **Change the drive**: weather and light, vehicles, people, cones, trucks, traffic lights, or one number for a complete variation.
 5. **Light and weather, pixel by pixel**: a sun that can stand anywhere, with shadows from the measured street, small clouds and a sky from physics; evening, night with street lamps and lit windows, rain with a mirroring road, snow on all that looks up, autumn.
 6. **Fine structure from the film**: brick, plaster, asphalt and fences look like the film, because the page brings back what the 3D points miss.
@@ -22,6 +22,7 @@ Build 0.119. For the other agent: this page says what is new, how it works, what
 | Distances, road, road users | `depth.py`, `tune.py`, `ground.py`, `settle.py`, `motion.py`, `objects.py` | measured street and movements |
 | Street and road users | `train.py`, `actors.py` | 3D Gaussians |
 | Beyond the film | `plan.py`, `grow.py` + `growgl.py` | invented places, view by view, joined with the filmed ones |
+| Unseen sides | `planes.py`, `textures.py`, `dress.py`, `yard.py`, `branches.py`, `blender/houses.py`, `clean.py`, `limits.py`, `houses.py`, `sides.py` | houses, ground, plants and cars as clean models, painted with the film |
 | Changeable | `cut.py`, `styles.py`, `shell.py`, `solids.py`, `net.mjs` | clean road below parked cars, looks, solid surface, lanes |
 | Light and looks | `solid.py`, `light.py` (`cpp/fuse.cpp`, `flat.cpp`, `light.cpp`), `looknet.py`, `lookfield.py`, `looks.py`, `skies.py`, `lamps.py`, `steady.py` | one measured surface, light of the cloud per point, colour rules per half metre, skies, lamps, steady tones |
 | Page | `pack.py`, `scene.py`, `extra.py`, `plates.mjs`, `detail.py` | files in `public/real/<clip>/` |
@@ -92,6 +93,24 @@ In the page: `src/real-world.js` (replay, taking over, changes), `src/real-view.
 - **Look at what a change costs before you keep it.** The light pass drew eight side pictures at 0.6 of the size. At 0.42 no difference is visible (0.9 against 0.85 of 255) and a frame takes 48 instead of 64 ms while a training fills the card.
 - **Snow is a matter of shape.** A colour rule can make a road white, but not lay snow on a roof. Snow now lies on every surface that looks up to the open sky, half as thick where wheels run.
 - **Fog was counted twice on car glass**, so white cars had bright windows. Corrected in `src/cars.js` for all places.
+- **The other side of a house is a job for a modeller, not for a painter.** Points and painted pictures of the unseen sides looked miserable from behind. Now 38 houses of the village and 14 buildings of the city stand as clean Blender models on measured planes, painted with straightened film pictures. Windows that a tree hid are copies of windows of the same house. No picture model painted a wall.
+- **One owner for every direction.** Filmed points are drawn where the film looked, models everywhere else, and both change over at the same angle. The replay keeps its pixels, the way back is clean.
+- **Points without a limit float in the air.** The city had none at first: scraps of trees hung in front of the clean models. `limits.py` gives every filmed point a direction, an angle and a smallest distance, from all film pictures that really saw it.
+- **A plant reaches farther than its root.** The check "was it in the picture?" asked only for the root. A bush beside the car then stood in the filmed view, although its crown had been filmed. It now asks for left end, middle and right end.
+- **Cars have a filmed side, too.** A parked car seen from behind was a smear. `sides.py` measures from which angles the film saw each car and its paint; from elsewhere the page shows a clean car of the same class and colour, on its wheels.
+- **The ground must carry what stands on it.** The height map ended at the measured road, so cars sank into the modelled pavement. `bodyground.py` gives the page the height of the modelled ground.
+- **Above the street the models lead.** From a chase view even filmed points look torn, because the film never looked down. From 2.3 to 3.5 m above the ground the models take over for everything within 400 m (`aloft()` in `src/real-world.js`). The replay from the driver's eye does not change.
+- **Signs need their real face.** Modelled signs were grey plates. `signs.py` straightens every sign from the film picture where it is best seen, and it goes back to the side that the film saw.
+- **What lies under thin points shows.** The film points of a road are thin in places, and the green meadow far below shone through. A second road surface lies 8 cm under the filmed one now, and the fine structure is measured on top of it.
+- **Long points become slanted bars.** The training makes points up to 23 m long for lane lines and kerbs. A Gaussian is drawn with one distance for its whole length, so it stands in the picture as a bar when the camera looks to the side. `chains.py` cuts them into short pieces with the same density.
+- **Blots are soft points in the air.** Big blurred points away from every measured surface belong to the film's own view. From the side they are blots, so they fade 17 degrees earlier (`pack.py blots=17`).
+- **The road under the bonnet was never filmed.** Points nearer than about 5 m carry dark smears from the bonnet. There the ground picture takes over (`pack.py bonnet=5`).
+- **Panelled walls need lines, not patches.** Patches of film make crooked joints. `dress.py` measures distance and slope of the joints where the wall is free and draws them on (`panels`).
+- **Check your own ruler.** With no shift to the side, `bench.py` divided zero by zero and cut black holes into our own pictures. Only a look at the pictures showed it. Now the program stops when a score is not a number.
+- **Look to the side, not only ahead and back.** The replay and the view back were clean, and still the side cameras showed bars, blots and a missing wall.
+- **One hue for the tar.** The training hid colours of the windscreen in the road, patches of violet and green. `pack.py road=…` moves every road point to the middle hue of its 24 m; brightness and red cycle paths stay.
+- **Doubles look like parked cars.** Four of the parked cars in the village were second readings of other cars. They are listed in `common.py` and gone.
+- **Test pictures can hide the fault.** The pictures of the way back moved all cars away to show the houses, so nobody saw how bad the parked cars looked.
 - **One graphics card, several projects.** Two trainings at the same time stopped each other for lack of memory. All sessions on this computer now take a common lock file first.
 
 ## Privacy

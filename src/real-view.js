@@ -2,7 +2,7 @@
 // Everything is drawn with camera colours. Meshes of TaniWorld are lit by the filmed street itself: a small cube picture of it is taken while driving.
 import * as T from 'three'
 import {readWorld,realSplats} from './real-splats.js'
-import {filmed} from './real-world.js'
+import {filmed,unfilmed,aloft,atTime} from './real-world.js'
 import {realSolid} from './real-solid.js'
 import {parseDetail,realDetail,realPlate} from './real-detail.js'
 import {realLight} from './real-light.js'
@@ -82,25 +82,29 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  }
  const m=new T.Matrix4,q=new T.Quaternion,E=new T.Euler(0,0,0,'YXZ'),one=new T.Vector3(1,1,1),v=new T.Vector3,seen=new Set()
  /** True when this road user is drawn from the film and not as a model. */
- const natural=a=>(a.real>0||a.still&&a.realId!=null)&&!a.swap&&!a.loose&&!a.fall
+ const natural=a=>(a.real>0||a.still&&a.realId!=null)&&!a.swap&&!a.loose&&!a.fall&&!strange(a)
+ /** How far the eye has left the filmed way: the clean models take over earlier then. [angle taken off every limit, metres within which only models show] */
+ const leaving=(sim,at)=>{const h=at.y-sim.world.land.height(at.x,at.z),u=houses&&api.bodies&&at.y>-1e5?aloft(h):0;return [0,u*api.around]}
+ const eyeAt=new T.Vector3(0,-1e6,0),strange=a=>api.models!==false&&!(filming&&data?.follows)&&eyeAt.y>-1e5&&unfilmed(a,eyeAt,splat?.uniforms.leave.value.y>0)
  let now={...LOOKS.filmed,k:0}
  // ---- lamps in front of the filmed traffic lights; they show only while the user has chosen another state
  const heads=new T.Group();heads.visible=false;root.add(heads);let headsOf=null
  const glowing=[[1,.12,.08],[1,.62,.08],[.10,1,.55]],box=new T.MeshBasicMaterial({color:0x0b0c0d}),off=new T.MeshBasicMaterial({color:0x17191a}),lit=glowing.map(c=>new T.MeshBasicMaterial({color:new T.Color().setRGB(...c.map(v=>v*1.5),T.LinearSRGBColorSpace),toneMapped:false})),halo=glowing.map(c=>new T.SpriteMaterial({color:new T.Color().setRGB(...c,T.LinearSRGBColorSpace),map:(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,2,32,32,32);r.addColorStop(0,'rgba(255,255,255,.75)');r.addColorStop(.35,'rgba(255,255,255,.18)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return new T.CanvasTexture(c)})(),transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}))
  function signals(sim){
-  const S=data.scene.signals??[],pick=sim.site.real.edits.lights;heads.visible=!!pick&&pick!=='film'&&S.length>0;if(!heads.visible)return
+  const S=data.scene.signals??[],pick=sim.site.real.edits.lights;heads.visible=(!!pick&&pick!=='film'||splat.uniforms.leave.value.y>0)&&S.length>0;if(!heads.visible)return
   if(headsOf!==data){headsOf=data;heads.clear();for(const s of S)for(const h of s.heads??[]){const g=new T.Group(),k=h.size??1;g.position.set(h.x,h.y,h.z);g.rotation.y=-h.h;g.userData={s,arm:h.arm,lamps:[]}
    const back=new T.Mesh(new T.BoxGeometry(.33*k,.98*k,.05),box);g.add(back);for(let i=0;i<3;i++){const d=new T.Mesh(new T.CircleGeometry(.105*k,28),off);d.position.set(0,(.30-.30*i)*k,.032);g.add(d);const sp=new T.Sprite(halo[i]);sp.scale.setScalar(.95*k);sp.position.set(0,(.30-.30*i)*k,.08);g.add(sp);g.userData.lamps.push([d,sp])}heads.add(g)}}
   for(const g of heads.children){const j=sim.world.net.junctions.find(j=>j.name===g.userData.s.junction),st=j?.dark?null:j?.now?.[g.userData.arm],on=[st==='red'||st==='red-amber',st==='amber'||st==='red-amber',st==='green'];g.userData.lamps.forEach(([d,sp],i)=>{d.material=on[i]?lit[i]:off;sp.visible=on[i]})}
  }
  /** Places, looks, lights and shadows for one moment. */
- function update(sim,w,far){
+ function update(sim,w,far,eyes){
   if(!splat||id!==sim.world.real.id)return null
+  if(eyes)eyeAt.setFromMatrixPosition(eyes.matrixWorld);splat.uniforms.leave.value.set(...(api.leave??leaving(sim,eyeAt)));{const R=sim.site.real,q=R.replay?atTime(sim.world.real.scene.ego,R.t):null;data.follows=!!q&&!R.apart&&hypot(sim.ego.x-q.x,sim.ego.z-q.z)<.6} // the exact replay shows filmed road users only; not so a camera at the side of the car (R.apart, real/data.mjs)
   const U=splat.uniforms,R=w.real??{},L=LOOKS[R.look]??LOOKS.filmed,k=clamp(R.mix??1,0,1),e=sim.ego;now={...L,k};seen.clear();const actorsNow=new Map();for(const a of sim.cars)if(a.realId!=null)actorsNow.set(a.realId,a)
   for(const a of [...sim.cars,...sim.people]){if(!natural(a)||!(a.real>0))continue;E.set(a.pitch??0,-a.h,0);m.compose(v.set(a.x,a.ground,a.z),q.setFromEuler(E),one);splat.place(a.real,m);splat.paint(a.real,a.paint??null);const o=data.actorOf?.get(a.real),g=o?.lit,s=o?.swing,t=sim.site.real.t,x=s?again(s.t,t):0;splat.lit(a.real,g?valueAt(g,t):0,s?valueAt({t:s.t,v:s.a},x):0,s?valueAt({t:s.t,v:s.b},x):0);seen.add(a.real)}
   for(const a of data.scene.actors){if(a.n&&!seen.has(a.n))splat.place(a.n,null)
    // clean road where a parked vehicle stood
-   if(a.patch){const c=actorsNow.get(a.id),gone=!c||c.swap||c.loose||c.fall||hypot(c.x-a.x,c.z-a.z)>.25;if(gone){E.set(a.p??0,-a.h,0);m.compose(v.set(a.x,a.y,a.z),q.setFromEuler(E),one);splat.place(a.patch,m)}else splat.place(a.patch,null)}}
+   if(a.patch){const c=actorsNow.get(a.id),gone=!c||c.swap||c.loose||c.fall||hypot(c.x-a.x,c.z-a.z)>.25||strange(c);if(gone&&!(houses&&api.bodies&&(U.leave.value.y>0||c&&strange(c)))){E.set(a.p??0,-a.h,0);m.compose(v.set(a.x,a.y,a.z),q.setFromEuler(E),one);splat.place(a.patch,m)}else splat.place(a.patch,null)}}
   if(detail){const list=[];for(const a of [...sim.cars,...sim.people]){if(!natural(a)||!(a.real>0))continue;const actor=data.actorOf?.get(a.real);if(actor)list.push({n:a.real,x:a.x,y:a.ground,z:a.z,h:a.h,pitch:a.pitch??0,actor,painted:!!a.paint,soft:!!actor.swing})}
    detail.set({actors:list,t:min(sim.site.real.t,data.scene.duration),replay:!!sim.site.real.replay,style:0});detail.uniforms.amount.value=R.detail===false?0:1+((FINE[R.look]??1)-1)*k;detail.uniforms.calm.value=R.glass===false?1:L.style||L.at?k:0}
   bones.follow([...sim.cars,...sim.people].filter(natural));
@@ -113,12 +117,12 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
   U.wetness.value=clamp((L.wet??0)*k+(R.wet??0),0,1);U.snow.value=clamp((R.snow??0),0,1);U.ripple.value=(L.rain??0)*k+(R.rain??0)
   // dark places below everything that stands on the road
   let n=0;const shade=(L.sun?.62:L.dark?.35:.5),add=(a,wd,ln,y)=>{if(n>=32||hypot(a.x-e.x,a.z-e.z)>far)return;U.cars.value[n].set(a.x,a.z,sin(a.h),cos(a.h));U.carSize.value[n].set(wd/2+.05,ln/2+.05,y,shade);n++}
-  add(e,1.85,4.6,e.body?.y??0);for(const a of sim.cars.filter(a=>!natural(a)).sort((a,b)=>hypot(a.x-e.x,a.z-e.z)-hypot(b.x-e.x,b.z-e.z)))add(a,a.w??1.8,a.l??4.5,a.ground??0);U.carCount.value=n
+  add(e,1.85,4.6,e.body?.y??0);for(const a of sim.cars.filter(a=>!natural(a)&&!a.sides?.none).sort((a,b)=>hypot(a.x-e.x,a.z-e.z)-hypot(b.x-e.x,b.z-e.z)))add(a,a.w??1.8,a.l??4.5,a.ground??0);U.carCount.value=n
   // lamps: own head lights, head lights of the others, street lamps
   let l=0;const lamp=(x,y,z,reach,dx,dy,dz,cone,r,g,b)=>{if(l>=24)return;const s=1/(hypot(dx,dy,dz)||1);U.lights.value[l].set(x,y,z,reach);U.lightDir.value[l].set(dx*s,dy*s,dz*s,cone);U.lightHue.value[l].set(r,g,b);l++}
   if(R.lamps??(L.lamps?k>.4:false)){
    const front=(a,y,f,p)=>{for(const s of [-1,1]){const x=a.x+f*sin(a.h)+s*.62*cos(a.h),z=a.z-f*cos(a.h)+s*.62*sin(a.h);lamp(x,y+.68,z,62,sin(a.h)+s*.03*cos(a.h),-.055,-cos(a.h)+s*.03*sin(a.h),.86,p,p*.93,p*.80)}}
-   front(e,e.body?.y??0,2.9,4.5);for(const s of data.scene.lamps.filter(s=>hypot(s.x-e.x,s.z-e.z)<75).slice(0,8))lamp(s.x,s.y,s.z,30,0,-1,0,.12,20,10.5,3.4)
+   front(e,e.body?.y??0,2.9,4.5);const way=s=>hypot(s.x-e.x,s.z-e.z);for(const s of data.scene.lamps.filter(s=>way(s)<75).sort((a,b)=>way(a)-way(b)).slice(0,8))lamp(s.x,s.y,s.z,30,0,-1,0,.12,20,10.5,3.4)
    for(const a of sim.cars)if(a.kind!=='cyclist'&&!a.parked&&hypot(a.x-e.x,a.z-e.z)<70)front(a,a.ground??0,(a.l??4.5)/2+.6,9)
   }
   shine(sim,(R.lamps??!!L.lamps)&&k>.4,e)
@@ -188,7 +192,7 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  const solid=on=>{if(!splat||id===null)return;if(on&&!root.visible)return;bones.show(on)}
  let plates=null
  /** Filmed colour, distance and road user for an eye (used to make detail.bin). */
- const plateOf=(cam,W,H)=>(plates??=realPlate(renderer,splat)).draw(cam,W,H)
- const api={fineness:.42,bodies:true,housesReady:Promise.resolve(false),get houses(){return houses},root,bones,solid,plateOf,get detail(){return detail},detailReady:Promise.resolve(false),eye,windscreen,get mirrored(){return cube},get filming(){return filming},set filming(x){filming=!!x},prepare,update,before,light,natural,get now(){return now},get looks(){return [...(rules?.looks??[]),...(splat?.world.styles._light?['sun-anywhere']:[])]},lamp:relight,get splat(){return splat},get data(){return data},get ready(){return !!splat},set exact(x){exact=x;if(splat)splat.exact=x},filmed:t=>filmed(data,t)}
+ const plateOf=(cam,W,H)=>{plates??=realPlate(renderer,splat);if(houses&&api.bodies)plates.bodies=houses.plate;const p=plates.draw(cam,W,H);if(houses){plates.bodies=null;if(detail)detail.bodies=houses.plate}return p}
+ const api={fineness:.42,around:400,leave:null,bodies:true,models:true,housesReady:Promise.resolve(false),get houses(){return houses},root,bones,solid,plateOf,get detail(){return detail},detailReady:Promise.resolve(false),eye,windscreen,get mirrored(){return cube},get filming(){return filming},set filming(x){filming=!!x},prepare,update,before,light,natural,get now(){return now},get looks(){return [...(rules?.looks??[]),...(splat?.world.styles._light?['sun-anywhere']:[])]},lamp:relight,get splat(){return splat},get data(){return data},get ready(){return !!splat},set exact(x){exact=x;if(splat)splat.exact=x},filmed:t=>filmed(data,t)}
  return api
 }

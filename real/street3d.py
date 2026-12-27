@@ -1,7 +1,7 @@
 """Everything beside the houses as clean bodies: the ground (yard.py, yardfill.py), garden walls, fences and hedges (strips.py), plants (cards that turn to the viewer).
 python street3d.py <folder> [clip]   -> extra.npz (triangles, picture places, material, card offsets, tar), extra.json (materials with picture, alpha)
 strips.json may name for every strip: top: [[part of the length 0-1, height],..] outline, rows: [[h0,h1],..] rails (open between them), cut: [[u0,u1],..] metres that are left out, alpha: 1 = gaps between pales are open, fringe: height of the uneven upper edge of a hedge, trust: 1 = what the depth picture calls hidden is right all the same
-posts.json: [{s, d, h, r?: radius, head?: length of a lamp arm towards the road, plates?: [[kind disc|tri|rect, size, height above the ground, height of a rect?],..] seen from behind}]
+posts.json: [{s, d, h, r?: radius, head?: length of a lamp arm towards the road, plates?: [[kind disc|tri|rect, size, height above the ground, height of a rect?],..] seen from behind, faces?, pole?: see signs.py}]
 yard.json may have trees: [[from, to (metres from the nearest street), one per .. square metres, [pictures], [least, greatest height], haze, clumping -1..1],..]
 cards.json: [{name, s, d, h: height, w?: width, pic: file in cut/, lift?, flip?}]"""
 import sys, os, json, math, numpy as np, cv2
@@ -111,22 +111,33 @@ for q in json.load(open(B+'strips.json')):
     def moved(x,h_,ang,ok,q=qe,n=n,h=h,L=L,ln=ln,m=m): c_,s_=math.cos(ang),math.sin(ang); strip(q,x,n@np.array([[c_,s_],[-s_,c_]]),h_,h,L,ln,m,ok)
     again(moved,ss,dd,foot)
 # ---- lamp posts and the backs of signs
+BURN=[]   # where they burn at night
 if os.path.exists(B+'posts.json'):
     def plain(name,rgb): f=f'{B}made/{name}.png'; rn=np.random.default_rng(3); cv2.imwrite(f,np.clip(np.array(rgb[::-1])*255+cv2.GaussianBlur(rn.normal(0,10,(64,64)).astype(np.float32),(0,0),1.5)[...,None],0,255).astype(np.uint8)); return mat(name,f)
     zinc,dark,back=plain('post',(.50,.51,.52)),plain('lamp',(.36,.37,.39)),plain('signback',(.56,.57,.58)); Q4=((0,0),(1,0),(1,1),(0,1))
     def tube(a,b,r,m,n=8):
         d=(b-a)/np.linalg.norm(b-a); u=np.cross(d,[1,0,0] if abs(d[0])<.9 else [0,1,0]); u/=np.linalg.norm(u); w=np.cross(d,u); c=[(u*math.cos(2*math.pi*k/n)+w*math.sin(2*math.pi*k/n))*r for k in range(n)]
         for k in range(n): quad(a+c[k],a+c[(k+1)%n],b+c[(k+1)%n],b+c[k],*Q4,m)
-    def post(q,xy,z,ang):
-        p=np.r_[xy,z-.05]; _,t2=MA.frame(np.array([q['s']])); c_,s_=math.cos(ang),math.sin(ang); t=np.r_[np.array([[c_,-s_],[s_,c_]])@t2[0],0]; side=np.array([-t[1],t[0],0])*-np.sign(q['d']); r=q.get('r',.055); up=np.array([0,0,1.]); e=p+up*q['h']; tube(p,e,r,zinc)
+    FACE={}
+    def post(q,xy,z,ang,nr=0):
+        p=np.r_[xy,z-.05]; _,t2=MA.frame(np.array([q['s']])); c_,s_=math.cos(ang),math.sin(ang); t=np.r_[np.array([[c_,-s_],[s_,c_]])@t2[0],0]; side=np.array([-t[1],t[0],0])*-np.sign(q['d']); r=q.get('r',.055); up=np.array([0,0,1.]); foot=p; w=np.cross(up,t); p=p-w*q.get('pole',0); e=p+up*q['h']; tube(p,e,r,zinc)
         if q.get('head'):
-            a=e+side*q['head']+up*.25; tube(e,a,r*.6,zinc); b=a+side*.55+up*.03; x=t*.13; z=up*.05
+            a=e+side*q['head']+up*.25; BURN.append((a+side*.3-up*.06).round(2).tolist()); tube(e,a,r*.6,zinc); b=a+side*.55+up*.03; x=t*.13; z=up*.05
             for f_ in ((a-x-z,b-x-z,b+x-z,a+x-z),(a-x+z,a+x+z,b+x+z,b-x+z),(a-x-z,a-x+z,b-x+z,b-x-z),(a+x-z,b+x-z,b+x+z,a+x+z),(b-x-z,b-x+z,b+x+z,b+x-z)): quad(*f_,*Q4,dark); quad(*f_[::-1],*Q4,dark)
+        for j,(kind,_,Q) in enumerate(q.get('faces',[])): # the film side shows the film (signs.py), the other side is plain
+            f=f"{B}made/face-{q.get('name',nr)}-{j}.png"
+            if (nr,j) not in FACE: FACE[nr,j]=mat(f"face-{q.get('name',nr)}-{j}",f)
+            uv=[(.5+.5*math.cos(2*math.pi*i/24),.5+.5*math.sin(2*math.pi*i/24)) for i in range(24)] if kind=='disc' else {'tri':[(0,0),(1,0),(.5,1)],'itri':[(0,1),(.5,0),(1,1)],'diamond':[(0,.5),(.5,0),(1,.5),(.5,1)]}.get(kind,[(0,0),(1,0),(1,1),(0,1)]); Q=np.array(Q)
+            V=[foot-w*float(x)+up*float(z_)-t*(.035+.004*j+r) for x,z_ in [((1-v)*((1-u)*Q[3]+u*Q[2])+v*((1-u)*Q[0]+u*Q[1])) for u,v in uv]]
+            for i in range(1,len(V)-1):
+                T.append((V[0],V[i],V[i+1])); U.append((uv[0],uv[i],uv[i+1])); M.append(FACE[nr,j]); O.append([(0,0)]*3); K.append(0); FAR.append(far)
+                T.append((V[0]+t*.006,V[i+1]+t*.006,V[i]+t*.006)); U.append(((.5,.5),(.6,.5),(.6,.6))); M.append(back); O.append([(0,0)]*3); K.append(0); FAR.append(far)
         for k in q.get('plates',[]):
             c=p+up*k[2]+t*.03; s_=k[1]/2; w=np.cross(up,t); pts=[(math.cos(2*math.pi*i/20)*s_,math.sin(2*math.pi*i/20)*s_) for i in range(20)] if k[0]=='disc' else [(-s_,-s_*.86),(s_,-s_*.86),(0,s_*.86)] if k[0]=='tri' else [(-s_,-k[3]/2),(s_,-k[3]/2),(s_,k[3]/2),(-s_,k[3]/2)]; V=[c+w*a+up*b for a,b in pts]
             for i in range(1,len(V)-1):
-                for tri in ((V[0],V[i],V[i+1]),(V[0],V[i+1],V[i])): T.append(tri); U.append(((.5,.5),(.6,.5),(.6,.6))); M.append(back); O.append([(0,0)]*3); K.append(0); FAR.append(far)
-    for q in json.load(open(B+'posts.json')): s_,d_=np.array([q['s']]),np.array([q['d']]); post(q,MA.place(s_,d_)[0],float(MA.height(s_,d_)[0]),0.); again(lambda x,h_,ang,ok,q=q: post(q,x[0],float(h_[0]),ang),s_,d_,None,8.)
+                for tri in ((V[0],V[i],V[i+1]),): T.append(tri); U.append(((.5,.5),(.6,.5),(.6,.6))); M.append(back); O.append([(0,0)]*3); K.append(0); FAR.append(far)
+    for nr,q in enumerate(json.load(open(B+'posts.json'))): s_,d_=np.array([q['s']]),np.array([q['d']]); post(q,MA.place(s_,d_)[0],float(MA.height(s_,d_)[0]),0.,nr); again(lambda x,h_,ang,ok,q=q,nr=nr: post(q,x[0],float(h_[0]),ang,nr),s_,d_,None,8.)
+if BURN: json.dump([dict(x=p[0],y=p[1],z=p[2]) for p in BURN],open(os.environ['REAL_WORK']+'/'+clip+'/lamps-posts.json','w')); print('lamps on posts',len(BURN))
 # ---- plants: upright cards that turn to the viewer; far away in the haze of the film
 pics={}
 def picture(n,mist=0.):

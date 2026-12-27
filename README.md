@@ -4,6 +4,22 @@
 
 **Compared with other simulators** · [Overview page](docs/competitors112.html) · [Full report with sources and 20 proposals](reports/TaniWorld%20competitor%20analysis.md)
 
+**Build 0.119.0** · [What is new and how it works](docs/iteration-119.md) · [Steps for your own drive](real/README.md) · [Which techniques we took over](docs/techniques-119.md)
+
+**A phone video becomes a street you can drive.** Two real drives are places in TaniWorld now: 474 m through a village and 395 m through a city. The page replays them like the film. Then you take the wheel, turn where the real car went straight on, look back, or change the light, the weather and the traffic.
+
+**The unseen sides are modelled, not smeared.** A film shows each house from one side only. 52 buildings stand as clean models on measured walls, painted with straightened pictures of the film. The same holds for the ground, gardens, plants, signs and the other sides of the cars.
+
+**Measured against standard methods on the same pictures.** On film pictures that no method had seen, the colour error is 24 % below 3DGS-MCMC and the visible difference (LPIPS) is less than half.
+
+| To try | Open |
+|---|---|
+| Replay a real drive | Place **Real Drive · City** or **Real Drive · Winter Village** |
+| Leave the filmed way | **Filmed street → Take the wheel**, then turn, or let the pilot turn |
+| Change the drive | **Filmed street → Weather and light**, **Add to the street**, **New variation** |
+
+The videos show real people, so the films, the worlds made from them and the paper are not in the public repository. The programs are.
+
 **Build 0.118.0** · [Watch the film, 9:00 min](evidence/TaniWorld-0118-film-1080p.mp4) · [1440p master](evidence/TaniWorld-0118-film.mp4) · [Technical report, PDF](reports/TanitSim%20technical%20report.pdf) · [Poster: all AI methods](reports/TaniWorld%20AI%20methods%20poster.pdf) · [Integration hall](docs/iteration-118.md) · [Eyes, cabin, cameras](docs/iteration-117.md) · [The SuperMimic video, tested](docs/notes-118/training-video.md) · [Restore 0.116.0](evidence/source-0.116.0.zip)
 
 **One robot, one policy, a whole mission.** Hall 3 is now the integration hall: the robot gets in, drives, gets out, opens the charging flap, plugs in, watches the display, and at 100 % puts everything back. 88.8 % of these missions work without a mistake. New skills get their own part of the network, so the older ones stay the same to the last bit.

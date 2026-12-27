@@ -12,7 +12,8 @@ def frame(c,i): return f'{WORK}{c}/f/{i:05d}.jpg'
 FIXED={'city':[58,63,76,81,96],'village':[26,48]}
 # ---- review by eye (contact sheet of every road user): what is parked, what is no road user at all, what is the same vehicle under two numbers, and which
 # vehicle type it is (length, width, height of the type as sold). skip: too short or mixed up, only left out of the still world. The programs measure the rest.
-REVIEW={'village':dict(
+# ghosts: parked vehicles that were never there (parts of other cars, read at a wrong distance; checked against the pictures taken when the car passed the place); nomodel: a second reading of a parked car, it keeps its points but gets no model
+REVIEW={'village':dict(ghosts=[12,13,15,17],nomodel=[21],
     parked=[8,11,12,13,14,15,17,20,21,29,35,36,37,38,42,43,46],
     none=[9,10,19,22,25,27,28,30,31,44],
     same={34:39,47:45},

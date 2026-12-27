@@ -372,7 +372,7 @@ export async function makeView(canvas){
   optics.state.dark=1-day
   lightField.update(w,quality,day,haze)
   showSite(!!sim.site,sim)
-  stage.filming=filmView;street=stage.root.visible?stage.update(sim,w,far):null
+  stage.filming=filmView;street=stage.root.visible?stage.update(sim,w,far,cam):null
   if(street){
    drawSky.dome.visible=false;hemi.intensity=0;sun.intensity=(street.sun??0)*street.k*2.6;sun.color.set(street.warm?0xffc58a:0xfff1dc)
    if(street.sunDir){sun.position.copy(sun.target.position).add(new T.Vector3(...street.sunDir).multiplyScalar(110));sun.color.setRGB(...street.sunHue);sun.intensity=street.k}
@@ -426,7 +426,7 @@ export async function makeView(canvas){
   for(const a of [...sim.cars,...sim.people,...(sim.objects||[]),...(sim.elevated||[])]){
    if(a.kerb&&parkedByID.has(a.id)&&!sim.site)continue
    if((a.x-e.x)**2+(a.z-e.z)**2>Math.min(sim.site?340:190,far)**2)continue
-   if(street&&stage.natural(a))continue
+   if(street&&(stage.natural(a)||a.sides?.none))continue
    const ped=a.kind==='person',alive=!!(photo||street)&&!a.object&&(a.kind==='robot'||a.kind==='rider'||a.kind==='cyclist'||ped||a.target)
    const scan=!!(photo||street)&&(a.kind==='car'||a.kind==='bus')&&!a.object
    const key=(alive?'p':scan?'g'+(sim.site?regionOf(sim):'fr'):'')+(sim.site?a.kind+(a.avatar??'')+a.id:a.appearance?a.id+'/'+a.appearance:a.id)+(a.look||a.avatar||a.vehicle||a.model?'|'+[a.kind,a.avatar,a.vehicle,a.model,a.look?.model,a.look?.paint?.join(',')].join():'')
@@ -441,7 +441,7 @@ export async function makeView(canvas){
    const o=fleet.get(key)
    const body=o.children[0]
    if(body?.material?.glareSource)body.material=body.material.glareSource
-   o.userData.deck=a.level;o.visible=true;o.position.set(a.x,a.ground??(ped&&Math.abs(a.d)>10?.165:.018),a.z);o.rotation.set(a.pitch??0,-a.h,0,'YXZ')
+   o.userData.deck=a.level;o.visible=true;o.position.set(a.x,a.ground??(ped&&Math.abs(a.d)>10?.165:.018),a.z);o.rotation.set(a.pitch??0,-a.h,0,'YXZ');if(a.stand&&!a.loose){o.position.y=a.stand[0];o.rotation.set(a.stand[1],-a.h,a.stand[2],'YXZ')}if(a.sides)fit(o,a)
    if(alive)actors.pose(o,a,sim,Math.hypot(a.x-e.x,a.z-e.z),1-day)
    else if(a.object)o.userData.update?.(a)
    else if(ped)o.userData.step(a,footHeight)
@@ -498,6 +498,18 @@ export async function makeView(canvas){
  function raster(sim,c){
   ego.visible=false
   return maps.render(sim,c)
+ }
+ /** A model that stands for a filmed vehicle gets its measured size, within reason: seen only from the front, a length means little. */
+ function fit(o,a){
+  const u=o.userData;if(u.fitted||a.kind==='person'||u.garage&&!u.stats().loaded)return
+  const at=o.position.clone(),turn=o.rotation.clone();o.position.set(0,0,0);o.rotation.set(0,0,0);o.updateMatrixWorld(true)
+  const s=new T.Box3().setFromObject(o).getSize(new T.Vector3()),k=(want,is)=>is>.3?Math.min(1.12,Math.max(.86,want/is)):1
+  u.fitted=true;o.scale.set(k((a.w??1.8)*1.09,s.x),k(a.height??1.5,s.y),a.l>3.4?k(a.l,s.z):1);o.position.copy(at);o.rotation.copy(turn)
+ }
+ /** Distance (cm along the axis) and number + 1 of every road user that is drawn as a model, for the eye as it stands now: four bytes per dot, rows from below. */
+ function standins(sim,width,height){
+  const own=new Set(fleet.values()),off=[];for(const o of scene.children)if(o.visible&&!own.has(o)){o.visible=false;off.push(o)}
+  try{return maps.render(sim,{width,height,fov:60,placed:true,raw:true})}finally{for(const o of off)o.visible=true}
  }
  let single,offscreen=false
  const jpeg=jpegPool(),staging=rigPool()
@@ -637,7 +649,7 @@ export async function makeView(canvas){
   renderer.setViewport(0,0,canvas.width,canvas.height);ego.visible=true
   warmed.add(key)
  }
- return {set filmView(x){filmView=!!x},stage,screenLook,paintSensor:(sim,w,c,cc)=>drawSensor(sim,w,c,cc),actors,traffic,legacyRoots:legacy,prepareSite,get site(){return site},get gymHall(){return site?.hall},get driver(){return driver},fitSensors,raster,releaseMaps:maps.release,mapBytes:maps.bytes,glossStats:gloss.stats,lightStats:lightField.stats,resize,update,show,sensor,captureRig,releaseRig:staging.clear,renderer,scene,cam,world,warm,resetOptics:optics.reset,resetPreview:optics.resetPreview,sensorIssue:optics.issue,get jpegRetries(){return jpeg.retries},opticsStats:optics.stats,prepareRig:optics.prepare,opticalSupport:optics.supported,draw,setup}
+ return {set filmView(x){filmView=!!x},stage,screenLook,paintSensor:(sim,w,c,cc)=>drawSensor(sim,w,c,cc),actors,traffic,legacyRoots:legacy,prepareSite,get site(){return site},get gymHall(){return site?.hall},get driver(){return driver},fitSensors,raster,standins,releaseMaps:maps.release,mapBytes:maps.bytes,glossStats:gloss.stats,lightStats:lightField.stats,resize,update,show,sensor,captureRig,releaseRig:staging.clear,renderer,scene,cam,world,warm,resetOptics:optics.reset,resetPreview:optics.resetPreview,sensorIssue:optics.issue,get jpegRetries(){return jpeg.retries},opticsStats:optics.stats,prepareRig:optics.prepare,opticalSupport:optics.supported,draw,setup}
 }
 
 

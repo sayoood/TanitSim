@@ -115,6 +115,11 @@ void main(){
   const mat2 turned=mat2(.819,.574,-.574,.819);float a=smoothstep(.3,.7,noise(G.xz*.6)),k=1./sqrt(a*a+(1.-a)*(1.-a));vec2 p=G.xz/2.56,q=turned*G.xz/2.56+.37;vec2 s0=textureGrad(grain,p,px/2.56,py/2.56).rg,s1=textureGrad(grain,q,turned*px/2.56,turned*py/2.56).rg;
   stone=vec2(((s0.r-.502)*(1.-a)+(s1.r-.502)*a)*k*2.,mix(s0.g,s1.g,a));
   float plain=1.-smoothstep(.10,.24,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)));L*=max(0.,1.+rough*plain*smoothstep(.4,.8,tar)*stone.r);}
+ // grass and fallen leaves of the clean ground: blades and tufts, by the same picture at two larger scales
+ else if(rough>0.&&body>.5&&id==0&&tar<.4&&N.y>.7&&v.y<0.){
+  float t=(G.y-E.y)/min(v.y,-1e-4);vec3 vx=mat3(toWorld)*vec3(2.*open.x/screen.x,0.,0.),vy=mat3(toWorld)*vec3(0.,2.*open.y/screen.y,0.);vec2 px=(vx.xz-v.xz*vx.y/min(v.y,-1e-4))*t,py=(vy.xz-v.xz*vy.y/min(v.y,-1e-4))*t;
+  const mat2 turned=mat2(.819,.574,-.574,.819);float s0=textureGrad(grain,G.xz/3.1,px/3.1,py/3.1).r-.502,s1=textureGrad(grain,turned*G.xz/9.7+.37,turned*px/9.7,turned*py/9.7).r-.502,green=smoothstep(.03,.08,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)))*step(c.b,max(c.r,c.g))*smoothstep(.4,.2,tar);
+  L*=clamp(1.+rough*green*(1.7*s0+1.5*s1),.25,2.2);}
  // fresh snow on all that looks up to an open sky; on the road the wheels take half of it away
  if(snow>0.){float g=noise(G.xz*.9)*.5+noise(G.xz*3.7)*.3+noise(G.xz*13.)*.2,up=smoothstep(.30,.72,N.y*min(1.,len*1.2)+(g-.5)*.35),free=smoothstep(.22,.55,sky),m=snow*up*free*mix(.93,.30+.55*smoothstep(.35,.62,g),step(.5,tar));vec3 white=enc(vec3(.74,.775,.82)*pow(clamp(cloud,.2,1.1),.8)*(.93+.14*noise(G.xz*21.)));L=mix(L,white*mix(1.,clamp(.72+.45*dot(c,vec3(.333)),0.,1.),.35),m);}
  // wet road: darker, and a mirror at flat angles; water stands where the road is low

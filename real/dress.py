@@ -2,7 +2,8 @@
 What was free stays; the rest is continued from the same wall, patch by patch with the best fitting piece (after Efros and Freeman, image quilting), and windows are copies of windows of the house.
 python dress.py <folder with tex/, houses.json, dress.json> [names]   -> full/<house>-<part>.png
 dress.json: {"L1-near": {film:[[u0,v0,u1,v1],..] where film pixels stay (metres from the corner and from the top), hide:[..], src:[..] or "L4-roofnear:u0,v0,u1,v1" plain wall to continue,
- copy:[["part:u0,v0,u1,v1" or [..], [u,v],..],..], pull:[[u0,v0,u1,v1,v2],..] rows continued down to v2, base: v where the wall ends, plinth:[height, darker], verge: width of the strip under the roof edge that is not taken}}"""
+ copy:[["part:u0,v0,u1,v1" or [..], [u,v],..],..], pull:[[u0,v0,u1,v1,v2],..] rows continued down to v2, base: v where the wall ends, plinth:[height, darker], verge: width of the strip under the roof edge that is not taken,
+ panels: [least, largest distance of the joints in metres] for a wall of straight panels: hidden parts continue the measured joints in the colour of the wall around them, instead of patches}}"""
 import sys, os, json, math, zlib, numpy as np, cv2
 from concurrent.futures import ThreadPoolExecutor
 DOT=.02
@@ -42,6 +43,29 @@ def quilt(a,known,src,seed,block=46,lap=14,pick=1.12):
         else: s=1.
         out[y0:y1,x0:x1]=out[y0:y1,x0:x1]*(1-s)+p*s; done[y0:y1,x0:x1]=True
     return out
+def panels(a,known,tone,lo,hi,seed):
+    """a wall of straight panels: distance, slope and look of the joints are measured where the wall is free, and drawn on where it was hidden"""
+    H,W=known.shape; v,u=np.mgrid[0:H,0:W].astype(np.float32)
+    if known.mean()<.02:   # no picture shows this wall: straight joints at the given distance
+        e=np.abs((v+.5)%(lo/DOT)-lo/DOT/2); soft_=cv2.GaussianBlur(np.random.default_rng(seed).normal(0,1,(H,W)).astype(np.float32),(0,0),60); soft_/=soft_.std(); return np.ones((H,W,3),np.float32)*tone*(1-.13*np.exp(-(e/1.3)**2)+.012*soft_)[...,None]
+    like=known&(np.abs(a-cv2.GaussianBlur(a,(0,0),6)).max(-1)<40)&(np.abs(a/np.maximum(a.sum(-1,keepdims=True),1)-tone/tone.sum()).max(-1)<.03)&(np.abs(a.mean(-1)/tone.mean()-1)<.22); like=cv2.erode(like.astype(np.uint8),np.ones((3,9)))>0
+    g=lambda x,s: cv2.GaussianBlur(x,(0,0),s,borderType=cv2.BORDER_REPLICATE); w=like.astype(np.float32); n=g(w,12); fine=a.mean(-1)-g(a.mean(-1)*w,12)/np.maximum(n,1e-3); y,x=np.nonzero(like&(n>.5)); rng=np.random.default_rng(seed); j=rng.choice(len(y),min(len(y),400000),False); y,x=y[j].astype(np.float32),x[j].astype(np.float32); f=np.clip(fine[y.astype(int),x.astype(int)],-30,30)
+    def score(p,s,B=24): b=((y-s*x)/p%1*B).astype(int); c=np.bincount(b,minlength=B); m=np.bincount(b,f,B)/np.maximum(c,1); return float((m*m*c).sum()/c.sum())
+    best=max(((score(p,s),p,s) for p in np.arange(lo/DOT,hi/DOT,.12) for s in np.arange(-.02,.0201,.002))); best=max(((score(p,s),p,s) for p in best[1]+np.arange(-.12,.121,.01) for s in best[2]+np.arange(-.002,.0021,.0004)))
+    _,p,s=best; B=int(p*2); move=np.zeros((H,W),np.float32); Fx=f; yi,xi=y.astype(int),x.astype(int); fold=lambda e: np.array([np.median(Fx[e==i]) if (e==i).sum()>20 else 0 for i in range(B)])
+    # the lines bend a little along the wall: in every piece of 3 x 2 m their place is found again, against the look of a joint
+    for turn in range(4):
+        b=((y-s*x-move[yi,xi])/p%1*B).astype(int); prof=fold(b); prof=prof-prof.mean(); bx,by=int(3/DOT),int(2/DOT); nx,ny=W//bx+1,H//by+1; cell=(yi//by)*nx+xi//bx; M_=np.zeros((ny,nx),np.float32); G_=np.zeros((ny,nx),np.float32)
+        for c in np.unique(cell):
+            q=cell==c
+            if q.sum()<900: continue
+            n_=np.maximum(np.bincount(b[q],minlength=B),1); m_=np.bincount(b[q],Fx[q],B)/n_; k_=np.arange(-B//4,B//4+1); v_=[float((np.roll(prof,int(e))*m_).sum()) for e in k_]; j_=int(np.argmax(v_)); M_[c//nx,c%nx]=k_[j_]*p/B; G_[c//nx,c%nx]=max(v_[j_],0)
+        up=lambda e: cv2.resize(e,(nx*bx,ny*by),interpolation=cv2.INTER_LINEAR)[:H,:W]; sm=lambda e: cv2.GaussianBlur(e,(0,0),.8,borderType=cv2.BORDER_REPLICATE)+.02*cv2.GaussianBlur(e,(0,0),4,borderType=cv2.BORDER_REPLICATE); move=move+up(sm(M_*G_)/np.maximum(sm(G_),1e-6))
+    b=((y-s*x-move[yi,xi])/p%1*B).astype(int); prof=np.array([np.median(f[b==i]) if (b==i).sum()>20 else 0 for i in range(B)]); ph=(v-s*u-move)/p%1*B; i0=np.floor(ph).astype(int)%B; fr=ph-np.floor(ph); line=prof[i0]*(1-fr)+prof[(i0+1)%B]*fr
+    out=np.zeros_like(a); rest=np.ones((H,W,1),np.float32)
+    for sg in (25,60,150,400): n_=g(w,sg); q=np.stack([g(a[...,k]*w,sg) for k in range(3)],-1)/np.maximum(n_,1e-6)[...,None]; t=np.clip(n_/.06,0,1)[...,None]*rest; out+=q*t; rest=rest-t
+    out+=tone*rest; grain=g(rng.normal(0,1,(H,W)).astype(np.float32),.9); grain*=np.std(fine[like&(np.abs(fine)<10)])*.3/grain.std(); print('  panels: joints every',round(p*DOT,3),'m, slope',round(s,4),'depth',round(float(np.ptp(prof)),1)); full=out+(line+grain)[...,None]*(tone/tone.mean())
+    soft=g(cv2.erode(known.astype(np.uint8),np.ones((9,9)),borderValue=1).astype(np.float32),2.)[...,None]; return full*(1-soft)+a*soft
 def paint(k):
     n,part=k.split('-'); h=HS[n]; roof=part.startswith('roof'); q=DR.get(k,{})
     if not os.path.exists(f'{B}tex/{k}.png') and not isinstance(q.get('src'),str): return   # never seen and nothing named to take its place
@@ -67,8 +91,8 @@ def paint(k):
     if q.get('tint'): tone=np.median(piece(q['tint'],read(k)[0]).reshape(-1,3),0)
     if q.get('tone'): tone=np.array(q['tone'][::-1],np.float32)
     if not roof: p=p-cv2.GaussianBlur(p,(0,0),9)+np.median(p.reshape(-1,3),0)   # only what is fine: slow changes would show as a pattern
-    if not roof or q.get('tint'): p=p*(tone/np.maximum(np.median(p.reshape(-1,3),0),5))
-    out=quilt(a,known,p,seed,block=q.get('block',60 if roof else 40),lap=q.get('lap',20 if roof else 14),pick=1.05 if roof else 1.3)
+    if not roof or q.get('tint') or q.get('tone'): p=p*(tone/np.maximum(np.median(p.reshape(-1,3),0),5))
+    out=panels(a,known,np.asarray(tone,np.float32),*q['panels'],seed) if q.get('panels') else quilt(a,known,p,seed,block=q.get('block',60 if roof else 40),lap=q.get('lap',20 if roof else 14),pick=1.05 if roof else 1.3)
     for u0,v0,u1,v1,b0,b1 in q.get('pull',[]):
         s=out[px(v0):px(v1),px(u0):px(u1)]; m=min(px(b1),H)-px(b0); s=np.vstack([s,s[::-1]]); s=np.vstack([s]*(m//len(s)+1))[:m]; out[px(b0):px(b0)+m,px(u0):px(u1)]=s
     for ref,*to in q.get('copy',[]):

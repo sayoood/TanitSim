@@ -33,11 +33,12 @@ def beyond(p,v,back,dist=60):
 def soft(a,s):
     """smooth, with the way going on in its own direction at both ends. The plain filter mirrors it there, and every car braked for a moment where the film first and last saw it"""
     n=int(4*s+.5); return gaussian_filter1d(np.pad(a,n,mode='reflect',reflect_type='odd'),s)[n:-n] if len(a)>1 else a
+SIDES=json.load(open(D+'sides.json')) if os.path.exists(D+'sides.json') else {}  # from which side it was filmed, colour (sides.py)
 act=[]; AP=None; NUM=json.load(open(D+'numbers.json')) if os.path.exists(D+'numbers.json') else {}
 if len(sys.argv)>2:
     import torch; AP=torch.load(D+sys.argv[2]+'/actors.pt',map_location='cpu',weights_only=False)
 for o in O:
-    if o.get('drop'): continue
+    if o.get('drop') or o['id'] in REVIEW.get(c,{}).get('ghosts',[]): continue
     a=dict(id=o['id'],**{'n':0,**NUM.get(str(o['id']),{})},kind=o['kind'],size=o['size'],still=o['still'],seen=[round(float(np.interp(o['first'],z['keys'],t)),2),round(float(np.interp(o['last'],z['keys'],t)),2)]); xy=np.array(o['xy']); ya=np.unwrap(np.array(o['yaw'])); tk=np.interp(o['keys'],z['keys'],t); up=np.array(o.get('up',[0.]*len(tk)))
     if AP is not None and o['id'] in AP['ids']:
         # places as refined in the training of the road users
@@ -52,12 +53,18 @@ for o in O:
             # the same ten places per second, and no kink where the filmed way ends
             u=np.arange(tt[0],tt[-1],.1); x,y,yy,lift=[np.interp(u,tt,q) for q in (x,y,yy,lift)]; tt=u; w=np.clip((u-tk[-1]+.7)/.7,0,1); w=w*w*(3-2*w); x,y,yy=[q*(1-w)+soft(q,4.)*w for q in (x,y,yy)]
         Lh=o['size'][0]*.4; pt=np.arctan2(gz(x+Lh*np.cos(yy),y+Lh*np.sin(yy))-gz(x-Lh*np.cos(yy),y-Lh*np.sin(yy)),2*Lh) if o['kind']!='person' else x*0; a['path']=dict(t=r(tt),x=r(ox+x),y=r(gz(x,y)+lift),z=r(oz-y),h=r(hdg(yy),4),p=r(gaussian_filter1d(pt,2),4))
-    act.append(a)
+    a.update(SIDES.get(str(o['id']),{})); act.append(a)
 # ---- road surface on a 40 cm grid: height in 2 mm steps, kind of surface
 st=2; H2=g['height'][::st,::st]; mask=(g['mask']|g['mask2'] if 'mask2' in g else g['mask'])[::st,::st]; ny,nx=H2.shape; kind=np.zeros((ny,nx),np.uint8); yy,xx=np.mgrid[0:ny,0:nx]; px=np.c_[(g['x0']+xx.ravel()*S*st),(g['y0']+yy.ravel()*S*st)]; kind[mask]=2
 for name,code in (('paving',2),('grass',3),('asphalt',1)):
     for poly in M['areas'].get(name,[]):
         q=np.array([[(x-g['x0'])/(S*st),(y-g['y0'])/(S*st)] for x,y in poly],np.float32); m=np.zeros((ny,nx),np.uint8); cv2.fillPoly(m,[np.round(q).astype(np.int32)],1); kind[m>0]=code
 with open(OUT+'ground.bin','wb') as fo: fo.write(np.clip(np.round(H2*500),-32000,32000).astype(np.int16).tobytes()); fo.write(kind.tobytes())
-scene=dict(schema='tani.real/1',id=c,name=M['name'],duration=round(float(t[-1]),3),origin=dict(x=ox,z=oz),ego=ego,camera=camera,actors=act,ground=dict(x0=float(g['x0']),y0=float(g['y0']),step=S*st,nx=nx,ny=ny),solids=M.get('solids',[])+(json.load(open(D+'solids.json')) if os.path.exists(D+'solids.json') else []),signals=M.get('signals',[]),lamps=M.get('lamps',[])+([dict(x=q['x'],y=q['z'],z=-q['y']) for q in json.load(open(D+'lamps.json'))] if os.path.exists(D+'lamps.json') else []),net=None)
+def lamps():
+    """lamps found in the painted night (lamps.py), and those on the modelled posts (street3d.py) where none was found within 7 m"""
+    a=json.load(open(D+'lamps.json')) if os.path.exists(D+'lamps.json') else []
+    for q in json.load(open(D+'lamps-posts.json')) if os.path.exists(D+'lamps-posts.json') else []:
+        if all(math.hypot(q['x']-p['x'],q['y']-p['y'])>7 for p in a): a.append(q)
+    return a
+scene=dict(schema='tani.real/1',id=c,name=M['name'],duration=round(float(t[-1]),3),origin=dict(x=ox,z=oz),ego=ego,camera=camera,actors=act,ground=dict(x0=float(g['x0']),y0=float(g['y0']),step=S*st,nx=nx,ny=ny),solids=M.get('solids',[])+(json.load(open(D+'solids.json')) if os.path.exists(D+'solids.json') else []),signals=M.get('signals',[]),lamps=M.get('lamps',[])+([dict(x=q['x'],y=q['z'],z=-q['y']) for q in lamps()]),net=None)
 json.dump(scene,open(OUT+'scene.json','w'),separators=(',',':')); print('written',OUT,round(os.path.getsize(OUT+'scene.json')/1e6,2),'MB,',len(act),'road users,',sum(a['still'] for a in act),'still')

@@ -46,3 +46,14 @@ test('the C++ sorter draws the same points in the right order',async()=>{
     let last=1e9;for(const i of L){let x=P[i*3],y=P[i*3+1],z=P[i*3+2];const o=O[i]*12;if(o){const q=[x,y,z];x=pose[o]*q[0]+pose[o+1]*q[1]+pose[o+2]*q[2]+pose[o+9];y=pose[o+3]*q[0]+pose[o+4]*q[1]+pose[o+5]*q[2]+pose[o+10];z=pose[o+6]*q[0]+pose[o+7]*q[1]+pose[o+8]*q[2]+pose[o+11]}const d=Math.max(.3,Math.hypot(x-eye[0],y-eye[1],z-eye[2]));assert.ok(d<=last*1.0006,'from far to near');last=d}
    }}}
 })
+test('a filmed car seen from a side that the film never saw is drawn as a model',async()=>{
+ const {unfilmed,aloft}=await import('../src/real-world.js')
+ // a parked car that points north (h 0); the film drove past on its left and saw its tail and left flank: bearings 180 to 215 degrees
+ const a={x:0,z:0,h:0,ground:0,sides:{view:[Math.PI,215/180*Math.PI],near:8}},eye=(bearing,d,y=1.4)=>({x:d*Math.sin(bearing/180*Math.PI),y,z:-d*Math.cos(bearing/180*Math.PI)})
+ assert.equal(unfilmed(a,eye(180,20)),false);assert.equal(unfilmed(a,eye(214,9)),false);assert.equal(unfilmed(a,eye(170,20)),false)   // as filmed, and a little beside it
+ assert.equal(unfilmed(a,eye(0,20)),true);assert.equal(unfilmed(a,eye(90,20)),true);assert.equal(unfilmed(a,eye(250,20)),true)          // from the front, from the pavement
+ assert.equal(unfilmed(a,eye(180,4)),true);assert.equal(unfilmed(a,eye(180,20,14)),true)                                               // much nearer, from a drone
+ assert.equal(unfilmed(a,eye(180,20,4.5)),false);assert.equal(unfilmed(a,eye(180,12,4.5),true),true);assert.equal(unfilmed(a,eye(180,36,4.5),true),false)   // chase view: near cars become models, far ones stay film
+ assert.equal(aloft(1.5),0);assert.equal(aloft(4),1);assert.ok(aloft(2.8)>.2&&aloft(2.8)<.6)
+ assert.equal(unfilmed({...a,h:Math.PI},eye(0,20)),false);assert.equal(unfilmed({...a,sides:undefined},eye(0,20)),false)               // turned round; without a measurement nothing changes
+})

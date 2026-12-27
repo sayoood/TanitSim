@@ -25,7 +25,7 @@ export function trafficKit({maps,lightField}){
  }
  function make(a,region,parked=false){
   const pick=choose(a,region);if(!pick)return null
-  const o=g.vehicle(a.id,{...pick,region,parked});o.userData.garage=true
+  const o=g.vehicle(a.id,{...pick,region,parked:parked||!!a.parked});o.userData.garage=true
   if(a.model==='gvt')o.userData.paint(0xd9d9d6)
   maps.mark(o,a.id);join(o,a.id);const p=o.userData.ready().then(()=>join(o,a.id),()=>{}).finally(()=>waiting.delete(p));waiting.add(p)
   return o

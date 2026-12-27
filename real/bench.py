@@ -9,7 +9,7 @@ import sys, os, json, math, numpy as np, torch, cv2, torch.nn.functional as F, l
 from gsplat import rasterization
 from common import *
 from tones import fit, smooth
-c,ours,*rest=sys.argv[1:]; o=dict(q.split('=') for q in rest); parts=o.pop('part','left,between').split(','); out=o.pop('out',WORK+c+'/bench.json'); PLAIN=o.pop('plain','0')=='1'; TONES=o.pop('tones','1')=='1'; worlds={'ours':ours,**o}; dev='cuda'; D=WORK+c+'/'; z=np.load(D+'scene.npz'); keys=z['keys']; n=len(keys); C=z['C']; test=[i for i in range(n) if i%16==4 and i+1<n]; PARK=np.array(REVIEW[c]['parked']+[q['id'] for q in json.load(open(D+'objects.json')) if q['still'] and q['kind']!='person'])
+c,ours,*rest=sys.argv[1:]; o=dict(q.split('=') for q in rest); parts=o.pop('part','left,between').split(','); out=o.pop('out',WORK+c+'/bench.json'); PLAIN=o.pop('plain','0')=='1'; TONES=o.pop('tones','1')=='1'; SHIFT=[int(v) for v in o.pop('shift','0,1,2,3').split(',')]; worlds={'ours':ours,**o}; dev='cuda'; D=WORK+c+'/'; z=np.load(D+'scene.npz'); keys=z['keys']; n=len(keys); C=z['C']; test=[i for i in range(n) if i%16==4 and i+1<n]; PARK=np.array(REVIEW[c]['parked']+[q['id'] for q in json.load(open(D+'objects.json')) if q['still'] and q['kind']!='person'])
 K=torch.tensor(z['K'],dtype=torch.float32,device=dev); hood=torch.tensor(cv2.imread(D+'uhood.png',0)>0,device=dev); LP=lpips.LPIPS(net='alex',verbose=False).to(dev); yy,xx=torch.meshgrid(torch.arange(H,device=dev)+.5,torch.arange(W,device=dev)+.5,indexing='ij'); ray=torch.stack([(xx-K[0,2])/K[0,0],(yy-K[1,2])/K[1,1],torch.ones_like(xx)],-1); ray=ray/ray.norm(dim=-1,keepdim=True)
 g1=torch.exp(-(torch.arange(11,device=dev)-5.)**2/4.5); g1=g1/g1.sum(); blur=lambda x: F.conv2d(F.conv2d(x,g1.view(1,1,1,11).expand(3,1,1,11),padding=(0,5),groups=3),g1.view(1,1,11,1).expand(3,1,11,1),padding=(5,0),groups=3)
 def ssim(a,b): ma,mb=blur(a),blur(b); return ((2*ma*mb+1e-4)*(2*(blur(a*b)-ma*mb)+9e-4)/((ma*ma+mb*mb+1e-4)*(blur(a*a)-ma*ma+blur(b*b)-mb*mb+9e-4)))
@@ -44,7 +44,7 @@ class World:
         X=ray/ray[...,2:]*d[...,None]; X=(X-V[:3,3])@V[:3,:3]; E=-(V[:3,:3].T@V[:3,3]); de=(X-E).norm(dim=-1); num=0; den=torch.zeros_like(d); top=torch.zeros_like(d)
         for k in ks:
             Vk,Ek,res,dk,ok=s.source(k,plain); Y=X@Vk[:3,:3].T+Vk[:3,3]; zz=Y[...,2].clamp(min=.05); u=Y[...,0]/zz*K[0,0]+K[0,2]; v=Y[...,1]/zz*K[1,1]+K[1,2]; q=torch.stack([u/W*2-1,v/H*2-1],-1)[None]; smp=lambda t: F.grid_sample(t[None],q,mode='bilinear',align_corners=False)[0]
-            r=smp(res.permute(2,0,1)).permute(1,2,0); dd=smp(dk[None])[0]; m=smp(ok[None].float())[0]; e0=torch.minimum(torch.minimum(u,W-u),torch.minimum(v,H-v)); edge=(torch.minimum(torch.minimum(u,W-u),torch.minimum(v+feather*.6,H-v))/feather).clamp(.02,1)*(e0>0); vis=1-((zz-dd).abs()/(zz*.03+.04)-1).clamp(0,1); ds=(X-Ek).norm(dim=-1); ang=torch.acos((((X-E)*(X-Ek)).sum(-1)/(de*ds).clamp(min=1e-3)).clamp(-1,1)); w=((m-.9)*10).clamp(0,1)*(e0/8).clamp(0,1)*vis*(Y[...,2]>.3)*(1-ang/.6).clamp(0,1)*(1.35-.35*(ds/de).clamp(1,3)).clamp(0,1); wn=w/(.15+(E-Ek).norm()+ang*de*.5)*edge; num=num+r*wn[...,None]; den=den+wn; top=torch.maximum(top,w)
+            r=smp(res.permute(2,0,1)).permute(1,2,0); dd=smp(dk[None])[0]; m=smp(ok[None].float())[0]; e0=torch.minimum(torch.minimum(u,W-u),torch.minimum(v,H-v)); edge=(torch.minimum(torch.minimum(u,W-u),torch.minimum(v+feather*.6,H-v))/feather).clamp(.02,1)*(e0>0); vis=1-((zz-dd).abs()/(zz*.03+.04)-1).clamp(0,1); ds=(X-Ek).norm(dim=-1); ang=torch.acos((((X-E)*(X-Ek)).sum(-1)/(de*ds).clamp(min=1e-3)).clamp(-1,1)); w=((m-.9)*10).clamp(0,1)*(e0/8).clamp(0,1)*vis*(Y[...,2]>.3)*(1-ang/.6).clamp(0,1)*(1.35-.35*(ds/de.clamp(min=1e-3)).clamp(1,3)).clamp(0,1); wn=w/(.15+(E-Ek).norm()+ang*de*.5)*edge; num=num+r*wn[...,None]; den=den+wn; top=torch.maximum(top,w)
         return num/den.clamp(min=1e-6)[...,None],top[...,None]
 FLOW=cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
 def flowmix(a,b,u):
@@ -81,7 +81,7 @@ def main():
                 for k in list(A.cache):
                     if k[0]<i-12: del A.cache[k]
             if part=='side':
-                for m in (0,1,2,3):
+                for m in SHIFT:
                     for sg in ((1,) if m==0 else (1,-1)):
                         os.makedirs(f'{D}side/{name}-{m*sg}',exist_ok=True); os.makedirs(f'{D}side/{name}-fine-{m*sg}',exist_ok=True)
                         for i in range(6,n-2,max(1,n//110)):
@@ -91,6 +91,7 @@ def main():
                             for k in list(A.cache):
                                 if k[0]<i-12: del A.cache[k]
             json.dump(res,open(out,'w'))
+            assert not any(math.isnan(v) for x in T.get(part,{}).values() for y in x.values() for v in y.values()),'a score is not a number'
             if part in T:
                 m=T[part]; names=sorted({q for v in m.values() for q in v}); 
                 for q in names: v=[x[q] for x in m.values() if q in x]; print(c,name.ljust(8),part.ljust(8),q.ljust(16),f'n {len(v)}','  '.join(f'{k} {np.mean([x[k] for x in v if k in x]):.4f}' for k in ('psnr','ssim','lpips','psnr_near','psnr_middle','psnr_distant')),flush=True)

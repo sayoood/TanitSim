@@ -102,7 +102,7 @@ export function pixelPipeline(renderer,scene,camera,setup,optics){
   raw=grow(raw,width,height,true)
   const old=renderer.getRenderTarget(),alpha=renderer.getClearAlpha(),color=renderer.getClearColor(new T.Color())
   const shadows=renderer.shadowMap.needsUpdate
-  setup(sim.ego,c.right,c.up,c.forward,c.yaw,c.pitch,c.roll,2*Math.atan(Math.tan(Math.PI*c.fov/360)*cover/aspect)*180/Math.PI,aspect)
+  if(!c.placed)setup(sim.ego,c.right,c.up,c.forward,c.yaw,c.pitch,c.roll,2*Math.atan(Math.tan(Math.PI*c.fov/360)*cover/aspect)*180/Math.PI,aspect)
   let pending
   try{
    renderer.shadowMap.needsUpdate=false
@@ -129,7 +129,7 @@ export function pixelPipeline(renderer,scene,camera,setup,optics){
    for(const o of hidden)o.visible=true
    swap.length=0;hidden.length=0
   }
-  return pending.then(rgba=>encode(rgba,W,H))
+  return c.raw?pending:pending.then(rgba=>encode(rgba,W,H))
  }
  function release(){
   raw?.dispose();warped?.dispose()

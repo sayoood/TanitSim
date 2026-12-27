@@ -15,7 +15,7 @@ export function showing(to,aim,limit,close=0){
  if(close>0){const w=close>8?.06:.14,f=Math.max(0,Math.min(1,(Math.hypot(...to)-close*(1-w))/(close*w))),n=1-f*f*(3-2*f);return Math.max(n,showing(to,aim,limit))}
  const c=(to[0]*aim[0]+to[1]*aim[1]+to[2]*aim[2])/(a*Math.hypot(...to)),k=Math.max(0,Math.min(1,(Math.acos(Math.max(-1,Math.min(1,c)))-limit)/.1745));return k*k*(3-2*k)
 }
-const VERTEX=`precision highp float;precision highp int;in vec3 position;in vec3 place;in vec4 turn,aim,light;in vec2 card;in vec4 tone;out vec3 tint;uniform mat4 viewMatrix;uniform mat4 modelViewMatrix,projectionMatrix,modelMatrix;uniform vec3 eye;out vec3 at,world,film;out float limit;
+const VERTEX=`precision highp float;precision highp int;in vec3 position;in vec3 place;in vec4 turn,aim,light;in vec2 card;in vec4 tone;out vec3 tint;uniform mat4 viewMatrix;uniform mat4 modelViewMatrix,projectionMatrix,modelMatrix;uniform vec3 eye;out vec3 at,world,film,root;out float limit;
 #ifdef PLATE
 out float deep;
 #endif
@@ -23,7 +23,7 @@ out float deep;
 in uint rule;uniform highp sampler2D rules;uniform int hasRule;out vec3 r0,r1,r2,r3,turnN,seeE;
 #endif
 out float close;
-void main(){close=light.w*255.;tint=tone.rgb*(255./128.);world=(modelMatrix*vec4(position,1.)).xyz;vec3 away=eye-world;
+void main(){close=light.w*255.;tint=tone.rgb*(255./128.);world=(modelMatrix*vec4(position,1.)).xyz;root=world;vec3 away=eye-world;
  // plants: a card that turns to the viewer
  if(card.y!=0.||card.x!=0.)world+=card.x*normalize(vec3(away.z,0.,-away.x)+vec3(1e-6))+vec3(0.,card.y,0.);
  vec4 v=viewMatrix*vec4(world,1.);gl_Position=projectionMatrix*v;at=place;film=aim.xyz;limit=(aim.w*127.+127.)/254.*3.14159265;
@@ -36,7 +36,7 @@ void main(){close=light.w*255.;tint=tone.rgb*(255./128.);world=(modelMatrix*vec4
  if(hasRule>0){int i=int(rule);ivec2 t=ivec2((i%512)*3,i/512);vec4 a=texelFetch(rules,t,0),b=texelFetch(rules,t+ivec2(1,0),0),c=texelFetch(rules,t+ivec2(2,0),0);r0=a.xyz;r1=vec3(a.w,b.xy);r2=vec3(b.zw,c.x);r3=c.yzw;}
 #endif
 }`
-const FRAGMENT=`precision highp float;precision highp int;precision highp sampler2DArray;in vec3 at,world,film,tint;in float limit,close;uniform sampler2DArray pages;uniform vec3 eye,gain,lift;uniform vec4 haze;uniform mat4 whole;uniform float mixA,linear,snow;
+const FRAGMENT=`precision highp float;precision highp int;precision highp sampler2DArray;in vec3 at,world,film,root,tint;in float limit,close;uniform sampler2DArray pages;uniform vec2 leave;uniform vec3 eye,gain,lift;uniform vec4 haze;uniform mat4 whole;uniform float mixA,linear,snow;
 #ifdef PLATE
 in float deep;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;
 #ifdef LAMP
@@ -47,7 +47,8 @@ out vec4 o0;
 #endif
 void main(){
  vec3 to=eye-world;float far=length(to);
- if(dot(film,film)>.01){float a=acos(clamp(dot(to,film)/(far*length(film)),-1.,1.)),k=max(smoothstep(limit,limit+.1745,a),close>0.?1.-smoothstep(close*(close>8.?.94:.86),close,far):0.);if(k<=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;}
+ // a wide bush or tree hands over as a whole, by the place where it stands
+ if(dot(film,film)>.01){vec3 to=eye-root;float far=length(to);float a=acos(clamp(dot(to,film)/(far*length(film)),-1.,1.)),k=max(smoothstep(limit-leave.x,limit-leave.x+.1745,a),close>0.?1.-smoothstep(close*(close>8.?.94:.86),close,far):0.);if(leave.y>0.)k=max(k,1.-smoothstep(leave.y*.8,leave.y*1.05,far));if(k<=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;}
  vec4 q=texture(pages,at);vec3 c=min(q.rgb*tint,1.);float a=1.;
 #ifdef SOFT
  a=clamp(q.a*1.15,0.,1.);if(a>=.6||a<.03)discard;
@@ -56,7 +57,8 @@ void main(){
 #endif
 #ifdef PLATE
  // the third number says: a body, so the fine structure of the film stays away (real-detail.js)
- o0=vec4(c,1.)*a;o1=vec4(deep,0.,-1.,1.)*a;
+ // but the road surface under the filmed one (houses.py: a distance without a way of the film) is road like the film points above it
+ o0=vec4(c,1.)*a;o1=vec4(deep,0.,close>.5&&dot(film,film)<.01?0.:-1.,1.)*a;
 #ifdef LAMP
  o2=vec4(r0,1.)*a;o3=vec4(r1,1.)*a;o4=vec4(r2,1.)*a;o5=vec4(r3,1.)*a;o6=vec4(turnN,1.)*a;o7=vec4(seeE,1.)*a;
 #endif

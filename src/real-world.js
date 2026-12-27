@@ -62,13 +62,28 @@ export function startReal(sim){
  sim.site.real={t,start:t,replay:cfg.replay!==false,edits:cfg}
  const p=atTime(scene.ego,t);return {x:p.x,z:p.z,h:p.h,v:p.v}
 }
+/** 0 at the height of the filming car, 1 from 3.5 m above the ground: there the clean models take over from the film points for everything near. */
+export function aloft(h){const u=max(0,min(1,(h-2.3)/1.2));return u*u*(3-2*u)}
+/** True when an eye looks at a road user from a side the film never saw (real/sides.py), from high above or from much nearer. Its points would show gaps there; a clean model stands in. strict: the eye is already above the street, where the smooth bodies of houses stand around it. */
+export function unfilmed(a,eye,strict=false){
+ const s=a.sides;if(!s)return false
+ if(strict&&a.still)return true
+ const dx=eye.x-a.x,dz=eye.z-a.z,d=hypot(dx,dz),b=atan2(dx*cos(a.h)+dz*sin(a.h),dx*sin(a.h)-dz*cos(a.h)),mid=(s.view[0]+s.view[1])/2
+ return abs(atan2(sin(b-mid),cos(b-mid)))-(s.view[1]-s.view[0])/2>(strict?.12:.24)||eye.y-(a.ground??0)-1.2>(strict?max(1,d*.12):max(2.2,d*.36))||d<max(s.near*.8,strict?30:0)
+}
 // people in clothes for the season of the films
 const WINTER=['male-adult-10','female-adult-12','business-female-02','male-adult-12','male-adult-17','business-male-01','male-adult-05']
 const KIND={van:'car',motorbike:'cyclist',bike:'cyclist',person:'person',car:'car',truck:'truck',bus:'bus'}
+// which model stands for a filmed car, where it is seen from a side that the film never saw
+const FORMS={sedan:'realistic-modern-car',wagon:'luxury-station-wagon',hatch:'cream-hatchback-car',small:'brown-hatchback-car',van:'white-delivery-van'}
 function appear(sim,a){
  const e=sim.site.real.edits.actors?.[a.id]??{},walker=a.kind==='person',o=walker?{id:BASE+a.id,kind:'person'}:size({id:BASE+a.id,kind:KIND[a.kind]??'car'})
  Object.assign(o,{w:a.size[1],height:a.size[2],l:a.size[0],label:a.kind,v:0,s:0,d:0,off:0,dir:1,track:0,style:.5,brake:false,indicator:0,scripted:true,pinned:true,real:a.n,realId:a.id,still:!!a.still,parked:!!a.still&&!walker,wait:0})
  if(o.kind==='car')o.roll=[0,0,0,0,0]
+ if(a.view)o.sides={view:a.view,near:a.near,none:!!a.none}
+ if(a.stand)o.stand=a.stand
+ if(walker)o.avatar=WINTER[a.id%WINTER.length]
+ if(o.kind==='car'&&a.form)o.look={model:FORMS[a.form],...(a.paint?{paint:a.paint}:{})}
  return o
 }
 // The recorded place of an actor, or null while nobody has seen it yet.

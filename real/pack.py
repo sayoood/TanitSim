@@ -1,12 +1,12 @@
 """World, road users, looks and sky of a drive as files for the browser.
-python pack.py <clip> <world> <actors or -> [key=value: cut, cap]  ->  public/real/<clip>/world.tsr, sky*.jpg, film.json
+python pack.py <clip> <world> <actors or -> [key=value: cut, cap, road=<folder of yard.py>: one hue for the tar, chain=0.2: long points become chains of short ones, see chains.py, blots=16: degrees taken off the limit of big soft points in the air, bonnet=5: road points nearer than this many metres give way to the modelled road]  ->  public/real/<clip>/world.tsr, sky*.jpg, film.json
 Object numbers: road users that move, then parked vehicles (cut.py), then the clean road below each parked vehicle; <work>/<clip>/numbers.json tells scene.py."""
 import sys, os, json, math, numpy as np, torch, cv2
 from scipy.ndimage import gaussian_filter
 from common import *
 from export import write, from_torch, quat_mul
-c,world,actors=sys.argv[1:4]; o=dict(cut=.02,cap=1800000); 
-for a in sys.argv[4:]: k,v=a.split('='); o[k]=type(o[k])(float(v))
+c,world,actors=sys.argv[1:4]; o=dict(cut=.02,cap=1800000,road='',chain=0.,blots=0.,bonnet=0.); 
+for a in sys.argv[4:]: k,v=a.split('=',1); o[k]=v if o[k]=='' else type(o[k])(float(v))
 D=WORK+c+'/'; OUT='G:/Meine Ablage/SayBouBase/raw/Projects/TanitSimA/public/real/'+c+'/'; W0=torch.load(D+world+'/world.pt',map_location='cpu',weights_only=False); g=np.load(groundfile(c)); z=np.load(D+'scene.npz')
 s=W0['splats']; op=torch.sigmoid(s['opacities']).numpy(); keep=op>o['cut']
 if W0.get('limit'): keep&=W0['limit']['cone'].numpy()>.02  # no camera ever saw these
@@ -20,9 +20,32 @@ if keep.sum()>o['cap']:
     if nf<len(op): v[:nf]=np.inf
     keep&=v>=np.partition(v[keep],-int(o['cap']))[-int(o['cap'])]; print('filmed points kept',int(keep[:nf].sum()),'imagined',int(keep[nf:].sum()),'of',len(op)-nf)
 CUT=torch.load(D+world+'/parked.pt',map_location='cpu',weights_only=False) if os.path.exists(D+world+'/parked.pt') else None; owner=CUT['owner'].numpy() if CUT is not None else np.zeros(len(op),np.int32); own=keep&(owner>0); keep&=owner==0; number={}
+def calm(q):
+    """One hue along the tar. The training hides a part of the windscreen's colours in the road: patches of violet and green, a few steps strong, which the film does not have. Every road point keeps
+    its brightness; its hue goes to the middle of the 24 m around it, unless it is really coloured (red cycle path, leaves). The exact replay gets its own colours back through the fine structure."""
+    from branches import Main
+    m=Main(o['road']+'/'); y=np.load(o['road']+'/yard.npz'); road=y['road']; X=q['means']; St=float(g['step']); j=((X[:,1]-g['y0'])/St).astype(int).clip(0,g['height'].shape[0]-1); i=((X[:,0]-g['x0'])/St).astype(int).clip(0,g['height'].shape[1]-1); low=np.flatnonzero(np.abs(X[:,2]-g['height'][j,i])<.2)
+    t,d,_=m.at(X[low,:2]); a=((t-m.s0)/m.CE).astype(int).clip(0,road.shape[0]-1); b=((d+m.WD)/m.CE).astype(int).clip(0,road.shape[1]-1); on=(road[a,b]>0)&(np.abs(d)<m.WD-1); k,t=low[on],t[on]; C_=q['rgb'][k].astype(np.float64); h=np.c_[C_[:,0]-C_[:,1],C_[:,2]-C_[:,1]]; Y_=C_@[.3,.59,.11]
+    at=np.arange(t.min(),t.max()+4,4.); mid=np.array([np.median(h[np.abs(t-v)<12],0) if (np.abs(t-v)<12).sum()>30 else [np.nan]*2 for v in at]); ok=~np.isnan(mid[:,0]); mid=np.stack([np.interp(t,at[ok],mid[ok,u]) for u in (0,1)],-1); e=h-mid; r=np.linalg.norm(e,axis=1); u=np.clip((r-14/255)/(12/255),0,1); w=.9*(1-u*u*(3-2*u))
+    h2=h-e*w[:,None]; G=Y_-.3*h2[:,0]-.11*h2[:,1]; q['rgb'][k]=np.stack([G+h2[:,0],G,G+h2[:,1]],-1).clip(0,1).astype(q['rgb'].dtype)
+    if q['sh'] is not None: v=q['sh'][k]; f=v.mean(2,keepdims=True); q['sh'][k]=f+(v-f)*(1-.8*w)[:,None,None]
+    print('one hue on the road:',len(k),'points, before',np.quantile(r*255,[.5,.9]).round(1),'after',np.quantile(np.linalg.norm(h2-mid,axis=1)*255,[.5,.9]).round(1)); return q
 part=from_torch(W0,g,-1.); zone=W0['limit'].get('zone') if W0.get('limit') else None; GT=W0['limit'].get('gates') if W0.get('limit') else None
 if zone is not None: q=zone.numpy().astype(int); part['kind']=(part['kind'].astype(int)|(np.abs(q)<<1)|((q<0)<<6)).astype(np.uint8)
-whole=part; part={k:(v[keep] if v is not None else None) for k,v in part.items()}; parts=[part]; styles={}; S=torch.load(D+world+'/styles.pt') if os.path.exists(D+world+'/styles.pt') else {}
+if o['road']: part=calm(part)
+if o['blots']:
+    # Big soft points away from every measured surface: haze between branches, bits of sky, things that the film saw only in passing. In the film's own view they belong to the picture, from the side they are blots.
+    from scipy.spatial import cKDTree
+    nf=int(W0.get('filmed',len(op))); s2=np.sort(part['scales'],1)[:,1]; ways=np.load(D+'pose.npz')['C']; e_=cKDTree(ways).query(part['means'],workers=8)[0]; big=np.flatnonzero((s2>.07)&(s2>.006*e_)&(e_<120)&(np.arange(len(s2))<nf)); air=cKDTree(np.load(D+'solid.npz')['v']).query(part['means'][big],workers=8,distance_upper_bound=.25)[0]; on=big[np.isfinite(air)]; on=on[s2[on]>.035*np.maximum(e_[on],3)]; big=big[~np.isfinite(air)]
+    part['limit'][big,3]=np.maximum(part['limit'][big,3]-np.radians(o['blots']),np.radians(8)); part['limit'][on,3]=np.maximum(part['limit'][on,3]-np.radians(.35*o['blots']),np.radians(8)); print('big soft points in the air:',len(big),'very soft ones on surfaces',len(on),'of',nf)
+if o['bonnet']:
+    # The film sees the road only from the edge of the bonnet on. What the points show nearer than that is a guess with dark smears from the bonnet; the ground of yard.py was put together from pictures that saw it.
+    m_=part['means']; j_=((m_[:,1]-g['y0'])/g['step']).astype(int).clip(0,g['height'].shape[0]-1); i_=((m_[:,0]-g['x0'])/g['step']).astype(int).clip(0,g['height'].shape[1]-1); low=np.flatnonzero(((part['kind']&1)>0)|(np.abs(m_[:,2]-g['height'][j_,i_])<.4)); part['limit'][low,4]=np.maximum(part['limit'][low,4],o['bonnet']); print('road points that keep away from the eye:',len(low))
+whole=part; part={k:(v[keep] if v is not None else None) for k,v in part.items()}; at_=np.arange(len(part['means']))
+if o['chain']:
+    from chains import chains
+    part,at_=chains(part,np.load(D+'pose.npz')['C'],o['chain'])
+parts=[part]; styles={}; S=torch.load(D+world+'/styles.pt') if os.path.exists(D+world+'/styles.pt') else {}
 if actors!='-':
     A=torch.load(D+actors+'/actors.pt',map_location='cpu',weights_only=False); a=A['splats']; ao=torch.sigmoid(a['opacities']).numpy(); k2=ao>.03; m=a['means'].numpy()[k2]; q=a['quats'].numpy()[k2]; q=q/np.linalg.norm(q,axis=1,keepdims=True); n=len(m)
     # forward, left, up -> right, up, back
@@ -44,7 +67,7 @@ if LL is not None: LN,LO,LC=[LL[k].numpy() for k in ('normal','open','cloud')]; 
 four=lambda i: (i.numpy().astype('<u4').view(np.uint8).reshape(-1,4)/255).astype(np.float32)
 RL=S.pop('_rule',None); skies={k:v['sky'] for k,v in S.items() if 'sky' in v}; READY={k for k,v in S.items() if v.get('full')}; S={k:v for k,v in S.items() if k=='_light'}  # the old way, one colour per point and look, was softer and spotted: only the skies are left of it
 if RL is not None: S['_rule']=dict(world4=four(RL['world']),users4=four(RL['users']) if RL['users'] is not None else None)
-for k,v in S.items(): styles[k]=[v['world4'][keep]]+([v['users4'][k2]] if actors!='-' else [])
+for k,v in S.items(): styles[k]=[v['world4'][keep][at_]]+([v['users4'][k2]] if actors!='-' else [])
 if CUT is not None:
     St=float(g['step']); Hg=g['height']
     def gz(x,y): i=np.clip((np.asarray(x)-g['x0'])/St,0,Hg.shape[1]-1.001); j=np.clip((np.asarray(y)-g['y0'])/St,0,Hg.shape[0]-1.001); a,b=np.floor(i).astype(int),np.floor(j).astype(int); u,v=i-a,j-b; return Hg[b,a]*(1-u)*(1-v)+Hg[b,a+1]*u*(1-v)+Hg[b+1,a]*(1-u)*v+Hg[b+1,a+1]*u*v

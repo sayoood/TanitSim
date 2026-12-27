@@ -59,6 +59,30 @@ The sorter of the page is C++ too (`cpp/order.cpp`); `PY=<python with ziglang> b
 
 `dense.py ... loo` predicts every finished picture from its neighbours. Use it to judge a change of the distances: more blocks within 2 pixels is better.
 
+## What the film never saw: clean models in Blender
+
+A film from a car shows every house from one side. Points learned from it are smears from behind, and a picture model paints something else in every picture. So everything beside the road is modelled once, painted with the film, and shown only where the film never looked.
+
+| Step | Program | What it does |
+|---|---|---|
+| a | `way.py <clip> <world> <folder>` | way of the camera every half metre, tone of every picture. All later files lie in `<folder>` |
+| b | `planes.py`, `pickhouses.py` | walls, eaves and roofs from the measured surface, or from corners picked in film pictures. Result: `houses.json` |
+| c | `textures.py` | every seen wall straightened, 2 cm per dot, from the best film picture for each place |
+| d | `dress.py` + `dress.json` | what a car or tree hid is continued from the same wall; missing windows are copies of windows of the same house |
+| e | `yard.py`, `yardfill.py` + `yard.json` | ground picture, 3 cm per dot. Road, pavement, grass from the film; road lines can be painted anew |
+| f | `strips.py` + `strips.json` | garden walls, fences, hedges, railings on measured lines |
+| g | `keyplants.py`, `cards.json`, `posts.json` | plants as upright pictures in the colours of the film; lamp posts and signs, their places from two lines of sight |
+| h | `branches.py` + `branches.json` | side streets and both ends of the street from pieces of the filmed street, houses of the second row |
+| h2 | `signs.py <clip> <folder>` | the real face of every sign, straightened from the film; `posts.json` says where |
+| i | `street3d.py`, `bodyground.py`, `blender/houses.py` | everything as triangles; Blender 5.2 builds houses, balconies, chimneys and bridges |
+| j | `clean.py`, then `solids.py`, `light.py` | one closed surface for shadows, light, LiDAR and collisions |
+| k | `clearhouses.py` or `limits.py` | from which side and distance a filmed point may be drawn |
+| l | `houses.py <clip> <world> <blender out> <folder>` | page file `houses.bin` with its picture pages |
+| m | `sides.py <clip>` | from which side every car was filmed, its colour, how a parked car stands. From other sides the page draws a clean car model |
+| n | `pack.py … road=<folder>` | one hue for the tar; afterwards `plates.mjs`, `steady.py`, `pattern.py`, `detail.py` measure the fine structure again on top of the finished models |
+
+Look at the result from the filmed places first (`shoot.mjs`, with and without `stage.bodies`): there nothing may change. Then look back, to both sides, and into the new streets.
+
 ## Rules that cost time to find
 
 - **The camera is the ruler.** It is fixed to the car, so its height over the road hardly changes. The depth pictures were wrong by up to 80 cm on dark road under a bridge. `ground.py` takes the height from the camera path and the fixed points.
