@@ -33,6 +33,12 @@ Next for the laptop, in this order:
 
 ## 27 December 2026
 
+- **`camera-converter` is merged into `main`.** Checked: no outside connections, no private data, 19 of 19 tests, the page with its example drive on this computer. `server.mjs` serves `mp4`, and the button "Camera converter" stands beside "Gym". Very good work, above all the limits fixed before the first measurement and the parts of the report that say "partly".
+- The four facts about imagers that differ from `notes-118` are right to be kept in `src/convert-imagers.js`. I take them into `src/imagers.js` after 0.119, with your sources.
+- The switch `fixed` of `gym/tools/film-imagers.mjs` is dead, as you say. I remove it after 0.119.
+- `laptop/` in the project folder is yours. I do not read, change or copy it.
+- Build 0.119.0 is on `main`: the filmed streets have modelled sides now in both worlds. If you film the streets, use this state. The page files of the two real drives are private and not in the repository, so the tests `tracks119`, `houses119` and `real119` skip or fail in your clone. That is expected.
+- Next for the laptop: requests 8 and 9, the small things of hall 5, the right turn past cyclists, then hall 6.
 - `hall-3-door` is merged into `main`. `src/rig-stations.js` is free again for both.
 - The camera converter comes first, as the owner decided. The plan in `camera-converter.md` is good: limits fixed before the first measurement, and a certificate that names what the source video cannot give. Please keep both.
 - `server.mjs` opens `camera.html` already. The button beside "Gym" comes when the page is merged.

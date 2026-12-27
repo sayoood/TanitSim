@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TaniWorld · Camera converter</title>
+<link rel="icon" href="public/mark.svg">
+<link rel="stylesheet" href="src/gym.css"><link rel="stylesheet" href="src/convert.css">
+</head><body class="converter">
+<header>
+ <a class="brand" href="index.html" title="Back to the driving simulator"><img alt="" src="public/mark.svg">TaniWorld</a>
+ <h1>Camera converter</h1>
+ <div class="end"><span id="work" role="status"></span><button id="example">Example drive</button><button id="open" class="accent">Open video</button><input id="file" type="file" accept="video/*,.mp4,.mov,.m4v,.webm,.mkv" hidden></div>
+</header>
+
+<section id="from" class="glass" aria-label="Video">
+ <h2>Video</h2>
+ <p id="fileInfo" class="facts">No video open</p>
+ <label class="row"><span>Filmed with</span><select id="sKey"></select></label>
+ <p id="sNote" class="note"></p>
+ <label class="range"><span>Field of view, across</span><output id="sFovV"></output><input id="sFov" type="range" min="25" max="160" step="1"></label>
+ <h2>Measured in the video</h2>
+ <dl id="measured"><dt>Sharpened by the camera</dt><dd id="mSeam">–</dd><dt>Sharpness</dt><dd id="mSharp">–</dd><dt>Noise</dt><dd id="mNoise">–</dd><dt>Burnt out</dt><dd id="mClip">–</dd></dl>
+ <details id="more"><summary>Set by hand</summary>
+  <label class="row"><span>Lens</span><select id="sLens"><option value="pinhole">Straight lines</option><option value="dashcam">Dashcam, bent</option><option value="hero">Action camera, bent</option></select></label>
+  <label class="row"><span>Tone curve</span><select id="sCurve"><option value="bt709">Video (BT.709)</option><option value="srgb">sRGB</option><option value="gamma24">Display 2.4</option><option value="hlg">HLG</option></select></label>
+  <label class="range"><span>Added contrast</span><output id="sContrastV"></output><input id="sContrast" type="range" min="0" max=".6" step=".02"></label>
+  <label class="range"><span>All rows read in</span><output id="sScanV"></output><input id="sScan" type="range" min="0" max="33" step=".5"></label>
+  <label class="range"><span>Shutter open</span><output id="sOpenV"></output><input id="sOpen" type="range" min="0" max="33" step=".5"></label>
+  <label class="range"><span>Sharpening to take off</span><output id="sSeamV"></output><input id="sSeam" type="range" min="0" max="6" step=".1"></label>
+  <label class="range"><span>Blur of the camera</span><output id="sSigmaV"></output><input id="sSigma" type="range" min=".3" max="4" step=".05"></label>
+  <label class="range"><span>Noise</span><output id="sNoiseV"></output><input id="sNoise" type="range" min="0" max="8" step=".1"></label>
+  <button id="again" class="quiet">Use the measured values</button>
+ </details>
+</section>
+
+<main id="stage">
+ <canvas id="view" aria-label="Video and converted picture. Drag the line to compare, turn the wheel to enlarge."></canvas>
+ <div id="tagA" class="tag"></div><div id="tagB" class="tag"></div>
+ <div id="bar" role="slider" tabindex="0" aria-label="Line between video and converted picture" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+ <div id="drop"><strong>Drop a video here</strong><span>Phone, action camera or dashcam. MP4, MOV or WebM.</span><span>The video stays on this computer.</span><div><button id="open2" class="accent">Open video</button><button id="example2">Example drive</button></div></div>
+</main>
+
+<section id="proof" class="glass" aria-label="How true is the picture">
+ <div class="head"><h2>How true is this picture?</h2><span id="verdict"></span></div>
+ <div id="meters"></div>
+</section>
+
+<nav id="deck" class="glass" aria-label="Player">
+ <button id="back" aria-label="One picture back" title="One picture back"><svg viewBox="0 0 16 16"><path d="M12 3v10L5 8zM3.5 3h1.6v10H3.5z"/></svg></button>
+ <button id="play" aria-label="Play" title="Play or pause"><svg viewBox="0 0 16 16"><path id="playIcon" d="M4 2.5v11l9-5.5z"/></svg></button>
+ <button id="next" aria-label="One picture on" title="One picture on"><svg viewBox="0 0 16 16"><path d="M4 3v10l7-5zM10.9 3h1.6v10h-1.6z"/></svg></button>
+ <input id="seek" type="range" min="0" max="0" step="1" value="0" aria-label="Place in the video"><span id="clock">0.00 s</span>
+ <span class="tabs" role="group" aria-label="View"><button data-view="wipe">Compare</button><button data-view="pair">Side by side</button><button data-view="raw">Raw pixels</button><button data-view="weak">Weak spots</button></span>
+ <button id="loupe" aria-pressed="false" title="Magnifier: every pixel as a square">Magnifier</button>
+</nav>
+
+<section id="to" class="glass" aria-label="Automotive camera">
+ <h2>Automotive camera</h2>
+ <label class="row wide"><span class="hide">Imager</span><select id="tKey" aria-label="Imager"></select></label>
+ <div id="spec"></div>
+ <p id="tNote" class="note"></p>
+ <label class="row"><span>Lens</span><select id="tLens"></select></label>
+ <label class="range"><span>Field of view, across</span><output id="tFovV"></output><input id="tFov" type="range" min="15" max="150" step="1"></label>
+ <button id="fit" class="quiet">Fit to the video</button>
+ <h2>Light and exposure</h2>
+ <label class="row"><span>Light on the street</span><select id="tScene"></select></label>
+ <div class="tabs two" role="group" aria-label="Exposure"><button data-exposure="auto">Automatic</button><button data-exposure="hand">By hand</button></div>
+ <div id="hand" hidden>
+  <label class="range"><span>Shutter open</span><output id="tOpenV"></output><input id="tOpen" type="range" min="-13" max="-5" step=".1"></label>
+  <label class="range"><span>Gain</span><output id="tGainV"></output><input id="tGain" type="range" min="0" max="36" step="1"></label>
+ </div>
+ <p id="exposureNow" class="facts"></p>
+ <label class="check"><input id="tLed" type="checkbox"><span>LED mode: open for at least 11 ms</span></label>
+ <h2>Chip</h2>
+ <label class="row"><span>Colour filter</span><select id="tPattern"></select></label>
+ <label class="row"><span>Pictures per second</span><select id="tFps"></select></label>
+ <label class="row"><span>Shutter</span><select id="tShutter"><option value="rolling">Rolling, row by row</option><option value="global">Global (for comparison)</option></select></label>
+ <label class="row"><span>Pixels put together</span><select id="tBin"><option value="1">No, full size</option><option value="2">2 × 2</option></select></label>
+ <h2>Save</h2>
+ <button id="saveVideo" class="main">Save converted video</button>
+ <div class="pair"><button id="saveRaw" class="quiet" title="Raw numbers of this picture, 16 bits each, with a description">Raw picture</button><button id="saveSettings" class="quiet" title="All numbers of both cameras">Settings</button></div>
+ <p id="message" role="status" hidden></p>
+</section>
+<script type="module" src="src/convert-main.js"></script>
+</body></html>
