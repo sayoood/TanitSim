@@ -20,6 +20,7 @@ REVIEW={'village':dict(frost=True, # all plants stood in white frost on that day
         11:('sprinter',(.72,.73,.74)),14:('fabia',(.74,.75,.75)),20:('bmw3',(.74,.75,.75)),24:(None,(.52,.075,.03)),29:('fabia',(.40,.41,.41)),32:('rs6',(.035,.037,.043)),35:('sprinter',(.74,.75,.74)),36:('astra',(.055,.058,.060)),37:('model3',(.76,.77,.77)),
         38:('sprinter',(.74,.75,.75)),39:('rs6',(.045,.048,.055)),42:('astra',(.013,.013,.015)),43:('fabia',(.27,.014,.013)),45:('fabia',(.013,.013,.015))},
     nomodel=[46],   # the red car of 43 once more
+    walled=[20,36],   # half behind a wall and mixed with its points: no new paint, it would colour the wall
     soft=[5,6,24],   # oncoming vehicles whose points stayed blurred: outside the exact replay their models show within 60 m
     ghosts=[12,13,15,17,21],
     parked=[8,11,12,13,14,15,17,20,21,29,35,36,37,38,42,43,46],

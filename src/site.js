@@ -14,7 +14,7 @@ import {racingLine,racePilot,driftPilot} from './race.js'
 import {trailPilot} from './offroad.js'
 import {parkPilot,approach} from './kerb-park.js'
 import {tripSpeed,trackTrip} from './route-track.js'
-import {isReal,realWorld,realZones,realGround,startReal,realTraffic,replayEgo,takeOver} from './real-world.js'
+import {isReal,realWorld,realZones,realGround,startReal,realTraffic,replayEgo,takeOver,steerAround,filmedWay} from './real-world.js'
 const {sin,cos,abs,min,max,hypot,sqrt,atan2,atan,tan,PI,floor,sign}=Math
 const clamp=(v,l,h)=>max(l,min(h,v)),wrap=a=>atan2(sin(a),cos(a))
 export const siteZones=[
@@ -343,6 +343,11 @@ export function sitePilot(sim){
  Object.assign(me,{lane:e.site.lane,m:e.site.m,off:0,path:site.path,x:e.x,z:e.z,h:e.h,v:max(0,e.v),w:ww,l,ground:e.body.y})
  const v=me.v,reach=clamp(v*2.4+v*v/5.4+10,16,150)
  delete me.points
+ // a filmed street: around something that stands in the lane, when nobody comes
+ const film=site.film?filmedWay(sim):null;if(film)me.path=site.path
+ const way=site.real&&!lane.junction?steerAround(sim,me,film??(d=>{let q=e.site.m+d,at=lane,i=0;while(q>at.length&&i<site.path.length){q-=at.length;at=net.lanes[site.path[i++]]}return net.along(at,q)})):null
+ if(way?.line)me.points=way.line
+ else if(film){me.points=[];for(let d=0;d<=reach;d+=2.2){const q=film(d);me.points.push([q.x,q.z,q.h,d])}}
  const hit=nearestThreat(net,me,[...sim.cars,...sim.people,...(sim.objects??[])],reach,.36)
  // A person who steps out behind a moving car ahead counts as well, not only the nearest hazard.
  const walker=hit.who?.kind==='person'?hit:nearestThreat(net,me,sim.people,reach,.36)
@@ -351,7 +356,10 @@ export function sitePilot(sim){
  // A planned drive ends with a stop; afterwards the car stays where it is until the trip is left.
  if(sim.trip?.status==='driving'&&sim.trip.driver==='pilot')v0=tripSpeed(sim,v0)
  else if(sim.trip&&sim.trip.status!=='driving')return {steer:0,throttle:0,brake:1,reverse:false}
+ if(way?.slow)v0=min(v0,way.slow)
  let a=follow(v,v0,hit.gap,v-hit.speed)
+ // Something that stands counts as well when another car drives between it and us (nearestThreat ranks the moving one first).
+ if(site.real){const s=nearestThreat(net,me,[...sim.cars.filter(c=>(c.v??0)<.3),...(sim.objects??[])],reach,.36);if(s.who)a=min(a,follow(v,v0,max(.15,s.gap-(way?.wait??0)),v))}
  if(walker.who&&walker!==hit)a=min(a,follow(v,v0,walker.gap,v-walker.speed))
  if(sim.trip?.status==='driving'&&sim.trip.driver==='pilot'&&sim.trip.distance-sim.trip.station<.6)a=min(a,v>.05?-2.2:-1)
  let ind=site.shiftDir??0
@@ -365,17 +373,17 @@ export function sitePilot(sim){
   if(lane.length-e.site.m<52)ind=via.turn==='left'?-1:via.turn==='right'?1:ind
  }else if(!lane.junction&&!lane.next.length)a=min(a,follow(v,v0,max(.1,lane.length-e.site.m-6),v))
  // Lane change plan of the ego: merge, overtake, return.
- const plan=laneChoice(sim,me,lane,hit,v0)
+ const plan=way?.aim||film?{off:0,dir:0}:laneChoice(sim,me,lane,hit,v0)
  const off=plan.off
  // Pure pursuit on the planned way, rear axle as reference.
  const L=clamp(3.6+v*.62,4.2,26),b=rearOffset(e)
  let q=e.site.m+L-b,at=lane,i=0
  while(q>at.length&&i<site.path.length){q-=at.length;at=net.lanes[site.path[i++]]}
- const p=net.along(at,q,at===lane||!at.junction?off:0),rx=e.x-b*sin(e.h),rz=e.z+b*cos(e.h)
+ const lanePoint=net.along(at,q,at===lane||!at.junction?off:0),p=way?.aim?.(L-b)??film?.(L-b)??lanePoint,rx=e.x-b*sin(e.h),rz=e.z+b*cos(e.h)
  const dx=p.x-rx,dz=p.z-rz,err=wrap(atan2(dx,-dz)-e.h),D=hypot(dx,dz)
  const steer=atan(2*wheelbase(e)*sin(err)/max(3,D)*(1+.0019*v*v))/.57
  const cmd=pedals(e,a)
- return {...cmd,reverse:false,steer:clamp(steer,-1,1),indicator:plan.dir||ind,yieldTo:hit.gap<9?hit.who?.id??null:null,reason}
+ return {...cmd,reverse:false,steer:clamp(steer,-1,1),indicator:way?.dir||plan.dir||ind,yieldTo:hit.gap<9?hit.who?.id??null:null,reason}
 }
 const follow=(v,v0,gap,dv,T=1.35,s0=2.4)=>{
  const A=1.9,B=2.7,want=s0+max(0,v*T+v*dv/(2*sqrt(A*B)))

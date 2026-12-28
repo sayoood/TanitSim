@@ -293,7 +293,7 @@ export function garage(loader){
    const [pw,ph]=plateSize[reg]??plateSize.eu
    const m=new T.Mesh(new T.PlaneGeometry(pw,ph),plateTexture(u.region,id,ev))
    // the catalogue points of a few scans lie inside the car or on the floor: keep the plate on the bumper skin
-   const half=e.size[2]/2,pz=rear?(p[2]<half*.8?half-.01:p[2]):(p[2]>-half*.8?-half+.01:p[2]),py=Math.max(.40,Math.min(.62,p[1]))
+   const half=e.size[2]/2,pz=rear?(p[2]<half*.8?half-.01:p[2]):(p[2]>-half*.8?-half+.01:p[2]),py=Math.max(.40,Math.min(.85,p[1]))
    m.position.set(sx(p[0]),sx(py),sx(pz)+(rear?.012:-.012));if(!rear)m.rotation.y=PI
    m.castShadow=false;root.add(m);plates.push(m)
   }

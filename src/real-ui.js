@@ -37,7 +37,7 @@ export function realUI({look,$,panel,add,fields,select,toast,close,get,redraw,re
    const row=(label,values,at,cb)=>{const s=select(label,values,at,cb);box.append(s.closest('label'));return s}
    row('Shown',['Yes','Removed'],e.hide?1:0,j=>{edit().hide=!!j;redraw()})
    if(a.kind!=='person'){
-    row('Paint',PAINTS.map(p=>p[0]),Math.max(0,PAINTS.findIndex(p=>p[1]?.join()===e.paint?.join())),j=>{const q=edit();if(PAINTS[j][1])q.paint=PAINTS[j][1];else{delete q.paint;for(const c of sim.cars)if(c.realId===a.id)delete c.paint}redraw()})
+    if(!a.walled)row('Paint',PAINTS.map(p=>p[0]),Math.max(0,PAINTS.findIndex(p=>p[1]?.join()===e.paint?.join())),j=>{const q=edit();if(PAINTS[j][1])q.paint=PAINTS[j][1];else{delete q.paint;for(const c of sim.cars)if(c.realId===a.id)delete c.paint}redraw()})
     row('Drawn as',['Filmed vehicle','Scanned car model'],e.model?1:0,j=>{const q=edit();if(j)q.model='scan';else{delete q.model;for(const c of sim.cars)if(c.realId===a.id)delete c.swap}redraw()})
     if(!a.still)row('Behaviour',['As filmed','Slower','Faster','Brakes hard now','Pulls out to the left'],e.stop!=null?3:e.cut?4:e.pace>1?2:e.pace<1?1:0,j=>{const q=edit();delete q.stop;delete q.cut;delete q.pace;if(j===1)q.pace=.6;if(j===2)q.pace=1.35;if(j===3)q.stop=R.t;if(j===4)q.cut={at:R.t,by:-1.7};redraw()})
    }

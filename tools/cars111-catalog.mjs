@@ -61,6 +61,7 @@ export function finishOf(id){
 }
 `
 // The file of the coach has its front to the back and names its tail lamps "front": the garage turns it (src/cars.js, turnRound), here are the points of the turned coach
+for(const [k,y] of [['bmw3',.785],['rs6',.727],['eclass',.82]]){const c=out.find(q=>q.key===k);if(c)c.plate.rear[1]=y} // the recess in the boot lid, measured in pictures (0.119)
 {const c=out.find(q=>q.key==='coach');if(c)Object.assign(c,{turned:true,lamps:{front:[[-.98,.92,-5.87],[.98,.92,-5.87]],rear:[[-1.099,1.412,5.863],[1.099,1.412,5.863]],turn:[[-1.06,.95,-5.8],[1.06,.95,-5.8],[-1.176,1.377,5.863],[1.176,1.377,5.863]]},plate:{front:[0,.62,-5.955],rear:[0,.7,6.048]},roof:[0,3.582,-.374]})}
 writeFileSync(path.join(SRCOUT,'cars-catalog.js'),head+'export const cars='+JSON.stringify(out,null,0).replace(/\},\{"key"/g,'},\n{"key"')+'\n'+tail)
 const intro=`# Cars 0.111: asset register

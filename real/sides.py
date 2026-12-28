@@ -48,6 +48,7 @@ for a in S['actors']:
     if not B: print(a['id'],a['kind'],'never in a picture'); continue
     B=np.sort(np.mod(B,2*np.pi)); gap=np.diff(np.r_[B,B[0]+2*np.pi]); k=int(np.argmax(gap)); lo=B[(k+1)%len(B)]; hi=B[k]; hi+=2*np.pi*(hi<lo); v=dict(view=[round(float(lo),3),round(float(hi),3)],near=round(near,1)); f=form(a)
     if a['id'] in REVIEW.get(c,{}).get('nomodel',[]): v['none']=1   # shown from its filmed side only, nothing from elsewhere
+    if a['id'] in REVIEW.get(c,{}).get('walled',[]): a['walled']=True
     v['near']=REVIEW.get(c,{}).get('hidden',{}).get(a['id'],v['near'])   # a part of it was hidden in the whole film: the model stands in outside the replay
     p,tone=paint(a,L or [(i,1) for i in range(0)])
     if f: v['form']=f

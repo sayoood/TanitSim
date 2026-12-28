@@ -89,9 +89,9 @@ export function realDetail(renderer,splat,real,file,origin={x:0,z:0}){
  const plates=realPlate(renderer,splat)
  // ---- where every road user was in each film picture: matrix from now to then; then for cars in a new paint: matrix from the street to the car, paint, filmed paint, size
  const WM=SLOTS*3+6,moves=new Float32Array(256*WM*4),texM=new T.DataTexture(moves,WM,256,T.RGBAFormat,T.FloatType);texM.internalFormat='RGBA32F';texM.minFilter=texM.magFilter=T.NearestFilter;texM.needsUpdate=true
- const U={colour:{value:null},depth:{value:null},pictures:{value:pictures.q},soft:{value:soft.q},maps:{value:maps.q},moves:{value:texM},last:{value:0},moment:{value:new Float32Array(SLOTS)},carried:{value:[0,0,0,0]},cars:{value:cars?.q??null},has:{value:new Float32Array(SLOTS)},before:{value:new Float32Array(SLOTS)},road:{value:roadOf(real)},field:{value:new T.Vector4(origin.x+real.scene.ground.x0,origin.z-real.scene.ground.y0,real.scene.ground.step,0)},toWorld:{value:new T.Matrix4},open:{value:new T.Vector2},clip:{value:new T.Vector2},cam:{value:Array.from({length:SLOTS},()=>new T.Matrix4)},at:{value:Array.from({length:SLOTS},()=>new T.Vector4)},count:{value:0},lens:{value:new T.Vector4(f,file.cx,file.cy,h)},screen:{value:new T.Vector2},rim:{value:new Float32Array(file.rim??Array(33).fill(h))},gain:splat.uniforms.gain,lift:splat.uniforms.lift,haze:splat.uniforms.haze,amount:{value:1},calm:{value:0},linear:{value:0},mode:{value:0},sign:{value:1}}
+ const U={colour:{value:null},depth:{value:null},pictures:{value:pictures.q},soft:{value:soft.q},maps:{value:maps.q},moves:{value:texM},last:{value:0},moment:{value:new Float32Array(SLOTS)},carried:{value:[0,0,0,0]},cars:{value:cars?.q??null},has:{value:new Float32Array(SLOTS)},before:{value:new Float32Array(SLOTS)},road:{value:roadOf(real)},field:{value:new T.Vector4(origin.x+real.scene.ground.x0,origin.z-real.scene.ground.y0,real.scene.ground.step,0)},toWorld:{value:new T.Matrix4},open:{value:new T.Vector2},clip:{value:new T.Vector2},cam:{value:Array.from({length:SLOTS},()=>new T.Matrix4)},at:{value:Array.from({length:SLOTS},()=>new T.Vector4)},count:{value:0},lens:{value:new T.Vector4(f,file.cx,file.cy,h)},screen:{value:new T.Vector2},rim:{value:new Float32Array(file.rim??Array(33).fill(h))},gain:splat.uniforms.gain,lift:splat.uniforms.lift,haze:splat.uniforms.haze,amount:{value:1},gone:{value:Array.from({length:SLOTS*4},()=>new T.Vector4)},goneSize:{value:Array.from({length:SLOTS*4},()=>new T.Vector2)},calm:{value:0},linear:{value:0},mode:{value:0},sign:{value:1}}
  const shader={glslVersion:T.GLSL3,uniforms:U,transparent:true,depthTest:true,depthWrite:false,toneMapped:false,fog:false,vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`precision highp float;precision highp int;precision highp sampler2DArray;
-uniform sampler2D colour,depth,moves,road;uniform vec4 field;uniform sampler2DArray pictures,soft,maps;uniform mat4 toWorld,cam[${SLOTS}];uniform vec4 at[${SLOTS}],lens,haze;uniform vec2 open,clip,screen;uniform float rim[33];uniform vec3 gain;uniform int count,mode,last;uniform float moment[${SLOTS}];uniform int carried[4];uniform float amount,linear,sign,calm;out vec4 result;
+uniform sampler2D colour,depth,moves,road;uniform vec4 field;uniform sampler2DArray pictures,soft,maps;uniform mat4 toWorld,cam[${SLOTS}];uniform vec4 at[${SLOTS}],lens,haze;uniform vec2 open,clip,screen;uniform float rim[33];uniform vec3 gain;uniform int count,mode,last;uniform float moment[${SLOTS}];uniform int carried[4];uniform float amount,linear,sign,calm;uniform vec4 gone[${SLOTS*4}];uniform vec2 goneSize[${SLOTS*4}];out vec4 result;
 vec3 lin(vec3 c){c=max(c,0.);return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
 // Lowest row of the film picture above the bonnet of the filming car.
 float edge(float x){float k=clamp(x/(lens.y*2.)*32.,0.,31.99);int i=int(k);return mix(rim[i],rim[i+1],k-float(i));}
@@ -121,6 +121,8 @@ void main(){
   far=length(X-E);}
  if(i>=count)continue;
   vec3 Y0=X,Ei=at[i].xyz;
+  // the shadow and the lamp light of a road user who stood here in that picture, and is somewhere else now
+  if(!mover&&!sky){bool stale=false;for(int j=0;j<4;j++){vec2 b=goneSize[i*4+j];if(b.x<=0.)break;vec4 g=gone[i*4+j];vec2 q=X.xz-g.xy;float along=q.x*g.z-q.y*g.w;if(along<b.x+1.2&&along>-b.x-4.&&abs(q.x*g.w+q.y*g.z)<b.y+.6)stale=true;}if(stale)continue;}
   if(mover){vec4 a=texelFetch(moves,ivec2(i*3,id),0),b=texelFetch(moves,ivec2(i*3+1,id),0),c=texelFetch(moves,ivec2(i*3+2,id),0);if(a.w<-1e6)continue;Y0=vec3(dot(a,vec4(X,1.)),dot(b,vec4(X,1.)),dot(c,vec4(X,1.)));}
   vec3 Y=(cam[i]*vec4(Y0,1.)).xyz;float z=-Y.z;if(z<.3)continue;vec2 p=vec2(lens.y+lens.x*Y.x/z,lens.z-lens.x*Y.y/z);
   float low=edge(p.x)-p.y,e0=min(min(p.x,lens.y*2.-p.x),min(p.y,low));if(e0<=.5)continue;
@@ -140,9 +142,10 @@ void main(){
  broad/=max(wb,1e-9);broad=mix(broad,vec3(dot(broad,vec3(.3,.59,.11))),calm*ground);vec3 det=wf>0.?fine/wf*top+broad*topB:vec3(0.);
  vec3 base=id==252?vec3(.85):texelFetch(colour,pt,0).rgb/max(D.w,.01);det*=amount;
  // a car in another paint: the film picture is complete here (points and fine structure), so every pixel can tell body from wheel, window and lamp.
- // The drawn distance is too rough for that (what the paint mirrors lies metres inside the car); where the view meets the shape of this car is better
+ // The drawn distance is too rough for that (what the paint mirrors lies metres inside the car); where the view meets the shape of this car is better.
+ // Deeper than the shape is a mirror image in the paint; clearly nearer is something else, for example the garden wall in front of a parked car
  if(fresh.a>0.){vec3 big=texelFetch(moves,ivec2(${SLOTS*3+5},id),0).xyz,e=inCar(id,vec4(E,1.)),w=inCar(id,vec4(v,0.)),own=e+w*d,room=max(abs(own-vec3(0.,big.z*.5,0.))-vec3(big.y,big.z,big.x)*.5,0.);float t0=onCar(e,w,big,false);
-  if(t0>1e8?length(room)<.45:abs(t0-d)*length(v)<(abs(D.z/D.y*255.-float(id))<.06?6.:1.5+.05*far))det=coat(clamp(base+det,0.,1.),t0>1e8?own:e+w*t0,big,texelFetch(moves,ivec2(${SLOTS*3+4},id),0).rgb,fresh.rgb)-base;}
+  if(t0>1e8?length(room)<.45:(d-t0)*length(v)<(abs(D.z/D.y*255.-float(id))<.06?6.:1.5+.05*far)&&(t0-d)*length(v)<.7+.02*far)det=coat(clamp(base+det,0.,1.),t0>1e8?own:e+w*t0,big,texelFetch(moves,ivec2(${SLOTS*3+4},id),0).rgb,fresh.rgb)-base;}
  if(id!=252)det*=exp(-haze.w*far);
  gl_FragDepth=clamp((clip.x/max(.02,d*.985-.04)+clip.y)*.5+.5,0.,1.);
  if(mode==0){vec3 g=det*gain;if(linear>.5){vec3 c=base*gain;result=vec4(lin(c+g)-lin(c),0.);}else result=vec4(max(g*sign,0.),0.);}
@@ -199,6 +202,10 @@ void main(){
   for(let i=0;i<SLOTS;i++){const o=live.find(o=>o.s===i),t=o&&items[o.q.i].t;U.has.value[i]=o&&items[o.q.i].car?1:0;U.before.value[i]=o&&items[o.q.i].front||0;U.moment.value[i]=state.pure&&t!=null?Math.max(0,1-abs(t-state.t)/.12):0}
   moves.fill(-1e7);for(const a of state.actors){matrix(B,a.x,a.y,a.z,a.h,a.pitch).invert();for(const o of live){const t=items[o.q.i].t,r=t==null?null:recorded(a.actor,t,true);if(!r||a.soft&&abs(t-state.t)>.22)continue;matrix(A,r.x,r.y,r.z,r.h,r.pitch??a.actor.p??0).multiply(B);const m=A.elements,k=(a.n*WM+o.s*3)*4;for(let j=0;j<3;j++)for(let c=0;c<4;c++)moves[k+j*4+c]=m[c*4+j]}
    const k=(a.n*WM+SLOTS*3)*4,m=B.elements;for(let j=0;j<3;j++)for(let c=0;c<4;c++)moves[k+j*4+c]=m[c*4+j];moves.set([...(a.painted?.paint??[0,0,0]),a.painted?1:0,...(a.painted?.was??[0,0,0]),1,...a.size,a.plain?2:1],k+12)}U.last.value=Math.max(0,...state.actors.map(a=>a.n));{const c=state.actors.filter(a=>a.carry).map(a=>a.n);for(let i=0;i<4;i++)U.carried.value[i]=c[i]??0}texM.needsUpdate=true
+  // Road users of the film who are not where that picture shows them: in a replay those who were taken away, otherwise all who move
+  {const here=new Set(state.actors.map(a=>a.n));for(const s of U.goneSize.value)s.set(0,0)
+   for(const o of live){const t=items[o.q.i].t;if(t==null)continue;const near=[];for(const a of real.scene.actors){if(!a.path||a.kind==='person'||state.replay&&(here.has(a.n)||!recorded(a,state.t)))continue;const r=recorded(a,t,true);if(!r)continue;const g=hypot(r.x-cam.matrixWorld.elements[12],r.z-cam.matrixWorld.elements[14]);if(g<60)near.push([g,a,r])}
+    near.sort((a,b)=>a[0]-b[0]).slice(0,4).forEach(([,a,r],j)=>{U.gone.value[o.s*4+j].set(r.x,r.z,Math.sin(r.h),Math.cos(r.h));U.goneSize.value[o.s*4+j].set(a.size[0]/2,a.size[1]/2)})}}
   const looks=state.style>.001;U.mode.value=looks?1:0;const signed=!!old&&!looks
   // sum of light in a floating point picture, otherwise brighter and darker one after the other
   if(looks){for(const q of [plus,plus2])blend(q.material,T.AddEquation,T.DstColorFactor,T.OneFactor);blend(minus.material,T.ReverseSubtractEquation,T.DstColorFactor,T.OneFactor)}else{blend(plus.material,T.AddEquation,T.OneFactor,T.OneFactor);blend(minus.material,T.ReverseSubtractEquation,T.OneFactor,T.OneFactor)}

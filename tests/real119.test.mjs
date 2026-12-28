@@ -56,6 +56,18 @@ for(const id of clips){
    }
   }
  })
+ test(id+': something stands in the lane: everybody waits for the gap, drives around it and goes on along the filmed way',()=>{
+  // city 2: a broken-down car and cones right behind it, 21: oncoming cars first, 7: only the way of the film; village 3: two filmed cars wait before us
+  for(const seed of id==='city'?[2,7,21]:[3,31]){
+   const s=start(id),R=s.site.real,E=S.ego,k=E.t.length-1;Object.assign(R.edits,vary(s,seed,['filmed']).edits);const block=(R.edits.add??[]).filter(o=>o.still||o.kind==='cone');let passed=0
+   for(let i=0;R.t<S.duration-.5;i++){if(blocked(s))takeWheel(s);step(s,R.replay?none:pilot(s));const e=s.ego
+    if(i%6===0)for(const c of [...s.cars,...s.objects])if(c.added&&hypot(c.x-e.x,c.z-e.z)<9)assert.ok(!overlap({...e,l:4.93,w:1.96},c),`change ${seed}, second ${R.t.toFixed(1)}: touched ${c.kind}`)}
+   for(const o of block){const q=s.ego;passed+=(o.x-q.x)*sin(o.h)-(o.z-q.z)*cos(o.h)<0||hypot(o.x-q.x,o.z-q.z)>60?1:0}
+   assert.ok(!R.replay&&passed===block.length,`change ${seed}: ${passed} of ${block.length} passed`)
+   let off=1e9;for(let i=0;i<=k;i+=2)off=Math.min(off,hypot(E.x[i]-s.ego.x,E.z[i]-s.ego.z));assert.ok(off<3,`change ${seed}: ${off.toFixed(1)} m beside the filmed way at the end`)
+   for(const o of s.cars.filter(c=>c.added&&c.still)){const w=R.edits.add.find(a=>hypot(a.x-o.x,a.z-o.z)<.05);assert.ok(w,'the standing car was pushed')}
+  }
+ })
  test(id+': every recorded road user stands where it was filmed',()=>{
   const s=start(id);for(let i=0;i<600;i++)step(s,none)
   let n=0;for(const a of S.actors){const q=recorded(a,s.site.real.t),c=[...s.cars,...s.people].find(c=>c.realId===a.id);if(!q){if(c)assert.ok(a.on.passed&&s.site.real.t>a.on.end,'road user '+a.id+' after its recording');continue}assert.ok(c,'road user '+a.id);n++;assert.ok(c.id<65533);assert.ok(hypot(c.x-q.x,c.z-q.z)<.12,a.id+' off by '+hypot(c.x-q.x,c.z-q.z))}
@@ -83,12 +95,11 @@ for(const id of clips){
   for(let seed=1;seed<=6;seed++){const s=start(id);Object.assign(s.site.real.edits,vary(s,seed,['filmed']).edits)
    for(let i=0;i<60*(S.duration-1);i++){if(blocked(s))takeWheel(s);step(s,s.site.real.replay?none:pilot(s));if(i%15)continue;const L=s.cars.filter(c=>!c.hidden&&(c.late||c.added));for(const c of L)for(const o of s.cars)if(o!==c&&!o.still&&hypot(o.x-c.x,o.z-c.z)<9&&!filmedSo(c,o,s.site.real.t))assert.ok(!hit(c,o),`change ${seed}, second ${s.site.real.t.toFixed(1)}: ${c.realId??'new'} and ${o.realId??'new'}`)}}
  })
- test(id+': the wheel can be taken without a jump and the pilot drives on in its lane',()=>{
+ test(id+': the wheel can be taken without a jump and the pilot drives on along the filmed line',()=>{
   for(const at of [6,16]){const s=start(id,{start:at});for(let i=0;i<30;i++)step(s,none);const before={...s.ego};assert.ok(takeWheel(s));step(s,pilot(s));assert.ok(hypot(s.ego.x-before.x,s.ego.z-before.z)<before.v/60+.05);assert.ok(abs(s.ego.v-before.v)<.3)
-   // a change of lane (around a slow car) is allowed; before and after it the car keeps the middle
-   const seen=[];for(let i=0;i<600;i++){step(s,pilot(s));seen.push([s.ego.site.lane,abs(s.ego.site.off),s.ego.site.junction])}
-   const change=seen.map((q,i)=>i&&q[0]!==seen[i-1][0]&&abs(q[1])>.7?i:-1).filter(i=>i>=0),off=Math.max(0,...seen.filter((q,i)=>i>240&&!q[2]&&!change.some(c=>abs(c-i)<150)).map(q=>q[1]))
-   assert.ok(change.length<3,'changes '+change.length);assert.ok(off<.6,'beside the lane '+off);assert.equal(s.contacts,0)}
+   // the filmed line, with the lane changes of the film: at most half a metre beside it
+   const E=S.ego;let off=0;for(let i=0;i<600;i++){step(s,pilot(s));if(i<90||i%5||s.site.around||!s.site.film)continue;let best=1e9;for(let k=1;k<E.x.length;k++){const dx=E.x[k]-E.x[k-1],dz=E.z[k]-E.z[k-1],l=dx*dx+dz*dz||1,u=Math.max(0,Math.min(1,((s.ego.x-E.x[k-1])*dx+(s.ego.z-E.z[k-1])*dz)/l));best=Math.min(best,hypot(E.x[k-1]+u*dx-s.ego.x,E.z[k-1]+u*dz-s.ego.z))}off=Math.max(off,best)}
+   assert.ok(off<.5,'beside the filmed line '+off);assert.equal(s.contacts,0)}
  })
  test(id+': a removed car is gone, a stopped car stays behind its plan',()=>{
   const a=S.actors.filter(a=>!a.still&&a.kind!=='person'&&a.n!==undefined).sort((a,b)=>(b.path.t.at(-1)-b.path.t[0])-(a.path.t.at(-1)-a.path.t[0]))[0],t0=Math.max(0,a.path.t[0])+1
