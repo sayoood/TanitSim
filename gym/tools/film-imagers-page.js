@@ -1,4 +1,4 @@
-// Film part about the image sensors of the cameras: runs inside TaniWorld (?bench&fixed), paints every sensor picture for its exact time.
+// Film part about the image sensors of the cameras: runs inside TaniWorld (?bench), paints every sensor picture for its exact time.
 import {camera,lensPreset,imagerRig} from '/src/data.js'
 import {IMAGERS,sizes,reach} from '/src/imagers.js'
 import {LOOK_PRESETS,cameraSettings} from '/src/camera-look.js'

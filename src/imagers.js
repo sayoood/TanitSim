@@ -1,18 +1,18 @@
 // Automotive image sensors ("imagers") that a camera of the rig can have. One line per part.
-// Published by the maker or a camera maker: px (pixels), pitch (micrometres), dr (brightness range in dB, best mode), lfm (the same while LED flicker is reduced), fps. Sources: docs/notes-118/imagers.md.
+// Published by the maker or a camera maker: px (pixels), pitch (micrometres), dr (brightness range in dB, best mode), lfm (the same while LED flicker is reduced), fps. Sources: docs/notes-118/imagers.md, and docs/notes-convert/imagers.md for the rates of IMX735 and IMX728 and the ranges of IMX390 and OX08D10.
 // drEst / pitchEst: not published in what we could read, so estimated or calculated. Electrons, read noise and lens are never published by these makers, except for the IMX490: see electrons().
 const part=(maker,name,use,px,pitch,dr,o={})=>({maker,part:name,use,px,pitch,dr,led:true,fps:60,...o})
 export const IMAGERS={
- imx735:part('Sony','IMX735','front',[5777,3017],2.1,130,{lfm:106,pitchEst:true,fpsEst:true}),
- imx728:part('Sony','IMX728','front',[3857,2177],2.1,120,{drEst:true,fpsEst:true}),
+ imx735:part('Sony','IMX735','front',[5777,3017],2.1,130,{lfm:106,pitchEst:true,fps:45}),
+ imx728:part('Sony','IMX728','front',[3857,2177],2.1,120,{drEst:true,fps:45}),
  imx490:part('Sony','IMX490','front',[2880,1860],3,123.6,{well:120000,read:.54,fpsEst:true}),
- imx390:part('Sony','IMX390','round',[2017,1217],3,110,{lfm:110}),
+ imx390:part('Sony','IMX390','round',[2017,1217],3,120,{lfm:110}),
  ar0823:part('onsemi','AR0823AT','front',[3840,2160],2.1,150),
  ar0820:part('onsemi','AR0820AT','front',[3848,2168],2.1,140,{led:false,fps:40}),
  ar0233:part('onsemi','AR0233AT','round',[2048,1280],3,140,{lfm:120}),
  ar0147:part('onsemi','AR0147AT','near',[1344,968],3,140),
  ox08b40:part('OmniVision','OX08B40','front',[3840,2160],2.1,140,{fps:36}),
- ox08d10:part('OmniVision','OX08D10','front',[3840,2160],2.1,140,{drEst:true,fps:45}),
+ ox08d10:part('OmniVision','OX08D10','front',[3840,2160],2.1,149,{lfm:140,drEst:true,fps:45}),
  ox03c10:part('OmniVision','OX03C10','round',[1920,1280],3,140),
  auto1h1:part('Samsung','ISOCELL Auto 1H1','front',[3840,2160],2.1,120,{drEst:true,fpsEst:true}),
  auto4ac:part('Samsung','ISOCELL Auto 4AC','near',[1280,960],3,120,{fpsEst:true})

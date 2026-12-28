@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url'
 import {serve} from '../../server.mjs'
 import {shots,PANELS} from './film-imagers-shots.mjs'
 const out=process.argv[2],arg=(k,d)=>process.argv.find(a=>a.startsWith('--'+k+'='))?.slice(k.length+3)??d,{chromium}=createRequire(path.join(process.env.TANI_MODULES??process.cwd(),'x.js'))('playwright-core');mkdirSync(out,{recursive:true})
-const W=+arg('w',2560),H=+arg('h',1440),fps=+arg('fps',60),only=arg('only',''),still=arg('still',''),server=serve(0);await new Promise(r=>server.once('listening',r));const url='http://127.0.0.1:'+server.address().port+'/?bench&fixed'
+const W=+arg('w',2560),H=+arg('h',1440),fps=+arg('fps',60),only=arg('only',''),still=arg('still',''),server=serve(0);await new Promise(r=>server.once('listening',r));const url='http://127.0.0.1:'+server.address().port+'/?bench'
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist','--disable-background-timer-throttling']})
 const open=async o=>{const c=await browser.newContext({bypassCSP:true,...o}),p=await c.newPage();p.setDefaultTimeout(0);p.on('pageerror',e=>console.log('page error',e.message.slice(0,600)));await p.goto(url,{timeout:180000});await p.waitForFunction(()=>globalThis.lab?.view,null,{timeout:180000});await p.waitForTimeout(4000);return p}
 try{
