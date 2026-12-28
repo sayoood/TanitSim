@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {covered,loadReal,place,vary,room,overlap,recorded,atTime,realZones,isReal,realTraffic,blocked,bring} from '../src/real-world.js'
+import {covered,glowAt,loadReal,place,vary,room,overlap,recorded,atTime,realZones,isReal,realTraffic,blocked,bring} from '../src/real-world.js'
 import {createSim,step,pilot,zones} from '../src/sim.js'
 import {takeWheel} from '../src/site.js'
 import {readShell,bodyShape} from '../src/real-solid.js'
@@ -149,4 +149,9 @@ test('road below a car: only what the film never saw free counts as covered',()=
  assert.equal(covered(car(t=>[0,Math.min(12+14*t,400),14]),ego).length,0,'a faster car ahead: the road is free as soon as it has moved on')
  const stops=covered(car(t=>[Math.min(3.5,Math.max(0,(t-8)*1.2)),Math.min(18+10*t,118),0]),ego);assert.ok(stops.length>0,'a car that stops at the side covers its place to the end')
  for(const q of stops)assert.ok(q[1]<-85&&q[3]<-90&&q[5]<1.4,'only its last place '+q);assert.equal(covered({kind:'person',size:[.5,.5,1.7],path:ego},ego).length,0)
+})
+// the glow of a rear lamp slid down to the wheels where the city street climbs, because the eye was taken for 1.5 m above zero
+test('the glow of a lamp lies on the line from the eye to the lamp, also high up on a hill',()=>{
+ for(const hill of [-3,0,4.6]){const eye={x:1,y:hill+1.4,z:0},lamp={x:2,y:hill+.9,z:-9},g=glowAt(lamp,eye);assert.ok(g.y<eye.y&&g.y>lamp.y&&g.y-lamp.y<.1,'hill '+hill);const u=(g.z-lamp.z)/(eye.z-lamp.z);assert.ok(abs(g.x-lamp.x-(eye.x-lamp.x)*u)<1e-9&&abs(g.y-lamp.y-(eye.y-lamp.y)*u)<1e-9);assert.ok(abs(1-g.size-u)<1e-9)}
+ const near=glowAt({x:0,y:1,z:-.5},{x:0,y:1.4,z:0});assert.ok(near.size>=.6,'very near it keeps most of its size')
 })
