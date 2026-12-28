@@ -1,7 +1,7 @@
 // Panel of a filmed street: replay or drive, looks, road users, own objects, traffic lights.
 import {LOOKS} from './real-view.js'
 import {takeWheel} from './site.js'
-import {place,vary} from './real-world.js'
+import {followFilm,place,vary} from './real-world.js'
 const PAINTS=[['Filmed paint',null],['White',[.93,.94,.95]],['Black',[.07,.07,.08]],['Red',[.72,.05,.06]],['Blue',[.06,.18,.55]],['Green',[.10,.38,.20]],['Yellow',[.95,.72,.06]],['Orange',[.93,.38,.05]],['Silver',[.68,.70,.72]]]
 const NAMES={car:'Car',van:'Van',truck:'Truck',bus:'Bus',bike:'Cyclist',motorbike:'Motorbike',person:'Person'}
 export function realUI({look,$,panel,add,fields,select,toast,close,get,redraw,restart}){
@@ -16,6 +16,7 @@ export function realUI({look,$,panel,add,fields,select,toast,close,get,redraw,re
   panel('Filmed street','<div class="split"><button id="realReplay">Replay the drive</button><button id="realDrive" class="primary">Take the wheel</button></div>')
   select('View',['Follow camera','Eye of the filming phone','Front','Cabin'],Math.max(0,['drone','film','front','cabin'].indexOf(look())),i=>{look(['drone','film','front','cabin'][i]);redraw()}).id='realView'
   $('realReplay').onclick=()=>filmed(0);$('realDrive').onclick=()=>{close();drive()}
+  const ways=[null,'left','straight','right'];select('Pilot at the next crossing',['As in the film','Turn left','Straight on','Turn right'],Math.max(0,ways.indexOf(sim.site.turn??null)),i=>{if(i)sim.site.turn=ways[i];else{delete sim.site.turn;if(!R.replay)followFilm(sim)}}).id='realTurn'
   const keys=Object.keys(LOOKS).filter(k=>(!LOOKS[k].style||get().styles().includes(LOOKS[k].style))&&(!LOOKS[k].at||get().styles().includes('sun-anywhere')))
   select('Weather and light',keys.map(k=>LOOKS[k].name),Math.max(0,keys.indexOf(L.look)),i=>{L.look=keys[i];delete L.sunTurn;delete L.sunHigh;redraw();open()}).id='realLook'
   const at=LOOKS[L.look]?.at;if(at){const S={turn:L.sunTurn??at[0],high:L.sunHigh??at[1]};fields(S,[['turn','Direction of the sun',0,360,1,'°'],['high','Height of the sun',2,60,.5,'°']],()=>{L.sunTurn=S.turn;L.sunHigh=S.high;redraw()})}

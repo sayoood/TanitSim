@@ -220,7 +220,7 @@ export function steerAround(sim,me,pose){
 /** The line our car really drove, for the pilot: pose(d) is the place d metres ahead. The lanes only say who goes first. null when the car is somewhere else. It ends when the visitor chooses a turn or a lane, and where the film ends. */
 export function filmedWay(sim){
  const site=sim.site,F=site.film,e=sim.ego,p=sim.world.real.scene.ego,net=sim.world.net,look=(a,b,by)=>{let best=1/0,at=a;for(let s=max(0,a);s<=min(p.length,b);s+=by){const q=atWay(p,s),g=(q.x-e.x)**2+(q.z-e.z)**2+(cos(q.h-e.h)<.3?400:0);if(g<best){best=g;at=s}}return [best,at]}
- if(site.turn||site.wish){site.film=null;site.path.length=0;return null}
+ if(site.wish){site.film=null;site.path.length=0;return null}
  let [best,at]=F.s==null?[1/0,0]:look(F.s-6,F.s+14,1);if(best>30)[best,at]=look(0,p.length,2);if(best>30){F.s=null;return null}
  const q=atWay(p,at);at+=(e.x-q.x)*sin(q.h)-(e.z-q.z)*cos(q.h);F.s=at
  if(at>p.length-4){site.film=null;site.path.length=0;return null}
@@ -347,7 +347,8 @@ export function replayEgo(sim,dt){
 }
 // Hand the wheel over: from here the car drives with physics.
 // The pilot then keeps to the filmed route, until the visitor chooses a turn.
-export function takeOver(sim,ground){const R=sim.site.real;if(!R?.replay)return false;const f=sim.world.real.scene.ego,k=f.t.length-1,goal=sim.world.net.nearestLane(f.x[k],f.z[k],f.h[k],4)?.lane.index;sim.site.film=goal==null?null:{goal,s:null};sim.site.path.length=0;R.replay=false;R.taken=R.t;const v=sim.ego.v,steer=sim.ego.steer;startBody(sim.ego,ground);sim.ego.steer=steer;sim.ego.v=v;return true}
+export function followFilm(sim){const f=sim.world.real.scene.ego,k=f.t.length-1,goal=sim.world.net.nearestLane(f.x[k],f.z[k],f.h[k],4)?.lane.index;sim.site.film=goal==null?null:{goal,s:null};sim.site.path.length=0}
+export function takeOver(sim,ground){const R=sim.site.real;if(!R?.replay)return false;followFilm(sim);R.replay=false;R.taken=R.t;const v=sim.ego.v,steer=sim.ego.steer;startBody(sim.ego,ground);sim.ego.steer=steer;sim.ego.v=v;return true}
 /** The replay follows the film and cannot brake. Does something that was changed or added (or a filmed car that waits for it) stand or drive in the way of our car, nearer than a calm stop needs? Then somebody has to drive: the page gives the wheel to the pilot. */
 export function blocked(sim){
  const R=sim.site?.real,red=R?.edits?.lights==='red';if(!R?.replay||!red&&!R.edits.add?.length&&!Object.values(R.edits.actors??{}).some(a=>a&&(a.pace!=null||a.stop!=null||a.cut||a.dx||a.dz)))return false

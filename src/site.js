@@ -313,6 +313,7 @@ export function route(sim){
   if(i>=0)site.path.splice(0,i+1);else site.path.length=0
  }
  c.lane=p.lane;c.m=p.m;c.path=site.path
+ if(site.turn&&site.film){site.film=null;if(!net.lanes[p.lane].junction)site.path.length=0} // the visitor wants another way than the film
  const goal=site.goal!=null?net.lanes[site.goal]:null
  if(!goal)site.side=null
  if(goal&&!site.path.length){const r=net.route(net.lanes[p.lane],goal),here=net.lanes[p.lane];site.side=r&&r[1]?{lane:p.lane,dir:r[1]===here.inner?-1:r[1]===here.outer?1:0}:null;if(r)site.path=c.path=r.slice(1).map(l=>l.index).filter((v,i,a)=>net.lanes[i?a[i-1]:p.lane].next.some(n=>n.index===v)||i<0)}

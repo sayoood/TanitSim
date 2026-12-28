@@ -68,6 +68,10 @@ for(const id of clips){
    for(const o of s.cars.filter(c=>c.added&&c.still)){const w=R.edits.add.find(a=>hypot(a.x-o.x,a.z-o.z)<.05);assert.ok(w,'the standing car was pushed')}
   }
  })
+ test(id+': the pilot keeps to the filmed way, and leaves it when the visitor chooses another turn',()=>{
+  const E=S.ego,far=s=>{let b=1e9;for(let i=0;i<E.x.length;i+=2)b=Math.min(b,hypot(E.x[i]-s.ego.x,E.z[i]-s.ego.z));return b},[at,turn,sec]=id==='city'?[15,'straight',17]:[14,'right',18]
+  for(const wish of [null,turn]){const s=start(id,{start:at});step(s,none);if(wish)s.site.turn=wish;takeWheel(s);for(let i=0;i<60*sec;i++)step(s,pilot(s));assert.equal(s.contacts,0);assert.ok(wish?far(s)>25:far(s)<2,`${wish??'as filmed'}: ${far(s).toFixed(1)} m from the filmed way`)}
+ })
  test(id+': every recorded road user stands where it was filmed',()=>{
   const s=start(id);for(let i=0;i<600;i++)step(s,none)
   let n=0;for(const a of S.actors){const q=recorded(a,s.site.real.t),c=[...s.cars,...s.people].find(c=>c.realId===a.id);if(!q){if(c)assert.ok(a.on.passed&&s.site.real.t>a.on.end,'road user '+a.id+' after its recording');continue}assert.ok(c,'road user '+a.id);n++;assert.ok(c.id<65533);assert.ok(hypot(c.x-q.x,c.z-q.z)<.12,a.id+' off by '+hypot(c.x-q.x,c.z-q.z))}
