@@ -18,7 +18,7 @@ def boxes(L,Wd,Hh):
 def one(q):
     z,g,P=load(); K,R,t,k,C=z['keys'],z['R'],z['t'],z['K'],z['C']; S=float(g['step']); Hg=g['height'].astype(np.float32); cv2.setNumThreads(1)
     gz=lambda x,y: float(cv2.remap(Hg,np.float32([[(x-g['x0'])/S]]),np.float32([[(y-g['y0'])/S]]),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)[0,0])
-    p0=np.array(q['xy'][0]); a0=REVIEW[c].get('nose',{}).get(q['id'],q['yaw'][0]); L,Wd,Hh=q['size']; up0=float(q.get('up',[0])[0]); V=[i for i in range(len(K)) if q['first']<=K[i]<=q['last']]; M=[]
+    p0=np.array(q['xy'][0]); a0=REVIEW[c].get('nose',{}).get(q['id'],q['yaw'][0]); L,Wd,Hh=REVIEW[c]['size'].get(q['id'],q['size']); up0=float(q.get('up',[0])[0]); V=[i for i in range(len(K)) if q['first']<=K[i]<=q['last']]; M=[]
     for i in V[::max(1,len(V)//40)]:
         lab=label(c,K[i])[::2,::2]; m=lab==q['id']; n=int(m.sum())
         if n>120: M.append((n,i,m,(lab>0)&~m))

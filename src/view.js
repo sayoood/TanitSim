@@ -438,9 +438,9 @@ export async function makeView(canvas){
    const key=(alive?'p':scan?'g'+(sim.site?regionOf(sim):'fr'):'')+(sim.site?a.kind+(a.avatar??'')+a.id:a.appearance?a.id+'/'+a.appearance:a.id)+(a.look||a.avatar||a.vehicle||a.model?'|'+[a.kind,a.avatar,a.vehicle,a.model,a.look?.model,a.look?.paint?.join(',')].join():'')
    if(!fleet.has(key)){
     let m=scan?traffic.make(a,sim.site?regionOf(sim):'fr'):null
-    m??=alive?actors.make(a,sim):a.story&&a.object?site.thing(a):a.object?hazardMesh(A,a):a.role&&!a.appearance?marchWalker(A,a):a.site?crewMesh(A.fleet,a.id):ped?walker(A.fleet,a.id,a.appearance):a.kind==='cyclist'?cyclist(A.fleet):a.kind==='bus'?bus(A.fleet,a.id):a.kind==='truck'?truck(A.fleet,a.id,A.verger):vehicle(A.fleet,a.id,false,a.look?.model?Math.max(0,carTable.findIndex(v=>v[0]===a.look.model)):undefined,a.look?.paint)
+    m??=alive?actors.make(a,sim):a.story&&a.object?site.thing(a):a.object?hazardMesh(A,a):a.role&&!a.appearance?marchWalker(A,a):a.site?crewMesh(A.fleet,a.id):ped?walker(A.fleet,a.id,a.appearance):a.kind==='cyclist'?cyclist(A.fleet):a.kind==='bus'?bus(A.fleet,a.id):a.kind==='truck'?truck(A.fleet,a.id,A.verger,a.look?.paint):vehicle(A.fleet,a.id,false,a.look?.model?Math.max(0,carTable.findIndex(v=>v[0]===a.look.model)):undefined,a.look?.paint)
     if(!alive&&!m.userData.garage){if(ped||a.kind==='cyclist')world.lightWalker(m);maps.mark(m,a.id);lightField.attach(m)}
-    if(m.userData.garage&&a.look?.paint)m.userData.paint(new T.Color().setRGB(...a.look.paint,T.LinearSRGBColorSpace))
+    if(m.userData.garage&&a.look?.paint)m.userData.paint(new T.Color().setRGB(...a.look.paint,T.LinearSRGBColorSpace),a.realId!=null)
     if(m.userData.garage)traffic.pose(m,a,Math.hypot(a.x-e.x,a.z-e.z),sim.time)
     scene.add(m);fleet.set(key,m)
    }

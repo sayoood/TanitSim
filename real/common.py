@@ -13,17 +13,32 @@ FIXED={'city':[58,63,76,81,96],'village':[26,48]}
 # ---- review by eye (contact sheet of every road user): what is parked, what is no road user at all, what is the same vehicle under two numbers, and which
 # vehicle type it is (length, width, height of the type as sold). skip: too short or mixed up, only left out of the still world. The programs measure the rest.
 # ghosts: parked vehicles that were never there (parts of other cars, read at a wrong distance; checked against the pictures taken when the car passed the place); nomodel: a second reading of a parked car, it keeps its points but gets no model. 21 of the village was a balcony
-REVIEW={'village':dict(ghosts=[12,13,15,17,21],
+# cars: which scanned model of the garage (src/cars-catalog.js, None = by size) comes closest to a filmed vehicle, and its paint (linear red, green, blue as in the garage: white .75, silver .4, black .013).
+# Read by eye in the film: a median of the pixels took glass, blur, lamps and the grey sky in the bonnet for paint, so black cars became light blue and white ones brown
+REVIEW={'village':dict(
+    cars={1:(None,(.70,.71,.72)),2:('fabia',(.66,.67,.68)),3:('astra',(.013,.013,.015)),4:('f150',(.020,.023,.029)),5:('fabia',(.028,.031,.038)),6:(None,(.03,.27,.25)),7:('fabia',(.050,.055,.065)),8:('fiat500',(.014,.014,.016)),
+        11:('sprinter',(.72,.73,.74)),14:('fabia',(.74,.75,.75)),20:('bmw3',(.74,.75,.75)),24:(None,(.52,.075,.03)),29:('fabia',(.40,.41,.41)),32:('rs6',(.035,.037,.043)),35:('sprinter',(.74,.75,.74)),36:('astra',(.055,.058,.060)),37:('model3',(.76,.77,.77)),
+        38:('sprinter',(.74,.75,.75)),39:('rs6',(.045,.048,.055)),42:('astra',(.013,.013,.015)),43:('fabia',(.27,.014,.013)),45:('fabia',(.013,.013,.015))},
+    nomodel=[46],   # the red car of 43 once more
+    soft=[5,6,24],   # oncoming vehicles whose points stayed blurred: outside the exact replay their models show within 60 m
+    ghosts=[12,13,15,17,21],
     parked=[8,11,12,13,14,15,17,20,21,29,35,36,37,38,42,43,46],
     none=[9,10,19,22,25,27,28,30,31,44],
     same={34:39,47:45,17:14},
     # its wheels cannot be seen: [x, y, heading, metres above the ground map], from its rear edge, lamp, roof fin and tyre read in five pictures (205 to 217; they meet within 1.3 px)
-    stands={14:(111.16,51.87,3.006,1.62)},
+    stands={14:(111.16,51.87,3.006,1.62),
+        # from their wheel hubs (hubs.json), read in two to four pictures, .1 to 2.5 px; three had stood the wrong way round. 43: badge, fog lamp, plate and one hub; 38: its badge, the rest is hidden
+        8:(189.68,60.62,.171,-.13),11:(85.38,22.27,-1.331,.12),20:(17.84,27.43,2.45,.15),35:(-122.46,-30.87,-2.69,.02),37:(-105.84,-17.157,.339,.03),42:(-124.94,-28.105,-2.642,-.03),43:(-122.98,-49.64,2.019,-.14),38:(-124.7,-17.2,-.75,0.)},
     kind={6:'truck',24:'truck',11:'van',35:'van'},
-    size={1:(7.6,2.50,3.45),2:(4.53,1.83,1.66),14:(4.65,1.88,1.66),3:(4.42,1.81,1.51),4:(5.40,1.95,1.92),5:(4.55,1.84,1.68),6:(8.2,2.50,3.35),7:(4.40,1.82,1.62),24:(8.6,2.50,3.40),32:(4.71,1.85,1.41),39:(4.69,1.83,1.47),45:(3.97,1.68,1.46),11:(4.90,1.90,1.97),8:(2.70,1.56,1.54),35:(4.40,1.85,1.84)}),
+    size={1:(7.6,2.50,3.45),2:(4.53,1.83,1.66),14:(4.65,1.88,1.66),3:(4.42,1.81,1.51),4:(5.40,1.95,1.92),5:(4.55,1.84,1.68),6:(8.2,2.50,3.35),7:(4.40,1.82,1.62),24:(8.6,2.50,3.40),32:(4.71,1.85,1.41),39:(4.69,1.83,1.47),45:(3.97,1.68,1.46),11:(4.90,1.90,1.97),8:(2.70,1.56,1.54),35:(4.40,1.85,1.84),
+          20:(4.25,1.74,1.53),37:(4.75,1.92,1.62),38:(5.99,2.04,2.60),42:(3.95,1.74,1.42),43:(4.44,1.84,1.71)}),
  'city':dict(
+    soft=[2,7,10,11,16,104],
+    cars={1:('astra',(.20,.20,.195)),2:('astra',(.022,.026,.028)),7:('fabia',(.022,.028,.038)),10:('fabia',(.014,.030,.070)),11:('fabia',(.030,.034,.035)),13:('fabia',(.75,.76,.76)),16:('bmw3',(.018,.030,.055)),21:('bmw3',(.013,.015,.020)),23:('fabia',(.015,.016,.020)),
+        34:('fabia',(.74,.74,.74)),38:('astra',(.74,.74,.74)),41:('fabia',(.11,.008,.012)),42:('fabia',(.26,.28,.31)),49:('sprinter',(.75,.76,.76)),70:('sprinter',(.70,.71,.65)),71:('fabia',(.013,.015,.019)),73:('rs6',(.27,.014,.018)),77:('rs6',(.013,.018,.028)),
+        78:('astra',(.42,.42,.41)),80:('astra',(.10,.31,.04)),84:('fabia',(.045,.060,.080)),88:('bmw3',(.32,.32,.33)),97:('fiat500',(.50,.52,.52)),104:('sprinter',(.013,.014,.018)),115:('rs6',(.013,.017,.025)),126:('fabia',(.75,.76,.76))},
     # the end of a way that was measured from boxes cut by the picture edge: [seconds, x, y, heading] from its wheels on the ground (ends.py); after: from here only its unfilmed flank is in the picture
-    ends={1:dict(after=39.35,paint=[.42,.43,.45],way=[[38.5,57.23,69.77,.263],[38.8,57.33,70.06,.20],[39.1,57.39,70.34,.14],[39.4,57.41,70.61,.09],[39.7,57.40,70.90,.05],[40.0,57.38,71.17,.02],[41.0,57.36,72.0,-.03],[42.5,57.31,72.8,-.06],[44.0,57.29,73.1,-.065],[60.0,57.29,73.1,-.065]])},
+    ends={1:dict(after=39.35,way=[[38.5,57.23,69.77,.263],[38.8,57.33,70.06,.20],[39.1,57.39,70.34,.14],[39.4,57.41,70.61,.09],[39.7,57.40,70.90,.05],[40.0,57.38,71.17,.02],[41.0,57.36,72.0,-.03],[42.5,57.31,72.8,-.06],[44.0,57.29,73.1,-.065],[60.0,57.29,73.1,-.065]])},
     hidden={97:99.,70:16.}, box={70:(.35,.25,.6)},
     nose={13:-1.3,21:.38,70:1.65,71:-1.37,73:-1.27,77:-1.42,78:-1.34,80:-1.35,84:-1.38,97:1.78,115:-1.42,126:-1.34},   # parked cars that parkfit.py places anew, and where the nose points (radians, seen in the pictures)   # box: how much larger than its box it is cut out (length, width, height); hidden: a part of it stood behind another car in the whole film: outside the replay a model from nearer than this (metres)
     parked=[13,21,23,70,71,73,77,78,80,84,97,115,126, 87,89,90,93],  # the last four: people who wait at the left bus stop

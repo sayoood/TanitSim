@@ -70,6 +70,7 @@ function patch(m,{dirt=false,dents=null}={}){
  }
  return m
 }
+const nearestFinish=c=>{const l=v=>Math.log(v+.01),d=f=>(l(c.r)-l(f[1]))**2+(l(c.g)-l(f[2]))**2+(l(c.b)-l(f[3]))**2;return finishes.reduce((b,f,i)=>d(f)<d(finishes[b])?i:b,0)}
 const rgb=(c,r,g,b)=>c.setRGB(r,g,b,T.LinearSRGBColorSpace)
 function paintMat(finish,near,dents){
  const [,r,g,b,metal,rough]=finish
@@ -327,9 +328,9 @@ export function garage(loader){
   }
   const colorMats=new Map()
   function paintOverride(lod,dn){
-   const k=st.color.getHex()+'|'+lod+(dn?'x'+dn.id:'')
+   const k=st.color.getHex()+'|'+lod+(st.finish??'')+(dn?'x'+dn.id:''),[,,,,metal,rough]=finishes[st.finish]??[,,,,.5,.3]
    if(!colorMats.has(k)){
-    const m=lod===0?new T.MeshPhysicalMaterial({side:T.DoubleSide,metalness:.5,roughness:.3,clearcoat:1,clearcoatRoughness:.06,envMapIntensity:1}):new T.MeshStandardMaterial({side:T.DoubleSide,metalness:.4,roughness:.38,envMapIntensity:.95})
+    const m=lod===0?new T.MeshPhysicalMaterial({side:T.DoubleSide,metalness:metal,roughness:rough,clearcoat:1,clearcoatRoughness:.06,envMapIntensity:1}):new T.MeshStandardMaterial({side:T.DoubleSide,metalness:metal*.8,roughness:rough+.08,envMapIntensity:.95})
     m.color.copy(st.color);patch(m,{dirt:true,dents:dn});colorMats.set(k,m)
    }
    return colorMats.get(k)
@@ -459,7 +460,9 @@ export function garage(loader){
     if(tag[0]==='F')w.steer.rotation.y=-steer
    }
   }
-  u.paint=(color)=>{
+  /** own: with the finish of the nearest paint of the list (plain white is not metallic), else half metallic. */
+  u.paint=(color,own=false)=>{
+   st.finish=color!=null&&own?nearestFinish(new T.Color(color)):null
    if(color==null){st.color=null}else{st.color=color.isColor?color.clone():new T.Color(color)}
    applyMaterials()
   }

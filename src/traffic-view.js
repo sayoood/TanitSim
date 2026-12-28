@@ -19,6 +19,7 @@ export function trafficKit({maps,lightField}){
  function choose(a,region){
   if(a.kind==='bus')return byKey.coach?{key:'coach'}:null
   if(a.kind==='truck')return null
+  if(byKey[a.look?.scan])return {key:a.look.scan} // the closest scan to a filmed car (real/common.py)
   const swap=a.look?.model?vehicles.findIndex(v=>v[0]===a.look.model):-1,index=swap>=0&&swap<6?swap:kindIndex(a.id),q=hash(a.id),job=a.realId!=null?null:a.blue?[1,region==='us'?'police-us':'police-de']:(duty[region]??[]).find(([share])=>q<share)
   if(!fits(modelFor(a.id,index,region),index))return null
   return {classIndex:index,livery:index===5?undefined:a.model==='gvt'?undefined:job?.[1]}

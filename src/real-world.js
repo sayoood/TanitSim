@@ -76,11 +76,18 @@ export function parting(ego,at,heading){
  const side=k>0&&k<x.length-1?Math.sqrt(best):abs((at.x-x[k])*cos(h[k])+(at.z-z[k])*sin(h[k])),turn=abs(atan2(sin(heading-h[k]),cos(heading-h[k]))),step=(v,a,b)=>{const u=max(0,min(1,(v-a)/(b-a)));return u*u*(3-2*u)}
  return step(side,1,3.5)*step(turn,.09,.26)*(1-step(turn,1.75,2.45))
 }
+/** 1 for a camera whose picture reaches far beyond what the film saw at this place (a side or rear camera, a very wide lens), 0 for one that looks along the filmed way.
+ *  heading: where the camera looks, half: half its angle of view. Houses close beside the car smear in such pictures, so the clean models lead there. */
+export function aside(ego,at,heading,half){
+ const {x,z,h}=ego;let k=0,best=1e18;for(let i=0;i<x.length;i++){const a=at.x-x[i],b=at.z-z[i],d=a*a+b*b;if(d<best){best=d;k=i}}
+ const u=max(0,min(1,(abs(atan2(sin(heading-h[k]),cos(heading-h[k])))+half-.87)/.14));return u*u*(3-2*u)
+}
 /** True when an eye looks at a road user from a side the film never saw (real/sides.py), from high above or from much nearer. Its points would show gaps there; a clean model stands in. strict: the eye is already above the street, where the smooth bodies of houses stand around it. */
 export function unfilmed(a,eye,strict=false){
  const s=a.sides;if(!s)return false
  if(strict&&a.still)return true
- const dx=eye.x-a.x,dz=eye.z-a.z,d=hypot(dx,dz),b=atan2(dx*cos(a.h)+dz*sin(a.h),dx*sin(a.h)-dz*cos(a.h)),mid=(s.view[0]+s.view[1])/2
+ const dx=eye.x-a.x,dz=eye.z-a.z,d=hypot(dx,dz);if(d<s.soft)return true // its points stayed blurred
+ const b=atan2(dx*cos(a.h)+dz*sin(a.h),dx*sin(a.h)-dz*cos(a.h)),mid=(s.view[0]+s.view[1])/2
  return abs(atan2(sin(b-mid),cos(b-mid)))-(s.view[1]-s.view[0])/2>(strict?.12:.24)||eye.y-(a.ground??0)-1.2>(strict?max(1,d*.12):max(2.2,d*.36))||d<max(s.near*.8,strict?30:0)
 }
 // people in clothes for the season of the films
@@ -94,13 +101,17 @@ function appear(sim,a){
  const e=sim.site.real.edits.actors?.[a.id]??{},walker=a.kind==='person',o=walker?{id:BASE+a.id,kind:'person'}:size({id:BASE+a.id,kind:KIND[a.kind]??'car'})
  Object.assign(o,{w:a.size[1],height:a.size[2],l:a.size[0],label:a.kind,v:0,s:0,d:0,off:0,dir:1,track:0,style:.5,brake:false,indicator:0,scripted:true,pinned:true,real:a.n,realId:a.id,still:!!a.still,parked:!!a.still&&!walker,wait:0})
  if(o.kind==='car')o.roll=[0,0,0,0,0]
- if(a.view)o.sides={view:a.view,near:a.near,none:!!a.none,after:a.after}
+ if(a.view)o.sides={view:a.view,near:a.near,none:!!a.none,after:a.after,soft:a.soft??0}
  if(a.stand)o.stand=a.stand
  if(a.tone)o.tone=a.tone
  if(walker)o.avatar=WINTER[a.id%WINTER.length]
- if(o.kind==='car'&&a.form)o.look={model:FORMS[a.form],...(a.paint?{paint:a.paint}:{})}
+ if(o.kind==='car'&&a.form)o.look={model:FORMS[a.form],...(a.scan?{scan:a.scan}:{}),...(a.paint?{paint:a.paint}:{})}
+ else if(o.kind==='truck'&&a.paint)o.look={paint:a.paint}
  return o
 }
+const linear=v=>.9*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+/** The model that stands in for a filmed vehicle has the paint of the film, or the one the user chose. */
+export function dress(c,a,paint){if(!c.look||c.dressed===paint)return;c.dressed=paint;c.look={...c.look,paint:paint?paint.map(linear):a.paint}}
 // The recorded place of an actor, or null while nobody has seen it yet.
 export function recorded(a,t){
  if(a.still)return {x:a.x,y:a.y,z:a.z,h:a.h,v:0,s:0}
@@ -144,7 +155,7 @@ export function realTraffic(sim,dt){
   const q=recorded(a,R.t)
   if(ed?.hide||!q&&!(c&&c.late)){if(c)list.splice(list.indexOf(c),1);continue}
   if(!c){if(!q)continue;c=appear(sim,a);Object.assign(c,{x:q.x,z:q.z,h:q.h,ground:q.y,v:q.v,way:q.s});list.push(c)}
-  c.changed=!!(ed&&(ed.pace!=null||ed.stop!=null||ed.cut));if(ed?.paint)c.paint=ed.paint;if(ed?.model)c.swap=ed.model
+  c.changed=!!(ed&&(ed.pace!=null||ed.stop!=null||ed.cut));if(ed?.paint)c.paint=ed.paint;dress(c,a,ed?.paint);if(ed?.model)c.swap=ed.model
   if(a.still){Object.assign(c,{x:a.x+(ed?.dx??0),z:a.z+(ed?.dz??0),h:a.h+(ed?.dh??0),ground:a.y,v:0,pitch:a.p??0});continue}
   const p=a.path,want=q?q.s:p.length,v=c.v,pace=ed?.pace??1,halt=ed?.stop!=null&&R.t>=ed.stop
   const hit=foreign.length&&!walker?gapOn(p,c.way??0,c,foreign,clamp(v*2.4+v*v/7+8,12,70)):{gap:1/0},red=walker?1/0:lightGap(sim,c,p);if(red<hit.gap){hit.gap=red;hit.who=null}

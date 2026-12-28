@@ -66,6 +66,12 @@ test('119: who turns off hands over to the clean models early, who changes the l
  assert.equal(at(20,-3.6,-east),0)                                                                      // driving against the film
  assert.ok(at(63,1,east)>.9)                                                                            // straight on where the film turned
 })
+test('119: side, rear and very wide cameras show the clean models near the car, a front camera keeps the film',async()=>{
+ const {aside}=await import('../src/real-world.js'),x=[],z=[],h=[];for(let i=0;i<60;i++){x.push(i);z.push(0);h.push(Math.PI/2)}
+ const ego={x,z,h},at={x:20,z:0},r=Math.PI/180,look=(yaw,fov)=>aside(ego,at,Math.PI/2+yaw*r,fov*r/2)
+ assert.equal(look(0,60),0);assert.equal(look(0,75),0);assert.equal(look(8,75),0)                       // front cameras, also in a gentle lane change
+ for(const [yaw,fov] of [[55,100],[-55,100],[140,90],[180,100],[0,120]])assert.equal(look(yaw,fov),1)     // side, rear, very wide
+})
 test('119: far beside the filmed way the clean models lead, not on it, beside it or beyond its end',async()=>{
  const {astray}=await import('../src/real-world.js'),x=[],z=[],h=[];for(let i=0;i<60;i++){x.push(i);z.push(0);h.push(Math.PI/2)}for(let i=1;i<60;i++){x.push(59);z.push(i);h.push(Math.PI)}
  const ego={x,z,h},at=(a,b)=>astray(ego,{x:a,z:b})
@@ -73,4 +79,16 @@ test('119: far beside the filmed way the clean models lead, not on it, beside it
  assert.ok(at(20,-6)>0&&at(20,-6)<at(20,-7));assert.equal(at(20,-9.5),1)              // in a side street
  assert.equal(at(-30,0),0);assert.equal(at(59,90),0)                                  // before the start and beyond the end
  assert.ok(at(75,0)>.9)                                                               // straight on where the film turned
+})
+test('119: a model that stands in for a filmed car has the paint of the film, or the one the user chose',async()=>{
+ const {dress}=await import('../src/real-world.js'),a={paint:[.013,.013,.015]},c={look:{model:'cream-hatchback-car',scan:'fabia',paint:a.paint}}
+ dress(c,a,undefined);assert.deepEqual(c.look.paint,a.paint)
+ const white=[.93,.94,.95];dress(c,a,white);assert.ok(c.look.paint.every(v=>v>.7&&v<.9));assert.equal(c.look.scan,'fabia')
+ const was=c.look;dress(c,a,white);assert.equal(c.look,was)                                              // nothing new while nothing changes
+ dress(c,a,undefined);assert.deepEqual(c.look.paint,a.paint)                                             // back to the film
+})
+test('119: an oncoming car whose points stayed blurred is a model near by and film points far away',async()=>{
+ const {unfilmed}=await import('../src/real-world.js'),car={x:0,z:0,h:0,ground:0,sides:{view:[-.3,.3],near:5,soft:60}},eye=d=>({x:0,y:1.3,z:-d})
+ assert.equal(unfilmed(car,eye(40)),true);assert.equal(unfilmed(car,eye(80)),false)
+ assert.equal(unfilmed({...car,sides:{...car.sides,soft:0}},eye(40)),false)
 })

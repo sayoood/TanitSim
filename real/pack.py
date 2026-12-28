@@ -29,19 +29,21 @@ for id_,e_ in REVIEW[c].get('ends',{}).items():   # the road where this moving c
 own=keep&(owner>0); keep&=owner==0; number={}
 def calm(q):
     """One hue along the tar. The training hides a part of the windscreen's colours in the road: patches of violet and green, a few steps strong, which the film does not have. Every road point keeps
-    its brightness; its hue goes to the middle of the 24 m around it, unless it is really coloured (red cycle path, leaves). The exact replay gets its own colours back through the fine structure."""
+    its brightness; its hue comes from the clean ground picture, which was put together from many film pictures: there a red cycle path is red and a stain is not. The exact replay gets its own colours back through the fine structure."""
     from branches import Main
     m=Main(o['road']+'/'); y=np.load(o['road']+'/yard.npz'); road=y['road']; X=q['means']; St=float(g['step']); j=((X[:,1]-g['y0'])/St).astype(int).clip(0,g['height'].shape[0]-1); i=((X[:,0]-g['x0'])/St).astype(int).clip(0,g['height'].shape[1]-1); low=np.flatnonzero(np.abs(X[:,2]-g['height'][j,i])<.2)
     t,d,_=m.at(X[low,:2]); a=((t-m.s0)/m.CE).astype(int).clip(0,road.shape[0]-1); b=((d+m.WD)/m.CE).astype(int).clip(0,road.shape[1]-1); on=(road[a,b]>0)&(np.abs(d)<m.WD-1); k,t=low[on],t[on]
     # A colour that changes with the direction is only known for the directions of the film. Near the car the road is seen steeper than there, and grey tar turned blue. So the colour is fixed to the middle direction of the film
     if q['sh'] is not None: v=-q['limit'][k,:3]; f=q['sh'][k]; q['rgb'][k]=(q['rgb'][k]+.85*.4886025*(-v[:,1:2]*f[:,0]+v[:,2:3]*f[:,1]-v[:,0:1]*f[:,2])*(q['limit'][k,3:4]<3.1)).clip(0,1).astype(q['rgb'].dtype); q['sh'][k]=f*.15
     C_=q['rgb'][k].astype(np.float64); h=np.c_[C_[:,0]-C_[:,1],C_[:,2]-C_[:,1]]; Y_=C_@[.3,.59,.11]
-    at=np.arange(t.min(),t.max()+4,4.); mid=np.array([np.median(h[np.abs(t-v)<12],0) if (np.abs(t-v)<12).sum()>30 else [np.nan]*2 for v in at]); ok=~np.isnan(mid[:,0]); mid=np.stack([np.interp(t,at[ok],mid[ok,u]) for u in (0,1)],-1); e=h-mid; r=np.linalg.norm(e,axis=1); u=np.clip((r-14/255)/(12/255),0,1); w=.9*(1-u*u*(3-2*u))
+    J_=json.load(open(o['road']+'/yard-pieces.json')); dot=float(y['dot']); P_=np.hstack([cv2.imread(f"{o['road']}/full/yard-{n_}.png")[:,:J_['step']+(0 if n_<J_['pieces']-1 else 9999)] for n_ in range(J_['pieces'])]).astype(np.float32)
+    iy,ix=((m.WD-d[on])/dot).astype(int).clip(0,P_.shape[0]-1),((t-m.s0)/dot).astype(int).clip(0,P_.shape[1]-1); hue=np.stack([cv2.GaussianBlur(P_[:,:,u_]-P_[:,:,1],(0,0),.2/dot)[iy,ix]/255 for u_ in (2,0)],-1).astype(np.float64)
+    at=np.arange(t.min(),t.max()+4,4.); mid=np.array([np.median((h-hue)[np.abs(t-v)<12],0) if (np.abs(t-v)<12).sum()>30 else [np.nan]*2 for v in at]); ok=~np.isnan(mid[:,0]); mid=hue+np.stack([np.interp(t,at[ok],mid[ok,u]) for u in (0,1)],-1); e=h-mid; r=np.linalg.norm(e,axis=1); w=np.full(len(e),.93)
     h2=h-e*w[:,None]; G=Y_-.3*h2[:,0]-.11*h2[:,1]; q['rgb'][k]=np.stack([G+h2[:,0],G,G+h2[:,1]],-1).clip(0,1).astype(q['rgb'].dtype)
     if q['sh'] is not None: v=q['sh'][k]; f=v.mean(2,keepdims=True); q['sh'][k]=f+(v-f)*(1-.8*w)[:,None,None]
     print('one hue on the road:',len(k),'points, before',np.quantile(r*255,[.5,.9]).round(1),'after',np.quantile(np.linalg.norm(h2-mid,axis=1)*255,[.5,.9]).round(1))
     # Long points in the road that are clearly brighter or darker than the clean ground picture (put together from many pictures) hold the sky's mirror image of one moment or the edge of the bonnet: they take its brightness
-    J_=json.load(open(o['road']+'/yard-pieces.json')); dot=float(y['dot']); P_=np.hstack([cv2.imread(f"{o['road']}/full/yard-{n_}.png")[:,:J_['step']+(0 if n_<J_['pieces']-1 else 9999)] for n_ in range(J_['pieces'])]).astype(np.float32); P_=cv2.GaussianBlur(P_@np.float32([.11,.59,.3]),(0,0),2)/255
+    P_=cv2.GaussianBlur(P_@np.float32([.11,.59,.3]),(0,0),2)/255
     lg=q['scales'][k].max(1)>.45; k3,t3,d3=k[lg],t[lg],d[on][lg]; e3=(q['rgb'][k3].astype(np.float64)@[.3,.59,.11])-P_[((m.WD-d3)/dot).astype(int).clip(0,P_.shape[0]-1),((t3-m.s0)/dot).astype(int).clip(0,P_.shape[1]-1)]
     off=np.array([np.median(e3[np.abs(t3-v)<12]) if (np.abs(t3-v)<12).sum()>30 else np.nan for v in at]); ok=~np.isnan(off); e3-=np.interp(t3,at[ok],off[ok]); u=np.clip((np.abs(e3)-10/255)/(14/255),0,1); w3=.9*u*u*(3-2*u); q['rgb'][k3]=(q['rgb'][k3]-(e3*w3)[:,None]).clip(0,1).astype(q['rgb'].dtype)
     if q['sh'] is not None: q['sh'][k3]=q['sh'][k3]*(1-.7*w3)[:,None,None].astype(q['sh'].dtype)

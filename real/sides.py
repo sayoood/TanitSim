@@ -52,10 +52,12 @@ for a in S['actors']:
     p,tone=paint(a,L or [(i,1) for i in range(0)])
     if f: v['form']=f
     if p: v['paint']=p; v['tone']=tone   # tone: the body as the film shows it, the measure for a new paint (src/real-splats.js)
+    if a['id'] in REVIEW.get(c,{}).get('cars',{}): q=REVIEW[c]['cars'][a['id']]; v['paint']=list(q[1]); v.update({'scan':q[0]} if q[0] else {})   # read by eye
+    if a['id'] in REVIEW.get(c,{}).get('soft',[]): v['soft']=60
     if a.get('still') and a['kind']!='person': v['stand']=stand(a)
     out[a['id']]=v; print(a['id'],a['kind'],a['size'],'seen from',np.degrees(v['view']).round(),'near',v['near'],f,p)
 json.dump(out,open(D+'sides.json','w'))
 for a in S['actors']:
-    for k in ('view','near','form','paint','tone','stand','none'): a.pop(k,None)
+    for k in ('view','near','form','paint','tone','stand','none','scan','soft'): a.pop(k,None)
     a.update(out.get(a['id'],{}))
 json.dump(S,open(F,'w'),separators=(',',':'))

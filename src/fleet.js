@@ -416,11 +416,15 @@ export function bus(data,i){
 
 // Sealed produce body or roll-up shutter. The source cab looks down −Z.
 // Rigid panels use their own UVs so the body and tail-lift stay in 3D.
-export function truck(data,id,atlas){
+export function truck(data,id,atlas,paint){
  const obj=vehicle(data,id,false,-1)
- const produce=id%2===0
- const art=common.get('livery')??new T.MeshStandardMaterial({map:atlas,roughness:.66,metalness:.093,color:0xe9e9ea})
+ const produce=id%2===0&&!paint
+ let art=common.get('livery')??new T.MeshStandardMaterial({map:atlas,roughness:.66,metalness:.093,color:0xe9e9ea})
  common.set('livery',art)
+ if(paint){ // a filmed truck: the white model in the paint of the film, without the adverts of the game
+  const own=new Map(),tint=m=>{if(!own.has(m)){const c=m.clone();c.color.multiply(new T.Color().setRGB(...paint.map(v=>v/.75),T.LinearSRGBColorSpace));own.set(m,c)}return own.get(m)}
+  obj.traverse(o=>{if(o.isMesh&&o.material?.color)o.material=tint(o.material)});art=tint(art)
+ }
  function decal(w,h,x,y,z,yaw,u,v,du,dv){
   const g=new T.PlaneGeometry(w,h),a=g.attributes.uv
   for(let k=0;k<a.count;k++)a.setXY(k,u+du*a.getX(k),1-v-dv*(1-a.getY(k)))

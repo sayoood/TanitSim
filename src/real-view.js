@@ -2,7 +2,7 @@
 // Everything is drawn with camera colours. Meshes of TaniWorld are lit by the filmed street itself: a small cube picture of it is taken while driving.
 import * as T from 'three'
 import {readWorld,realSplats} from './real-splats.js'
-import {filmed,unfilmed,aloft,astray,parting,atTime} from './real-world.js'
+import {filmed,unfilmed,aloft,astray,parting,aside,atTime} from './real-world.js'
 import {realSolid} from './real-solid.js'
 import {parseDetail,passing,realDetail,realPlate} from './real-detail.js'
 import {realLight} from './real-light.js'
@@ -11,6 +11,7 @@ const {sin,cos,abs,min,max,hypot,exp,ceil,PI}=Math,clamp=(v,l,h)=>max(l,min(h,v)
 // How much of the film's fine structure fits to a look (1 = all).
 const FINE={snow:.6}
 // look: [colour set and sky, wet road, snow on ground, haze, haze colour, lamps on, falling rain, falling snow, sunlight]
+const SKYLIGHT=new T.Vector3(.6,.8,.95)
 export const LOOKS={
  filmed:{name:'As filmed'},clear:{name:'Clear winter day',sun:1,clouds:.7,at:[60,21,.8]},gold:{name:'Low sun',sun:1,clouds:.8,at:[240,7,.62]},sun:{name:'Summer noon',style:'sun',sun:1,clouds:1,at:[60,44,.85]},evening:{name:'Evening',style:'evening',stones:.8},night:{name:'Night',style:'night',stones:1.2,lamps:1,dark:1},
  rain:{name:'Heavy rain',style:'rain',stones:1.2,wet:1,haze:.0022,hazeHue:[.47,.49,.53],rain:.85,dim:.6},snow:{name:'Snow',style:'snow',haze:.0028,hazeHue:[.88,.9,.93],snow:.7,cover:.92},
@@ -59,6 +60,11 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  }
  // ---- light for meshes: the street around the car, one side per picture
  const cube=new T.WebGLCubeRenderTarget(96,{type:T.HalfFloatType,generateMipmaps:false}),sides=new T.CubeCamera(.4,1500,cube),pmrem=new T.PMREMGenerator(renderer);let env=null,side=0,envAt=new T.Vector3(1e9,0,0),envLook=''
+ // The camera cut the bright sky off at white, so as a lamp it is too weak and not blue enough: it gets its strength back before it lights the meshes. A grey sky was not cut off and stays.
+ // SKYLIGHT: from filmed cars against their models in the same views (real/README.md)
+ const bright=new T.WebGLCubeRenderTarget(96,{type:T.HalfFloatType,generateMipmaps:false}),lens=new T.OrthographicCamera(-1,1,1,-1,0,1),lift=new T.ShaderMaterial({uniforms:{from:{value:null},face:{value:new T.Matrix3},more:{value:SKYLIGHT}},depthTest:false,depthWrite:false,toneMapped:false,vertexShader:'varying vec2 u;void main(){u=position.xy;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:'uniform samplerCube from;uniform mat3 face;uniform vec3 more;varying vec2 u;void main(){vec3 d=face*vec3(u,1.);vec3 c=textureCube(from,d).rgb;float m=max(c.r,max(c.g,c.b)),up=normalize(d).y;gl_FragColor=vec4(c*(1.+more*smoothstep(.62,.95,m)*smoothstep(.02,.12,up)),1.);}'}),quad=new T.Mesh(new T.PlaneGeometry(2,2),lift);quad.frustumCulled=false
+ const FACES=[[0,0,-1,0,-1,0,1,0,0],[0,0,1,0,-1,0,-1,0,0],[1,0,0,0,0,1,0,1,0],[1,0,0,0,0,-1,0,-1,0],[1,0,0,0,-1,0,0,0,1],[-1,0,0,0,-1,0,0,0,-1]] // right, up and forward of the six sides as WebGL stores them
  const wetPlate=new T.WebGLRenderTarget(960,540,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}),mirrorCam=new T.PerspectiveCamera()
  function takeSide(p,all=false){
   sides.position.copy(p);sides.updateMatrixWorld(true)
@@ -66,7 +72,7 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
   const old=renderer.getRenderTarget(),keep=splat.mesh.geometry.instanceCount,fine=detail?.group.visible;show('plain');if(detail)detail.group.visible=false
   for(let i=all?0:side;i<(all?6:side+1);i++){renderer.setRenderTarget(cube,i);renderer.clear();renderer.render(root,sides.children[i])}
   renderer.setRenderTarget(old);splat.mesh.geometry.instanceCount=keep;if(detail)detail.group.visible=fine;side=all?0:(side+1)%6
-  if(side===0){const next=pmrem.fromCubemap(cube.texture);env?.dispose();env=next;envAt.copy(p)}
+  if(side===0){lift.uniforms.from.value=cube.texture;FACES.forEach((f,i)=>{lift.uniforms.face.value.fromArray(f);renderer.setRenderTarget(bright,i);renderer.render(quad,lens)});renderer.setRenderTarget(old);const next=pmrem.fromCubemap(bright.texture);env?.dispose();env=next;envAt.copy(p)}
  }
  /** Load the pictures of a drive. */
  function prepare(sim,progress){
@@ -84,12 +90,15 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  /** True when this road user is drawn from the film and not as a model. */
  const natural=a=>(a.real>0||a.still&&a.realId!=null)&&!a.swap&&!a.loose&&!a.fall&&!strange(a)
  /** How far the eye has left the filmed way: the clean models take over earlier then. [angle taken off every limit, metres within which only models show] */
- const leaving=(sim,at)=>{if(!houses||!api.bodies||at.y<-1e5)return [0,0];const h=at.y-sim.world.land.height(at.x,at.z);const free=!sim.site.real.replay,ego=sim.world.real.scene.ego,p=free?parting(ego,at,sim.ego.h):0;return [.3*p,max(aloft(h),free?astray(ego,at):0,p)*api.around]}
+ const looking=(sim,c)=>{if(!c?.isPerspectiveCamera)return 0;const m=c.matrixWorld.elements;return aside(sim.world.real.scene.ego,{x:m[12],z:m[14]},Math.atan2(-m[8],m[10]),Math.atan(Math.tan(c.fov*Math.PI/360)*c.aspect))}
+ const leaving=(sim,at,side=0)=>{if(!houses||!api.bodies||at.y<-1e5)return [0,0];const h=at.y-sim.world.land.height(at.x,at.z);const free=!sim.site.real.replay,ego=sim.world.real.scene.ego,p=free?parting(ego,at,sim.ego.h):0;return [max(.3*p,.35*side),max(max(aloft(h),free?astray(ego,at):0,p)*api.around,80*side)]}
  // sides.after: from this second on only sides that the film never saw were in its picture (real/ends.py)
  // In the exact replay such a car is carried from 1.4 s before, and every oncoming vehicle in its last metres: its film pixels travel on its simple shape (real-detail.js), and neither points nor a model are drawn
  let moment=0,carrying=false,me=null
  const carried=a=>carrying&&!a.paint&&a.real>0&&(moment>a.sides?.after-1.4||passing(a,me))
  const eyeAt=new T.Vector3(0,-1e6,0),strange=a=>!carried(a)&&api.models!==false&&unseen(a)&&(!api.standing||a.sides?.none||api.standing(a)),unseen=a=>(moment>a.sides?.after||!(filming&&data?.follows)&&eyeAt.y>-1e5&&unfilmed(a,eyeAt,splat?.uniforms.leave.value.y>0))
+ /** Does a model that should stand in for a filmed vehicle still load? Its film points show until then; a recording waits. */
+ const lacking=sim=>api.models!==false&&!!api.standing&&sim.cars.some(a=>a.real>0&&!carried(a)&&!a.sides?.none&&unseen(a)&&!api.standing(a))
  let now={...LOOKS.filmed,k:0}
  // ---- lamps in front of the filmed traffic lights; they show only while the user has chosen another state
  const heads=new T.Group();heads.visible=false;root.add(heads);let headsOf=null
@@ -103,7 +112,7 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  /** Places, looks, lights and shadows for one moment. */
  function update(sim,w,far,eyes){
   if(!splat||id!==sim.world.real.id)return null
-  if(eyes)eyeAt.setFromMatrixPosition(eyes.matrixWorld);splat.uniforms.leave.value.set(...(api.leave??leaving(sim,eyeAt)));{const R=sim.site.real,q=R.replay?atTime(sim.world.real.scene.ego,R.t):null;moment=R.t;data.follows=!!q&&!R.apart&&hypot(sim.ego.x-q.x,sim.ego.z-q.z)<.6} // the exact replay shows filmed road users only; not so a camera at the side of the car (R.apart, real/data.mjs)
+  if(eyes)eyeAt.setFromMatrixPosition(eyes.matrixWorld);const side=looking(sim,eyes);splat.uniforms.leave.value.set(...(api.leave??leaving(sim,eyeAt,side)));{const R=sim.site.real,q=R.replay?atTime(sim.world.real.scene.ego,R.t):null;moment=R.t;data.follows=!!q&&!R.apart&&side<.5&&hypot(sim.ego.x-q.x,sim.ego.z-q.z)<.6} // the exact replay shows filmed road users only; not so a camera at the side of the car (R.apart, real/data.mjs)
   splat.still=null;if(houses)splat.still=houses.still=filming&&data.follows&&eyes?{cam:eyes,up:data.scene.camera.up,frame:data.frame??=new T.Vector2(data.scene.camera.cx??960,data.scene.camera.cy??540).divideScalar(data.scene.camera.f)}:null
   const U=splat.uniforms,R=w.real??{},L=LOOKS[R.look]??LOOKS.filmed,k=clamp(R.mix??1,0,1),e=sim.ego,pure=!!sim.site.real.replay&&!Object.values(sim.site.real.edits?.actors??{}).some(e=>e&&(e.hide||e.swap||e.kind));me=e;carrying=filming&&data.follows&&pure&&(L===LOOKS.filmed||k<=0)&&(R.neutral||!!detail&&R.detail!==false);now={...L,k};seen.clear();const actorsNow=new Map();for(const a of sim.cars)if(a.realId!=null)actorsNow.set(a.realId,a)
   for(const a of [...sim.cars,...sim.people]){if(!natural(a)||!(a.real>0)||carried(a))continue;E.set(a.pitch??0,-a.h,0);m.compose(v.set(a.x,a.ground,a.z),q.setFromEuler(E),one);splat.place(a.real,m);splat.paint(a.real,a.paint??null,a.paint?[a.l,a.w,a.height]:undefined,a.tone);const o=data.actorOf?.get(a.real),g=o?.lit,s=o?.swing,t=sim.site.real.t,x=s?again(s.t,t):0;splat.lit(a.real,g?valueAt(g,t):0,s?valueAt({t:s.t,v:s.a},x):0,s?valueAt({t:s.t,v:s.b},x):0);seen.add(a.real)}
@@ -200,6 +209,6 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  let plates=null
  /** Filmed colour, distance and road user for an eye (used to make detail.bin). */
  const plateOf=(cam,W,H)=>{plates??=realPlate(renderer,splat);if(houses&&api.bodies)plates.bodies=houses.plate;const p=plates.draw(cam,W,H);if(houses){plates.bodies=null;if(detail)detail.bodies=houses.plate}return p}
- const api={fineness:.42,around:400,leave:null,bodies:true,models:true,modelsReady:false,standing:null,housesReady:Promise.resolve(false),get houses(){return houses},root,bones,solid,plateOf,get detail(){return detail},detailReady:Promise.resolve(false),eye,windscreen,get mirrored(){return cube},get filming(){return filming},set filming(x){filming=!!x},prepare,update,before,light,natural,get now(){return now},get looks(){return [...(rules?.looks??[]),...(splat?.world.styles._light?['sun-anywhere']:[])]},lamp:relight,get splat(){return splat},get data(){return data},get ready(){return !!splat},set exact(x){exact=x;if(splat)splat.exact=x},filmed:t=>filmed(data,t)}
+ const api={fineness:.42,around:400,leave:null,bodies:true,models:true,modelsReady:false,standing:null,housesReady:Promise.resolve(false),get houses(){return houses},root,bones,solid,plateOf,get detail(){return detail},detailReady:Promise.resolve(false),eye,windscreen,get mirrored(){return cube},get filming(){return filming},set filming(x){filming=!!x},prepare,update,before,light,natural,lacking,get now(){return now},get looks(){return [...(rules?.looks??[]),...(splat?.world.styles._light?['sun-anywhere']:[])]},lamp:relight,get splat(){return splat},get data(){return data},get ready(){return !!splat},set exact(x){exact=x;if(splat)splat.exact=x},filmed:t=>filmed(data,t)}
  return api
 }
