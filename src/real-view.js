@@ -91,7 +91,7 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  const natural=a=>(a.real>0||a.still&&a.realId!=null)&&!a.swap&&!a.loose&&!a.fall&&!strange(a)
  /** How far the eye has left the filmed way: the clean models take over earlier then. [angle taken off every limit, metres within which only models show] */
  const looking=(sim,c)=>{if(!c?.isPerspectiveCamera)return 0;const m=c.matrixWorld.elements;return aside(sim.world.real.scene.ego,{x:m[12],z:m[14]},Math.atan2(-m[8],m[10]),Math.atan(Math.tan(c.fov*Math.PI/360)*c.aspect))}
- const leaving=(sim,at,side=0)=>{if(!houses||!api.bodies||at.y<-1e5)return [0,0];const h=at.y-sim.world.land.height(at.x,at.z);const free=!sim.site.real.replay,ego=sim.world.real.scene.ego,p=free?parting(ego,at,sim.ego.h):0;return [max(.3*p,.35*side),max(max(aloft(h),free?astray(ego,at):0,p)*api.around,80*side)]}
+ const leaving=(sim,at,side=0)=>{if(!houses||!api.bodies||at.y<-1e5)return [0,0];const h=at.y-sim.world.land.height(at.x,at.z);const free=!sim.site.real.replay,ego=sim.world.real.scene.ego,p=free?parting(ego,at,sim.ego.h):0;return [max(.3*p,.35*side),max(max(aloft(h),free?astray(ego,at):0,1-(1-p)**3)*api.around,80*side)]}
  // sides.after: from this second on only sides that the film never saw were in its picture (real/ends.py)
  // In the exact replay such a car is carried from 1.4 s before, and every oncoming vehicle in its last metres: its film pixels travel on its simple shape (real-detail.js), and neither points nor a model are drawn
  let moment=0,carrying=false,me=null
