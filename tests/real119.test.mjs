@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {loadReal,place,vary,recorded,atTime,realZones,isReal,realTraffic,blocked} from '../src/real-world.js'
+import {loadReal,place,vary,recorded,atTime,realZones,isReal,realTraffic,blocked,bring} from '../src/real-world.js'
 import {createSim,step,pilot,zones} from '../src/sim.js'
 import {takeWheel} from '../src/site.js'
 import {readShell,bodyShape} from '../src/real-solid.js'
@@ -11,6 +11,12 @@ const get=async(p,kind)=>{const b=fs.readFileSync(new URL(p,root));return kind==
 const clips=['village','city'].filter(id=>fs.existsSync(new URL(id+'/scene.json',root))&&JSON.parse(fs.readFileSync(new URL(id+'/scene.json',root))).net)
 const start=(id,real={})=>createSim(zones.findIndex(z=>z.site==='real:'+id),{egoModel:'q4',real:{replay:true,...real}})
 test('both filmed streets are listed as places',()=>{assert.equal(realZones.length,2);for(const z of realZones){assert.ok(isReal(z.site));assert.ok(zones.some(q=>q.site===z.site))}})
+test('a slow disk is asked again, a missing file is not, and a failure is never silent',async()=>{
+ const answers=(...codes)=>{let n=0;const f=async()=>{const c=codes[Math.min(n++,codes.length-1)];if(c==='cut')throw Error('cut');return {status:c,ok:c===200}};f.count=()=>n;return f}
+ const slow=answers(503,'cut',200);assert.equal((await bring('a',5,1,slow)).status,200);assert.equal(slow.count(),3)
+ const gone=answers(404);assert.equal(await bring('a',5,1,gone),null);assert.equal(gone.count(),1)
+ const dead=answers(503);await assert.rejects(bring('a',3,1,dead),/503/);assert.equal(dead.count(),3)
+})
 for(const id of clips){
  const D=await loadReal(id,get),S=D.scene
  test(id+': the replay is the recorded drive',()=>{

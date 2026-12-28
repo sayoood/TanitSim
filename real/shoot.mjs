@@ -6,7 +6,7 @@ const b=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle
 p.setDefaultNavigationTimeout(240000);p.on('console',m=>{if(m.text().startsWith('PROBE'))console.log(m.text())});p.on('pageerror',e=>console.log('ERR',e.stack.slice(0,500)))
 await p.goto(`http://127.0.0.1:${port}/?test&vehicle=q4`);await p.waitForFunction(()=>window.ready,null,{timeout:240000})
 await p.evaluate(async c=>{const {zones}=await import('/src/sim.js');await lab.reset(zones.findIndex(z=>z.site==='real:'+c));window.rw=await import('/src/real-world.js')},clip)
-await p.waitForFunction(()=>document.getElementById('indexing').hidden&&lab.view.stage.ready&&lab.view.stage.modelsReady,null,{timeout:240000});await p.evaluate(()=>lab.view.stage.detailReady);await p.waitForTimeout(2500)
+await p.waitForFunction(()=>document.getElementById('indexing').hidden&&lab.view.stage.ready&&lab.view.stage.modelsReady,null,{timeout:240000});{const m=await p.evaluate(()=>lab.view.stage.whole());if(m.length)throw Error('The street is not complete, missing: '+m)}await p.waitForTimeout(2500)
 fs.mkdirSync(out,{recursive:true});let n=0
 for(const q of list){
  const url=await p.evaluate(async q=>{

@@ -2,9 +2,10 @@
 // behind it correctly. One file per world (see real/export.py). Colours are camera colours, so no tone mapping is applied.
 import * as T from 'three'
 import {order as sortNow,opening,fastOrder} from './real-order.js'
+import {bring} from './real-world.js'
 const {min,max,ceil,floor}=Math,WIDE=2048,LIGHTS=24,CARS=32
 export async function readWorld(url,progress){
- const r=await fetch(url);if(!r.ok)throw Error(`${url}: ${r.status}`)
+ const r=await bring(url);if(!r)throw Error('Real world missing: '+url)
  const total=+r.headers.get('content-length')||0,parts=[];let have=0
  const rd=r.body.getReader();for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);have+=value.length;progress?.(total?have/total:0)}
  const all=new Uint8Array(have);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
