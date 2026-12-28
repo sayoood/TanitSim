@@ -2,6 +2,7 @@
 // The film sees every house from one side only. These bodies show the rest: seen from behind, from the side and from above. Within the way the film looked they are not
 // drawn at all, so the filmed views stay exactly as they were. They lie in the same depth picture as the points, so both hide each other correctly.
 import * as T from 'three'
+import {bring} from './real-world.js'
 /** houses.bin: head as text, then corners (place, picture place, turn, way of the film with its limit, light, rule), triangles. */
 export function parseHouses(buf){
  const d=new DataView(buf);if(d.getUint32(0,true)!==0x31534f48)throw Error('Not a file with houses')
@@ -97,6 +98,6 @@ export function realHouses(renderer,file,pictures,U,encoded){
  return Object.assign(out,{mesh:body,lamp,plate,shadow:{whole,leaves,box:head.box},head,pages,dispose(){g3.dispose();whole.material.dispose();leaves.material.dispose();g.dispose();g2.dispose();pages.dispose();for(const m of [body,lamp,plate]){m.removeFromParent();for(const c of m.children)for(const q of c.userData.both)q.dispose()}}})
 }
 export async function loadHouses(renderer,base,U,encoded){
- const r=await fetch(base+'houses.bin');if(!r.ok)return null
- const file=parseHouses(await r.arrayBuffer()),picture=n=>fetch(base+n).then(q=>{if(!q.ok)throw Error(n+': '+q.status);return q.blob()}).then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'})),pictures=await Promise.all(file.head.pages.map((n,i)=>Promise.all([picture(n),file.head.holes?.[i]?picture(file.head.holes[i]):null])));return realHouses(renderer,file,pictures,U,encoded)
+ const r=await bring(base+'houses.bin');if(!r)return null
+ const file=parseHouses(await r.arrayBuffer()),picture=n=>bring(base+n).then(q=>{if(!q)throw Error(n+' is missing');return q.blob()}).then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'})),pictures=await Promise.all(file.head.pages.map((n,i)=>Promise.all([picture(n),file.head.holes?.[i]?picture(file.head.holes[i]):null])));return realHouses(renderer,file,pictures,U,encoded)
 }

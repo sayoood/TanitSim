@@ -10,7 +10,7 @@ const b=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle
 try{
  await p.goto(`http://127.0.0.1:${port}/?test&vehicle=q4`);await p.waitForFunction(()=>window.ready)
  await p.evaluate(async c=>{const {zones}=await import('/src/sim.js');window.rw=await import('/src/real-world.js');window.sm=await import('/src/sim.js');window.site=await import('/src/site.js');window.T3=await import('three');window.rd=await import('/src/real-detail.js');await lab.reset(zones.findIndex(z=>z.site==='real:'+c),{egoModel:'q4',real:{replay:true}})},clip)
- await p.waitForFunction(()=>document.getElementById('indexing').hidden&&lab.view.stage.ready&&lab.view.stage.modelsReady);await p.evaluate(()=>lab.view.stage.detailReady);await p.waitForTimeout(1500)
+ await p.waitForFunction(()=>document.getElementById('indexing').hidden&&lab.view.stage.ready&&lab.view.stage.modelsReady);{const m=await p.evaluate(()=>lab.view.stage.whole());if(m.length)throw Error('The street is not complete, missing: '+m)}await p.waitForTimeout(1500)
  for(const sc of list){
   const dir=path.join(out,sc.name);fs.mkdirSync(dir,{recursive:true});const lines=[],t0=Date.now();let n=0
   const setup=await p.evaluate(async sc=>{

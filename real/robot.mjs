@@ -7,7 +7,7 @@ const {chromium}=createRequire(path.join(process.env.TANI_MODULES,'x.js'))('play
 const b=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=d3d11','--ignore-gpu-blocklist','--enable-gpu']}),p=await b.newPage({viewport:{width:1280,height:800}});p.setDefaultTimeout(600000);p.setDefaultNavigationTimeout(600000);p.on('pageerror',e=>console.log('ERR',e.stack.slice(0,400)))
 await p.goto(`http://127.0.0.1:${o.port}/?test&vehicle=q4`);await p.waitForFunction(()=>window.ready)
 await p.evaluate(async c=>{const {zones}=await import('/src/sim.js');await lab.reset(zones.findIndex(z=>z.site==='real:'+c),{egoModel:'q4',real:{replay:true,start:1}})},clip)
-await p.waitForFunction(()=>document.getElementById('indexing').hidden&&lab.view.stage.ready&&lab.view.stage.modelsReady);await p.waitForTimeout(1500)
+await p.waitForFunction(()=>document.getElementById('indexing').hidden&&lab.view.stage.ready&&lab.view.stage.modelsReady);{const m=await p.evaluate(()=>lab.view.stage.whole());if(m.length)throw Error('The street is not complete, missing: '+m)}await p.waitForTimeout(1500)
 const r=await p.evaluate(async every=>{
  const T=await import('three'),s=lab.state,st=lab.view.stage,land=s.world.land,net=s.world.net,f=T.DataUtils.fromHalfFloat,W=320,H=180,cam=new T.PerspectiveCamera(50,W/H,.1,400),found=[],px=new Uint16Array(W*H*4),far=[];st.exact=true;lab.render()
  // road users out of the way: the street itself is on trial

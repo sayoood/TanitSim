@@ -17,7 +17,11 @@ export const SOIL=['none','asphalt','paving','grass','gravel']
 const store=new Map(),waiting=new Map()
 export const isReal=key=>typeof key==='string'&&key.startsWith('real:')
 export const hasReal=id=>store.has(id)
-const web=async(path,kind)=>{const r=await fetch(new URL('../public/real/'+path,import.meta.url));if(!r.ok)throw Error('Real drive missing: '+path);return kind==='json'?r.json():r.arrayBuffer()}
+/** Fetches a file of a filmed street. Not there (404): null. A slow or interrupted answer is asked again, because a street without its houses looks whole at first sight. */
+export async function bring(url,tries=5,rest=400,get=fetch){
+ for(let k=1;;k++){let why;try{const r=await get(url);if(r.status===404)return null;if(r.ok)return r;why=Error(`${url}: ${r.status}`)}catch(e){why=e}if(k>=tries)throw why;await new Promise(go=>setTimeout(go,rest*2**(k-1)))}
+}
+const web=async(path,kind)=>{const r=await bring(new URL('../public/real/'+path,import.meta.url));if(!r)throw Error('Real drive missing: '+path);return kind==='json'?r.json():r.arrayBuffer()}
 export function loadReal(id,get=web){
  if(store.has(id))return Promise.resolve(store.get(id))
  if(!waiting.has(id))waiting.set(id,Promise.all([get(id+'/scene.json','json'),get(id+'/ground.bin','bin')]).then(([scene,ground])=>{store.set(id,ready(scene,ground));waiting.delete(id);return store.get(id)}))

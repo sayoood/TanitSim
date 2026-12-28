@@ -8,7 +8,7 @@ p.on('pageerror',e=>console.log('ERR',e.stack.slice(0,500)));fs.mkdirSync(out,{r
 try{
  await p.goto(`http://127.0.0.1:${port}/?test&vehicle=q4`);await p.waitForFunction(()=>window.ready)
  const n=await p.evaluate(async c=>{const {zones}=await import('/src/sim.js');await lab.reset(zones.findIndex(z=>z.site==='real:'+c),{egoModel:'q4',real:{replay:true}});window.rw=await import('/src/real-world.js');window.T3=await import('three');window.rd=await import('/src/real-detail.js');return lab.state.world.real.scene.camera.path.t.length},clip)
- await p.waitForFunction(()=>document.getElementById('indexing').hidden&&lab.view.stage.ready&&lab.view.stage.modelsReady);await p.waitForTimeout(1500);console.log('picture',await p.evaluate(()=>{const c=lab.view.renderer.domElement;return c.width+' x '+c.height}));const t0=Date.now();let k=0
+ await p.waitForFunction(()=>document.getElementById('indexing').hidden&&lab.view.stage.ready&&lab.view.stage.modelsReady);if((await p.evaluate(()=>lab.view.stage.whole())).includes('houses')&&fs.existsSync(new URL(`../public/real/${clip}/houses.bin`,import.meta.url)))throw Error('The houses and the ground did not arrive');await p.waitForTimeout(1500);console.log('picture',await p.evaluate(()=>{const c=lab.view.renderer.domElement;return c.width+' x '+c.height}));const t0=Date.now();let k=0
  for(let i=0;i<(views?views.length:n);i+=+step){
   const [png,map,car]=await p.evaluate(async ([i,at])=>{
    const s=lab.state,R=s.site.real,S=s.world.real.scene,st=lab.view.stage,t=at?S.camera.path.t[0]:S.camera.path.t[i];st.exact=true;R.t=t;R.replay=true;for(const k of Object.keys(R.edits))delete R.edits[k]
