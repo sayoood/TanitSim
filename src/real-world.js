@@ -324,7 +324,11 @@ function own(sim,dt){
   else if(!sim.cars.some(c=>c.id===id)){
    const q=net.nearestLane(o.x,o.z,o.h,6,null),c=size({id,kind:o.kind==='truck'?'truck':'car'});Object.assign(c,{x:o.x,z:o.z,h:o.h,v:0,s:0,d:0,off:0,dir:1,track:0,path:[],style:.5,wait:0,since:0,brake:false,indicator:0,ground:g.height(o.x,o.z)+.018,pinned:true,added:true,...(o.kind==='truck'?{}:{roll:[0,0,0,0,0]})})
    if(o.kind!=='truck')c.look={scan:o.scan??LIFELIKE[Math.abs(Math.round(o.x*7+o.z*13)+i)%LIFELIKE.length],...(o.paint?{paint:o.paint}:{})}
-   if(o.still||!q)Object.assign(c,{still:true,parked:!o.hazard,hazard:!!o.hazard});else Object.assign(c,{lane:q.lane.index,m:q.m,v:min(sim.ego.v,q.lane.speed)*.9,ahead:true}) // stays on the filmed road: a turn through filmed cars that do not expect it ends with both waiting for each other
+   if(o.still||!q){
+    // on its four wheels: one side can stand on the pavement
+    const at=(f,r)=>g.height(o.x+f*sin(o.h)+r*cos(o.h),o.z-f*cos(o.h)+r*sin(o.h)),[a,b,d,e]=[at(1.4,-.78),at(1.4,.78),at(-1.4,-.78),at(-1.4,.78)],y=(a+b+d+e)/4
+    Object.assign(c,{still:true,parked:!o.hazard,hazard:!!o.hazard,ground:y,stand:[y+.005,atan((a+b-d-e)/5.6),atan((b+e-a-d)/3.12)]})
+   }else Object.assign(c,{lane:q.lane.index,m:q.m,v:min(sim.ego.v,q.lane.speed)*.9,ahead:true}) // stays on the filmed road: a turn through filmed cars that do not expect it ends with both waiting for each other
    sim.cars.push(c)
   }
  })

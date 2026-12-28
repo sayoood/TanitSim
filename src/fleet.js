@@ -414,6 +414,19 @@ export function bus(data,i){
  return obj
 }
 
+/** The material with a new paint on the bright, colourless parts of its picture. */
+function painted(body,paint){
+ const m=body.material
+ const key='painted'+m.uuid+paint.join('_');if(common.has(key))return common.get(key)
+ const c=m.clone(),img=m.map.image,k=Object.assign(document.createElement('canvas'),{width:img.width,height:img.height}),g=k.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0)
+ const D=g.getImageData(0,0,k.width,k.height),d=D.data,lin=Float32Array.from({length:256},(_,i)=>i<=10?i/3294.6:((i/255+.055)/1.055)**2.4),srgb=v=>255*(v<=.0031308?12.92*v:1.055*Math.min(1,v)**(1/2.4)-.055),step=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)}
+ // the rims are as bright as the sheet metal: they are left out by their place, in the picture of the model
+ const {position:P,uv:U}=body.geometry.attributes,I=body.geometry.index,at=n=>I?I.getX(n):n;g.fillStyle='#000';g.fillRect(0,0,k.width,k.height);g.fillStyle=g.strokeStyle='#fff';g.lineWidth=2
+ for(let n=0,N=I?I.count:P.count;n<N;n+=3){const v=[at(n),at(n+1),at(n+2)];if(v.some(j=>P.getY(j)>.76||P.getZ(j)<-2.5))continue;g.beginPath();for(const j of v)g.lineTo(U.getX(j)*k.width,(m.map.flipY?1-U.getY(j):U.getY(j))*k.height);g.closePath();g.fill();g.stroke()}
+ const wheels=g.getImageData(0,0,k.width,k.height).data
+ for(let i=0;i<d.length;i+=4){if(wheels[i]>99)continue;const q=[lin[d[i]],lin[d[i+1]],lin[d[i+2]]],hi=Math.max(...q),w=step(.34,.52,hi)*(1-step(.35,.6,(hi-Math.min(...q))/(hi+1e-4)));if(w)for(let j=0;j<3;j++)d[i+j]=srgb(q[j]*(1-w+w*paint[j]/.75))}
+ g.putImageData(D,0,0);const t=new T.CanvasTexture(k);for(const p of ['flipY','colorSpace','wrapS','wrapT','anisotropy','channel'])t[p]=m.map[p];c.map=t;common.set(key,c);return c
+}
 // Sealed produce body or roll-up shutter. The source cab looks down −Z.
 // Rigid panels use their own UVs so the body and tail-lift stay in 3D.
 export function truck(data,id,atlas,paint){
@@ -422,8 +435,8 @@ export function truck(data,id,atlas,paint){
  let art=common.get('livery')??new T.MeshStandardMaterial({map:atlas,roughness:.66,metalness:.093,color:0xe9e9ea})
  common.set('livery',art)
  if(paint){ // a filmed truck: the white model in the paint of the film, without the adverts of the game
-  const own=new Map(),tint=m=>{if(!own.has(m)){const c=m.clone();c.color.multiply(new T.Color().setRGB(...paint.map(v=>v/.75),T.LinearSRGBColorSpace));own.set(m,c)}return own.get(m)}
-  obj.traverse(o=>{if(o.isMesh&&o.material?.color)o.material=tint(o.material)});art=tint(art)
+  // only the sheet metal: wheels, lamps, plates, glass and the dark plastic keep their colour
+  obj.children[0].material=painted(obj.children[0],paint);const c=art.clone();c.color.multiply(new T.Color().setRGB(...paint.map(v=>v/.75),T.LinearSRGBColorSpace));art=c
  }
  function decal(w,h,x,y,z,yaw,u,v,du,dv){
   const g=new T.PlaneGeometry(w,h),a=g.attributes.uv
