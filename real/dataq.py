@@ -49,14 +49,15 @@ def find(im):
 def iou(a,b): x=max(0,min(a[2],b[2])-max(a[0],b[0]))*max(0,min(a[3],b[3])-max(a[1],b[1])); return x/((a[2]-a[0])*(a[3]-a[1])+(b[2]-b[0])*(b[3]-b[1])-x+1e-6)
 def judge(im,labels):
     """labels: [box, type, large enough]; returns found, wanted, false alarms, alarms, overlaps"""
-    F_=find(im); used=set(); hit=0; want=0; ov=[]
+    F_=find(im); judge.last=F_; used=set(); hit=0; want=0; ov=[]
     for b,t,big in labels:
         o=sorted(((iou(b,q[0]),i) for i,q in enumerate(F_) if i not in used),reverse=True)
         if o and o[0][0]>.5: used.add(o[0][1]); ov.append(o[0][0])
         if big: want+=1; hit+=bool(o and o[0][0]>.5)
     strong=[i for i,q in enumerate(F_) if q[0][3]-q[0][1]>40]; return hit,want,sum(i not in used for i in strong),len(strong),ov
 fine=lambda im: float(np.abs(cv2.Laplacian(cv2.cvtColor(im,cv2.COLOR_BGR2GRAY).astype(np.float32),cv2.CV_32F)).mean())
-res={}; verdict=open(folder+'/verdict.jsonl','w')
+res={}; verdict=open(folder+'/verdict.jsonl','w'); boxes_=open(folder+'/detected.jsonl','w')   # what the detector saw, so that another counting rule needs no second look
+
 def alike(im,k): s=k/f_; return fine(im if abs(s-1)<.02 else cv2.resize(im,None,fx=s,fy=s,interpolation=cv2.INTER_AREA if s<1 else cv2.INTER_CUBIC))   # the film as a lens with k pixels focal length shows it
 LENS=sorted({round(json.loads(q)['k'][0]) for s in scen for q in open(f'{folder}/{s}/frames.jsonl')})
 # reference: the real film with outlines of the same road users
@@ -100,8 +101,10 @@ for s in scen:
         for q in qs:
             im,d,user,_=get(q); a=acc[q['camera']]; sp,nw=support(q,d,user); k=q['w']/q['W']; L=[]
             for u in q['users']:
-                g=q['seen'].get(str(u['n'])) if u['n'] else None; b=[g[0]*k,g[1]*k,(g[2]+1)*k,(g[3]+1)*k] if g else [max(0,u['box'][0]),max(0,u['box'][1]),min(q['w'],u['box'][2]),min(q['h'],u['box'][3])]; full=max(1,(u['box'][2]-u['box'][0])*(u['box'][3]-u['box'][1])); part=(b[2]-b[0])*(b[3]-b[1])/full; L.append((b,u['type'],b[3]-b[1]>40 and b[2]-b[0]>12 and part>.6 and (not g or g[4]*k*k>.3*(b[2]-b[0])*(b[3]-b[1]))))
-            h,w,fa,n,o=judge(im[...,::-1].copy(),L); a['det']+=[h,w,fa,n]; a['fit']+=o; a['support'].append(sp); a['new'].append(nw); fs=fine(im)/film_sharp[round(q['k'][0])]; a['sharp'].append(fs); why=[r for r,bad in (('little film',sp<.35),('soft',fs<.45),('labels not found',w>=2 and h<w/2)) if bad]; verdict.write(json.dumps(dict(scenario=s,file=q['file'],support=round(sp,3),unseen=round(nw,3),sharp=round(fs,2),found=[h,w],verdict='ok' if not why else 'reject' if sp<.2 or len(why)>1 else 'check',why=why))+'\n')
+                g=q['seen'].get(str(u['n']))
+                if not g: continue   # no visible pixel: hidden, nobody can find it
+                b=[g[0]*k,g[1]*k,(g[2]+1)*k,(g[3]+1)*k]; full=max(1,(u['box'][2]-u['box'][0])*(u['box'][3]-u['box'][1])); part=(b[2]-b[0])*(b[3]-b[1])/full; L.append((b,u['type'],b[3]-b[1]>40 and b[2]-b[0]>12 and part>.6 and g[4]*k*k>.3*(b[2]-b[0])*(b[3]-b[1])))
+            h,w,fa,n,o=judge(im[...,::-1].copy(),L); boxes_.write(json.dumps(dict(scenario=s,file=q['file'],boxes=[[round(v) for v in b]+[round(p,3),t_] for b,p,t_ in judge.last]))+'\n'); a['det']+=[h,w,fa,n]; a['fit']+=o; a['support'].append(sp); a['new'].append(nw); fs=fine(im)/film_sharp[round(q['k'][0])]; a['sharp'].append(fs); why=[r for r,bad in (('little film',sp<.35),('soft',fs<.45),('labels not found',w>=2 and h<w/2)) if bad]; verdict.write(json.dumps(dict(scenario=s,file=q['file'],support=round(sp,3),unseen=round(nw,3),sharp=round(fs,2),found=[h,w],verdict='ok' if not why else 'reject' if sp<.2 or len(why)>1 else 'check',why=why))+'\n')
         for i,a in enumerate(qs):
             for b in qs[i+1:]:
                 r=compare(a,b)

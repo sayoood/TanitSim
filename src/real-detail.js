@@ -55,7 +55,7 @@ export function chooseExtra(items,x,y,z,fx,fz,most=2){
  const l=[];items.forEach((q,i)=>{const c=hypot(q.x-x,q.y-y,q.z-z)+7*(1-(q.fx*fx+q.fz*fz));if(c<11)l.push({i,v:(1-c/11)**2})});l.sort((a,b)=>b.v-a.v);const rest=l[most]?.v??0;return l.slice(0,most).map(q=>({i:q.i,w:.12*(q.v-rest)+1e-5}))
 }
 /** Height of the measured road and where it is known, as a picture for the card. */
-export function roadOf(real){const g=real.scene.ground,n=g.nx*g.ny,a=new Float32Array(n*2);for(let i=0;i<n;i++){a[i*2]=real.H[i]/500;a[i*2+1]=real.kind[i]?1:0}const t=new T.DataTexture(a,g.nx,g.ny,T.RGFormat,T.FloatType);t.internalFormat='RG32F';t.minFilter=t.magFilter=T.NearestFilter;t.needsUpdate=true;return t}
+export function roadOf(real){const g=real.scene.ground,n=g.nx*g.ny,a=new Float32Array(n*4);for(let i=0;i<n;i++){a[i*4]=real.H[i]/500;a[i*4+1]=real.kind[i]?1:0;a[i*4+2]=real.paved?.[i]?1:0}const t=new T.DataTexture(a,g.nx,g.ny,T.RGBAFormat,T.FloatType);t.internalFormat='RGBA32F';t.minFilter=t.magFilter=T.NearestFilter;t.needsUpdate=true;return t}
 /** Filmed colour, distance and road user of every pixel for an eye. */
 export function realPlate(renderer,splat){
  let plate=null;const scene=new T.Scene,twin=splat.twin();scene.add(twin);let bodies=null

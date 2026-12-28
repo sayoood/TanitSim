@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {loadReal,place,vary,recorded,atTime,realZones,isReal,realTraffic,blocked,bring} from '../src/real-world.js'
+import {loadReal,place,vary,room,recorded,atTime,realZones,isReal,realTraffic,blocked,bring} from '../src/real-world.js'
 import {createSim,step,pilot,zones} from '../src/sim.js'
 import {takeWheel} from '../src/site.js'
 import {readShell,bodyShape} from '../src/real-solid.js'
@@ -46,8 +46,28 @@ for(const id of clips){
  })
  test(id+': every recorded road user stands where it was filmed',()=>{
   const s=start(id);for(let i=0;i<600;i++)step(s,none)
-  let n=0;for(const a of S.actors){const q=recorded(a,s.site.real.t),c=[...s.cars,...s.people].find(c=>c.realId===a.id);assert.equal(!!q,!!c,'road user '+a.id);if(!c)continue;n++;assert.ok(c.id<65533);assert.ok(hypot(c.x-q.x,c.z-q.z)<.12,a.id+' off by '+hypot(c.x-q.x,c.z-q.z))}
+  let n=0;for(const a of S.actors){const q=recorded(a,s.site.real.t),c=[...s.cars,...s.people].find(c=>c.realId===a.id);if(!q){if(c)assert.ok(a.on.passed&&s.site.real.t>a.on.end,'road user '+a.id+' after its recording');continue}assert.ok(c,'road user '+a.id);n++;assert.ok(c.id<65533);assert.ok(hypot(c.x-q.x,c.z-q.z)<.12,a.id+' off by '+hypot(c.x-q.x,c.z-q.z))}
   assert.ok(n>2)
+ })
+ test(id+': filmed road users drive on after their recording, along the lane, and nobody vanishes in front of a driver',()=>{
+  const s=start(id),w=s.world;let far=0
+  for(const a of S.actors){if(!a.on)continue;const p=a.on,n=a.path.t.length;assert.ok(p.t.length>=n&&abs(p.S[n-1]-a.path.S[n-1])<1e-9);far=Math.max(far,p.length-a.path.length)
+   for(let i=n;i<p.t.length;i++){const d=hypot(p.x[i]-p.x[i-1],p.z[i]-p.z[i-1]);assert.ok(p.t[i]>p.t[i-1],a.id+' time');assert.ok(d<1.6,a.id+' step '+d);if(d>.1&&a.kind!=='person'){const turn=Math.atan2(sin(p.h[i]-p.h[i-1]),cos(p.h[i]-p.h[i-1]));assert.ok(abs(turn)<.125,a.id+' turn '+turn)}assert.ok(abs(p.y[i]-w.land.height(p.x[i],p.z[i]))<.6,a.id+' height')}}
+  assert.ok(far>100,'longest added way '+far)
+  // exact replay: whoever is shown after the recording is outside the picture of the film (36.5 degrees to each side)
+  let after=0;for(let i=0;i<60*S.duration-60;i++){step(s,none);if(i%6)continue;const e=s.ego;for(const c of [...s.cars,...s.people]){const a=S.actors.find(a=>a.id===c.realId);if(!a?.on||s.site.real.t<=a.on.end)continue;after++;const dx=c.x-e.x,dz=c.z-e.z,f=dx*sin(e.h)-dz*cos(e.h)+c.l/2,r=abs(dx*cos(e.h)+dz*sin(e.h));assert.ok(f<0||r>.8*f,`${a.id} shown in the film picture at ${s.site.real.t.toFixed(1)}`)}}
+  assert.ok(after>50,'seen after the recording '+after)
+  // a slower driver: no car within 90 m disappears from one moment to the next
+  const q=start(id,{start:1});step(q,none);takeWheel(q);let was=new Map();for(let i=0;i<60*Math.min(24,S.duration-2);i++){step(q,q.ego.v>6?{steer:pilot(q).steer,throttle:0,brake:.3}:pilot(q));const now=new Map(q.cars.filter(c=>c.realId!=null).map(c=>[c.realId,hypot(c.x-q.ego.x,c.z-q.ego.z)]));for(const [n,d] of was)if(!now.has(n)){const p=S.actors.find(a=>a.id===n).on;assert.ok(d>90||!p||p.length-atTime(p,q.site.real.t).s<3,`car ${n} vanished at ${d.toFixed(0)} m, second ${q.site.real.t.toFixed(1)}`)}was=now}
+ })
+ test(id+': new things appear only where filmed cars can stop, and cars never stand inside each other',()=>{
+  // 15 m in front of a car at 49 km/h there is no room, 60 m in front there is
+  {const s=start(id),a=S.actors.filter(a=>a.path&&/car|van|truck/.test(a.kind)&&a.path.length>60).sort((a,b)=>b.path.V[0]-a.path.V[0])[0];s.site.real.t=a.path.t[0];const at=d=>{const p=a.path,i=p.S.findIndex(v=>v>=d);return {x:p.x[i],z:p.z[i]}};assert.equal(room(s,at(15),1),false)}
+  const corner=(c,i,j)=>[c.x+sin(c.h)*c.l/2*i+cos(c.h)*c.w/2*j,c.z-cos(c.h)*c.l/2*i+sin(c.h)*c.w/2*j],in_=(p,b)=>{const x=p[0]-b.x,z=p[1]-b.z;return abs(x*sin(b.h)-z*cos(b.h))<b.l/2-.15&&abs(x*cos(b.h)+z*sin(b.h))<b.w/2-.15},hit=(a,b)=>[-1,0,1].some(i=>[-1,0,1].some(j=>in_(corner(a,i,j),b)||in_(corner(b,i,j),a)))
+  // far away the film places a car within a metre or two: a pair that already touches in the recording says nothing about the simulation
+  const filmedSo=(c,o,t)=>{const [a,b]=[c,o].map(q=>{const w=S.actors.find(a=>a.id===q.realId),r=w&&!w.still?recorded(w,t):null;return r&&{...q,x:r.x,z:r.z,h:r.h}});return !!a&&!!b&&hit(a,b)}
+  for(let seed=1;seed<=6;seed++){const s=start(id);Object.assign(s.site.real.edits,vary(s,seed,['filmed']).edits)
+   for(let i=0;i<60*(S.duration-1);i++){if(blocked(s))takeWheel(s);step(s,s.site.real.replay?none:pilot(s));if(i%15)continue;const L=s.cars.filter(c=>!c.hidden&&(c.late||c.added));for(const c of L)for(const o of s.cars)if(o!==c&&!o.still&&hypot(o.x-c.x,o.z-c.z)<9&&!filmedSo(c,o,s.site.real.t))assert.ok(!hit(c,o),`change ${seed}, second ${s.site.real.t.toFixed(1)}: ${c.realId??'new'} and ${o.realId??'new'}`)}}
  })
  test(id+': the wheel can be taken without a jump and the pilot drives on in its lane',()=>{
   for(const at of [6,16]){const s=start(id,{start:at});for(let i=0;i<30;i++)step(s,none);const before={...s.ego};assert.ok(takeWheel(s));step(s,pilot(s));assert.ok(hypot(s.ego.x-before.x,s.ego.z-before.z)<before.v/60+.05);assert.ok(abs(s.ego.v-before.v)<.3)

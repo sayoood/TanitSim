@@ -50,14 +50,14 @@ void main(){vec2 s=gl_FragCoord.xy/vec2(768.,192.);float a=(s.x*2.-1.)*3.1415926
  function load(buf){if(caster){shadeScene.remove(caster);caster.geometry.dispose();caster=null}if(!buf)return;const s=readShell(buf),g=new T.BufferGeometry;g.setAttribute('position',new T.BufferAttribute(s.pos,3));g.setIndex(new T.BufferAttribute(s.index,1));g.computeBoundingBox();caster=new T.Mesh(g,shadeMat);caster.frustumCulled=false;shadeScene.add(caster);key=''}
  // modelled bodies (real-houses.js) throw their own shadows
  let bodies=null;function more(b){if(bodies)shadeScene.remove(bodies.whole,bodies.leaves);bodies=b;if(b)shadeScene.add(b.whole,b.leaves);key=''}
- const U={film:{value:none},plate:{value:null},rule0:{value:null},rule1:{value:null},rule2:{value:null},rule3:{value:null},turn:{value:null},sees:{value:null},skyA:{value:none},skyB:{value:none},air:{value:skyMap.texture},shade:{value:none},solid:{value:none},mirror:{value:none},cloudy:{value:0},grain:{value:none},rough:{value:0},crisp:{value:0},snow:{value:0},road:{value:none},field:{value:new T.Vector4(0,0,1,0)},
+ const U={film:{value:none},plate:{value:null},rule0:{value:null},rule1:{value:null},rule2:{value:null},rule3:{value:null},turn:{value:null},sees:{value:null},skyA:{value:none},skyB:{value:none},air:{value:skyMap.texture},shade:{value:none},solid:{value:none},mirror:{value:none},cloudy:{value:0},grain:{value:none},rough:{value:0},mild:{value:0},crisp:{value:0},snow:{value:0},road:{value:none},field:{value:new T.Vector4(0,0,1,0)},
   toWorld:{value:new T.Matrix4},open:{value:new T.Vector2},clip:{value:new T.Vector2},screen:{value:new T.Vector2},linear:{value:0},gain:{value:new T.Vector3(1,1,1)},lift:{value:new T.Vector3},
   mode:{value:new T.Vector4},sunTo:{value:new T.Vector3(0,1,0)},sunLight:{value:new T.Vector3},skyLight:{value:new T.Vector3},wb:{value:new T.Vector3(1,1,1)},expose:{value:1},shadeOf:{value:new T.Matrix4},shadeSize:{value:new T.Vector4},
   cars:{value:Array.from({length:CARS},()=>new T.Vector4)},box:{value:Array.from({length:CARS},()=>new T.Vector4)},tall:{value:new Float32Array(CARS)},who:{value:new Int32Array(CARS)},count:{value:0},
   haze:{value:new T.Vector4},wet:{value:0},time:{value:0},lights:{value:Array.from({length:LIGHTS},()=>new T.Vector4)},lightDir:{value:Array.from({length:LIGHTS},()=>new T.Vector4(0,-1,0,-2))},lightHue:{value:Array.from({length:LIGHTS},()=>new T.Vector3)},lightCount:{value:0}}
  const material=new T.ShaderMaterial({name:'real-light',glslVersion:T.GLSL3,uniforms:U,depthTest:true,depthWrite:true,transparent:true,blending:T.NoBlending,toneMapped:false,fog:false,vertexShader:FULL,fragmentShader:`precision highp float;precision highp int;
 #define SKY ${SKY}
-uniform sampler2D film,plate,rule0,rule1,rule2,rule3,turn,sees,skyA,skyB,air,shade,solid,mirror,road,grain;uniform vec4 field;uniform mat4 toWorld,shadeOf;uniform vec2 open,clip,screen;uniform vec3 gain,lift,sunTo,sunLight,skyLight,wb;uniform vec4 mode,shadeSize,haze;uniform float linear,expose,wet,time,cloudy,snow,rough,crisp,tall[${CARS}];
+uniform sampler2D film,plate,rule0,rule1,rule2,rule3,turn,sees,skyA,skyB,air,shade,solid,mirror,road,grain;uniform vec4 field;uniform mat4 toWorld,shadeOf;uniform vec2 open,clip,screen;uniform vec3 gain,lift,sunTo,sunLight,skyLight,wb;uniform vec4 mode,shadeSize,haze;uniform float linear,expose,wet,time,cloudy,snow,rough,mild,crisp,tall[${CARS}];
 uniform vec4 cars[${CARS}],box[${CARS}],lights[${LIGHTS}],lightDir[${LIGHTS}];uniform vec3 lightHue[${LIGHTS}];uniform int who[${CARS}],count,lightCount;out vec4 result;
 ${CAMERA}
 ${MEET}
@@ -97,7 +97,11 @@ void main(){
  // the points tell only roughly how far a pixel is; the measured surface knows it. A point behind that surface can not be right
  // (a modelled body, real-houses.js, is exact: neither its depth nor what is road has to be guessed)
  float body=clamp(-D0.z/max(D0.w,.02),0.,1.),same=0.,d1=1e9;vec3 Y=X;if(id==0&&body<.5&&(mode.y>.5||snow>0.||wet>0.||rough>0.)){float z1=texelFetch(solid,ivec2(s*vec2(textureSize(solid,0))),0).r*2.-1.;d1=clip.x/(z1-clip.y);if(z1<.9999&&(d1<d||d1-d<.4+.08*d)){same=1.;Y=E+v*d1;}}
- exact=body>.5;vec3 G=Y;if(body>.5)tar*=smoothstep(.55,.8,N.y);if(id==0&&body<.5&&(snow>0.||wet>0.||rough>0.)){float g=meet(E,v,d);if(g<1e8){tar=max(tar,max(smoothstep(.84,.92,d/g),smoothstep(.10,.05,abs(d1/g-1.))));if(tar>.4)G=E+v*g;}}
+ exact=body>.5;vec3 G=Y;if(body>.5)tar*=smoothstep(.55,.8,N.y);if(id==0&&body<.5&&(snow>0.||wet>0.||rough>0.)){float g=meet(E,v,d);if(g<1e8){tar=max(tar,max(smoothstep(.84,.92,d/g),smoothstep(.10,.05,abs(d1/g-1.))));if(tar>.4)G=E+v*g;}
+  // where the film did not measure the road surface, the road map says what is paved (pavedMap in src/real-world.js); the closing surface lies 8 cm deeper
+  // (loose points of the film can float up to 2 m before the road; there the road counts, too)
+  if(id==0&&v.y<-.012&&(same>.5||d1<4e2&&d1>d&&d1-d<1.9+.08*d)){vec3 W=E+v*d1;vec2 q=vec2(W.x-field.x,field.y-W.z)/field.z;ivec2 a=ivec2(floor(q));vec2 f=q-vec2(a);vec3 h=mix(mix(texelFetch(road,a,0).xyz,texelFetch(road,a+ivec2(1,0),0).xyz,f.x),mix(texelFetch(road,a+ivec2(0,1),0).xyz,texelFetch(road,a+ivec2(1,1),0).xyz,f.x),f.y);float m=smoothstep(.35,.7,h.z)*smoothstep(.35,.2,abs(W.y+.08-h.x));if(m>tar){tar=m;G=E+v*d1*(1.-.08/max(.2,E.y-W.y));}
+   N=normalize(mix(N,vec3(0.,1.,0.),m*.9));len=max(len,m);sky=max(sky,m*.75);}}
  // plain grey tar has no colour of its own: what is left of it comes from the phone
  float grey=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));c=mix(c,vec3(dot(c,vec3(.3,.59,.11))),.85*mode.z*min(rough,1.)*clamp(tar,0.,1.)*(1.-smoothstep(.03,.075,grey)));L=c;
  // the rule of this place
@@ -112,21 +116,22 @@ void main(){
  vec2 stone=vec2(0.);if(rough>0.&&tar>.4&&id==0){
   float t=(G.y-E.y)/min(v.y,-1e-4);vec3 vx=mat3(toWorld)*vec3(2.*open.x/screen.x,0.,0.),vy=mat3(toWorld)*vec3(0.,2.*open.y/screen.y,0.);vec2 px=(vx.xz-v.xz*vx.y/min(v.y,-1e-4))*t,py=(vy.xz-v.xz*vy.y/min(v.y,-1e-4))*t;
   // two turned layers, mixed by a slow pattern, so that nothing repeats
-  const mat2 turned=mat2(.819,.574,-.574,.819);float a=smoothstep(.3,.7,noise(G.xz*.6)),k=1./sqrt(a*a+(1.-a)*(1.-a));vec2 p=G.xz/2.56,q=turned*G.xz/2.56+.37;vec2 s0=textureGrad(grain,p,px/2.56,py/2.56).rg,s1=textureGrad(grain,q,turned*px/2.56,turned*py/2.56).rg;
-  stone=vec2(((s0.r-.502)*(1.-a)+(s1.r-.502)*a)*k*2.,mix(s0.g,s1.g,a));
+  const mat2 turned=mat2(.819,.574,-.574,.819);float a=smoothstep(.3,.7,noise(G.xz*.6)),k=1./sqrt(a*a+(1.-a)*(1.-a));vec2 p=G.xz/2.56,q=turned*G.xz/2.56+.37,gx=px*(1.+mild)/2.56,gy=py*(1.+mild)/2.56;vec2 s0=textureGrad(grain,p,gx,gy).rg,s1=textureGrad(grain,q,turned*gx,turned*gy).rg; // mild: a lens never draws a stone on one pixel alone
+  stone=vec2(((s0.r-.502)*(1.-a)+(s1.r-.502)*a)*k*2.,mix(s0.g,s1.g,a));stone.r=stone.r>0.?stone.r/(1.+2.2*mild*stone.r):stone.r/(1.-.6*mild*stone.r); // light stones stay stones and do not become white specks
   float plain=1.-smoothstep(.10,.24,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)));L*=max(0.,1.+rough*plain*smoothstep(.4,.8,tar)*stone.r);}
  // grass and fallen leaves of the clean ground: blades and tufts, by the same picture at two larger scales
  else if(rough>0.&&body>.5&&id==0&&tar<.4&&N.y>.7&&v.y<0.){
   float t=(G.y-E.y)/min(v.y,-1e-4);vec3 vx=mat3(toWorld)*vec3(2.*open.x/screen.x,0.,0.),vy=mat3(toWorld)*vec3(0.,2.*open.y/screen.y,0.);vec2 px=(vx.xz-v.xz*vx.y/min(v.y,-1e-4))*t,py=(vy.xz-v.xz*vy.y/min(v.y,-1e-4))*t;
   const mat2 turned=mat2(.819,.574,-.574,.819);float s0=textureGrad(grain,G.xz/3.1,px/3.1,py/3.1).r-.502,s1=textureGrad(grain,turned*G.xz/9.7+.37,turned*px/9.7,turned*py/9.7).r-.502,green=smoothstep(.03,.08,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)))*step(c.b,max(c.r,c.g))*smoothstep(.4,.2,tar);
-  L*=clamp(1.+rough*green*(1.7*s0+1.5*s1),.25,2.2);}
+  L*=clamp(1.+rough*green*(2.8*s0+2.5*s1),.25,2.2);}
  // fresh snow on all that looks up to an open sky; on the road the wheels take half of it away
  if(snow>0.){const vec3 lw=vec3(.3,.59,.11);float was=dot(c,lw),most=was*1.25+.05,have=dot(L,lw);if(have>most)L=mix(L,mix(L*most/have,c*most/max(was,.03),.5),snow); // the rule of a snowy place must not brighten tyres, windows and walls
   float g=noise(G.xz*.9)*.5+noise(G.xz*3.7)*.3+noise(G.xz*13.)*.2,up=smoothstep(.30,.72,N.y*min(1.,len*1.2)+(g-.5)*.35),free=smoothstep(.22,.55,sky),m=snow*up*free*mix(.93,.30+.55*smoothstep(.35,.62,g),step(.5,tar));vec3 white=enc(vec3(.74,.775,.82)*pow(clamp(cloud,.2,1.1),.8)*(.93+.14*noise(G.xz*21.)));L=mix(L,white*mix(1.,clamp(.72+.45*dot(c,vec3(.333)),0.,1.),.35),m);}
  // wet road: darker, and a mirror at flat angles; water stands where the road is low
- if(wet>0.&&tar>.1){float flat1=1.-clamp(-e.y,0.,1.),grain=noise(G.xz*2.3)*.5+noise(G.xz*.7+3.)*.5,pool=smoothstep(.48,.80,noise(G.xz*.23+11.)*.55+noise(G.xz*1.1+7.)*.3+noise(G.xz*4.)*.15),f=.02+.98*pow(flat1,5.),m=clamp(tar*wet*f*mix(mix(.75,1.3,grain),1.7,pool),0.,.92);
+ if(wet>0.&&tar>.1){float dull=max(L.r,max(L.g,L.b))-min(L.r,min(L.g,L.b));L=mix(L,dot(L,vec3(.3,.59,.11))*vec3(.98,1.,1.03),.8*tar*(1.-smoothstep(.05,.13,dull))); // wet tar is grey: a violet or brown tint of the colour rule does not belong to it
+  float flat1=1.-clamp(-e.y,0.,1.),grain=noise(G.xz*2.3)*.5+noise(G.xz*.7+3.)*.5,pool=smoothstep(.48,.80,noise(G.xz*.23+11.)*.55+noise(G.xz*1.1+7.)*.3+noise(G.xz*4.)*.15),f=.02+.98*pow(flat1,5.),m=clamp(tar*wet*f*mix(mix(.75,1.3,grain),1.7,pool),0.,.92);
   // rough tar smears what it mirrors into upright streaks; standing water shows it clearly
-  vec3 M=vec3(0.);float tall=mix(.030,.004,pool);for(int i=0;i<7;i++){float a=float(i)/3.-1.;M+=textureLod(mirror,s+vec2((noise(G.xz*11.+float(i)*5.)-.5)*.003,a*tall),mix(2.4,1.2,pool)).rgb/7.;}
+  vec3 M=vec3(0.);float tall=mix(.030,.004,pool);for(int i=0;i<7;i++){float a=float(i)/3.-1.;M+=textureLod(mirror,s+vec2((noise(G.xz*11.+float(i)*5.)-.5)*.003,a*tall),mix(2.4,1.2,pool)).rgb/7.;}{float dull=max(M.r,max(M.g,M.b))-min(M.r,min(M.g,M.b));M=mix(M,dot(M,vec3(.3,.59,.11))*vec3(.98,1.,1.03),.8*(1.-smoothstep(.06,.2,dull)));}
   L=mix(L*mix(1.,.66,tar*wet*mix(.6,1.,pool)),enc(M),m);}
  L=mix(c,L,mode.z);vec3 k=mix(filmSky,newSky,mode.z);
  if(haze.w>0.){L=mix(L,haze.rgb,1.-exp(-haze.w*d));k=mix(k,haze.rgb,clamp((1.-exp(-haze.w*160.))*exp(-max(e.y,0.)*2.2),0.,1.));}

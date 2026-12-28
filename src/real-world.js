@@ -3,7 +3,7 @@
 //
 // sim.site.real  {t, replay, start, off, edits}   t: second of the recording
 // edits (also in cfg.real, plain data): {look, mix, wet, actors:{id:{hide,paint,model,pace,stop,cut}}, add:[{kind,...}], lights:{arm:state}, remove:[...]}
-import {compile} from './net.js'
+import {compile,crossSection,paved} from './net.js'
 import {prepare,size} from './traffic.js'
 import {spec,quaternion,read,startBody} from './body.js'
 import {rearOffset,wheelbase} from './catalog.js'
@@ -50,13 +50,21 @@ function groundOf({scene:{ground:g},H,kind},o){
  const at=(x,z)=>{const i=Math.round((x-o.x-x0)/step),j=Math.round((o.z-z-y0)/step);return i<0||j<0||i>=nx||j>=ny?0:kind[j*nx+i]}
  return {height,normal,kind:at,clear:()=>0,bounds:[x0,y0,x0+nx*step,y0+ny*step]}
 }
+/** Where the ground is paved after the road map: 1 for lanes, 2 for pavements, on the grid of the measured ground. The film measured a surface only where it saw enough of it, often the own lane alone; the map knows the whole width. */
+export function pavedMap(net,g){
+ const m=new Uint8Array(g.nx*g.ny),o=net.origin
+ for(const road of net.roads)for(let s=.05;s<road.length;s+=.3)for(const r of crossSection(road,s).rows)if(paved.has(r.lane.type)&&r.w>.1)for(let k=0,n=ceil(r.w/.25);k<=n;k++){
+  const p=net.pose(road,s,r.t0+(r.t1-r.t0)*k/n),i=Math.round((p.x-o.x-g.x0)/g.step),j=Math.round((o.z-p.z-g.y0)/g.step);if(i<0||j<0||i>=g.nx||j>=g.ny)continue
+  const c=r.lane.type==='sidewalk'?2:1;if(m[j*g.nx+i]!==1)m[j*g.nx+i]=c}
+ return m
+}
 export function realWorld(key,index){
  const id=key.slice(5),data=store.get(id);if(!data)throw Error('The real drive "'+id+'" is not loaded yet')
  const {scene}=data,net=compile(scene.net);for(const r of net.roads){r.closed=false;r.quiet=false}
  prepare(net)
  const land=groundOf(data,net.origin),solids=scene.solids.map(b=>({...b,x:net.origin.x+b.x,z:net.origin.z-b.y,y:b.base,event:b.event??'Contact with '+(b.kind??'a wall')}))
- const w={key,net,land,source:scene.net,pads:[],solids,buildings:[],trees:[],lamps:[],rails:[],props:[],slots:[],floors:[],areas:[],under:[],street:[],real:{...data,id}}
- w.grid=index(solids);return w
+ const w={key,net,land,source:scene.net,pads:[],solids,buildings:[],trees:[],lamps:[],rails:[],props:[],slots:[],floors:[],areas:[],under:[],street:[],real:{...data,id,paved:data.paved??=pavedMap(net,scene.ground)}}
+ w.grid=index(solids);for(const a of scene.actors)if(a.path&&a.on===undefined)a.on=onward(a,w,scene.ego);return w
 }
 /** Height at which the model of a filmed road user stands. Its film points keep the measured height, but a new street has the smooth ground of real/evenroad.py: whoever drives there stands on the road that is drawn, and a parked car never sinks into it. */
 export function floorFor(w,a){const h=w.land?.height(a.x,a.z);if(h==null||a.realId==null||a.loose||a.fall||abs(h-a.ground)>1.2)return a.ground;return a.still?max(a.ground,h-.02):h}
@@ -124,6 +132,39 @@ export function recorded(a,t){
  const p=a.path;if(t<p.t[0]||t>p.t[p.t.length-1])return null
  return atTime(p,t)
 }
+/** What a filmed road user does after its last recorded second. The film loses a car when it passes the camera or drives out of sight, but the car does not vanish: it drives on along its lane, with the pace of that road.
+ *  Cars come back to the middle of the lane, bicycles keep their side, people walk straight on and stop before a wall. Returns the recorded way with this part added (passed: it was beside or behind our car by then), or null when the map knows no way. */
+export function onward(a,{net,land,solids},ego,reach=220){
+ const p=a.path,n=p.t.length,k=n-1;if(n<2)return null
+ const end=p.t[k],v0=p.V[k],m=atTime(ego,min(end,ego.t[ego.t.length-1])),ahead=(p.x[k]-m.x)*sin(m.h)-(p.z[k]-m.z)*cos(m.h),kind=a.kind,foot=kind==='person'
+ const q={};for(const key of Object.keys(p))if(p[key]?.length===n)q[key]=Array.from(p[key]);q.length=p.length;q.end=end;q.passed=ahead<(kind==='truck'?25:20)
+ const push=(x,y,z,h,v,d)=>{const j=q.t.length-1;q.x.push(x);q.y.push(y);q.z.push(z);q.h.push(h);q.p?.push(d>.01?atan2(y-q.y[j],d):q.p[j]);q.V.push(v);q.S.push(q.S[j]+d);q.t.push(q.t[j]+(d>.01?d/max(.3,(v+q.V[j])/2):60));q.length=q.S[j+1]}
+ let x=p.x[k],z=p.z[k],h=p.h[k],y=p.y[k],v=v0
+ if(v<.6){push(x,y,z,h,0,0);return q} // it stood when the film lost it, for example at a red light
+ const wall=(x,z)=>solids.some(b=>{const dx=x-b.x,dz=z-b.z;if(abs(dx)+abs(dz)>60||b.height<.3)return false;return abs(dx*cos(b.h)+dz*sin(b.h))<b.w/2+.4&&abs(dx*sin(b.h)-dz*cos(b.h))<b.l/2+.4})
+ const lift=p.y[k]-land.height(x,z),at=foot?null:net.nearestLane(x,z,h,kind==='bike'?4:3.5)
+ if(!at||abs(wrap(at.h-h))>.7){ // beside the map: straight on
+  for(let d=1;d<=(foot?60:30);d++){const X=x+sin(h),Z=z-cos(h),Y=land.height(X,Z)+lift;if(wall(X,Z)||abs(Y-y)>.3||!foot&&!land.kind(X,Z))break;x=X;z=Z;y=Y;push(x,y,z,h,v,1)}
+  if(foot){q.V[q.V.length-1]=0;push(x,y,z,h,0,0)}return q.t.length>n?q:null
+ }
+ let {lane,m:s}=at,done=0;const c=atLane(lane,s),off=(x-c.x)*cos(c.h)+(z-c.z)*sin(c.h)
+ while(done<reach){
+  s+=1;done+=1;while(s>lane.length){const next=[...lane.next].sort((a,b)=>bend(a)-bend(b))[0];if(!next){push(x,y,z,h,v,0);q.t[q.t.length-1]=q.t[q.t.length-2]+.01;return q}s-=lane.length;lane=next}
+  const c=atLane(lane,s),u=kind==='bike'?1:1-min(1,done/35)**2*(3-2*min(1,done/35)),X=c.x+off*u*cos(c.h),Z=c.z+off*u*sin(c.h),d=hypot(X-x,Z-z);if(d<.05)continue
+  const f=atLane(lane,min(lane.length,s+6)),turn=abs(wrap(f.h-c.h))/6,pace=kind==='bike'?max(v0,4):min(max(lane.speed*.9,v0),sqrt(2.4/max(1e-4,turn)));v=max(1.5,sqrt(max(0,v*v+2*clamp((pace-v)*.6,-2.2,1.2)*d)))
+  h+=clamp(wrap(atan2(X-x,z-Z)-h),-.12,.12);x=X;z=Z;y=land.height(X,Z)+(foot?lift:lift*max(0,1-done/10));push(x,y,z,h,v,d)
+ }
+ return q
+}
+const bend=l=>abs(l.H[l.n-1]-l.H[0])
+const atLane=(l,s)=>{const i=find(l.M,s),u=clamp((s-l.M[i])/((l.M[i+1]-l.M[i])||1),0,1);return {x:l.X[i]+(l.X[i+1]-l.X[i])*u,z:l.Z[i]+(l.Z[i+1]-l.Z[i])*u,h:l.H[i]+wrap(l.H[i+1]-l.H[i])*u}}
+/** Its place after the recording, or null when nobody shall see it. In the exact replay only who has passed our car goes on, and only outside the picture of the film. */
+export function further(a,sim,c){
+ const w=a.on,R=sim.site.real,e=sim.ego;if(!w||R.t<=w.end||R.t>w.t[w.t.length-1])return null
+ const q=atTime(w,R.t),dx=q.x-e.x,dz=q.z-e.z;if(hypot(dx,dz)>170)return null
+ if(c&&(R.apart||c.late||c.changed))return q
+ const tail=dx*sin(e.h)-dz*cos(e.h)+a.size[0]/2;return w.passed&&(tail<0||abs(dx*cos(e.h)+dz*sin(e.h))>.85*tail)?q:null
+}
 const near=(o,x,z,r)=>abs(o.x-x)<r&&abs(o.z-z)<r
 // Free way in front of an actor on its own recorded path.
 function gapOn(p,s,me,others,reach){
@@ -154,17 +195,25 @@ export function realTraffic(sim,dt){
  const ego=atTime(scene.ego,min(R.t,scene.duration)),e=sim.ego
  R.away=hypot(ego.x-e.x,ego.z-e.z);if(R.replay)R.apart=false;else if(R.away>1.2)R.apart=true // a jump in time is not a car that left the way
  // Whoever was changed or added, and the car itself once it left its recorded place, is somebody to react to.
- const foreign=[...(R.apart?[{...e,w:1.96,l:4.93,kind:'ego'}]:[]),...sim.cars.filter(c=>c.real==null||c.changed),...sim.people.filter(c=>c.real==null||c.changed),...(sim.objects??[])]
+ const foreign=[...(R.apart?[{...e,w:1.96,l:4.93,kind:'ego'}]:[]),...sim.cars.filter(c=>c.real==null||c.changed),...sim.people.filter(c=>c.real==null||c.changed),...(sim.objects??[])],late=sim.cars.filter(c=>c.late&&!c.changed&&c.realId!=null)
  for(const a of scene.actors){
   const walker=a.kind==='person',list=walker?sim.people:sim.cars,ed=E.actors?.[a.id];let c=list.find(q=>q.realId===a.id)
   if(c&&(c.loose||c.fall))continue
-  const q=recorded(a,R.t)
+  const q=recorded(a,R.t)??further(a,sim,c)
+  if(c&&!q&&c.late&&a.on&&(c.way>=a.on.length-.6||hypot(c.x-e.x,c.z-e.z)>170))c.late=false // out of sight, or at the end of the map
   if(ed?.hide||!q&&!(c&&c.late)){if(c)list.splice(list.indexOf(c),1);continue}
-  if(!c){if(!q)continue;c=appear(sim,a);Object.assign(c,{x:q.x,z:q.z,h:q.h,ground:q.y,v:q.v,way:q.s});list.push(c)}
+  if(!c){if(!q)continue;c=appear(sim,a);Object.assign(c,{x:q.x,z:q.z,h:q.h,ground:q.y,v:q.v,way:q.s})
+   // the film shows a car for the first time where a delayed or a new one stands now: it waits at the start of its way until there is room
+   if(!walker&&!a.still&&(late.length||foreign.length)){const w=a.on??a.path,busy=()=>[...foreign,...late].some(o=>{const dx=o.x-c.x,dz=o.z-c.z;return abs(dx*sin(c.h)-dz*cos(c.h))<(c.l+(o.l??.6))/2+1.5&&abs(dx*cos(c.h)+dz*sin(c.h))<(c.w+(o.w??.6))/2+.3})
+    if(R.held?.has(a.id)){const r=atWay(w,0);Object.assign(c,{x:r.x,z:r.z,h:r.h,ground:r.y,way:0,late:true})}
+    if(busy()){(R.held??=new Set).add(a.id);continue}}
+   R.held?.delete(a.id);list.push(c)}
   c.changed=!!(ed&&(ed.pace!=null||ed.stop!=null||ed.cut));if(ed?.paint)c.paint=ed.paint;dress(c,a,ed?.paint);if(ed?.model)c.swap=ed.model
   if(a.still){Object.assign(c,{x:a.x+(ed?.dx??0),z:a.z+(ed?.dz??0),h:a.h+(ed?.dh??0),ground:a.y,v:0,pitch:a.p??0});continue}
-  const p=a.path,want=q?q.s:p.length,v=c.v,pace=ed?.pace??1,halt=ed?.stop!=null&&R.t>=ed.stop
-  const hit=foreign.length&&!walker?gapOn(p,c.way??0,c,foreign,clamp(v*2.4+v*v/7+8,12,70)):{gap:1/0},red=walker?1/0:lightGap(sim,c,p);if(red<hit.gap){hit.gap=red;hit.who=null}
+  const p=a.on??a.path,want=q?q.s:p.length,v=c.v,pace=ed?.pace??1,halt=ed?.stop!=null&&R.t>=ed.stop
+  // filmed cars that had to change their plan are in the way of others, too. Of two that cross each other one goes first
+  const others=late.length?[...foreign,...late.filter(o=>o!==c&&(cos(o.h-c.h)>.5||o.realId<c.realId))]:foreign
+  const hit=others.length&&!walker?gapOn(p,c.way??0,c,others,clamp(v*2.4+v*v/7+8,12,70)):{gap:1/0},red=walker?1/0:lightGap(sim,c,p);if(red<hit.gap){hit.gap=red;hit.who=null}
   const plan=q?q.v:p.V[p.V.length-1],free=hit.gap>max(6,v*2.6)&&!c.changed&&!halt
   if(free&&(!c.late||abs(want-(c.way??0)-plan*dt)<.08)){c.way=want;c.v=plan;c.late=false}
   else{
@@ -238,6 +287,15 @@ export function blocked(sim){
  for(const o of others)if(o.kind==='person'&&!o.fall)for(let d=2;d<calm(0)+4;d+=2){if(s+d>p.length)break;const a=atWay(p,s+d),dx=o.x-a.x,dz=o.z-a.z;if(abs(dx*sin(a.h)-dz*cos(a.h))<=1&&abs(dx*cos(a.h)+dz*sin(a.h))<4.2)return true}
  return false
 }
+/** Is there room for something new at this place? Every filmed vehicle that comes along here must be able to stop calmly before it: nobody can brake for a car that appears 15 metres ahead. r: half the width of the way that has to be free, v: speed of the new thing. */
+export function room(sim,at,r,v=0){
+ const R=sim.site.real;for(const a of sim.world.real.scene.actors){
+  if(!a.path||a.kind==='person'||R.edits.actors?.[a.id]?.hide)continue
+  const p=a.on??a.path,t=max(R.t,p.t[0]);if(t>p.t[p.t.length-1])continue
+  const q=atTime(p,t),half=a.size[0]/2;let s=null,best=r+a.size[1]/2;for(let i=find(p.t,t);i<p.t.length;i++){const d=hypot(p.x[i]-at.x,p.z[i]-at.z);if(d<best){best=d;s=p.S[i]}else if(s!=null&&d>best+4)break}
+  if(s==null)continue;const gap=s-q.s-half-2.5;if(gap>-half*2-6&&gap<4+q.v*1.2+max(0,q.v*q.v-v*v)/6)return false}
+ return true
+}
 /** A random but repeatable variation of a filmed drive: the same number gives the same changes. looks: names of the looks this street has. */
 export const PAINTS=[[.93,.94,.95],[.07,.07,.08],[.72,.05,.06],[.06,.18,.55],[.10,.38,.20],[.95,.72,.06],[.93,.38,.05],[.68,.70,.72]]
 export function vary(sim,seed,looks=['filmed']){
@@ -246,7 +304,11 @@ export function vary(sim,seed,looks=['filmed']){
  // a parked car is never taken away here: the film saw nothing of what is behind it
  for(const q of scene.actors){if(!q.n||q.kind==='person'||q.kind==='bike')continue;const r=next(),gone=next()<.08&&!q.still;if(gone)actors[q.id]={hide:true};else if(r<.45)actors[q.id]={paint:pick(PAINTS)};else if(!q.still&&r>.93)actors[q.id]={pace:round(between(.7,.9))}}
  // new things in front of the car, with room between them
- let d=between(28,45);for(let i=pick([0,1,1,2]);i>0;i--){const kind=pick(['cones','person','parked','broken','truck']),at=R.t
+ let d=between(28,45);for(let i=pick([0,1,1,2]);i>0;i--){const kind=pick(['cones','person','parked','broken','truck']),at=R.t,far=d+({broken:8,truck:12}[kind]??0),wide={cones:.6,person:6,parked:.9,broken:1,truck:1.3}[kind]
+  // where a filmed car could not stop in time the new thing moves on, and stays away when there is no room at all
+  let more=0;while(more<=60&&!room(sim,place(sim,{kind,d:far+more,side:kind==='parked'?2.7:kind==='cones'?1.5:0}),wide,kind==='truck'?sim.ego.v*.9:0))more+=5
+  if(more>60)continue
+  d+=more
   if(kind==='cones')for(let k=0;k<3;k++)add.push({kind:'cone',at,...place(sim,{kind:'cone',d:d+k*4,side:1.5+k*.12})})
   if(kind==='person')add.push({kind:'person',at,...place(sim,{kind:'person',d})})
   if(kind==='parked')add.push({kind:'car',still:true,at,...place(sim,{d,side:2.7})})
