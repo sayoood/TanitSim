@@ -31,14 +31,16 @@ const pose=a=>[r2(a.x),r2(a.z),Math.round((a.h??0)*1000)/1000]
 /** Runs one case. c = {id, params, twin} or {model}; stack in the form of normalise(). */
 export async function runCase(c,stack,{physics='full',trace=false,code=null,policy=null}={}){
  const m=equip(scene(c),stack,assistFor),custom=m.map?.kind==='custom'
- if(stack.assist===undefined)m.ego.controller='cruise'
+ if(stack.assist===undefined&&!stack.base)m.ego.controller='cruise'
  const own=await driver(stack,{tools,code,policy}),d=c.model?null:ncap.ncapScenario(c.id)
- let sim,brake=0,low=0,peak=0,lat=0,vmin=Infinity;const frames=[],speeds=[],commands=[]
+ let sim,brake=0,low=0,peak=0,lat=0,vmin=Infinity,jolt=-99,wall=null;const frames=[],speeds=[],commands=[]
  const each=()=>{
   const v=abs(sim.ego.v??0);speeds.push(v);const n=speeds.length;vmin=min(vmin,v)
-  if(n>12&&!sim.story.data.coll.length){const a=(v-speeds[n-13])/.2;brake=min(brake,a);if(a<-3)low++}
+  // The speed drops by more than any brake can: the car touched something beside the road. That is no braking.
+  if(n>1&&speeds[n-2]-v>.4){jolt=n;if(!sim.story.data.coll.length)wall??=sim.time}
+  if(n>12&&n-jolt>12&&!sim.story.data.coll.length){const a=(v-speeds[n-13])/.2;brake=min(brake,a);if(a<-3)low++}
   peak=max(peak,v);if(sim.ego.site?.off!=null)lat=max(lat,abs(sim.ego.site.off))
-  if(trace&&(sim.tick-1)%6===0)frames.push({t:r2(sim.time),ego:[...pose(sim.ego),r2(sim.ego.v??0)],others:Object.values(sim.story.data.rt).filter(r=>!r.ego&&!r.hidden).map(r=>[r.name,...pose(r),r2(r.v??0)])})
+  if(trace&&(sim.tick-1)%6===0)frames.push({t:r2(sim.time),ego:[...pose(sim.ego),r2(sim.ego.v??0)],others:Object.values(sim.story.data.rt).filter(r=>!r.ego&&!r.hidden).map(r=>[r.name,...pose(r),r2(r.v??0)]),...(sim.ego.site?.off!=null?{lane:r2(-sim.ego.site.off)}:{}),...(own?.note!=null?{note:String(own.note).slice(0,60)}:{})})
  }
  if(physics==='light'){
   if(own)throw Error('Code, programs and trained networks need physics "full"')
@@ -53,7 +55,7 @@ export async function runCase(c,stack,{physics='full',trace=false,code=null,poli
  }
  const data=sim.story.data,result=data.result,hit=data.coll.find(k=>!k.pair),s=d?.score?.(result)??{colour:result.criteria.every(k=>k.pass)?'green':'red',points:result.criteria.every(k=>k.pass)?1:0}
  const alarm=!!c.twin&&low>=12&&!hit
- const row={points:s.points,colour:s.colour,hit:hit?r1(abs(hit.egoSpeed)*3.6):null,...(hit?{t:r2(hit.t),with:hit.b,side:hit.side}:{}),ttc:Number.isFinite(result.minTTC)&&result.minTTC<99?r2(result.minTTC):null,gap:Number.isFinite(result.minDistance)?r2(result.minDistance):null,brake:r1(-brake),...(c.twin?{alarm}:{})}
+ const row={points:s.points,colour:s.colour,hit:hit?r1(abs(hit.egoSpeed)*3.6):null,...(hit?{t:r2(hit.t),with:hit.b,side:hit.side}:{}),ttc:Number.isFinite(result.minTTC)&&result.minTTC<99?r2(result.minTTC):null,gap:Number.isFinite(result.minDistance)?r2(result.minDistance):null,brake:r1(-brake),...(c.twin?{alarm}:{}),...(wall!==null?{wall:r2(wall)}:{})},failed=!c.twin&&!hit&&s.points<1?result.criteria.find(k=>!k.pass)?.label:null;if(failed)row.miss=failed
  if(c.twin){const ok=!hit&&!alarm;row.points=ok?1:0;row.colour=ok?'green':'red'}
  if(trace)Object.assign(row,{frames,commands,model:m,seconds:r2(data.t),criteria:result.criteria.map(k=>({label:k.label,pass:k.pass,value:typeof k.value==='number'?r2(k.value):k.value,limit:k.limit})),log:data.log.slice(0,40).map(k=>({...k,t:r2(k.t)})),peak:r1(peak*3.6),offset:r2(lat),v0:r1((result.v0??0)*3.6),vEnd:r1((result.vEnd??0)*3.6),basis:s.basis,size:{ego:egoSize(sim.ego),others:Object.fromEntries(Object.values(data.rt).filter(r=>!r.ego).map(r=>[r.name,[r2(r.w),r2(r.l),r.category]]))}})
  return row

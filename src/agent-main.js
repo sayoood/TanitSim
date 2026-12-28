@@ -29,7 +29,7 @@ export async function show(id,stack){
 function size(){if(stage3)stage3.then(s=>{s.v.resize();s.draw()})}
 function frame(now){
  requestAnimationFrame(frame);if(!playing||!stage3)return
- stage3.then(s=>{if(!s.sim||!playing)return;moment=Math.min(length,moment+Math.min(.1,(now-then)/1000));then=now;s.seek(moment);clock();if(moment>=length){playing=false;clock()}})
+ stage3.then(s=>{if(!s.sim||!playing)return;moment=Math.min(length,moment+Math.max(0,Math.min(.1,(now-then)/1000)));then=now;s.seek(moment);clock();if(moment>=length){playing=false;clock()}})
 }
 const clock=()=>{$('seek').value=moment;$('clock').textContent=moment.toFixed(1)+' / '+length.toFixed(1)+' s';$('play').querySelector('path').setAttribute('d',playing?'M3 1.5h3.6v13H3zM9.4 1.5H13v13H9.4z':'M3 1.5v13l11-6.5z')}
 $('play').onclick=()=>{if(moment>=length)moment=0;playing=!playing;then=performance.now();clock()}
@@ -78,16 +78,19 @@ async function choose(c,b){
 }
 function lessonCard(l){
  const k=l.checks?.at(-1),b=l.test&&el('button',{text:'Check again',async onclick(){b.disabled=true;b.textContent='Testing on held-out cases…';try{await call('remember',{do:'check',id:l.id})}catch(e){alertText(e.message)}refresh()}})
- return el('div',{class:'lesson'},el('span',{class:'chip '+l.state,text:{confirmed:'✓ confirmed',refuted:'✗ refuted',open:'? open',note:'note, unproven',retired:'retired'}[l.state]}),l.old&&l.state==='confirmed'?el('small',{text:'Checked with an older simulator'}):null,el('p',{text:l.text}),l.scope?el('small',{text:l.scope}):null,k?range(100*k.low,100*k.gain,100*k.high):null,k?el('small',{text:`${sign(100*k.gain)} points in 100 (${sign(100*k.low)} to ${sign(100*k.high)}), ${k.n} held-out cases`}):null,b)
+ return el('div',{class:'lesson'},el('span',{class:'chip '+l.state,text:{confirmed:'✓ confirmed',refuted:'✗ refuted',open:'? open',note:'note, unproven',retired:'retired'}[l.state]}),l.old&&l.state==='confirmed'?el('small',{text:'Checked with an older simulator'}):null,el('p',{text:l.text}),l.scope?el('small',{text:l.scope}):null,k?range(100*k.low,100*k.gain,100*k.high):null,k?el('small',{text:`${sign(100*k.gain)} points in 100 (${sign(100*k.low)} to ${sign(100*k.high)}), ${k.n} held-out cases`}):null,k?.outside?.gain<-.005?el('small',{class:'harm',text:`Outside its scenarios it does harm: ${sign(100*k.outside.gain)} points${k.outside.alarms>0?`, ${k.outside.alarms} more false alarm${k.outside.alarms>1?'s':''}`:''}`}):null,b)
 }
 const alertText=t=>{wait(t,true);setTimeout(()=>wait(),6000)}
-function jobCard(j){const [d,t,m]=j.progress??[],live=j.state==='working';return el('div',{class:'job'},el('span',{class:'chip '+j.state,text:j.state}),el('p',{text:j.title}),live&&t?el('div',{class:'meter'},el('i',{style:`width:${Math.min(100,100*d/t)}%`})):null,el('small',{text:live&&t?`${d} of ${t} ${m??''}`:ago(j.at)}),j.training?el('button',{text:'Learning curve',async onclick(){tab('result');$('result').replaceChildren(await details(j.id))}}):null,live?el('button',{text:'Stop',onclick:()=>call('job',{do:'stop',id:j.id}).then(refresh)}):null)}
+// How far a job is and how long it still takes when it goes on like this.
+const going=([d,t,m],since)=>{const s=(Date.now()-Date.parse(since))/1000,left=d>0?s*(t-d)/d:0;return Math.round(100*d/t)+' %'+(m?' · '+m:'')+(left>0&&s>4?' · about '+(left<90?Math.max(5,Math.round(left/5)*5)+' s':Math.round(left/60)+' min')+' left':'')}
+function jobCard(j){const [d,t]=j.progress??[],live=j.state==='working';return el('div',{class:'job'},el('span',{class:'chip '+j.state,text:j.state}),el('p',{text:j.title}),live&&t?el('div',{class:'meter'},el('i',{style:`width:${Math.min(100,100*d/t)}%`})):null,el('small',{text:live&&t?going(j.progress,j.created):j.error?j.error:ago(j.at)}),j.training?el('button',{text:'Learning curve',async onclick(){tab('result');$('result').replaceChildren(await details(j.id))}}):null,live?el('button',{text:'Stop',onclick:()=>call('job',{do:'stop',id:j.id}).then(refresh)}):null)}
 function lists(){
- const c=state.calls.slice().reverse();$('calls').replaceChildren(...c.map(x=>callRow(x)));$('empty').hidden=c.length>0;const tok=state.calls.reduce((s,c)=>s+Math.ceil(c.chars/4),0);$('sums').textContent=c.length?c.length+' calls · '+(tok/1000).toFixed(1)+' k tokens':''
+ // an agent that waits asks for the same job again and again: only the last time is shown
+ const c=state.calls.slice().reverse(),asks=c=>c.tool==='job'&&c.args?.do!=='stop'?c.args?.id??'':null;$('calls').replaceChildren(...c.filter((x,i)=>!(i&&asks(x)&&asks(x)===asks(c[i-1]))).map(x=>callRow(x)));$('empty').hidden=c.length>0;const tok=state.calls.reduce((s,c)=>s+Math.ceil(c.chars/4),0);$('sums').textContent=c.length?c.length+' calls · '+(tok/1000).toFixed(1)+' k tokens':''
  const good=state.lessons.filter(l=>l.state!=='retired').sort((a,b)=>['confirmed','open','refuted','note'].indexOf(a.state)-['confirmed','open','refuted','note'].indexOf(b.state));$('nLessons').textContent=good.length||'';$('lessons').replaceChildren(el('h2',{text:'What the agents learned'}),el('p',{class:'note',style:'margin:0 0 10px',text:'A lesson counts as confirmed only after the simulator has tested it on cases that were held out.'}),...good.map(lessonCard),good.length?'':el('p',{class:'note',text:'No lessons yet.'}))
  jobsList()
 }
-function jobsList(){const run=state.jobs.filter(j=>j.state==='working').length;$('nJobs').textContent=run||'';$('jobs').replaceChildren(el('h2',{text:'Background jobs'}),...state.jobs.map(jobCard),state.jobs.length?'':el('p',{class:'note',text:'No jobs yet.'}))}
+function jobsList(){const run=state.jobs.filter(j=>j.state==='working').length;$('nJobs').textContent=run||'';$('jobs').replaceChildren(el('h2',{text:'Background jobs'}),...state.jobs.filter(j=>j.state!=='completed'||!/^(test|evaluate|check) /.test(j.title)).map(jobCard),state.jobs.length?'':el('p',{class:'note',text:'No jobs yet.'}))}
 function tab(name){for(const b of document.querySelectorAll('[data-tab]')){const on=b.dataset.tab===name;b.setAttribute('aria-selected',on);$(b.dataset.tab).hidden=!on}}
 for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>tab(b.dataset.tab)
 async function refresh(){state=await get('/agent/state');lists()}
@@ -98,11 +101,13 @@ $('run').onclick=async()=>{let a;try{a=JSON.parse($('args').value||'{}')}catch(e
 $('connect').onclick=()=>$('how').showModal()
 // ---------------------------------------------------------------- start
 try{
- await refresh();$('status').textContent='Server is running';$('status').className='on';$('tool').replaceChildren(...state.tools.map(t=>el('option',{value:t.name,text:t.name+' · '+t.title})));pick()
+ await refresh();$('status').textContent='Server is running';$('status').className='on';$('tool').replaceChildren(...state.tools.map(t=>el('option',{value:t.name,text:t.name+' · '+t.title})));$('tool').value='test_stack';pick()
  $('url').textContent=location.origin+'/mcp';$('cmd').textContent='claude mcp add --transport http tanitsim '+location.origin+'/mcp'
  const ev=new EventSource('/agent/events');ev.onmessage=m=>{const d=JSON.parse(m.data);if(d.jobs){state.jobs=d.jobs;jobsList()}if(d.call){state.calls.push(d.call);const top=$('calls');top.prepend(callRow(d.call,true));$('empty').hidden=true;if(['remember','train','job'].includes(d.call.tool))refresh()}}
  ev.onerror=()=>{$('status').textContent='Server stopped';$('status').className='off'};ev.onopen=()=>{$('status').textContent='Server is running';$('status').className='on'}
- const first=state.calls.findLast(c=>c.refs?.some(r=>/^suite-/.test(r))&&!c.error);if(first)choose(first);else $('result').replaceChildren(el('p',{class:'note',text:'Choose a call on the left. Suites show every case as a square; each one can be seen in 3D.'}))
+ // Something to see at once: the last open test and its first case with a contact, or a case that everybody understands.
+ const first=state.calls.findLast(c=>c.refs?.some(r=>/^suite-/.test(r))&&!c.error&&c.args?.split!=='held-out');if(first)await choose(first).catch(()=>{});const odd=$('result').querySelector('.rows button.none')??$('result').querySelector('.rows button');if(odd)odd.click();else show('CPNA-25 v=40',{assist:'aeb+elk'})
+ if(!first)$('result').replaceChildren(el('p',{class:'note',text:'Choose a call on the left. Suites show every case as a square; each one can be seen in 3D.'}))
  globalThis.agentPage={show,call,choose,refresh,get state(){return state},get moment(){return moment},seek:async t=>{playing=false;moment=t;(await theStage()).seek(t);clock()},stage:theStage}
 }catch(e){
  $('status').textContent='No agent server';$('status').className='off';$('empty').hidden=false;$('empty').textContent='This page needs the server for agents. Start it in the folder of the program: node agent/server.mjs --http, then open http://127.0.0.1:4180/agent.html'

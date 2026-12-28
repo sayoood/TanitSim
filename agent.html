@@ -52,6 +52,7 @@
  <form method="dialog"><button class="main">Close</button></form>
 </dialog>
 <script type="module">
-if(new URLSearchParams(location.search).has('view')){document.body.className='bare';import('./src/agent-view.js')}else import('./src/agent-main.js')
+// ?view: only the 3D picture, for the tool "look". ?film: an empty page for tools/agent-film.mjs.
+const q=new URLSearchParams(location.search);if(q.has('view')||q.has('film'))document.body.className='bare';if(q.has('view'))import('./src/agent-view.js');else if(!q.has('film'))import('./src/agent-main.js')
 </script>
 </body></html>

@@ -1,0 +1,9 @@
+{"note":"Tests with real agents (Claude Sonnet). Tokens, calls and seconds as reported by the program in which they ran. score = held-out score of task G. simulator = calls that reached the server.",
+ "round1":{"default":88.7,"start":65.0,"rows":[
+  {"name":"Tools 1","way":"tools","right":5,"of":6,"tokens":71932,"calls":17,"seconds":482,"simulator":34,"score":90.5,"wrong":0,"none":1},
+  {"name":"Tools 2","way":"tools","right":5,"of":6,"tokens":75494,"calls":16,"seconds":530,"simulator":57,"score":91.3,"wrong":0,"none":1},
+  {"name":"Repository 1","way":"repository","right":6,"of":6,"tokens":194830,"calls":36,"seconds":554,"score":91.5,"wrong":0,"none":0},
+  {"name":"Repository 2","way":"repository","right":6,"of":6,"tokens":193576,"calls":38,"seconds":816,"score":91.5,"wrong":0,"none":0}]},
+ "round2":{"default":89.2,"start":68.6,"rows":[
+  {"name":"Tools 3","way":"tools","right":5,"of":6,"tokens":73398,"calls":17,"seconds":467,"score":90.8,"wrong":1,"none":0},
+  {"name":"Tools 4","way":"tools","right":5,"of":6,"tokens":70721,"calls":13,"seconds":476,"score":90.8,"wrong":1,"none":0}]}}

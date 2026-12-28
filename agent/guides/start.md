@@ -3,9 +3,10 @@ How to get an answer with few calls.
 
 | You want to | Call |
 |---|---|
-| know what was learned before | `recall {"task": "..."}` |
+| know what was learned before | `recall {"task": "your goal in a few words"}` |
 | find names (scenarios, places, tasks, models, imagers) | `find {"what": "scenarios", "query": "bicyclist"}` |
 | know how good a stack is | `test_stack {"stack": "aeb+elk"}`, then `"set": "grid"` |
+| see single speeds, or what one number changes | `test_stack {"stack": "aeb", "scenarios": ["CCRs v=10:80:10"]}`, `"vary": {"aeb.ttc": "0.8:1.4:0.1"}` |
 | know whether A is better than B | `test_stack {"stack": A, "against": B, "set": "grid"}` |
 | know why a case fails | `inspect {"id": "CCFtap v=20", "stack": "aeb+elk"}` |
 | know from which speed it fails | `search_failures {"scenario": "CCFtap"}` |

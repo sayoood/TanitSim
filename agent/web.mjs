@@ -24,7 +24,7 @@ export async function host(port,extra){
 export async function serveAgent(port){
  const {server:mcp,tools,listeners}=await import('./server.mjs'),jobs=await import('./jobs.mjs'),store=await import('./store.mjs'),{all}=await import('./lessons.mjs'),{recording}=await import('./tools/library.mjs'),{again}=await import('./suite.mjs'),{caseName}=await import('./cases.mjs')
  const watchers=new Set(),send=(s,o)=>s.write('data: '+JSON.stringify(o)+'\n\n');listeners.add(c=>{for(const s of watchers)send(s,{call:{at:new Date().toISOString(),...c}})})
- const job=j=>({id:j.id,title:j.title,state:j.state,progress:j.progress,at:j.created,training:!!j.training}),json=(s,o,code=200)=>{s.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store'});s.end(JSON.stringify(o))}
+ const job=j=>({id:j.id,title:j.title,state:j.state,progress:j.progress,at:j.created,created:j.created,error:j.error,training:/^train-/.test(j.id)}),json=(s,o,code=200)=>{s.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store'});s.end(JSON.stringify(o))}
  const state=()=>({home,version:version(),tools:tools.map(t=>({name:t.name,title:t.title,description:t.description})),calls:store.recentCalls(60),jobs:jobs.list(8).map(job),lessons:all().map(({id,text,scope,state,checks,evidence,at,test,version:v})=>({id,text,scope,state,checks,evidence,at,test,old:v!==version()})),records:store.recordCount()})
  let last='';const tick=setInterval(()=>{if(!watchers.size)return;const now=JSON.stringify(jobs.running().map(job));if(now!==last){last=now;for(const s of watchers)send(s,{jobs:jobs.list(8).map(job)})}},1000);tick.unref()
  const server=await host(port,async(q,s)=>{

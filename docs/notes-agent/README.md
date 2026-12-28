@@ -1,0 +1,148 @@
+# Tests with real agents
+
+All agents: Claude Sonnet, in separate sessions, without the web. The agent that built the tools is a larger model and took no part. Numbers of tokens, tool calls and time are those that the program reports in which the agents ran.
+
+## Round 1 (28 December 2026, tools as in commit 167da78)
+
+Tasks: `tasks-1.md`. Right answers: A 26.2 km/h (quick physics) or 25.6 (full physics), B 1.10 s, C 45 km/h, D 75.5 % and 85.6 %, E 21 of 24, F a file that behaves the same when it is read back. G is judged on held-out cases; the default setting reaches 88.7 there.
+
+| Agent | A | B | C | D | E | F | right | G, held-out score | tokens | calls of tools | minutes |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Tools 1 | 25.6 | 1.10 | 45 | 75.5, 85.6 | none | ok | 5 of 6 | 90.5 | 71,932 | 17 | 8.0 |
+| Tools 2 | 25.6 | 1.10 | 45 | 75.5, 85.6 | none | ok | 5 of 6 | 91.3 | 75,494 | 16 | 8.8 |
+| Repository 1 | 26.2 | 1.10 | 45 | 75.5, 85.6 | 21 | ok | 6 of 6 | 91.5 | 194,830 | 36 | 9.2 |
+| Repository 2 | 26.2 | 1.10 | 45 | 75.5, 85.6 | 21 | ok | 6 of 6 | 91.5 | 193,576 | 38 | 13.6 |
+
+**The limit "at least as many right answers with the tools" was missed.** Task E could not be solved: the tool refused start seeds above 900,000 and did not say which ones it used. Both agents said so and gave no answer instead of guessing.
+
+First it was planned to accept only 26.2 for A. The agents with the tools gave 25.6. That is the result of the full physics of the 3D world, so it is right too; both values are accepted since then.
+
+"Calls of tools" counts the calls of the agent program (mostly shell commands). One command often held several calls of the simulator: 34 and 57 in the two tool runs.
+
+### What the agents criticised, and what became of it
+
+| Said | Done |
+|---|---|
+| `evaluate` refuses seeds above 900,000 and does not name its seeds | Any start seed; the answer names them |
+| One call for each speed or each value: 12 to 15 calls | `test_stack` takes `"CCRm v=30:80:5"` and `"vary": {"aeb.ttc": "0.8:1.4:0.1"}` |
+| `tune` takes six to seven minutes and does not say how long | First rounds with the quick physics, fewer runs, time left in every answer; under two minutes on the same task |
+| "Braked with 21.3 m/s2 for nobody": impossible | True mistake: the car had touched something beside the road, and the jump in speed was taken for braking. Now told apart |
+| The network has another name than its file | Both names work |
+| The road is missing beside the exported scenario (said by the agents with the repository) | `export` writes the OpenDRIVE file beside it |
+
+One more mistake came up in the new tests: a lesson that made no difference on three held-out cases was called "refuted". A few cases that end alike prove nothing. Now a lesson is refuted only when its whole range lies at or below zero and the cases could have shown a difference.
+
+## Round 2 (28 December 2026, after the changes above)
+
+Tasks: `tasks-2.md`, the same kind with other numbers, new agents, only with the tools. Right answers: A 37.9 km/h (quick) or 36.9 (full), B 1.0 s, C 50 km/h, D 100 % and 74.8 %, E 28 of 30. G: the default setting reaches 89.2 on held-out cases.
+
+| Agent | A | B | C | D | E | F | right | G, held-out score | tokens | calls of tools | minutes |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Tools 3 | 36.9 | 1.0 | 50 | 100, **37.5** | 28 | ok | 5 of 6 | 90.8 | 73,398 | 17 | 7.8 |
+| Tools 4 | 36.9 | 1.0 | 50 | 100, **37.5** | 28 | ok | 5 of 6 | 90.8 | 70,721 | 13 | 7.9 |
+
+The first six answers took about one minute, the rest was tuning.
+
+D is wrong in both, for the same reason: the video of the task had 3840 x 2160, the tool calculated with 1920 x 1080 and did not say so. That is worse than round 1, because a wrong number was given instead of none. The lesson for tools: **name every assumption in the answer.** `convert` now names the size of the video and takes another one with `size`.
+
+| Said | Done |
+|---|---|
+| The size of the video was assumed silently (found by the judge, not by the agents) | Named in the answer, new argument `size` |
+| `export` chooses the name and the folder | New argument `file`; the road file gets the same name; nothing is overwritten |
+| "Nothing beat the start", but which start? | The answer names its numbers |
+| `recall` "with the goal" in the guide, but the argument is `task` | The guides show the whole call |
+| The usual lens cannot be looked up | Named in the tool and in the answer |
+
+## Tuning with and without a lesson
+
+`tools/agent-learn.mjs`, numbers in `data/learn.json`. A badly set stack (held-out score 49.1) is tuned for bicyclists. The lesson was learned on pedestrians before and confirmed by the simulator (+22.3 points in 100, range +8.6 to +38.3, 56 held-out cases). Five random starts each. Cost: runs with the full physics, a quick run counts as a seventh.
+
+| | mean held-out score | lowest | cost |
+|---|---|---|---|
+| No memory, 4 candidates | 82.8 | 79.1 | 678 |
+| With the lesson, 4 candidates | 85.9 | 82.1 | 678 |
+| No memory, 6 candidates | 83.5 | 82.1 | 695 |
+| With the lesson, 6 candidates | 85.9 | 82.1 | 695 |
+| With a wrong lesson, 6 candidates | 83.5 | 82.1 | 695 |
+| No memory, 18 candidates | 89.8 | 82.1 | 808 |
+
+What it says: a lesson lifts a small search by two to three points, a wrong lesson does no harm because it has to win against the other candidates, and **a wider search beats the lesson**. It costs only 16 % more, because the first rounds use the quick physics. So for tuning numbers the memory is a small help. With five starts and only a few different scores (one false alarm more or less makes nine points) the differences between the rows are not proven.
+
+## Learning agent (tools after round 2)
+
+Task: `tasks-learn.md`. The text says that the built-in functions get "no points" in head-on traffic. That was my mistake: they get about two thirds (65.8 on the development cases), but there is a contact in every case. The agent found the true value with its first test.
+
+It wrote four versions of an own controller in 30 calls of the simulator (83,751 tokens, 23 commands, 7.3 minutes; at the start the server was down by my mistake, that time is included).
+
+| Group "Frontal: car-to-car", all speeds | built-in aeb+elk | own controller |
+|---|---|---|
+| Development, 198 cases and 29 harmless twins | 91.3 | 100.0 |
+| Held-out, 63 cases and 8 twins | 95.6 | 100.0 |
+| All 58 scenarios, held-out, 239 cases and 60 twins | 91.6 | 75.3 |
+
+The gain on the held-out cases of the group is not proven (+0.0 to +14.7). And outside its group the controller is much worse: it has no lane keeping and brakes for harmless people. The agent noticed this itself and stored it as a lesson.
+
+| Said | Done |
+|---|---|
+| An own controller cannot use the built-in emergency braking and lane keeping; repairing one case means writing everything again | `{"code": ..., "base": "aeb+elk"}`: own code on top of the built-in functions |
+| `inspect` does not show that the own car turns; two versions were wasted because of it | New column, and a hint in the guide |
+| Format of `lane.path` and sign of `heading` are missing; nothing can be written out | In the guide; a controller may return `note`, and `inspect` shows it |
+| `remember` cuts at 300 characters without saying so; `find` does not know "Frontal" | Both changed |
+
+## Lessons handed from agent to agent (tools with own controllers on top of the built-in functions)
+
+Task: `tasks-transfer.md`, a better stack over all 58 scenarios. Two agents got the store of the learning agent (three lessons, its controller, its earlier runs), two an empty store. Numbers in `data/memory.json`. The stacks were judged afterwards in a store of their own.
+
+| | development | held out | hits, held out | tokens | commands | calls of the simulator | minutes |
+|---|---|---|---|---|---|---|---|
+| Built in, `aeb+elk` | 92.0 | 91.6 | 14 | | | | |
+| Built in, `assist` | 94.8 | 95.2 | 11 | | | | |
+| With lessons 1 | 98.9 | 96.0 | 1 | 79,482 | 17 | 20 | 7.7 |
+| With lessons 2 | 96.8 | 92.6 | 1 | 78,976 | 24 | 31 | 11.2 |
+| Empty memory 1 | 98.5 | 94.9 | 6 | 93,867 | 32 | 38 | 11.8 |
+| Empty memory 2 | 98.9 | 97.4 | 1 | 83,809 | 25 | 31 | 9.5 |
+
+Difference to `aeb+elk` on the 299 held-out cases, with the repaired statistics (see the last section): with lessons 1 +4.5 (+1.3 to +9.0), with lessons 2 +3.8 (+0.3 to +8.4), empty memory 1 +3.7 (+0.8 to +7.8), empty memory 2 +4.7 (+1.7 to +9.0). All four are proven better. Against `assist` none is.
+
+**The limit "with lessons at least as good as without" was missed:** 94.3 against 96.2 on held-out cases. With lessons the agents needed 11 % fewer tokens. Two agents per way prove nothing in either direction.
+
+What happened: the second agent with lessons built on the stored controller. That controller has full points in its own group and brakes for harmless people elsewhere, and a part of these false alarms stayed to the end. The lesson said "confirmed", but not where it does harm.
+
+What makes the comparison weaker:
+
+- The guide `improve`, which all four read, already says that head-on traffic needs an own controller. The empty memory was not quite empty.
+- The store with lessons also held finished runs, so some answers came faster.
+- The times are rough: the judge ran at the same time as the second pair.
+- Before the second pair I tried one `recall` in each of two stores. These two calls are not counted.
+- `assist` knows which test is running. It is a good base inside the tests, but not a fair comparison for one fixed car.
+
+| Said by the agents | Done |
+|---|---|
+| The guide does not name the arguments of `save` | The guide shows the whole call |
+| `assist` is better than `aeb+elk`, and nobody says so | Named in the guide, with the warning that it knows the test |
+| The list of failed cases is long and has no order | "Failed by scenario", "Points won or lost by scenario" |
+| No table when there is no other car (leaving the lane) | Way of the car: distance to the middle of the lane, angle, and a note from the own controller |
+| `tune` says "NOT confirmed" and not on how many cases | The number of held-out cases, and a softer text below 30 cases |
+| "Criteria not met", but which? | The first one that failed is named |
+| `vary` over a number without effect looks like a result | "All values end alike: ... changes nothing on these cases" |
+| The help prints a command that does not work in that folder | It prints the command that was really used |
+| An answer waits at most 50 s, then one more call is needed | Not changed: programs that use the tools often stop at 60 s |
+
+And from the result itself: **every lesson is now also tested outside its scenarios** (one case of each other scenario and the harmless twins). The lesson that led the second agent astray now reads "Outside its scenarios it does harm: -12.0 points, 4 more false alarms, 2 more failed cases". This was not yet tested with new agents.
+
+## A mistake in our own statistics, found while making the film (29 December 2026)
+
+A lesson about turning across traffic was marked "confirmed" with a gain of +75 and a range of +75 to +75, on 4 held-out cases. A range without width cannot be right. The bootstrap drew only whole scenarios, and there was only one.
+
+`tools/agent-stats-check.mjs` compares two equally good stacks 2000 times and counts how often the difference is called proven (`data/stats.json`). The right answer is at most 5 %:
+
+| scenarios | cases in each | first version | now |
+|---|---|---|---|
+| 1 | 4 | 65.2 % | 0 % |
+| 1 | 16 | 84.5 % | 4.8 % |
+| 2 | 16 | 37.9 % | 6.2 % |
+| 5 | 16 | 15.8 % | 4.3 % |
+| 20 | 16 | 7.5 % | 1.7 % |
+| 58 | 16 | 4.8 % | 1.1 % |
+
+Repair: scenarios are drawn, then cases within each one; and with fewer than six cases that differ the range always reaches zero. All ranges in the report and on this page were calculated again; scores did not change. The head-on lesson stays confirmed (+30.6, range +25.0 to +43.8, 9 cases). The lesson about turning is now "open" (4 cases). **The test agents of the sections above worked with the first version**: they saw this lesson as confirmed, and small differences as proven too easily.

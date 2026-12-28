@@ -1,0 +1,414 @@
+{
+ "base": {
+  "assist": "aeb+elk",
+  "params": {
+   "aeb.ttc": 0.7,
+   "aeb.decel": 5
+  }
+ },
+ "ranges": {
+  "aeb.ttc": [
+   0.4,
+   4
+  ],
+  "aeb.decel": [
+   3,
+   9.5
+  ]
+ },
+ "from": [
+  "pedestrian"
+ ],
+ "to": [
+  "bicyclist"
+ ],
+ "rows": [
+  {
+   "name": "cold 4",
+   "seed": 1,
+   "best": {
+    "aeb.ttc": 2.65,
+    "aeb.decel": 8.06
+   },
+   "runs": 1321,
+   "cost": 685,
+   "score": 82.06896551724138
+  },
+  {
+   "name": "warm 4",
+   "seed": 1,
+   "best": {
+    "aeb.ttc": 1.71,
+    "aeb.decel": 9.05
+   },
+   "runs": 682,
+   "cost": 685,
+   "score": 91.72413793103448
+  },
+  {
+   "name": "cold 6",
+   "seed": 1,
+   "best": {
+    "aeb.ttc": 2.65,
+    "aeb.decel": 8.06
+   },
+   "runs": 310,
+   "cost": 695,
+   "score": 82.06896551724138
+  },
+  {
+   "name": "warm 6",
+   "seed": 1,
+   "best": {
+    "aeb.ttc": 1.71,
+    "aeb.decel": 9.05
+   },
+   "runs": 121,
+   "cost": 695,
+   "score": 91.72413793103448
+  },
+  {
+   "name": "wrong lesson 6",
+   "seed": 1,
+   "best": {
+    "aeb.ttc": 2.65,
+    "aeb.decel": 8.06
+   },
+   "runs": 278,
+   "cost": 695,
+   "score": 82.06896551724138
+  },
+  {
+   "name": "cold 18",
+   "seed": 1,
+   "best": {
+    "aeb.ttc": 1.76,
+    "aeb.decel": 8.89
+   },
+   "runs": 1077,
+   "cost": 808,
+   "score": 91.72413793103448
+  },
+  {
+   "name": "cold 4",
+   "seed": 2,
+   "best": {
+    "aeb.ttc": 2.42,
+    "aeb.decel": 3.24
+   },
+   "runs": 775,
+   "cost": 685,
+   "score": 79.13793103448276
+  },
+  {
+   "name": "warm 4",
+   "seed": 2,
+   "best": {
+    "aeb.ttc": 1.98,
+    "aeb.decel": 8.3
+   },
+   "runs": 289,
+   "cost": 685,
+   "score": 82.06896551724138
+  },
+  {
+   "name": "cold 6",
+   "seed": 2,
+   "best": {
+    "aeb.ttc": 1.69,
+    "aeb.decel": 5.5
+   },
+   "runs": 654,
+   "cost": 695,
+   "score": 89.26724137931035
+  },
+  {
+   "name": "warm 6",
+   "seed": 2,
+   "best": {
+    "aeb.ttc": 1.98,
+    "aeb.decel": 8.3
+   },
+   "runs": 278,
+   "cost": 695,
+   "score": 82.06896551724138
+  },
+  {
+   "name": "wrong lesson 6",
+   "seed": 2,
+   "best": {
+    "aeb.ttc": 1.69,
+    "aeb.decel": 5.5
+   },
+   "runs": 157,
+   "cost": 695,
+   "score": 89.26724137931035
+  },
+  {
+   "name": "cold 18",
+   "seed": 2,
+   "best": {
+    "aeb.ttc": 1.98,
+    "aeb.decel": 8.3
+   },
+   "runs": 796,
+   "cost": 808,
+   "score": 82.06896551724138
+  },
+  {
+   "name": "cold 4",
+   "seed": 3,
+   "best": {
+    "aeb.ttc": 1.52,
+    "aeb.decel": 5.41
+   },
+   "runs": 775,
+   "cost": 685,
+   "score": 88.44827586206895
+  },
+  {
+   "name": "warm 4",
+   "seed": 3,
+   "best": {
+    "aeb.ttc": 1.98,
+    "aeb.decel": 8.3
+   },
+   "runs": 484,
+   "cost": 685,
+   "score": 82.06896551724138
+  },
+  {
+   "name": "cold 6",
+   "seed": 3,
+   "best": {
+    "aeb.ttc": 1.98,
+    "aeb.decel": 8.3
+   },
+   "runs": 520,
+   "cost": 695,
+   "score": 82.06896551724138
+  },
+  {
+   "name": "warm 6",
+   "seed": 3,
+   "best": {
+    "aeb.ttc": 1.98,
+    "aeb.decel": 8.3
+   },
+   "runs": 157,
+   "cost": 695,
+   "score": 82.06896551724138
+  },
+  {
+   "name": "wrong lesson 6",
+   "seed": 3,
+   "best": {
+    "aeb.ttc": 2.88,
+    "aeb.decel": 6.13
+   },
+   "runs": 255,
+   "cost": 695,
+   "score": 82.06896551724138
+  },
+  {
+   "name": "cold 18",
+   "seed": 3,
+   "best": {
+    "aeb.ttc": 1.64,
+    "aeb.decel": 9.26
+   },
+   "runs": 605,
+   "cost": 808,
+   "score": 91.72413793103448
+  },
+  {
+   "name": "cold 4",
+   "seed": 4,
+   "best": {
+    "aeb.ttc": 1.98,
+    "aeb.decel": 8.3
+   },
+   "runs": 605,
+   "cost": 685,
+   "score": 82.06896551724138
+  },
+  {
+   "name": "warm 4",
+   "seed": 4,
+   "best": {
+    "aeb.ttc": 1.67,
+    "aeb.decel": 7.6
+   },
+   "runs": 533,
+   "cost": 685,
+   "score": 91.72413793103448
+  },
+  {
+   "name": "cold 6",
+   "seed": 4,
+   "best": {
+    "aeb.ttc": 1.98,
+    "aeb.decel": 8.3
+   },
+   "runs": 157,
+   "cost": 695,
+   "score": 82.06896551724138
+  },
+  {
+   "name": "warm 6",
+   "seed": 4,
+   "best": {
+    "aeb.ttc": 1.67,
+    "aeb.decel": 7.6
+   },
+   "runs": 0,
+   "cost": 695,
+   "score": 91.72413793103448
+  },
+  {
+   "name": "wrong lesson 6",
+   "seed": 4,
+   "best": {
+    "aeb.ttc": 1.98,
+    "aeb.decel": 8.3
+   },
+   "runs": 121,
+   "cost": 695,
+   "score": 82.06896551724138
+  },
+  {
+   "name": "cold 18",
+   "seed": 4,
+   "best": {
+    "aeb.ttc": 1.64,
+    "aeb.decel": 9.26
+   },
+   "runs": 193,
+   "cost": 808,
+   "score": 91.72413793103448
+  },
+  {
+   "name": "cold 4",
+   "seed": 5,
+   "best": {
+    "aeb.ttc": 2.31,
+    "aeb.decel": 9.02
+   },
+   "runs": 654,
+   "cost": 650,
+   "score": 82.06896551724138
+  },
+  {
+   "name": "warm 4",
+   "seed": 5,
+   "best": {
+    "aeb.ttc": 1.98,
+    "aeb.decel": 8.3
+   },
+   "runs": 399,
+   "cost": 650,
+   "score": 82.06896551724138
+  },
+  {
+   "name": "cold 6",
+   "seed": 5,
+   "best": {
+    "aeb.ttc": 2.31,
+    "aeb.decel": 9.02
+   },
+   "runs": 484,
+   "cost": 695,
+   "score": 82.06896551724138
+  },
+  {
+   "name": "warm 6",
+   "seed": 5,
+   "best": {
+    "aeb.ttc": 1.98,
+    "aeb.decel": 8.3
+   },
+   "runs": 121,
+   "cost": 695,
+   "score": 82.06896551724138
+  },
+  {
+   "name": "wrong lesson 6",
+   "seed": 5,
+   "best": {
+    "aeb.ttc": 2.31,
+    "aeb.decel": 9.02
+   },
+   "runs": 121,
+   "cost": 695,
+   "score": 82.06896551724138
+  },
+  {
+   "name": "cold 18",
+   "seed": 5,
+   "best": {
+    "aeb.ttc": 1.64,
+    "aeb.decel": 9.26
+   },
+   "runs": 471,
+   "cost": 808,
+   "score": 91.72413793103448
+  }
+ ],
+ "before": 49.137931034482754,
+ "lesson": {
+  "best": {
+   "aeb.ttc": 1.98,
+   "aeb.decel": 8.3
+  },
+  "runs": 3391,
+  "state": "confirmed",
+  "check": {
+   "gain": 0.22321428571428573,
+   "low": 0.08636363636363636,
+   "high": 0.3828125,
+   "n": 56,
+   "better": 14,
+   "worse": 0,
+   "safety": 0.33783783783783783,
+   "calm": 0
+  }
+ },
+ "table": [
+  {
+   "name": "cold 4",
+   "score": 82.8,
+   "lowest": 79.1,
+   "cost": 678
+  },
+  {
+   "name": "warm 4",
+   "score": 85.9,
+   "lowest": 82.1,
+   "cost": 678
+  },
+  {
+   "name": "cold 6",
+   "score": 83.5,
+   "lowest": 82.1,
+   "cost": 695
+  },
+  {
+   "name": "warm 6",
+   "score": 85.9,
+   "lowest": 82.1,
+   "cost": 695
+  },
+  {
+   "name": "wrong lesson 6",
+   "score": 83.5,
+   "lowest": 82.1,
+   "cost": 695
+  },
+  {
+   "name": "cold 18",
+   "score": 89.8,
+   "lowest": 82.1,
+   "cost": 808
+  }
+ ]
+}

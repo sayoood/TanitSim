@@ -5,8 +5,8 @@
 // As a module: import {connect} from './client.mjs'; const t=await connect(); console.log(await t.test_stack({stack:'aeb'})); await t.close()
 // With a running server (--http) set TANITSIM_AGENT_URL=http://127.0.0.1:4180/mcp: calls then start at once and jobs go on between them.
 import {spawn} from 'node:child_process'
-import {writeFileSync} from 'node:fs'
-import {join} from 'node:path'
+import {realpathSync,writeFileSync} from 'node:fs'
+import {join,relative} from 'node:path'
 import {fileURLToPath} from 'node:url'
 const here=fileURLToPath(new URL('.',import.meta.url)),V='2026-07-28',P='io.modelcontextprotocol/',meta=o=>({[P+'protocolVersion']:V,[P+'clientInfo']:{name:o.name??'tanitsim-client',version:'1'},[P+'clientCapabilities']:{},...(o.json?{'com.tanitsim/format':'json'}:{})})
 export async function connect(o={}){
@@ -24,16 +24,16 @@ export async function connect(o={}){
  const easy=Object.fromEntries(tools.map(t=>[t.name,async args=>{const r=await call(t.name,args),text=r.content.filter(c=>c.type==='text').map(c=>c.text).join('\n');if(r.isError)throw Error(text);return o.json?r.structuredContent??text:text}]))
  return {...easy,ask,call,tools,close:stop}
 }
-if(process.argv[1]?.replace(/\\/g,'/').endsWith('agent/client.mjs')){
- const [name,text]=process.argv.slice(2),t=await connect({name:'shell'});let code=0
+if(process.argv[1]&&realpathSync(process.argv[1])===realpathSync(fileURLToPath(import.meta.url))){
+ const [name,text]=process.argv.slice(2),me='node '+(relative(process.cwd(),process.argv[1])||process.argv[1]).replace(/\\/g,'/'),t=await connect({name:'shell'});let code=0
  try{
-  if(!name)console.log(t.tools.map(x=>x.name+' · '+x.description.split('. ')[0]).join('\n')+'\nArguments of a tool: node agent/client.mjs <tool>')
+  if(!name)console.log(t.tools.map(x=>x.name+' · '+x.description.split('. ')[0]).join('\n')+'\nArguments of a tool: '+me+' <tool> --help')
   else{
    const it=t.tools.find(x=>x.name===name);if(!it)throw Error('Unknown tool '+name+'. Tools: '+t.tools.map(x=>x.name).join(', '))
    if(text===undefined&&it.inputSchema.required?.length||text==='--help')console.log(it.description+'\n'+Object.entries(it.inputSchema.properties).map(([k,p])=>'  '+k+(it.inputSchema.required?.includes(k)?' (needed)':'')+': '+[].concat(p.type??'').join('|')+(p.enum?' '+p.enum.join('|'):'')+(p.default!==undefined?' = '+JSON.stringify(p.default):'')+(p.description?' · '+p.description:'')).join('\n'))
    else{
     let args=text??'{}';if(args==='-'){args='';for await(const d of process.stdin)args+=d}
-    try{args=JSON.parse(args)}catch(e){throw Error('The arguments are not JSON: '+e.message+'. On Windows PowerShell pass them through stdin: \'{"a":1}\' | node agent/client.mjs '+name+' -')}
+    try{args=JSON.parse(args)}catch(e){throw Error('The arguments are not JSON: '+e.message+'. On Windows PowerShell pass them through stdin: \'{"a":1}\' | '+me+' '+name+' -')}
     const r=await t.call(name,args);let i=0;for(const c of r.content)if(c.type==='text')console.log(c.text);else if(c.type==='image'){const f=join(process.env.TEMP??'.','tanitsim-'+process.pid+'-'+(++i)+'.jpg');writeFileSync(f,Buffer.from(c.data,'base64'));console.log('Picture: '+f)}
     if(r.isError)code=1
     // A job lives as long as its server: wait for it here when no server is running.

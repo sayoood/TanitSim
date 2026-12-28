@@ -1,7 +1,7 @@
 // Tools for lessons: recall, remember.
 import {ToolError} from '../mcp.mjs'
 import {get} from '../store.mjs'
-import {add,all,check,line,recall,retire} from '../lessons.mjs'
+import {add,all,check,harm,line,recall,retire} from '../lessons.mjs'
 import {fingerprint,version} from '../home.mjs'
 import {long} from './shared.mjs'
 import {join,signed} from '../say.mjs'
@@ -15,7 +15,7 @@ const back={
 const keep={
  name:'remember',title:'Keep, check or retire a lesson',repeatable:true,
  description:'Memory: add one lesson that helps later sessions, check it with its test, or retire it. With a test {"better": stack, "than": stack, "scenarios": [...]} or {"models":[better, worse]} the simulator itself confirms or refutes it at once on held-out cases. Say what to do and when, not what happened.',
- input:{type:'object',additionalProperties:false,required:['do'],properties:{do:{type:'string',enum:['add','check','retire']},text:{type:'string',minLength:12,maxLength:300,description:'add: one sentence. retire: the reason'},scope:{type:'string',maxLength:120,description:'When it holds, e.g. "AEB, crossing pedestrians, 20-60 km/h"'},tags:{type:'array',items:{type:'string'},maxItems:8},evidence:{type:'array',items:{type:'string'},maxItems:8,description:'Ids of runs'},test:{type:'object',description:'See above. Optional "measure": "all" | "safety" | "calm"'},id:{type:'string',description:'check, retire: the lesson; check without id tests all that are open or old'}}},
+ input:{type:'object',additionalProperties:false,required:['do'],properties:{do:{type:'string',enum:['add','check','retire']},text:{type:'string',minLength:12,maxLength:300,description:'add: one sentence, at most 300 characters. retire: the reason'},scope:{type:'string',maxLength:120,description:'When it holds, e.g. "AEB, crossing pedestrians, 20-60 km/h"'},tags:{type:'array',items:{type:'string'},maxItems:8},evidence:{type:'array',items:{type:'string'},maxItems:8,description:'Ids of runs'},test:{type:'object',description:'See above. Optional "measure": "all" | "safety" | "calm"'},id:{type:'string',description:'check, retire: the lesson; check without id tests all that are open or old'}}},
  example:{do:'add',text:'Start emergency lane keeping earlier: elk.margin 0.4 instead of 0.15.',scope:'lane departure',test:{better:{assist:'assist',params:{'elk.margin':.4}},than:'assist',scenarios:['Lane departure']}},
  async run(a,ctx){
   if(a.do==='add'){
@@ -32,7 +32,7 @@ const keep={
  }}
 const lesson=id=>{const l=get(id??'');if(l?.kind!=='lesson')throw new ToolError('Unknown lesson '+(id??'(id is missing)'));return l}
 const tested=(list,ctx)=>long(ctx,{id:'job-'+fingerprint({t:'lesson',l:list.map(l=>[l.id,l.checks.length]),v:version()}),title:'check '+list.length+' lesson(s)',recipe:{tool:'remember',ids:list.map(l=>l.id)},async work(c){
- const out=[];for(const l of list){const r=await check(l,c),k=r.check;out.push({confirmed:'Confirmed',refuted:'REFUTED',open:'Not decided'}[r.state]+' '+l.id+': '+signed(100*k.gain)+' points in 100, 95 % range '+signed(100*k.low)+' to '+signed(100*k.high)+', on '+k.n+' held-out cases'+(r.state==='refuted'?'. It is kept as a warning.':r.state==='open'?'. The effect may be too small for these cases.':''))}
+ const out=[];for(const l of list){const r=await check(l,c),k=r.check,h=harm(r.lesson);out.push({confirmed:'Confirmed',refuted:'REFUTED',open:'Not decided'}[r.state]+' '+l.id+': '+signed(100*k.gain)+' points in 100, 95 % range '+signed(100*k.low)+' to '+signed(100*k.high)+', on '+k.n+' held-out cases'+(r.state==='refuted'?'. It is kept as a warning.':r.state==='open'?(k.low===0&&k.high===0?'. These cases end alike with both: name more scenarios.':'. The effect may be too small for these cases.'):'')+(h?'. '+h[0].toUpperCase()+h.slice(1):''))}
  return {text:out.join('\n'),refs:list.map(l=>l.id)}
 }})
 export default [back,keep]

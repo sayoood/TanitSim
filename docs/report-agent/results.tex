@@ -1,0 +1,58 @@
+\section{Results}
+\subsection{The tools}
+Table~\ref{tab:tools} shows the tools and what their definitions cost, Table~\ref{tab:calls} some typical calls. Tokens are estimated here as characters divided by four; lines with many numbers may need more. The \val{checks} automatic checks of the server passed: protocol, limits, repeatable runs, held-out rules, the closed helper process, lessons, exports. 16 recorded messages of all kinds also fit the official schema of the protocol.
+
+\begin{table}[h]\centering\small
+\begin{minipage}[t]{.60\textwidth}\centering\caption{Tools and the size of their definitions.}\label{tab:tools}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xr@{}}\toprule\textbf{Tool} & \textbf{Work} & \textbf{Tokens}\\\midrule
+\rows{tab-tools.tex}\bottomrule\end{tabularx}\end{minipage}\hfill
+\begin{minipage}[t]{.37\textwidth}\centering\caption{Typical calls on a laptop with two helper processes.}\label{tab:calls}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xrr@{}}\toprule\textbf{Call} & \textbf{Time} & \textbf{Tokens}\\\midrule
+\rows{tab-calls.tex}\bottomrule\end{tabularx}\end{minipage}
+\end{table}
+
+\subsection{Agents with tools and agents with the source code}
+\label{sec:agents}
+Seven tasks were given to new agents (Claude Sonnet) that did not know the project: six questions with one right answer, and one tuning task judged on held-out cases. Two agents had only the tools, two had only the source code and a shell. Both kinds had the same text of the tasks.
+
+\begin{figure}[h]\centering\includegraphics[width=\textwidth]{fig-agents.pdf}\caption{Cost of the seven tasks. Bars are means, dots are single agents. Round~2 had other numbers, new agents and improved tools.}\label{fig:agents}\end{figure}
+
+The agents with tools used \val{round1/tools/k} tokens on average, the others \val{round1/repository/k}: \val{tokenshare}\,\% of the cost. In the tuning task the results were alike (\val{round1/tools/score} and \val{round1/repository/score} points; the default setting has \val{round1/default}).
+
+\textbf{A limit was missed.} We had asked for at least as many right answers as with the source code. The agents with tools had \val{round1/tools/right} out of~6, the others \val{round1/repository/right} out of~6. One tool refused a number that the task needed. Both agents said so and did not guess. After the repair, in round~2, this task was solved, but another one was wrong in both answers (again \val{round2/tools/right} out of~6): the camera tool had calculated with a smaller video than the one in the task and had not said so. A wrong number is worse than none. The tool now names what it assumes.
+
+\textbf{The most useful result was the criticism.} Every agent was asked what was unclear, and nearly every point led to a change: ranges in one call, the time left in every answer, sources for start values, files with a chosen name, points won and lost by scenario. Two real mistakes were found this way, among them a bump at the kerb that was counted as braking.
+
+\subsection{Faster search}
+A tuning run first took six to seven minutes. Now all candidates start with the quick physics on a third of the cases, and only the best go on to the full physics and more cases. The same task takes under two minutes. The quick physics is about seven times faster. For six stacks it gave the same points as the full physics in 37 to 39 of 39 cases, and nearly the same order of the stacks. The final number always comes from the full physics.
+
+\subsection{Does a lesson help the search?}
+\begin{figure}[h]\centering\includegraphics[width=\textwidth]{fig-learn.pdf}\caption{A badly set stack is tuned for bicyclists, with and without a lesson that was learned on pedestrians. Dots are single starts, dark lines are means. A quick run counts as a seventh of a full run.}\label{fig:learn}\end{figure}
+
+The lesson was confirmed by the simulator before (gain \val{learn/gain} points, range \val{learn/gainlow} to \val{learn/gainhigh}, \val{learn/n} held-out cases). With it, a small search reached \val{learn/warm4/score} points instead of \val{learn/cold4/score}. A wrong lesson did no harm (\val{learn/wronglesson6/score} and \val{learn/cold6/score}), because it is only one more candidate that has to win. But a wider search without any lesson was better than both: \val{learn/cold18/score}, for \val{learn/widecost}\,\% more cost. With five starts these differences are not proven. Our reading: for tuning a few numbers a lesson is a small help, and good search matters more.
+
+\subsection{Lessons handed from agent to agent}
+\label{sec:memory}
+One agent got the task to solve head-on traffic, where the built-in functions avoid no contact. It wrote its own controller in \val{mem/calls} calls and \val{mem/minutes} minutes and reached \val{mem/groupafter} points in the group car-to-car (held out; before \val{mem/groupbefore}; with a range of \val{mem/grouplow} to \val{mem/grouphigh} the gain is not proven). Over all scenarios, however, its controller was clearly worse than the built-in functions: \val{mem/allafter} against \val{mem/allbefore}. It braked for harmless people and had no lane keeping. The agent saw this itself and stored it as one of its three lessons.
+
+Its criticism led to one more function: a controller can now stand \emph{on top of} the built-in functions and change only the case it wants to solve.
+
+Then four new agents got a wider task: a better stack for all scenarios together. Two found the store of the first agent, with its lessons, its controller and its earlier runs. Two found an empty one.
+
+\begin{table}[h]\centering\small\caption{Four new agents, the task over all \val{nominal} scenarios. Score on development cases (seen) and held-out cases (judged afterwards).}\label{tab:memory}
+\begin{tabular}{@{}lrrrrr@{}}\toprule & \textbf{Development} & \textbf{Held out} & \textbf{Tokens} & \textbf{Calls of tools} & \textbf{Minutes}\\\midrule
+\rows{tab-memory.tex}\bottomrule\end{tabular}\end{table}
+\begin{figure}[h]\centering\includegraphics[width=\textwidth]{fig-memory.pdf}\caption{How fast the four agents came forward. Each dot is a test of a better stack on all 666 development cases and 190 harmless twins.}\label{fig:memory}\end{figure}
+\input{memory-text.tex}
+
+\subsection{Limits set before, and what came out}
+\begin{table}[h]\centering\small\caption{Limits that were written down before the first measurement.}\label{tab:limits}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{.40\textwidth}l@{}}\toprule\textbf{Limit} & \textbf{Measured} & \\\midrule
+All definitions at most 5\,000 tokens & \val{deftokens} & \yes\\
+A normal answer at most 1\,500 tokens, never above 6\,000 & median \val{medianswer}, largest \val{maxanswer} in the \val{answers} calls of our test agents; cut at 6\,000 & \yes\\
+The same call twice gives the same numbers, the second from the store & checked by the tests & \yes\\
+Fewer tokens than with source code and shell & \val{tokenshare}\,\% & \yes\\
+At least as many right answers as with source code and shell & \val{round1/tools/right} against \val{round1/repository/right}, out of 6 & \no\\
+With lessons at least as good as without & \val{mem/with/held} against \val{mem/without/held} points on held-out cases & \no\\
+\bottomrule\end{tabularx}\end{table}
+\FloatBarrier

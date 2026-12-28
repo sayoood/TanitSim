@@ -1,6 +1,7 @@
 // What drives the car in a test. Four kinds, one interface:
 //   assist   the driver assistance of TanitSim, by name and with parameters: "aeb+elk", {assist:"acc+aeb",params:{"aeb.ttc":1.2}}
-//   code     a controller written by an agent, kept in the store: {code:"code-abc123",params:{...}}
+//   code     a controller written by an agent, kept in the store: {code:"code-abc123",params:{...}}; with base:"aeb+elk" it
+//            stands on these functions: their command comes as o.base, and what it does not change stays theirs
 //   url      a program of the user on this computer, asked over HTTP: {url:"http://127.0.0.1:9000/act"}
 //   policy   a trained network from the learning lab: {policy:"model-abc123"}
 // All of them see the same observation. SI units, vehicle frame of ISO 8855: x forward, y left, angles to the left.
@@ -25,7 +26,12 @@ export function normalise(s){
  if(typeof s==='string')s=/^code-/.test(s)?{code:s}:/^model-/.test(s)?{policy:s}:/^https?:/.test(s)?{url:s}:{assist:s}
  const params={...(s.params??{})}
  if(s.url){if(!localUrl(s.url))throw Error('A driving program must run on this computer: http://127.0.0.1:<port>/..., not '+s.url);return {url:s.url,...(Object.keys(params).length?{params}:{})}}
- if(s.code)return {code:s.code,...(Object.keys(params).length?{params}:{})}
+ if(s.code){
+  if(s.base===undefined||s.base===null||s.base==='cruise')return {code:s.code,...(Object.keys(params).length?{params}:{})}
+  // numbers with a dot belong to the functions below, the others to the controller
+  const low=normalise({assist:s.base,params:Object.fromEntries(Object.entries(params).filter(([k])=>k.includes('.')))}),all={...Object.fromEntries(Object.entries(params).filter(([k])=>!k.includes('.'))),...(low.params??{})}
+  return {code:s.code,base:low.assist,...(Object.keys(all).length?{params:all}:{})}
+ }
  if(s.policy)return {policy:s.policy}
  let name=String(s.assist??'assist').toLowerCase().replace(/\s/g,'');if(name==='none')name='cruise'
  if(name!=='assist'&&name!=='pilot')for(const p of name.split('+'))if(!ASSISTS.includes(p)){const near=closest(p,[...ASSISTS,'assist','pilot']);throw Error('Unknown stack "'+name+'". Assistance functions: '+ASSISTS.join(', ')+', joined with "+"; or "assist" (what each protocol asks for), "pilot", a code- or model- id, or http://127.0.0.1:<port>'+(near.length?'. Did you mean '+near[0]+'?':''))}
@@ -36,12 +42,13 @@ export function normalise(s){
  }
  return {assist:name,...(Object.keys(params).length?{params}:{})}
 }
-export const label=s=>(s.assist??s.code??s.policy??s.url)+(s.params&&Object.keys(s.params).length?'('+Object.entries(s.params).map(([k,v])=>k+'='+(typeof v==='number'?r3(v):JSON.stringify(v))).join(', ')+')':'')
+export const label=s=>(s.assist??s.code??s.policy??s.url)+(s.base?' on '+s.base:'')+(s.params&&Object.keys(s.params).length?'('+Object.entries(s.params).map(([k,v])=>k+'='+(typeof v==='number'?r3(v):JSON.stringify(v))).join(', ')+')':'')
 /** Writes the parameters of an assistance stack into the ego of a scenario. */
 export function equip(model,stack,assistFor){
  const id=model.meta?.ncap?.id
- model.ego.controller=stack.assist&&stack.assist!=='assist'?stack.assist==='pilot'?'cruise':stack.assist:stack.assist?(id?assistFor(id):null)??model.ego.controller??'cruise':'cruise'
- if(stack.assist)for(const [k,v] of Object.entries(stack.params??{})){const [a,b]=where[k]??k.split('.');model.ego[a]={...(model.ego[a]??{}),[b]:v}}
+ const name=stack.assist??stack.base
+ model.ego.controller=name&&name!=='assist'?name==='pilot'?'cruise':name:name?(id?assistFor(id):null)??model.ego.controller??'cruise':'cruise'
+ if(name)for(const [k,v] of Object.entries(stack.params??{}))if(KNOBS[k]){const [a,b]=where[k]??k.split('.');model.ego[a]={...(model.ego[a]??{}),[b]:v}}
  return model
 }
 // ---------------------------------------------------------------- what a driver sees
@@ -96,7 +103,8 @@ export async function driver(stack,{tools,code=null,policy=null}){
  const withBase=(o,base,sim)=>({...o,base:{accel:r3(tools.wish(sim)),steer:r3(-(base.steer??0))},params:stack.params??{}})
  if(stack.code){
   const f=compile(code),memory={}
-  return {command(sim,base){if(n++%HZ===0)held=f(withBase(see(sim),base,sim),memory);return apply(base,held,sim,tools)}}
+  // o.base given back as it came means: leave it to the functions below, step by step and without a detour
+  return {note:null,command(sim,base){if(n++%HZ===0){const o=withBase(see(sim),base,sim),a=f(o,memory);this.note=a?.note??null;held=a===o.base?null:a}return apply(base,held,sim,tools)}}
  }
  // Several runs are asked at the same time: `run` names the run, `reset` is true at its first question.
  if(stack.url){const run=process.pid+'-'+ ++asked;return {async:true,async command(sim,base){

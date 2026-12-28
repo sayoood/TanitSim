@@ -29,7 +29,7 @@
 .agent h2{margin:0 0 6px;font-size:13.5px}.agent h3{margin:14px 0 4px;font-size:12.5px;font-weight:600;color:#dfe7ea}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:9px 0 4px}
 .stats div{background:#ffffff0b;border-radius:8px;padding:7px 9px}.stats strong{display:block;font-size:19px;font-weight:620;letter-spacing:-.5px;font-variant-numeric:tabular-nums}.stats span{font-size:11.5px;color:var(--soft)}
-.versus{width:100%;border-collapse:collapse;margin:4px 0 14px;font-size:12.5px;font-variant-numeric:tabular-nums}.versus th{font-weight:500;color:var(--soft);text-align:right;padding:3px 0 3px 8px}.versus td{text-align:right;padding:5px 0 5px 8px;border-top:1px solid var(--line)}.versus td:first-child{text-align:left;padding-left:0;overflow-wrap:anywhere}
+.versus{width:100%;border-collapse:collapse;margin:4px 0 14px;font-size:12.5px;font-variant-numeric:tabular-nums}.versus th{font-weight:500;color:var(--soft);text-align:right;padding:3px 0 3px 8px}.versus td{white-space:nowrap;text-align:right;padding:5px 0 5px 8px;border-top:1px solid var(--line)}.versus td:first-child{white-space:normal;text-align:left;padding-left:0;overflow-wrap:anywhere}
 .rows{display:grid;grid-template-columns:84px 1fr;gap:4px 8px;align-items:start;margin-top:7px}
 .rows>span{font-size:11.5px;color:#cfd8dc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:15px}
 .cells{display:flex;flex-wrap:wrap;gap:2px}
@@ -43,6 +43,7 @@
 .agent .row{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center}.agent .row select{width:100%}
 .hide{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .lesson,.job{background:#ffffff0a;border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.lesson .harm{color:#f2b04c}
 .lesson p,.job p{margin:5px 0 0;line-height:1.4}.lesson small,.job small{color:var(--soft);font-size:12px;font-variant-numeric:tabular-nums;display:block;margin-top:5px}
 .chip{display:inline-block;font-size:11.5px;font-weight:600;border-radius:20px;padding:1px 8px;background:#ffffff17}
 .chip.confirmed,.chip.completed{color:var(--good)}.chip.refuted,.chip.failed{color:var(--bad)}.chip.open,.chip.working,.chip.interrupted{color:var(--part)}

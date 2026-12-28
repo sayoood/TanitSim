@@ -20,6 +20,17 @@ export function parseCase(text){
   if(k==='shift')c.twin={shift:n};else if(k==='beside')c.twin={impact:n};else c.params[k]=v!==''&&Number.isFinite(n)?n:v}
  return checked(c)
 }
+/** Numbers as a list "10,20,30" or "10:80:5" (from, to, step). */
+export function values(v){const r=/^(-?[\d.]+):(-?[\d.]+):([\d.]+)$/.exec(v);return r?Array.from({length:Math.min(200,Math.floor((r[2]-r[1])/r[3]+1e-9)+1)},(_,i)=>+(+r[1]+i*r[3]).toFixed(4)):v.split(',')}
+/** Several cases in one line: "CCRs v=10,20,30" or "CCRs v=10:80:5" (from, to, step). */
+export function parseCases(text){
+ const [id,...rest]=String(text).trim().split(/\s+/);let out=[id]
+ for(const w of rest){const [k,v='']=w.split('='),vals=values(v);out=out.flatMap(o=>vals.map(x=>o+' '+k+(w.includes('=')?'='+x:'')));if(out.length>400)throw Error('"'+text+'" gives more than 400 cases')}
+ return out.map(parseCase)
+}
+let grid=null
+/** Does this case belong to the held-out part of the protocol grid? */
+export const isHeldOut=c=>{if(c.model||c.twin)return false;grid??=new Set(ncapScenarios.flatMap(d=>d.grid().map(params=>caseName({id:d.id,params}))));const n=caseName(c);return grid.has(n)&&splitOf(c)==='held-out'}
 /** Refuses parameters that the scenario does not have or that lie outside its range. */
 export function checked(c){
  const d=ncapScenario(c.id),known=[...new Set([...d.parameters.map(p=>p.key??p.name??p.id),...Object.keys(d.defaults)])]

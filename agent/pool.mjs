@@ -6,7 +6,7 @@ import {repo} from './home.mjs'
 const size=Math.max(1,Math.min(+process.env.TANITSIM_AGENT_WORKERS||Math.max(1,Math.floor(availableParallelism()/2)),12)),IDLE=180000,SILENT=90000
 const workers=new Set(),waiting=[];let count=0
 function start(net){
- const child=fork(join(repo,'agent','worker.mjs'),[],{cwd:repo,execArgv:['--permission','--allow-fs-read='+join(repo,'*'),'--disable-warning=ExperimentalWarning',...(net?['--allow-net']:[])],stdio:['ignore','ignore','pipe','ipc'],env:{...process.env,NODE_OPTIONS:''}})
+ const child=fork(join(repo,'agent','worker.mjs'),[],{cwd:repo,execArgv:['--permission','--allow-fs-read='+join(repo,'*'),'--disable-warning=ExperimentalWarning',...(net&&process.allowedNodeEnvironmentFlags.has('--allow-net')?['--allow-net']:[])],stdio:['ignore','ignore','pipe','ipc'],env:{...process.env,NODE_OPTIONS:''}})
  const w={child,net,job:null,pinned:null,timer:null,idle:null,tail:''}
  child.stderr.on('data',d=>{w.tail=(w.tail+d).slice(-600)})
  child.on('message',m=>{

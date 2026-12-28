@@ -9,6 +9,7 @@ export const LAB={'lane-ship':['lane_keep','policy-lane.js'],'race-ship':['race'
 export const SEEDS={choose:1000000,judge:2000000}
 /** Finds a network by name: {hall, file} or {task, env, policy}. */
 export async function model(name){
+ name=Object.keys(LAB).find(k=>LAB[k][1].replace('.js','')===name)??name      // also by its file: policy-park
  const hall=hallOfModel(name);if(hall)return {name,hall,file:shippedFile(name),goal:HALLS[hall].goalOf?.(name)??0}
  if(LAB[name]){const p=(await import('../src/'+LAB[name][1])).default;return {name,task:p.task,env:p.env??{},policy:p.policy}}
  const r=get(name);if(r?.kind==='model'){if(!existsSync(r.file))throw Error('The file of '+name+' is gone');if(r.recipe.hall)return {name,hall:r.recipe.hall,file:r.file,...(r.recipe.options??{})};return {name,...JSON.parse(readFileSync(r.file,'utf8'))}}
@@ -19,10 +20,10 @@ export async function model(name){
 export async function judgeModel(name,{episodes,seed,purpose='choose',vehicle}={},{signal,progress}={}){
  const m=typeof name==='string'?await model(name):name
  if(m.hall)return {model:m,...await judge(m.hall,m.file,{tries:episodes,seed,vehicle:vehicle??m.vehicle,goal:m.goal},{signal,scratch:folder('tmp')})}
- const n=episodes??24,from=(seed??0)+SEEDS[purpose],parts=Math.min(poolSize(),Math.ceil(n/4)),size=Math.ceil(n/parts);let done=0
+ const n=episodes??24,from=seed??SEEDS[purpose],parts=Math.min(poolSize(),Math.ceil(n/4)),size=Math.ceil(n/parts);let done=0
  const out=await Promise.all(Array.from({length:parts},(_,i)=>{const k=Math.min(size,n-i*size);return k>0?ask('policy',{task:m.task,env:m.env,policy:m.policy,episodes:k,seed:from+i*size},{signal}).then(r=>{done+=k;progress?.(done,n);return r}):null}).filter(Boolean))
  const wins=out.flatMap(r=>r.wins),returns=out.flatMap(r=>r.returns),reasons={};for(const r of out)for(const [k,v] of Object.entries(r.reasons))reasons[k]=(reasons[k]??0)+v
- return {model:m,main:100*mean(wins),tries:n,hits:wins.filter(Boolean).length,wins,returns,values:{'success %':+(100*mean(wins)).toFixed(1),return:+mean(returns).toFixed(1),'mean km/h':+mean(out.map(r=>r.mean_kmh)).toFixed(1),'jerk m/s3':+mean(out.map(r=>r.rms_jerk)).toFixed(2)},reasons}
+ return {model:m,from,main:100*mean(wins),tries:n,hits:wins.filter(Boolean).length,wins,returns,values:{'success %':+(100*mean(wins)).toFixed(1),return:+mean(returns).toFixed(1),'mean km/h':+mean(out.map(r=>r.mean_kmh)).toFixed(1),'jerk m/s3':+mean(out.map(r=>r.rms_jerk)).toFixed(2)},reasons}
 }
 /** Is b better than a? Lab networks start from the same seeds. */
 export async function judgeModels(a,b,o={},control={}){
