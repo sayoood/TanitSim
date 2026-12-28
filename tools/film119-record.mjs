@@ -19,7 +19,7 @@ for(const s of scenes){
   lab.setMode(0);lab.configure({real:{look:'filmed',mix:1,...(s.real??{})}});await lab.reset(n,{egoModel:'q4',real:{replay:true,start:s.start??0,...(s.edits??{})}})
  },{clip:s.clip,start:s.start,real:s.real,edits:s.edits})
  await p.waitForFunction(()=>document.getElementById('indexing').hidden&&lab.view.stage.ready&&lab.view.stage.modelsReady,null,{timeout:240000});{const m=await p.evaluate(()=>lab.view.stage.whole());if(m.length)throw Error('The street is not complete, missing: '+m)}
- await p.evaluate(([v,f])=>{const st=lab.view.stage;Object.assign(st,{exact:true,bodies:true,models:true,leave:null});if(st.eye0)st.eye=st.eye0;lab.chooseView(v);lab.advance(2);if(f)(0,eval)('('+f+')')(lab);lab.render()},[s.view??'film',s.before?.toString()]);await p.waitForTimeout(1200)
+ await p.evaluate(([v,f])=>{const st=lab.view.stage;Object.assign(st,{exact:true,bodies:true,models:true,leave:null});st.splat.everything=false;if(st.eye0)st.eye=st.eye0;lab.chooseView(v);lab.advance(2);if(f)(0,eval)('('+f+')')(lab);lab.render()},[s.view??'film',s.before?.toString()]);await p.waitForTimeout(1200)
  const ff=spawn('ffmpeg',['-y','-loglevel','error','-f','image2pipe','-framerate','30','-c:v','mjpeg','-i','-','-c:v','libx264','-preset','medium','-crf','13','-pix_fmt','yuv420p',target],{stdio:['pipe','inherit','inherit']}),times=[],n=Math.round(s.seconds*30)
  await p.evaluate(f=>{window.each=f?(0,eval)('('+f+')'):null},s.each?.toString())
  for(let i=0;i<n;i++){

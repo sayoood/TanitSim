@@ -54,7 +54,7 @@ for i in range(0,len(keys),max(1,len(keys)//60)):
     im=cv2.imread(f'{D}u/{keys[i]:05d}.jpg')[:760]; lab=label(c,keys[i])[:760]; L=[]
     for q in np.unique(lab):
         if q: y,x=np.nonzero(lab==q); b=[x.min(),y.min(),x.max()+1,y.max()+1]; L.append((b,'',b[3]-b[1]>40 and len(y)>.35*(b[2]-b[0])*(b[3]-b[1])))
-    h,w,a,n,o=judge(im[...,::-1],L); ref+=[h,w,a,n]; ov+=o; sh.append(fine(im))
+    h,w,a,n,o=judge(im[...,::-1].copy(),L); ref+=[h,w,a,n]; ov+=o; sh.append(fine(im))
 FILM=dict(found=round(ref[0]/max(ref[1],1),3),false_alarms=round(ref[2]/max(ref[3],1),3),fit=round(float(np.mean(ov)),3),sharp=1.,road_users=int(ref[1])); film_sharp=float(np.mean(sh)); print('film',FILM,flush=True)
 for s in scen:
     rows=[json.loads(q) for q in open(f'{folder}/{s}/frames.jsonl')]; by={}; T={}
@@ -77,7 +77,7 @@ for s in scen:
             im,d,user,_=get(q); a=acc[q['camera']]; sp,nw=support(q,d,user); k=q['w']/q['W']; L=[]
             for u in q['users']:
                 g=q['seen'].get(str(u['n'])) if u['n'] else None; b=[g[0]*k,g[1]*k,(g[2]+1)*k,(g[3]+1)*k] if g else [max(0,u['box'][0]),max(0,u['box'][1]),min(q['w'],u['box'][2]),min(q['h'],u['box'][3])]; full=max(1,(u['box'][2]-u['box'][0])*(u['box'][3]-u['box'][1])); part=(b[2]-b[0])*(b[3]-b[1])/full; L.append((b,u['type'],b[3]-b[1]>40 and b[2]-b[0]>12 and part>.6 and (not g or g[4]*k*k>.3*(b[2]-b[0])*(b[3]-b[1]))))
-            h,w,fa,n,o=judge(im[...,::-1],L); a['det']+=[h,w,fa,n]; a['fit']+=o; a['support'].append(sp); a['new'].append(nw); fs=fine(im)/film_sharp; a['sharp'].append(fs); why=[r for r,bad in (('little film',sp<.35),('soft',fs<.45),('labels not found',w>=2 and h<w/2)) if bad]; verdict.write(json.dumps(dict(scenario=s,file=q['file'],support=round(sp,3),unseen=round(nw,3),sharp=round(fs,2),found=[h,w],verdict='ok' if not why else 'reject' if sp<.2 or len(why)>1 else 'check',why=why))+'\n')
+            h,w,fa,n,o=judge(im[...,::-1].copy(),L); a['det']+=[h,w,fa,n]; a['fit']+=o; a['support'].append(sp); a['new'].append(nw); fs=fine(im)/film_sharp; a['sharp'].append(fs); why=[r for r,bad in (('little film',sp<.35),('soft',fs<.45),('labels not found',w>=2 and h<w/2)) if bad]; verdict.write(json.dumps(dict(scenario=s,file=q['file'],support=round(sp,3),unseen=round(nw,3),sharp=round(fs,2),found=[h,w],verdict='ok' if not why else 'reject' if sp<.2 or len(why)>1 else 'check',why=why))+'\n')
         for i,a in enumerate(qs):
             for b in qs[i+1:]:
                 r=compare(a,b)

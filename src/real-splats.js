@@ -175,7 +175,8 @@ void main(){float q=dot(at,at);float a=tint.a*exp(-.5*q)*softly();if(a<.0035)dis
  }
  const settle=eye=>new Promise(done=>{const go=()=>{last.set(1e9,0,0);sort(eye,true);waiting.push(done)};busy?waiting.push(go):go()})
  /** Order for this eye at once, for pictures that are kept (sensors, films). */
- function sortExact(eye){inv.copy(mesh.matrixWorld).invert();v3.copy(eye).applyMatrix4(inv);if(!moved&&ready&&v3.distanceToSquared(last)<1e-6)return;last.copy(v3);moved=false;if(fast===null){fast=0;fastOrder(points,object,n,limits).then(f=>fast=f??0)}let live;if(fast){live=fast.sort(v3.toArray(),flat);order.array.set(fast.list())}else live=sortNow(points,object,n,v3.toArray(),flat,order.array,keyNow??=new Uint16Array(n),null,-1e9,limits);upload(live);ready++}
+ let everything=false // for comparison pictures: also the points that their limits hide from this eye
+ function sortExact(eye){inv.copy(mesh.matrixWorld).invert();v3.copy(eye).applyMatrix4(inv);if(!moved&&ready&&v3.distanceToSquared(last)<1e-6)return;last.copy(v3);moved=false;if(fast===null){fast=0;fastOrder(points,object,n,limits).then(f=>fast=f??0)}let live;if(fast&&!everything){live=fast.sort(v3.toArray(),flat);order.array.set(fast.list())}else live=sortNow(points,object,n,v3.toArray(),flat,order.array,keyNow??=new Uint16Array(n),null,-1e9,everything?null:limits);upload(live);ready++}
  /** Paint of a car: colour 0-1, or null for the filmed one; size: length, width, height; tone: the body as the film shows it. */
  function paint(i,c,size=[4.5,1.8,1.5],tone=[.4,.4,.4]){const q=i*28+12,v=c?[...c,1]:[0,0,0,0];if(v.some((x,a)=>pose[q+a]!==x)){pose.set(v,q);if(c)pose.set([...tone,1,...size,0],i*28+20);texP.needsUpdate=true}}
  /** The learned light number of a road user (0 is the mean of the film). */
@@ -186,6 +187,6 @@ void main(){float q=dot(at,at);float a=tint.a*exp(-.5*q)*softly();if(a<.0035)dis
   const e=m.elements;for(let a=0;a<3;a++){for(let b=0;b<3;b++)pose[q+a*4+b]=flat[g+a*3+b]=e[b*4+a];pose[q+a*4+3]=flat[g+9+a]=e[12+a]}texP.needsUpdate=true;moved=true
  }
  for(let i=1;i<256;i++)place(i,null)
- return {mesh,twin,uniforms:U,set still(q){still=q},sort,sortExact,settle,place,paint,lit,world,set exact(v){exact=v?1:0},get ready(){return ready>0},get sorting(){return {ms:took,native,drawn:geometry.instanceCount,points:n}},/** One rule for the whole street, for mirrors (12 numbers, strength). */
+ return {mesh,twin,uniforms:U,set everything(q){everything=!!q;moved=true},set still(q){still=q},sort,sortExact,settle,place,paint,lit,world,set exact(v){exact=v?1:0},get ready(){return ready>0},get sorting(){return {ms:took,native,drawn:geometry.instanceCount,points:n}},/** One rule for the whole street, for mirrors (12 numbers, strength). */
   rule(m,k){U.mixA.value=m?k:0;if(m)U.whole.value.set(m[0],m[3],m[6],m[9],m[1],m[4],m[7],m[10],m[2],m[5],m[8],m[11],0,0,0,1)},dispose(){worker.terminate();for(const t of [texA,texB,texC,texP,blank,lampT,ruleT])t?.dispose();geometry.dispose();material.dispose()}}
 }
