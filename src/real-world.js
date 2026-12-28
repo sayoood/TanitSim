@@ -126,18 +126,20 @@ function appear(sim,a){
 const linear=v=>.9*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
 /** The model that stands in for a filmed vehicle has the paint of the film, or the one the user chose. */
 export function dress(c,a,paint){if(!c.look||c.dressed===paint)return;c.dressed=paint;c.look={...c.look,paint:paint?paint.map(linear):a.paint}}
-// The recorded place of an actor, or null while nobody has seen it yet.
-export function recorded(a,t){
+// The recorded place of an actor, or null while nobody has seen it yet. whole: also the part after it was behind our car (src/real-detail.js looks into film pictures of a little later).
+export function recorded(a,t,whole=false){
  if(a.still)return {x:a.x,y:a.y,z:a.z,h:a.h,v:0,s:0}
- const p=a.path;if(t<p.t[0]||t>p.t[p.t.length-1])return null
+ const p=a.path;if(t<p.t[0]||t>(whole?p.t[p.t.length-1]:a.on?.end??p.t[p.t.length-1]))return null
  return atTime(p,t)
 }
 /** What a filmed road user does after its last recorded second. The film loses a car when it passes the camera or drives out of sight, but the car does not vanish: it drives on along its lane, with the pace of that road.
  *  Cars come back to the middle of the lane, bicycles keep their side, people walk straight on and stop before a wall. Returns the recorded way with this part added (passed: it was beside or behind our car by then), or null when the map knows no way. */
 export function onward(a,{net,land,solids},ego,reach=220){
- const p=a.path,n=p.t.length,k=n-1;if(n<2)return null
- const end=p.t[k],v0=p.V[k],m=atTime(ego,min(end,ego.t[ego.t.length-1])),ahead=(p.x[k]-m.x)*sin(m.h)-(p.z[k]-m.z)*cos(m.h),kind=a.kind,foot=kind==='person'
- const q={};for(const key of Object.keys(p))if(p[key]?.length===n)q[key]=Array.from(p[key]);q.length=p.length;q.end=end;q.passed=ahead<(kind==='truck'?25:20)
+ const p=a.path,N=p.t.length,lead=i=>{const m=atTime(ego,min(p.t[i],ego.t[ego.t.length-1]));return (p.x[i]-m.x)*sin(m.h)-(p.z[i]-m.z)*cos(m.h)};if(N<2)return null
+ // Once a vehicle is completely behind our car the film knows nothing of it any more: what the recording still has there is a guess, so the added way begins
+ let k=N-1;for(let i=1;i<N;i++)if(lead(i)<-a.size[0]/2-3){k=i;break}
+ const n=k+1,end=p.t[k],v0=p.V[k],ahead=lead(k),kind=a.kind,foot=kind==='person'
+ const q={};for(const key of Object.keys(p))if(p[key]?.length===N)q[key]=Array.from(p[key]).slice(0,n);q.length=q.S[k];q.end=end;q.passed=ahead<(kind==='truck'?25:20)
  const push=(x,y,z,h,v,d)=>{const j=q.t.length-1;q.x.push(x);q.y.push(y);q.z.push(z);q.h.push(h);q.p?.push(d>.01?atan2(y-q.y[j],d):q.p[j]);q.V.push(v);q.S.push(q.S[j]+d);q.t.push(q.t[j]+(d>.01?d/max(.3,(v+q.V[j])/2):60));q.length=q.S[j+1]}
  let x=p.x[k],z=p.z[k],h=p.h[k],y=p.y[k],v=v0
  if(v<.6){push(x,y,z,h,0,0);return q} // it stood when the film lost it, for example at a red light

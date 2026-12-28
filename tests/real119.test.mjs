@@ -51,12 +51,14 @@ for(const id of clips){
  })
  test(id+': filmed road users drive on after their recording, along the lane, and nobody vanishes in front of a driver',()=>{
   const s=start(id),w=s.world;let far=0
-  for(const a of S.actors){if(!a.on)continue;const p=a.on,n=a.path.t.length;assert.ok(p.t.length>=n&&abs(p.S[n-1]-a.path.S[n-1])<1e-9);far=Math.max(far,p.length-a.path.length)
+  for(const a of S.actors){if(!a.on)continue;const p=a.on,n=p.t.findIndex(t=>t>p.end);assert.ok(n>1&&abs(p.S[n-1]-a.path.S[n-1])<1e-9);far=Math.max(far,p.length-p.S[n-1])
    for(let i=n;i<p.t.length;i++){const d=hypot(p.x[i]-p.x[i-1],p.z[i]-p.z[i-1]);assert.ok(p.t[i]>p.t[i-1],a.id+' time');assert.ok(d<1.6,a.id+' step '+d);if(d>.1&&a.kind!=='person'){const turn=Math.atan2(sin(p.h[i]-p.h[i-1]),cos(p.h[i]-p.h[i-1]));assert.ok(abs(turn)<.125,a.id+' turn '+turn)}assert.ok(abs(p.y[i]-w.land.height(p.x[i],p.z[i]))<.6,a.id+' height')}}
   assert.ok(far>100,'longest added way '+far)
   // exact replay: whoever is shown after the recording is outside the picture of the film (36.5 degrees to each side)
   let after=0;for(let i=0;i<60*S.duration-60;i++){step(s,none);if(i%6)continue;const e=s.ego;for(const c of [...s.cars,...s.people]){const a=S.actors.find(a=>a.id===c.realId);if(!a?.on||s.site.real.t<=a.on.end)continue;after++;const dx=c.x-e.x,dz=c.z-e.z,f=dx*sin(e.h)-dz*cos(e.h)+c.l/2,r=abs(dx*cos(e.h)+dz*sin(e.h));assert.ok(f<0||r>.8*f,`${a.id} shown in the film picture at ${s.site.real.t.toFixed(1)}`)}}
   assert.ok(after>50,'seen after the recording '+after)
+  // and in the replay, where nobody reacts, the added ways do not lead through each other
+  {const r=start(id);for(let i=0;i<60*S.duration-60;i++){step(r,none);if(i%10)continue;const L=r.cars.filter(c=>{const a=S.actors.find(a=>a.id===c.realId);return a?.on&&r.site.real.t>a.on.end&&a.on.V.at(-1)>1});for(const c of L)for(const o of L)if(o!==c)assert.ok(hypot(c.x-o.x,c.z-o.z)>2.2,`${c.realId} and ${o.realId} at ${r.site.real.t.toFixed(1)}`)}}
   // a slower driver: no car within 90 m disappears from one moment to the next
   const q=start(id,{start:1});step(q,none);takeWheel(q);let was=new Map();for(let i=0;i<60*Math.min(24,S.duration-2);i++){step(q,q.ego.v>6?{steer:pilot(q).steer,throttle:0,brake:.3}:pilot(q));const now=new Map(q.cars.filter(c=>c.realId!=null).map(c=>[c.realId,hypot(c.x-q.ego.x,c.z-q.ego.z)]));for(const [n,d] of was)if(!now.has(n)){const p=S.actors.find(a=>a.id===n).on;assert.ok(d>90||!p||p.length-atTime(p,q.site.real.t).s<3,`car ${n} vanished at ${d.toFixed(0)} m, second ${q.site.real.t.toFixed(1)}`)}was=now}
  })
