@@ -30,9 +30,15 @@ def support(q,d,user):
 # ---- detector
 from transformers import AutoProcessor,AutoModelForZeroShotObjectDetection
 DN='IDEA-Research/grounding-dino-base'; pr=AutoProcessor.from_pretrained(DN); net=AutoModelForZeroShotObjectDetection.from_pretrained(DN).to(dev).eval(); ASK=('a vehicle.','a person.')
+# both questions look at the same picture: its features are computed once
+eye=net.model.backbone; see_=eye.forward; memo=[]
+def once(*a,**k):
+    if not memo: memo.append(see_(*a,**k))
+    return memo[0]
+eye.forward=once
 @torch.no_grad()
 def find(im):
-    h,w=im.shape[:2]; o=[]; keep=[]
+    h,w=im.shape[:2]; o=[]; keep=[]; memo.clear()
     for t in ASK:
         i=pr(images=im,text=t,return_tensors='pt').to(dev)
         with torch.autocast(dev,dtype=torch.float16,enabled=dev=='cuda'): r=net(**i)
@@ -55,6 +61,10 @@ def alike(im,k): s=k/f_; return fine(im if abs(s-1)<.02 else cv2.resize(im,None,
 LENS=sorted({round(json.loads(q)['k'][0]) for s in scen for q in open(f'{folder}/{s}/frames.jsonl')})
 # reference: the real film with outlines of the same road users
 z=np.load(D+'scene.npz'); keys=z['keys']; ref=np.zeros(4); ov=[]; sh=[]; st=[]
+if os.environ.get('TRY'): # the short way gives the same boxes as the long one
+    import time
+    for i in range(20,len(keys),len(keys)//8):
+        im=cv2.imread(f'{D}u/{keys[i]:05d}.jpg')[:760][...,::-1].copy(); eye.forward=see_; t0=time.time(); a_=find(im); t1=time.time(); eye.forward=once; b_=find(im); t2=time.time(); print(len(a_),len(b_),'largest difference',max([abs(x-y) for p,q in zip(a_,b_) for x,y in zip([*p[0],p[1]],[*q[0],q[1]])] or [0]),round(t1-t0,2),'s',round(t2-t1,2),'s',flush=True)
 park=set(REVIEW[c]['parked'])
 for i in range(0,len(keys),max(1,len(keys)//60)):
     im=cv2.imread(f'{D}u/{keys[i]:05d}.jpg')[:760]; lab=label(c,keys[i])[:760]; L=[]
@@ -64,7 +74,7 @@ for i in range(0,len(keys),max(1,len(keys)//60)):
 FILM=dict(found=round(ref[0]/max(ref[1],1),3),false_alarms=round(ref[2]/max(ref[3],1),3),fit=round(float(np.mean(ov)),3),sharp=1.,road_users=int(ref[1])); film_sharp=dict(zip(LENS,np.mean(sh,0).tolist())); print('film',FILM,'fine structure per lens',film_sharp,flush=True)
 def pair(A,B,a,b):
     """places of picture a looked up in picture b: (picture, distance, road users) of both, with their cameras"""
-    (SA,da,ua),(SB,db,ub)=A,B; y,x,P,_=points(a,da,6); m=ua[y,x]==0; y,x,P=y[m],x[m],P[m]; V=np.linalg.inv(np.array(b['pose']).reshape(4,4).T); Y=P@V[:3,:3].T+V[:3,3]; zz=-Y[:,2]; g=zz>.4; y,x,Y,zz=y[g],x[g],Y[g],zz[g]; k=b['w']/b['W']; u=(b['k'][2]+b['k'][0]*Y[:,0]/zz)/k; v=(b['k'][3]-b['k'][1]*Y[:,1]/zz)/k; g=(u>=2)&(u<b['W']-3)&(v>=2)&(v<b['H']-3); y,x,u,v,zz=y[g],x[g],u[g],v[g],zz[g]
+    (SA,da,ua),(SB,db,ub)=A,B; y,x,P,_=points(a,da,6 if a['W']>600 else 2); m=ua[y,x]==0; y,x,P=y[m],x[m],P[m]; V=np.linalg.inv(np.array(b['pose']).reshape(4,4).T); Y=P@V[:3,:3].T+V[:3,3]; zz=-Y[:,2]; g=zz>.4; y,x,Y,zz=y[g],x[g],Y[g],zz[g]; k=b['w']/b['W']; u=(b['k'][2]+b['k'][0]*Y[:,0]/zz)/k; v=(b['k'][3]-b['k'][1]*Y[:,1]/zz)/k; g=(u>=2)&(u<b['W']-3)&(v>=2)&(v<b['H']-3); y,x,u,v,zz=y[g],x[g],u[g],v[g],zz[g]
     if len(y)<300: return None
     iu,iv=u.astype(int),v.astype(int); same=np.abs(db[iv,iu]-zz)<.06*zz+.15; blur=lambda im,w: cv2.resize(im,w,interpolation=cv2.INTER_AREA).astype(np.float32); SA,SB=blur(SA,(a['W'],a['H'])),blur(SB,(b['W'],b['H'])); q=same&(ub[iv,iu]==0)
     if q.sum()<200: return None

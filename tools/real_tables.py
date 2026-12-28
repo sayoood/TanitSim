@@ -22,10 +22,11 @@ for s in sets:
     c,d=s.split('=',1); q=load(d+'/quality.json')
     if not q: continue
     p=lambda v,u=100: '–' if v is None else f'{v*u:.0f} %'; rows.append([f'<b>{N[c]}: real film</b>','100 %',p(q['film']['found']),p(q['film']['false_alarms']),'–','1.00'])
-    for name,cams in q['scenarios'].items():
+    sets_=[('as filmed',lambda s:s=='original'),('1 m beside',lambda s:s=='shift_1m'),('other weather and light',lambda s:s in ('night','rain','snow','evening','autumn','sun_low')),('random changes',lambda s:s.startswith('varied'))]
+    for name,ok in sets_:
         for group,ks in (('front',('front_main','front_tele','front_wide')),('side and rear',('left_front','right_front','left_back','right_back','rear'))):
-            v=[cams[k] for k in ks if k in cams]; m=lambda k: (lambda l: float(np.mean(l)) if l else None)([x[k] for x in v if x[k] is not None]); rows.append([f'{N[c]}: {name}, {group} cameras',p(m('support')),p(m('found')),p(m('false_alarms')),'–' if m('cameras') is None else f"{m('cameras'):.1f}",'–' if m('sharp') is None else f"{m('sharp'):.2f}"])
-if rows: T['realData']=dict(dense=True,head=['Drive','Film support','Detector finds','False alarms','Cameras differ (0 to 255)','Sharpness'],rows=rows)
+            v=[cams[k] for s_,cams in q['scenarios'].items() if ok(s_) for k in ks if k in cams]; m=lambda k: (lambda l: float(np.mean(l)) if l else None)([x[k] for x in v if x[k] is not None]); rows.append([f'{N[c]}: {name}, {group} cameras',p(m('support')),p(m('found')),p(m('false_alarms')),'–' if m('cameras') is None else f"{m('cameras'):.1f}",'–' if m('sharp') is None else f"{m('sharp'):.2f}"])
+if rows: T['realData']=dict(dense=True,head=['Drive','Film support','Detector finds','Other boxes','Cameras differ (0 to 255)','Sharpness'],rows=rows,note='Detector finds: share of the labelled road users. Other boxes: share of its boxes that fit no label. The real film is the reference.')
 # the painters of the new street (painters.py) and the looks (lookfield.py)
 q=load(f'{work}/nbv/painters4.json')
 if q: k=lambda x: f"{x['kid'][0]:.0f} ± {x['kid'][1]:.0f}"; T['realPainters']=dict(head=['23 pictures of the new village street','Way in','Way back','Sharpness (film = 1)'],rows=[[n,k(q[m]['in']),k(q[m]['back']),f"{q[m]['all']['sharp']:.2f}"] for n,m in (('Film pixels carried over (our C++ program)','pixels'),('Nano Banana on our drawn view','nano'),('<b>Film pixels where they exist, Nano Banana elsewhere</b> (in the build)','hybrid'))],note=f"Kernel distance to the film (times 1000), less is better. Film against film: {q['film against film']['kid'][0]:.0f}.")
