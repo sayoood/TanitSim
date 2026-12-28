@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TaniWorld · Agent corner</title>
+<link rel="icon" href="public/mark.svg">
+<link rel="stylesheet" href="src/gym.css"><link rel="stylesheet" href="src/agent.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head><body class="agent">
+<canvas id="world" aria-label="The run in 3D"></canvas>
+<header>
+ <a class="brand" href="index.html" title="Back to the driving simulator"><img alt="" src="public/mark.svg">TaniWorld</a>
+ <h1>Agent corner</h1>
+ <div class="end"><span id="status" role="status">Connecting…</span><button id="connect">Connect an agent</button></div>
+</header>
+
+<section id="feed" class="glass" aria-label="What the agents did">
+ <div class="head"><h2>Activity</h2><span id="sums"></span></div>
+ <ol id="calls"></ol>
+ <p id="empty" class="note" hidden>No calls yet. Connect an agent, or try a tool yourself on the right.</p>
+</section>
+
+<section id="side" class="glass" aria-label="Details">
+ <div class="tabs" role="tablist"><button role="tab" data-tab="result" aria-selected="true">Result</button><button role="tab" data-tab="lessons">Lessons <i id="nLessons"></i></button><button role="tab" data-tab="jobs">Jobs <i id="nJobs"></i></button><button role="tab" data-tab="tools">Tools</button></div>
+ <div id="result" role="tabpanel"></div>
+ <div id="lessons" role="tabpanel" hidden></div>
+ <div id="jobs" role="tabpanel" hidden></div>
+ <div id="tools" role="tabpanel" hidden>
+  <label class="row"><span>Tool</span><select id="tool"></select></label>
+  <p id="toolText" class="note"></p>
+  <label class="hide" for="args">Arguments as JSON</label><textarea id="args" rows="5" spellcheck="false"></textarea>
+  <button id="run" class="main">Run</button>
+  <pre id="answer" aria-live="polite"></pre>
+ </div>
+</section>
+
+<div id="title" class="glass" hidden><b></b><span></span></div>
+<div id="deck" class="glass" hidden>
+ <button id="play" aria-label="Play or pause"><svg viewBox="0 0 16 16"><path d="M3 1.5v13l11-6.5z"/></svg></button>
+ <div id="track"><input id="seek" type="range" min="0" max="1" step="0.001" value="0" aria-label="Moment"><div id="marks" aria-hidden="true"></div></div>
+ <span id="clock">0.0 s</span>
+ <span class="tabs" role="group" aria-label="View"><button data-view="drone" class="on">Drone</button><button data-view="front">Front</button><button data-view="cabin">Cabin</button></span>
+</div>
+<div id="wait" class="glass" role="status" hidden></div>
+
+<dialog id="how">
+ <h2>Connect an agent</h2>
+ <p>The simulator is a server of the Model Context Protocol. Every program that speaks it can use all tools.</p>
+ <h3>Claude Code, in this folder</h3><p>Nothing to do: the file <code>.mcp.json</code> is found by itself. Claude Code asks once whether you allow it.</p>
+ <h3>Claude Code, from another folder</h3><pre id="cmd"></pre>
+ <h3>Other programs</h3><p>Address: <code id="url"></code> (POST, protocol 2026-07-28 or 2025-11-25). Only programs on this computer can reach it.</p>
+ <h3>Agents with a shell only</h3><pre>node agent/client.mjs find '{}'</pre>
+ <form method="dialog"><button class="main">Close</button></form>
+</dialog>
+<script type="module">
+if(new URLSearchParams(location.search).has('view')){document.body.className='bare';import('./src/agent-view.js')}else import('./src/agent-main.js')
+</script>
+</body></html>

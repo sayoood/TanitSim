@@ -51,3 +51,6 @@ tools/competitors112.py
 reports/TaniWorld competitor analysis.md
 research_notes/
 tools/paper119.py
+
+# what the agents did and learned on this computer, and converted real drives
+agent-data/
