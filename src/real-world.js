@@ -132,6 +132,23 @@ export function recorded(a,t,whole=false){
  const p=a.path;if(t<p.t[0]||t>(whole?p.t[p.t.length-1]:a.on?.end??p.t[p.t.length-1]))return null
  return atTime(p,t)
 }
+/** Places of the road that a moving car covered whenever the film looked at them. If the car is removed or drives elsewhere, the filmed points there hold only its shadow, so the clean modelled road has to lead (real-splats.js, real-houses.js).
+ *  Returns pieces of its way [x,z,x,z,y,half width], usually none: most of the road is seen again as soon as the car has moved on. */
+export function covered(a,ego){
+ if(a.covered)return a.covered;const p=a.path,out=[];if(a.still||!p||!/car|van|truck|bus/.test(a.kind))return a.covered=out
+ const l=a.size[0]/2,last=min(p.t[p.t.length-1],ego.t[ego.t.length-1]),free=[]
+ for(let i=0;i<p.t.length&&p.t[i]<=last;i++){
+  // forward and to the right, seen from our car at another moment
+  const view=(x,z,t)=>{const m=atTime(ego,t),s=sin(m.h),c=cos(m.h);return [(x-m.x)*s-(z-m.z)*c,(x-m.x)*c+(z-m.z)*s]},filmed=([f,r])=>f>6&&f<45&&abs(r)<.5*f
+  let seen=filmed(view(p.x[i],p.z[i],p.t[i]))?0:3;for(let j=0;j<p.t.length&&p.t[j]<=last&&seen<3;j++){
+   if(hypot(p.x[j]-p.x[i],p.z[j]-p.z[i])<l+1.5)continue;const [f,r]=view(p.x[i],p.z[i],p.t[j]);if(!filmed([f,r]))continue;const [F,Q]=view(p.x[j],p.z[j],p.t[j]);if(F>f||F<1||abs(Q/F-r/f)*F>a.size[1]/2+1)seen++}
+  free.push(seen>=3)}
+ for(let i=0;i<free.length;i++){if(free[i])continue;let k=i;while(k+1<free.length&&!free[k+1])k++
+  // straight pieces, each as long as the way stays within 25 cm beside it
+  let u=i;while(u<=k){let v=u;const off=w=>{const dx=p.x[w]-p.x[u],dz=p.z[w]-p.z[u],d=hypot(dx,dz);if(d<.3)return 0;let q=0;for(let g=u+1;g<w;g++)q=max(q,abs((p.x[g]-p.x[u])*dz-(p.z[g]-p.z[u])*dx)/d);return q};while(v<k&&off(v+1)<.25)v++
+   const h=p.h[v];out.push([p.x[u]-sin(p.h[u])*l*.8,p.z[u]+cos(p.h[u])*l*.8,p.x[v]+sin(h)*l*.8,p.z[v]-cos(h)*l*.8,(p.y[u]+p.y[v])/2,a.size[1]/2+.4]);u=v+1}
+  i=k}
+ return a.covered=out}
 /** What a filmed road user does after its last recorded second. The film loses a car when it passes the camera or drives out of sight, but the car does not vanish: it drives on along its lane, with the pace of that road.
  *  Cars come back to the middle of the lane, bicycles keep their side, people walk straight on and stop before a wall. Returns the recorded way with this part added (passed: it was beside or behind our car by then), or null when the map knows no way. */
 export function onward(a,{net,land,solids},ego,reach=220){

@@ -56,6 +56,8 @@ vec3 crisp(vec3 p,vec3 c){
  vec3 a=P(g.x*1.3,g.y*1.3),b=P(-g.x*1.3,-g.y*1.3),d=a-b;float k=clamp(dot(c-b,d)/max(dot(d,d),1e-5),0.,1.),s=smoothstep(.5-.5*mix(1.,.42,near),.5+.5*mix(1.,.42,near),k);
  return mix(c,mix(b,a,s),near*smoothstep(.012,.05,l));
 }
+uniform vec4 bare[12];uniform vec2 bareAt[12];uniform int bares;
+float openRoad(vec3 w){float k=0.;for(int i=0;i<bares;i++){vec4 b=bare[i];if(abs(w.y-bareAt[i].x)>1.2)continue;vec2 d=b.zw-b.xy;float u=clamp(dot(w.xz-b.xy,d)/max(dot(d,d),1e-4),0.,1.);k=max(k,1.-smoothstep(bareAt[i].y-.35,bareAt[i].y+.15,length(w.xz-b.xy-d*u)));}return k;}
 void main(){
  vec3 to=eye-world;float far=length(to);
  // a wide bush or tree hands over as a whole, by the place where it stands
@@ -67,7 +69,7 @@ void main(){
  gl_FragDepth=gl_FragCoord.z;
  if(frame.x>0.&&abs(front.x)<-front.z*frame.x&&abs(front.y)<-front.z*frame.y){vec3 n=cross(dFdx(world),dFdy(world));float flatness=n.y/max(length(n),1e-12);if(flatness<(world.y<eye.y?.8:.96))discard;under=true;if(front.y>.19*front.z)gl_FragDepth=1.-(1.-gl_FragCoord.z)*.01;}
 #endif
- if(!under&&dot(film,film)>.01){vec3 to=eye-root;float far=length(to);float a=acos(clamp(dot(to,film)/(far*length(film)),-1.,1.)),k=max(smoothstep(limit-leave.x,limit-leave.x+.1745,a),close>0.?1.-smoothstep(close*(close>8.?.94:.86),close,far):0.);if(leave.y>0.)k=max(k,1.-smoothstep(leave.y*.8,leave.y*1.05,far));if(k<=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;}
+ if(!under&&dot(film,film)>.01&&!(bares>0&&openRoad(world)>.3)){vec3 to=eye-root;float far=length(to);float a=acos(clamp(dot(to,film)/(far*length(film)),-1.,1.)),k=max(smoothstep(limit-leave.x,limit-leave.x+.1745,a),close>0.?1.-smoothstep(close*(close>8.?.94:.86),close,far):0.);if(leave.y>0.)k=max(k,1.-smoothstep(leave.y*.8,leave.y*1.05,far));if(k<=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;}
  vec4 q=texture(pages,at);if(!under){vec3 n=cross(dFdx(world),dFdy(world));if(n.y>.9*length(n))q.rgb=crisp(at,q.rgb);}vec3 c=min(q.rgb*tint,1.);float a=1.;
 #ifdef SOFT
  a=clamp(q.a*1.15,0.,1.);if(a>=.6||a<.03)discard;

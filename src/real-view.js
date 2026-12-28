@@ -2,7 +2,7 @@
 // Everything is drawn with camera colours. Meshes of TaniWorld are lit by the filmed street itself: a small cube picture of it is taken while driving.
 import * as T from 'three'
 import {readWorld,realSplats} from './real-splats.js'
-import {filmed,unfilmed,aloft,astray,parting,aside,atTime,bring} from './real-world.js'
+import {covered,recorded,filmed,unfilmed,aloft,astray,parting,aside,atTime,bring} from './real-world.js'
 import {realSolid} from './real-solid.js'
 import {parseDetail,passing,realDetail,realPlate} from './real-detail.js'
 import {realLight} from './real-light.js'
@@ -119,6 +119,8 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
   for(const a of data.scene.actors){if(a.n&&!seen.has(a.n))splat.place(a.n,null)
    // clean road where a parked vehicle stood
    if(a.patch){const c=actorsNow.get(a.id),gone=!c||c.swap||c.loose||c.fall||hypot(c.x-a.x,c.z-a.z)>.25||strange(c);if(gone&&!(houses&&api.bodies&&(U.leave.value.y>0||c&&strange(c)))){E.set(a.p??0,-a.h,0);m.compose(v.set(a.x,a.y,a.z),q.setFromEuler(E),one);splat.place(a.patch,m)}else splat.place(a.patch,null)}}
+  // the same for the road below a car that every picture of the film shows covered
+  {let n=0;if(houses&&api.bodies)for(const a of data.scene.actors){const ways=covered(a,data.scene.ego);if(!ways.length)continue;const c=actorsNow.get(a.id),was=c&&recorded(a,sim.site.real.t);if(c&&was&&!c.swap&&!strange(c)&&hypot(c.x-was.x,c.z-was.z)<1)continue;for(const [x,z,X,Z,y,w] of ways){if(n>11)break;U.bare.value[n].set(x,z,X,Z);U.bareAt.value[n++].set(y,w)}}U.bares.value=n}
   const list=[];api.users=list;for(const a of [...sim.cars,...sim.people]){if(!natural(a)||!(a.real>0))continue;const actor=data.actorOf?.get(a.real);if(actor)list.push({n:a.real,x:a.x,y:a.ground,z:a.z,h:a.h,pitch:a.pitch??0,actor,size:actor.size,plain:/person|bike/.test(actor.kind),painted:a.paint?{paint:a.paint,was:a.tone??[.4,.4,.4]}:null,soft:!!actor.swing,carry:carried(a),soon:carrying&&!a.paint&&(moment>a.sides?.after-1.7||passing(a,me,7))})}
   if(detail){detail.set({actors:list,t:min(sim.site.real.t,data.scene.duration),replay:!!sim.site.real.replay,pure:pure&&filming&&data.follows,style:0});detail.uniforms.amount.value=R.detail===false?0:1+((FINE[R.look]??1)-1)*k;detail.uniforms.calm.value=R.glass===false?1:L.style||L.at?k:0}
   bones.follow([...sim.cars,...sim.people].filter(natural));

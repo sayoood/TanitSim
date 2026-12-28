@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {loadReal,place,vary,room,overlap,recorded,atTime,realZones,isReal,realTraffic,blocked,bring} from '../src/real-world.js'
+import {covered,loadReal,place,vary,room,overlap,recorded,atTime,realZones,isReal,realTraffic,blocked,bring} from '../src/real-world.js'
 import {createSim,step,pilot,zones} from '../src/sim.js'
 import {takeWheel} from '../src/site.js'
 import {readShell,bodyShape} from '../src/real-solid.js'
@@ -141,3 +141,12 @@ for(const id of clips){
  })
 }
 test('bodies of filmed road users have the measured size',()=>{for(const [kind,size] of [['car',[4.4,1.8,1.5]],['truck',[8,2.5,3.4]],['person',[.5,.6,1.7]]]){const g=bodyShape(kind,size);g.computeBoundingBox();const b=g.boundingBox;assert.ok(abs(b.max.x-b.min.x-size[1])<.02);assert.ok(abs(b.max.y-size[2])<.02)}})
+// a car that drives ahead hides its road until it has moved on; where it turns off, the film never sees that road free, and without the car the modelled road leads there
+test('road below a car: only what the film never saw free counts as covered',()=>{
+ const track=f=>{const p={t:[],x:[],y:[],z:[],h:[],V:[],S:[]};for(let i=0;i<=200;i++){const t=i/10,q=f(t);p.t.push(t);p.x.push(q[0]);p.y.push(0);p.z.push(-q[1]);p.h.push(0);p.V.push(q[2]);p.S.push(q[1])}return p}
+ const ego=track(t=>[0,10*t,10]),car=f=>({id:1,kind:'car',size:[4.4,1.8,1.5],path:track(f)})
+ assert.equal(covered(car(t=>[-3.5,150-10*t,-10]),ego).length,0,'an oncoming car: its lane was free before and after')
+ assert.equal(covered(car(t=>[0,Math.min(12+14*t,400),14]),ego).length,0,'a faster car ahead: the road is free as soon as it has moved on')
+ const stops=covered(car(t=>[Math.min(3.5,Math.max(0,(t-8)*1.2)),Math.min(18+10*t,118),0]),ego);assert.ok(stops.length>0,'a car that stops at the side covers its place to the end')
+ for(const q of stops)assert.ok(q[1]<-85&&q[3]<-90&&q[5]<1.4,'only its last place '+q);assert.equal(covered({kind:'person',size:[.5,.5,1.7],path:ego},ego).length,0)
+})

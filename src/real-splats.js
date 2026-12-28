@@ -58,7 +58,7 @@ export function realSplats(world,renderer){
  let lampT=null,ruleT=null;const prepareLight=()=>{lampT??=world.styles._light?wide(world.styles._light,T.RGBAFormat,T.UnsignedByteType,'RGBA8'):blank;ruleT??=world.styles._rule?wide(world.styles._rule,T.RedIntegerFormat,T.UnsignedIntType,'R32UI'):texture(new Uint32Array(1),1,1,T.RedIntegerFormat,T.UnsignedIntType,'R32UI');U.lampT.value=lampT;U.ruleT.value=ruleT}
  const geometry=new T.InstancedBufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3));geometry.setIndex([0,1,2,0,2,3])
  const order=new T.InstancedBufferAttribute(new Uint32Array(n),1);order.gpuType=T.IntType;order.setUsage(T.DynamicDrawUsage);geometry.setAttribute('which',order);geometry.instanceCount=0
- const U={rest:{value:0},texA:{value:texA},texB:{value:texB},texC:{value:texC},texP:{value:texP},lampT:{value:blank},ruleT:{value:null},rules:{value:blank},hasRule:{value:0},glowing:{value:0},whole:{value:new T.Matrix4},mixA:{value:0},view:{value:new T.Vector2(1,1)},focal:{value:new T.Vector2(1,1)},eye:{value:new T.Vector3},leave:{value:new T.Vector2},shine:{value:sh?1:0},gain:{value:new T.Vector3(1,1,1)},lift:{value:new T.Vector3},
+ const U={bare:{value:Array.from({length:12},()=>new T.Vector4)},bareAt:{value:Array.from({length:12},()=>new T.Vector2)},bares:{value:0},rest:{value:0},texA:{value:texA},texB:{value:texB},texC:{value:texC},texP:{value:texP},lampT:{value:blank},ruleT:{value:null},rules:{value:blank},hasRule:{value:0},glowing:{value:0},whole:{value:new T.Matrix4},mixA:{value:0},view:{value:new T.Vector2(1,1)},focal:{value:new T.Vector2(1,1)},eye:{value:new T.Vector3},leave:{value:new T.Vector2},shine:{value:sh?1:0},gain:{value:new T.Vector3(1,1,1)},lift:{value:new T.Vector3},
   haze:{value:new T.Vector4(.7,.75,.8,0)},wetness:{value:0},snow:{value:0},lights:{value:Array.from({length:LIGHTS},()=>new T.Vector4)},lightDir:{value:Array.from({length:LIGHTS},()=>new T.Vector4(0,-1,0,-2))},lightHue:{value:Array.from({length:LIGHTS},()=>new T.Vector3)},lightCount:{value:0},open:{value:new Float32Array(9)},cars:{value:Array.from({length:CARS},()=>new T.Vector4)},carSize:{value:Array.from({length:CARS},()=>new T.Vector4)},carCount:{value:0},sunShadow:{value:new T.Vector3},linear:{value:0},grow:{value:1},only:{value:-1},coarse:{value:1},mirror:{value:blank},ripple:{value:0}}
  const material=new T.ShaderMaterial({name:'real-world',glslVersion:T.GLSL3,uniforms:U,transparent:true,depthTest:true,depthWrite:false,toneMapped:false,fog:false,lights:false,premultipliedAlpha:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendEquation:T.AddEquation,
   vertexShader:`precision highp float;precision highp int;precision highp usampler2D;precision highp sampler2D;
@@ -74,6 +74,9 @@ uniform usampler2D ruleT;uniform float glowing;out vec3 r0,r1,r2,r3,turnN,seeE;
 #endif
 vec3 lin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
 vec3 enc(vec3 c){return mix(c*12.92,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));}
+uniform vec4 bare[12];uniform vec2 bareAt[12];uniform int bares;
+// road that a car covered in every picture of the film, now without the car: the filmed points hold only its shadow, the modelled road leads (covered in real-world.js)
+float openRoad(vec3 w){float k=0.;for(int i=0;i<bares;i++){vec4 b=bare[i];if(abs(w.y-bareAt[i].x)>1.2)continue;vec2 d=b.zw-b.xy;float u=clamp(dot(w.xz-b.xy,d)/max(dot(d,d),1e-4),0.,1.);k=max(k,1.-smoothstep(bareAt[i].y-.35,bareAt[i].y+.15,length(w.xz-b.xy-d*u)));}return k;}
 void main(){
  ivec2 t=ivec2(int(which)%${WIDE},int(which)/${WIDE});uvec4 a=texelFetch(texA,t,0);uvec2 b=texelFetch(texB,t,0).xy;uvec4 e=texelFetch(texC,t,0);
  int many=int(e.z>>8u&255u),kind=many&1,gate=many>>1&31,obj=int(e.z>>16u&255u);gl_Position=vec4(0.,0.,2.,1.);if(only==2&&kind==1)return;
@@ -92,6 +95,7 @@ void main(){
   own=p;mat3 Q=transpose(mat3(p0.xyz,p1.xyz,p2.xyz));p=Q*p+vec3(p0.w,p1.w,p2.w);R=Q*R;Qn=Q;paint=texelFetch(texP,ivec2(3,obj),0);}
  vec4 world=modelMatrix*vec4(p,1.);vec4 c=viewMatrix*world;float d=-c.z;if(d<.12)return;
  vec4 clip=projectionMatrix*c;float edge=1.35*clip.w;if(abs(clip.x)>edge||abs(clip.y)>edge)return;
+ if(obj==0&&bares>0){col.a*=1.-openRoad(world.xyz);if(col.a<.004)return;}
  // streets that the film never entered: what stands there shows only from inside, and what the film saw of them from far away only from outside
  if(obj==0&&gate>0){col.a*=many>=64?1.-open[gate]:open[gate];if(col.a<.004)return;}
  // a filmed point can be wrong seen from a side the film never saw, and an imagined one seen from where another picture took over (real/growgl.py)
