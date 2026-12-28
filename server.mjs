@@ -12,7 +12,7 @@ export function serve(port=4173){
    res.writeHead(404).end();return
   }
   try{
-   const data=await fromDisk(new URL('.'+path,import.meta.url))
+   const data=await fromDisk(place(path))
    res.writeHead(200,{'Cache-Control':'no-cache','Content-Type':types[path.split('.').at(-1)],'X-Content-Type-Options':'nosniff',...(/^\/(?:(?:gym|rig|look|truck)\.html|src\/(?:gym|rig|look|truck)-[a-z-]+\.js)$/.test(path)?{'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'}:{}),'Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: http://127.0.0.1:8787 ws://127.0.0.1:8795 ws://localhost:8795; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"})
    res.end(data)
   }catch(e){res.writeHead(GONE.includes(e.code)?404:503).end()}
@@ -21,6 +21,8 @@ export function serve(port=4173){
 }
 // A folder in the cloud can be slow for a moment. That is not a missing file: it is read again, and the answer is never 404.
 const GONE=['ENOENT','EISDIR','ENOTDIR']
+// TANI_REAL=<folder>: the filmed streets lie there instead of in public/real, for example on a fast local disk (the path was checked before: no dots, no other folders)
+const place=path=>process.env.TANI_REAL&&path.startsWith('/public/real/')?process.env.TANI_REAL.replace(/[\\/]+$/,'')+path.slice('/public/real'.length):new URL('.'+path,import.meta.url)
 async function fromDisk(url){for(let k=0;;k++)try{return await readFile(url)}catch(e){if(k>3||GONE.includes(e.code))throw e;await new Promise(go=>setTimeout(go,300*2**k))}}
 // TaniWorld 0.20 servers still read these assets from disk. Recognise those
 // instances too, without depending on a new health endpoint or a process ID.

@@ -56,7 +56,7 @@ $$ \alpha_i' = \alpha_i\Big(1-S\big(\angle(e,a_i)-\theta_i-\delta_i\big)\Big) $$
 {{fig:real-back|Driving back against the film. Left: only the points. Right: with the modelled sides.}}
 <p><b>Long points become chains.</b> The training makes points up to 23 m long for lane lines and kerbs. A Gaussian is drawn with one distance for its whole length. As soon as the camera looks to the side, it stands in the picture as a slanted bar. So every point longer than a fifth of its distance is cut into a chain of short ones. Their opacity is solved so that the chain is as dense as the point.</p>
 {{fig:real-side|What the side cameras see. No camera ever looked in this direction.}}
-<p><b>Is anything missing?</b> A test program stands in every lane every 16 metres, also in the new streets, looks in four directions and counts places on the ground where nothing is drawn. In 1,244 pictures 0.02 percent of the ground is open. Three pictures have more than 2 percent.</p>
+<p><b>Is anything missing?</b> A test program stands in every lane every 16 metres, also in the new streets, looks in four directions and counts places on the ground where nothing is drawn. It takes 1,244 pictures. No picture has more than 0.03 percent of open ground, and in the city it is exactly zero.</p>
 <p>Far walls, gardens and new streets are plausible and not measured. They are made in the style of the street and are no map of the real place.</p>
 <p>How good are painted pictures instead? For the village we measured it. The number compares the look of many pictures with the look of the film (kernel distance, 0 is the same). On the way in, film pixels and the picture model Nano Banana are equally good. On the way back only the picture model helps. Both were replaced by the modelled houses, because single good pictures did not make one solid street.</p>
 {{table:realPainters}}
@@ -92,12 +92,13 @@ $$ M_c=\arg\min_M\sum_p w_p\,\lVert M\tilde C_p-Y_p\rVert^2+\lambda\,\lVert M-M_
 <p>One film camera cannot have seen everything. So every picture gets a measured quality, and not only a good look:</p>
 <ul>
 <li><b>Film support</b>: the share of the picture that the film really saw from a similar side. The rest is seen from a new side, or invented.</li>
-<li><b>Detector gap</b>: a detector that had no part in finding the road users looks for the labelled road users, in the real film and in the virtual pictures. The difference is what a perception system would feel.</li>
+<li><b>Detector gap</b>: a detector that had no part in finding the road users looks for the labelled road users, in the real film and in the virtual pictures. The difference is what a perception system would feel. The first question to this detector was bad: it found only 43 percent of the road users in the real village film. Asked for vehicles and people one after the other, it finds 85 percent. The new question was chosen on the real film only.</li>
 <li><b>Box fit</b>: how well the boxes of this detector lie on our labels. This tests the labels.</li>
 <li><b>Cameras agree</b>: the same place seen by two cameras at the same moment must have the same colour and the same distance.</li>
-<li><b>Steady</b>: the same place must keep its colour from one picture to the next.</li>
-<li><b>Sharpness</b>: energy of the fine structure, compared with the real film.</li>
+<li><b>Steady</b>: the same place must keep its colour one second later. The real film has a value too.</li>
+<li><b>Sharpness</b>: energy of the fine structure, compared with the real film at the same number of pixels per degree.</li>
 </ul>
+<p>The measuring also improved the pictures. In autumn a wall had brown stains from the leaves in front of it, and the modelled trees were still white with frost beside golden filmed ones. Now a wall keeps one colour rule, and plants change with the season. The road shows its asphalt in every virtual camera; without it, side cameras saw a road like plastic.</p>
 {{fig:real-cameras|One moment of the drive in all eight virtual cameras, with distance and boxes.}}
 {{table:realData}}
 <p>Every picture then gets one of three marks: use, check, or do not use. A picture with little film support is marked, however good it looks.</p>

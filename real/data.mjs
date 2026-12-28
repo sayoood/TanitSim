@@ -26,7 +26,7 @@ try{
      const s=lab.state,R=s.site.real,S=s.world.real.scene,st=lab.view.stage,{sin,cos,PI,hypot}=Math;st.exact=true
      if(ci===0&&driven){for(let k=0;k<900&&R.t<t-1e-3;k++){if(rw.blocked(s)){site.takeWheel(s);window.wheel=R.t}sm.step(s,R.replay?{steer:0,throttle:0,brake:0}:sm.pilot(s))}}
      else if(ci===0){R.t=t;R.replay=true;for(const c of s.cars)delete c.late;rw.realTraffic(s,0);rw.replayEgo(s,0);for(const c of [...s.cars,...s.people])if(c.realId!=null&&!R.edits.actors?.[c.realId]){const a=S.actors.find(a=>a.id===c.realId),r=rw.recorded(a,t);if(r&&!a.still)Object.assign(c,{x:r.x,z:r.z,h:r.h,ground:r.y,way:r.s,v:r.v})}}
-     lab.configure({real:{...window.weather,glass:false,neutral:true,detail:true}})
+     lab.configure({real:{...window.weather,glass:false,neutral:true,detail:true,stones:true}})
      // the camera sits on the car: place and direction from the pose of the car
      const e=s.ego,E=new T3.Euler(e.body?.pitch??0,-e.h,e.body?.roll??0,'YXZ'),Q=new T3.Quaternion().setFromEuler(E),pos=new T3.Vector3((q.right??0)-shift,q.up,-q.forward).applyQuaternion(Q).add(new T3.Vector3(e.x,e.body?.y??0,e.z)),turn=new T3.Quaternion().setFromEuler(new T3.Euler((q.pitch??0)*PI/180,-(q.yaw??0)*PI/180,0,'YXZ'))
      st.eye0??=st.eye;st.eye=(c,sim,aspect)=>{c.position.copy(pos);c.quaternion.copy(Q).multiply(turn);c.aspect=aspect;c.fov=2*Math.atan(Math.tan(q.fov*PI/360)/aspect)*180/PI;c.near=.05;c.updateProjectionMatrix();c.updateMatrixWorld()}

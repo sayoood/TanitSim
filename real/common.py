@@ -1,6 +1,6 @@
 """Paths and helpers of the real-drive pipeline. Working data stays outside the project (REAL_WORK), only results are copied to public/real."""
 import os, json, math, numpy as np
-ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace('\\','/')+'/'; PUBLIC=ROOT+'public/real/'; WORK=os.environ.get('REAL_WORK',ROOT+'work/real').replace('\\','/')+'/'
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace('\\','/')+'/'; PUBLIC=os.environ.get('TANI_REAL',ROOT+'public/real').replace('\\','/').rstrip('/')+'/'; WORK=os.environ.get('REAL_WORK',ROOT+'work/real').replace('\\','/')+'/'
 CLIPS={'city':dict(start=74,length=46,step=3),'village':dict(start=80,length=38,step=3)}
 W,H=1920,1080
 def times(c): return np.loadtxt(WORK+c+'/times.txt')
@@ -15,7 +15,7 @@ FIXED={'city':[58,63,76,81,96],'village':[26,48]}
 # ghosts: parked vehicles that were never there (parts of other cars, read at a wrong distance; checked against the pictures taken when the car passed the place); nomodel: a second reading of a parked car, it keeps its points but gets no model. 21 of the village was a balcony
 # cars: which scanned model of the garage (src/cars-catalog.js, None = by size) comes closest to a filmed vehicle, and its paint (linear red, green, blue as in the garage: white .75, silver .4, black .013).
 # Read by eye in the film: a median of the pixels took glass, blur, lamps and the grey sky in the bonnet for paint, so black cars became light blue and white ones brown
-REVIEW={'village':dict(
+REVIEW={'village':dict(frost=True, # all plants stood in white frost on that day: in autumn and summer they carry leaves (houses.py)
     cars={1:(None,(.70,.71,.72)),2:('fabia',(.66,.67,.68)),3:('astra',(.013,.013,.015)),4:('f150',(.020,.023,.029)),5:('fabia',(.028,.031,.038)),6:(None,(.03,.27,.25)),7:('fabia',(.050,.055,.065)),8:('fiat500',(.014,.014,.016)),
         11:('sprinter',(.72,.73,.74)),14:('fabia',(.74,.75,.75)),20:('bmw3',(.74,.75,.75)),24:(None,(.52,.075,.03)),29:('fabia',(.40,.41,.41)),32:('rs6',(.035,.037,.043)),35:('sprinter',(.74,.75,.74)),36:('astra',(.055,.058,.060)),37:('model3',(.76,.77,.77)),
         38:('sprinter',(.74,.75,.75)),39:('rs6',(.045,.048,.055)),42:('astra',(.013,.013,.015)),43:('fabia',(.27,.014,.013)),45:('fabia',(.013,.013,.015))},

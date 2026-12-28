@@ -87,6 +87,8 @@ A film from a car shows every house from one side. Points learned from it are sm
 | q | `parkfit.py <clip> <world> <json>`, `… hubs <json>`, `… write <json>` | where a parked car really stands: outline in 12 pictures and measured surface, then wheel hubs read by eye (`hubs.json`), each weighted by what it knows. The nose is named in `common.py` (`nose`) |
 | r | `page.sh <village or city> <folder of the modelled street> [port]` | makes all files of the page in the right order with the settings used: cut, pack, scene, lanes, ends, sides, houses |
 
+`TANI_REAL=<folder>` (server and all Python steps): the page files lie there instead of in `public/real`, for example on a fast local disk or for a trial. `data.mjs` makes pictures and labels of virtual cameras (plan: `data-plan.json`), `dataq.py <clip> <folder>` measures them; write them to a local disk.
+
 `holes.py <clip>` counts empty places below the horizon in the pictures of `plates.mjs`; it should print zero. `marks.py <clip> list|score …` finds sharp edges that the page has and the film does not, and draws the worst places beside the film. Look at the result from the filmed places first (`shoot.mjs`, with and without `stage.bodies`): there nothing may change. Then look back, to both sides, and into the new streets.
 
 ## Rules that cost time to find

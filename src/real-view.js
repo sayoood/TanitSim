@@ -142,7 +142,8 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
   shine(sim,(R.lamps??!!L.lamps)&&k>.4,e)
   U.lightCount.value=l;signals(sim);headsOn=heads.visible
   // ---- which light: a look with rules, a sun, or lamps
-  const P=relight.uniforms,at=L.at?[R.sunTurn??L.at[0],R.sunHigh??L.at[1],L.at[2]]:null,rule=L.style&&rules?.looks.includes(L.style),fresh=grainPicture&&R.look!=='fog'&&!F.replay?clamp((F.t-(F.taken??-9))/1.5,0,1):0;changed=k>0&&(!!rule||!!at||fresh>0&&(R.grain??1)>0)&&!!splat.world.styles._light
+  const P=relight.uniforms,at=L.at?[R.sunTurn??L.at[0],R.sunHigh??L.at[1],L.at[2]]:null,rule=L.style&&rules?.looks.includes(L.style),fresh=grainPicture&&R.look!=='fog'?R.stones?1:F.replay?0:clamp((F.t-(F.taken??-9))/1.5,0,1):0; // stones: a virtual camera, which is sharper than the phone, shows them in the replay too (real/data.mjs)
+  changed=k>0&&(!!rule||!!at||fresh>0&&(R.grain??1)>0)&&!!splat.world.styles._light
   now.fog=U.haze.value.clone();now.sunDir=null
   if(changed){
    P.haze.value.copy(U.haze.value);U.haze.value.w=0;D.haze.value.w=0;P.wet.value=U.wetness.value;U.wetness.value=0;P.lightCount.value=l;for(const q of ['lights','lightDir','lightHue'])P[q].value=U[q].value;U.lightCount.value=0;P.time.value=sim.time??0

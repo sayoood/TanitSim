@@ -6,8 +6,10 @@ python dataq.py <clip> <data folder> [scenario ...]   ->  <data folder>/quality.
            The same detector on the real film with the same labels gives the reference. The difference is the gap that a perception system would feel.
  fit       overlap of its boxes with our labels (IoU): tests the labels, not the picture
  cameras   the same place in two cameras of the same moment: difference in colour (0 to 255) and share of places at the same distance
- steady    the same place in two pictures of one camera after another: difference in colour. The film has a value too (noise, exposure)
- sharp     energy of the fine structure against the film (1 = the same)"""
+ steady    the same place in two pictures of one camera one second apart: difference in colour. The film has a value too (noise, exposure, reflections)
+ sharp     energy of the fine structure against the film (1 = the same), the film brought to the resolution of that camera (pixels per degree)
+Kinds of road users are asked for one after the other: with seven kinds in one question the detector gives an obvious car 0.36 instead of 0.79. This question was chosen on the real film alone (found / other boxes:
+village .85 / .06 against .43 / .06, city .64 / .12 against .33 / .27)"""
 import sys, os, json, zlib, struct, math, numpy as np, torch, cv2
 from common import *
 c,folder,*only=sys.argv[1:]; D=WORK+c+'/'; dev='cuda' if torch.cuda.is_available() else 'cpu'; OUT=PUBLIC+c+'/'
@@ -27,12 +29,14 @@ def support(q,d,user):
     mv=torch.tensor(user[y,x]>0,device=dev); st=best[~mv]; return float(((st>.5).float().sum()+sky*ok.size)/(len(st)+sky*ok.size)),float((st<.05).float().mean()) if len(st) else 0.
 # ---- detector
 from transformers import AutoProcessor,AutoModelForZeroShotObjectDetection
-DN='IDEA-Research/grounding-dino-base'; pr=AutoProcessor.from_pretrained(DN); net=AutoModelForZeroShotObjectDetection.from_pretrained(DN).to(dev).eval(); ASK='a car. a van. a truck. a bus. a person. a bicycle. a motorcycle.'
+DN='IDEA-Research/grounding-dino-base'; pr=AutoProcessor.from_pretrained(DN); net=AutoModelForZeroShotObjectDetection.from_pretrained(DN).to(dev).eval(); ASK=('a vehicle.','a person.')
 @torch.no_grad()
 def find(im):
-    h,w=im.shape[:2]; i=pr(images=im,text=ASK,return_tensors='pt').to(dev)
-    with torch.autocast(dev,dtype=torch.float16,enabled=dev=='cuda'): r=net(**i)
-    r=pr.post_process_grounded_object_detection(r,i.input_ids,threshold=.35,text_threshold=.25,target_sizes=[(h,w)])[0]; o=[(b.tolist(),float(s),'person' if 'person' in str(l) else 'vehicle') for b,s,l in zip(r['boxes'],r['scores'],r.get('text_labels',r['labels']))]; keep=[]
+    h,w=im.shape[:2]; o=[]; keep=[]
+    for t in ASK:
+        i=pr(images=im,text=t,return_tensors='pt').to(dev)
+        with torch.autocast(dev,dtype=torch.float16,enabled=dev=='cuda'): r=net(**i)
+        r=pr.post_process_grounded_object_detection(r,i.input_ids,threshold=.35,text_threshold=.25,target_sizes=[(h,w)])[0]; o+=[(b,s,'person' if 'person' in t else 'vehicle') for b,s in zip(r['boxes'].tolist(),r['scores'].tolist())]
     for q in sorted(o,key=lambda q:-q[1]):
         if (q[0][2]-q[0][0])*(q[0][3]-q[0][1])<.6*h*w and all(iou(q[0],k[0])<.7 for k in keep): keep.append(q)
     return keep
@@ -44,9 +48,11 @@ def judge(im,labels):
         o=sorted(((iou(b,q[0]),i) for i,q in enumerate(F_) if i not in used),reverse=True)
         if o and o[0][0]>.5: used.add(o[0][1]); ov.append(o[0][0])
         if big: want+=1; hit+=bool(o and o[0][0]>.5)
-    strong=[i for i,q in enumerate(F_) if q[1]>.5 and q[0][3]-q[0][1]>40]; return hit,want,sum(i not in used for i in strong),len(strong),ov
+    strong=[i for i,q in enumerate(F_) if q[0][3]-q[0][1]>40]; return hit,want,sum(i not in used for i in strong),len(strong),ov
 fine=lambda im: float(np.abs(cv2.Laplacian(cv2.cvtColor(im,cv2.COLOR_BGR2GRAY).astype(np.float32),cv2.CV_32F)).mean())
 res={}; verdict=open(folder+'/verdict.jsonl','w')
+def alike(im,k): s=k/f_; return fine(im if abs(s-1)<.02 else cv2.resize(im,None,fx=s,fy=s,interpolation=cv2.INTER_AREA if s<1 else cv2.INTER_CUBIC))   # the film as a lens with k pixels focal length shows it
+LENS=sorted({round(json.loads(q)['k'][0]) for s in scen for q in open(f'{folder}/{s}/frames.jsonl')})
 # reference: the real film with outlines of the same road users
 z=np.load(D+'scene.npz'); keys=z['keys']; ref=np.zeros(4); ov=[]; sh=[]; st=[]
 park=set(REVIEW[c]['parked'])
@@ -54,8 +60,21 @@ for i in range(0,len(keys),max(1,len(keys)//60)):
     im=cv2.imread(f'{D}u/{keys[i]:05d}.jpg')[:760]; lab=label(c,keys[i])[:760]; L=[]
     for q in np.unique(lab):
         if q: y,x=np.nonzero(lab==q); b=[x.min(),y.min(),x.max()+1,y.max()+1]; L.append((b,'',b[3]-b[1]>40 and len(y)>.35*(b[2]-b[0])*(b[3]-b[1])))
-    h,w,a,n,o=judge(im[...,::-1].copy(),L); ref+=[h,w,a,n]; ov+=o; sh.append(fine(im))
-FILM=dict(found=round(ref[0]/max(ref[1],1),3),false_alarms=round(ref[2]/max(ref[3],1),3),fit=round(float(np.mean(ov)),3),sharp=1.,road_users=int(ref[1])); film_sharp=float(np.mean(sh)); print('film',FILM,flush=True)
+    h,w,a,n,o=judge(im[...,::-1].copy(),L); ref+=[h,w,a,n]; ov+=o; sh.append([alike(im,q) for q in LENS])
+FILM=dict(found=round(ref[0]/max(ref[1],1),3),false_alarms=round(ref[2]/max(ref[3],1),3),fit=round(float(np.mean(ov)),3),sharp=1.,road_users=int(ref[1])); film_sharp=dict(zip(LENS,np.mean(sh,0).tolist())); print('film',FILM,'fine structure per lens',film_sharp,flush=True)
+def pair(A,B,a,b):
+    """places of picture a looked up in picture b: (picture, distance, road users) of both, with their cameras"""
+    (SA,da,ua),(SB,db,ub)=A,B; y,x,P,_=points(a,da,6); m=ua[y,x]==0; y,x,P=y[m],x[m],P[m]; V=np.linalg.inv(np.array(b['pose']).reshape(4,4).T); Y=P@V[:3,:3].T+V[:3,3]; zz=-Y[:,2]; g=zz>.4; y,x,Y,zz=y[g],x[g],Y[g],zz[g]; k=b['w']/b['W']; u=(b['k'][2]+b['k'][0]*Y[:,0]/zz)/k; v=(b['k'][3]-b['k'][1]*Y[:,1]/zz)/k; g=(u>=2)&(u<b['W']-3)&(v>=2)&(v<b['H']-3); y,x,u,v,zz=y[g],x[g],u[g],v[g],zz[g]
+    if len(y)<300: return None
+    iu,iv=u.astype(int),v.astype(int); same=np.abs(db[iv,iu]-zz)<.06*zz+.15; blur=lambda im,w: cv2.resize(im,w,interpolation=cv2.INTER_AREA).astype(np.float32); SA,SB=blur(SA,(a['W'],a['H'])),blur(SB,(b['W'],b['H'])); q=same&(ub[iv,iu]==0)
+    if q.sum()<200: return None
+    cb=cv2.remap(SB,u[q][None].astype(np.float32),v[q][None].astype(np.float32),cv2.INTER_LINEAR)[0]; return float(np.abs(SA[y[q],x[q]]-cb).mean()),float(same.mean())
+# the film one second later, with the same test: what noise, exposure and the glass alone make
+film_=[q for q in head['items'] if q.get('t') is not None]; assert len(film_)==len(keys)
+def shot(i): q=film_[i]; m=np.frombuffer(zlib.decompress(raw[base+q['map'][0]:base+sum(q['map'])],-15),np.uint8).reshape(mh,mw,2); d=.5*np.exp((m[...,0].astype(np.float32)-1)/254*math.log(400)); d[(m[...,0]==0)|(m[...,1]==253)]=0; return (cv2.imread(f'{D}u/{keys[i]:05d}.jpg')[:mh*5],d,m[...,1]),dict(pose=q['m'],k=[f_,f_,cx,cy],w=mw*5,W=mw,H=mh)
+v_=[]
+for i in range(0,len(keys)-10,max(1,len(keys)//40)): (A_,a_),(B_,b_)=shot(i),shot(i+10); r_=pair(A_,B_,a_,b_); v_+=[r_[0]] if r_ else []
+FILM['steady']=round(float(np.mean(v_)),3); print('film, one second apart',FILM['steady'],len(v_),flush=True)
 for s in scen:
     rows=[json.loads(q) for q in open(f'{folder}/{s}/frames.jsonl')]; by={}; T={}
     for q in rows: by.setdefault(q['camera'],[]).append(q); T.setdefault(q['t'],[]).append(q)
@@ -66,29 +85,24 @@ for s in scen:
             cache[q['file']]=(cv2.imread(f'{folder}/{s}/{q["file"]}.jpg'),*load(s,q))
         return cache[q['file']]
     def compare(a,b,still=True):
-        """places of picture a looked up in picture b"""
-        A,da,ua,_=get(a); B_,db,ub,_=get(b); y,x,P,_=points(a,da,6); m=ua[y,x]==0; y,x,P=y[m],x[m],P[m]; V=np.linalg.inv(np.array(b['pose']).reshape(4,4).T); Y=P@V[:3,:3].T+V[:3,3]; zz=-Y[:,2]; g=zz>.4; y,x,Y,zz=y[g],x[g],Y[g],zz[g]; k=b['w']/b['W']; u=(b['k'][2]+b['k'][0]*Y[:,0]/zz)/k; v=(b['k'][3]-b['k'][1]*Y[:,1]/zz)/k; g=(u>=2)&(u<b['W']-3)&(v>=2)&(v<b['H']-3); y,x,u,v,zz=y[g],x[g],u[g],v[g],zz[g]
-        if len(y)<300: return None
-        iu,iv=u.astype(int),v.astype(int); d=db[iv,iu]; same=np.abs(d-zz)<.06*zz+.15; blur=lambda im,w: cv2.resize(im,w,interpolation=cv2.INTER_AREA).astype(np.float32); SA,SB=blur(A,(a['W'],a['H'])),blur(B_,(b['W'],b['H'])); q=same&(ub[iv,iu]==0)
-        if q.sum()<200: return None
-        cb=cv2.remap(SB,u[q][None].astype(np.float32),v[q][None].astype(np.float32),cv2.INTER_LINEAR)[0]; return float(np.abs(SA[y[q],x[q]]-cb).mean()),float(same.mean())
+        return pair(get(a)[:3],get(b)[:3],a,b)
     for t,qs in T.items():
         for q in qs:
             im,d,user,_=get(q); a=acc[q['camera']]; sp,nw=support(q,d,user); k=q['w']/q['W']; L=[]
             for u in q['users']:
                 g=q['seen'].get(str(u['n'])) if u['n'] else None; b=[g[0]*k,g[1]*k,(g[2]+1)*k,(g[3]+1)*k] if g else [max(0,u['box'][0]),max(0,u['box'][1]),min(q['w'],u['box'][2]),min(q['h'],u['box'][3])]; full=max(1,(u['box'][2]-u['box'][0])*(u['box'][3]-u['box'][1])); part=(b[2]-b[0])*(b[3]-b[1])/full; L.append((b,u['type'],b[3]-b[1]>40 and b[2]-b[0]>12 and part>.6 and (not g or g[4]*k*k>.3*(b[2]-b[0])*(b[3]-b[1]))))
-            h,w,fa,n,o=judge(im[...,::-1].copy(),L); a['det']+=[h,w,fa,n]; a['fit']+=o; a['support'].append(sp); a['new'].append(nw); fs=fine(im)/film_sharp; a['sharp'].append(fs); why=[r for r,bad in (('little film',sp<.35),('soft',fs<.45),('labels not found',w>=2 and h<w/2)) if bad]; verdict.write(json.dumps(dict(scenario=s,file=q['file'],support=round(sp,3),unseen=round(nw,3),sharp=round(fs,2),found=[h,w],verdict='ok' if not why else 'reject' if sp<.2 or len(why)>1 else 'check',why=why))+'\n')
+            h,w,fa,n,o=judge(im[...,::-1].copy(),L); a['det']+=[h,w,fa,n]; a['fit']+=o; a['support'].append(sp); a['new'].append(nw); fs=fine(im)/film_sharp[round(q['k'][0])]; a['sharp'].append(fs); why=[r for r,bad in (('little film',sp<.35),('soft',fs<.45),('labels not found',w>=2 and h<w/2)) if bad]; verdict.write(json.dumps(dict(scenario=s,file=q['file'],support=round(sp,3),unseen=round(nw,3),sharp=round(fs,2),found=[h,w],verdict='ok' if not why else 'reject' if sp<.2 or len(why)>1 else 'check',why=why))+'\n')
         for i,a in enumerate(qs):
             for b in qs[i+1:]:
                 r=compare(a,b)
                 if r: acc[a['camera']]['cam'].append(r[0]); acc[a['camera']]['same'].append(r[1]); acc[b['camera']]['cam'].append(r[0]); acc[b['camera']]['same'].append(r[1])
     for k,qs in by.items():
         for a,b in zip(qs,qs[1:]):
-            if b['t']-a['t']<=.55: r=compare(a,b); acc[k]['steady'].append(r[0]) if r else None
+            if b['t']-a['t']<=1.1: r=compare(a,b); acc[k]['steady'].append(r[0]) if r else None
     m=lambda v: round(float(np.mean(v)),3) if len(v) else None
     res[s]={k:dict(pictures=len(by[k]),support=m(a['support']),unseen=m(a['new']),found=round(a['det'][0]/a['det'][1],3) if a['det'][1]>=5 else None,road_users=int(a['det'][1]),false_alarms=round(a['det'][2]/a['det'][3],3) if a['det'][3]>=5 else None,fit=m(a['fit']),cameras=m(a['cam']),same_distance=m(a['same']),steady=m(a['steady']),sharp=m(a['sharp'])) for k,a in acc.items()}; print(s,json.dumps(res[s]),flush=True)
 verdict.close(); V=[json.loads(q) for q in open(folder+'/verdict.jsonl')]; json.dump(dict(film=FILM,scenarios=res,verdicts={k:sum(v['verdict']==k for v in V) for k in ('ok','check','reject')}),open(folder+'/quality.json','w'),indent=1)
-md='| Scenario | Camera | Film support | Detector finds | False alarms | Box fit | Cameras agree (0-255) | Steady (0-255) | Sharpness |\n|---|---|---|---|---|---|---|---|---|\n| Real film | phone | 1 | '+f"{FILM['found']} | {FILM['false_alarms']} | {FILM['fit']} | – | – | 1 |\n"
+md='| Scenario | Camera | Film support | Detector finds | False alarms | Box fit | Cameras agree (0-255) | Steady (0-255) | Sharpness |\n|---|---|---|---|---|---|---|---|---|\n| Real film | phone | 1 | '+f"{FILM['found']} | {FILM['false_alarms']} | {FILM['fit']} | – | {FILM['steady']} | 1 |\n"
 for s,a in res.items():
     for k,v in a.items(): md+=f"| {s} | {k} | "+' | '.join('–' if v[x] is None else str(v[x]) for x in ('support','found','false_alarms','fit','cameras','steady','sharp'))+' |\n'
 open(folder+'/quality.md','w',encoding='utf8').write(md); print(md)

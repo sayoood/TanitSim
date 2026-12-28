@@ -84,6 +84,11 @@ def pick():
     # a wall that the film saw only through trees has no point of its own colour near it: then the walls of the whole street are asked, the likest first
     k=np.flatnonzero(~flat); far_=k[[np.partition(np.linalg.norm(f0[near_[i]]-tone[i],axis=1),15)[15]>24 for i in k]]; body_=~flat&~CARD&~AG&(M<nh); wall_=good[~low&(cKDTree(V[body_]).query(P[good],distance_upper_bound=1.3,workers=8)[0]<1.2)]; print('corners without a point of their colour near them',len(far_),'of',len(k))
     if len(far_): near_[far_]=wall_[cKDTree(np.c_[f0[wall_]/9,P[wall_]/40]).query(np.c_[tone[far_]/9,at_[far_]/40],k=64,workers=8)[1]]
+    # one wall, one set of rules: a leaf or a lamp that stood before one spot of it in a painted picture must not leave a stain there. All corners of a wall ask the same 64 points, spread evenly over what its corners found
+    for m in range(nh):
+        k=np.flatnonzero(M==m)
+        if len(k)<4: continue
+        q=near_[k].reshape(-1); d_=np.linalg.norm(f0[q]-np.repeat(tone[k],64,0),axis=1); q=q[d_<=max(20,np.quantile(d_,.25))]; q=q[np.argsort(P[q,2],kind='stable')]; near_[k]=q[np.linspace(0,len(q)-1,64).astype(int)]
     best=np.zeros(len(V),np.int64); mid=np.zeros((len(V),RT.shape[1]*3),np.float32); like=np.zeros((len(V),64),np.float32)
     def answers(s): A_=RT[rule[near_[s]]&0x3ffffff].reshape(len(near_[s]),64,-1,4,3); return (A_[...,0,:]*(tone[s][:,None,None,:1]/255)+A_[...,1,:]*(tone[s][:,None,None,1:2]/255)+A_[...,2,:]*(tone[s][:,None,None,2:]/255)+A_[...,3,:]).clip(0,1).reshape(len(near_[s]),64,-1)
     for a in range(0,len(V),20000):
@@ -92,8 +97,36 @@ def pick():
         k=np.flatnonzero(M==m)
         if len(k)>8: j_=cKDTree(at_[k]).query(at_[k],k=min(24,len(k)),workers=8)[1]; mid[k]=np.median(mid[k][j_],1)
     for a in range(0,len(V),20000): s=slice(a,a+20000); e_=np.abs(answers(s)-mid[s][:,None]).mean(2)*255+.15*like[s]; best[s]=near_[s][np.arange(len(e_)),e_.argmin(1)]
+    for m in range(nh): # and the whole wall takes the one that fits all its corners best: what changes along a wall comes from its picture and from the light
+        k=np.flatnonzero(M==m)
+        if len(k)>3: best[k]=near_[k[0]][sum(np.abs(answers(k[a:a+20000])-mid[k[a:a+20000]][:,None]).mean(2).sum(0) for a in range(0,len(k),20000)).argmin()]
     return best
-good=np.flatnonzero(np.asarray(torch.sigmoid(Q['splats']['opacities'][:nf]).numpy())>.3); tree=cKDTree(P[good]); d,j=tree.query(twin,k=8); j=good[j]; w=1/(d+.05)**2; w/=w.sum(1,keepdims=True); med=lambda a: (a[j]*w).sum(1); sky=np.clip(med(L['open'].numpy()),.12,1); cloud=np.clip(med(L['cloud'].numpy()),.12,1.25); up=np.where(CARD,.3001,N[:,2]); under=up<-.2; sky=np.where(up>.3,np.maximum(sky,.8),np.where(under,.12,np.clip(sky,.3,.55))); cloud=np.where(up>.3,np.maximum(cloud,.75),np.where(under,.22,np.clip(cloud,.35,.6))); rl=rule[pick()]&0x3ffffff if RULES else np.zeros(len(V),np.uint32)
+NEEDLES=('spruce','conifer','cypress','thuja','fir','yew'); GREEN=dict(autumn=(.40,.50,.28),sun=(.42,.56,.30))   # colour of needles per brightness of the frosted picture
+def seasons(rl):
+    """A plant that was filmed in white frost carries leaves in autumn and summer. The rules of the filmed trees know that change (painted pictures): of all rules, those that make the warmest colour of frost in autumn.
+    Each plant gets one rule, near the middle of the group, so that neighbours differ a little. Needles are dark green under the frost. No painted picture shows that well enough, so these rules are made here (NEEDLES,
+    set by eye) and stand at the end of looks.bin; in all other looks they are the rules that the plants had before"""
+    b=open(OUT+'looks.bin','rb').read(); n0=struct.unpack('<II',b[:8])[1]; h=json.loads(b[8:8+n0]); looks=h['looks']; was=h['count']; count=was-h.get('own',0)
+    if not REVIEW[c].get('frost') or not len(kc) or not {'autumn','sun'}<=set(looks): return rl
+    white=set()
+    for m in np.unique(M[kc]):
+        a=cv2.imread(MT[m]['picture'],-1); p=a[a[...,3]>200][:,:3].astype(np.float32)/255; hi=p[p.mean(1)>=np.quantile(p.mean(1),.6)]
+        if hi.mean()>.38 and np.ptp(hi.mean(0))<.07: white.add(int(m))
+    RT=rules().reshape(-1,len(looks),4,3); T_=np.array([[.30,.31,.32,1],[.55,.55,.57,1],[.78,.78,.80,1]],np.float32); used=np.unique(rule[good]&0x3ffffff); used=used[np.isfinite(RT[used]).all((1,2,3))]; Y=np.einsum('ti,rlij->rltj',T_,RT[used]).clip(0,1); a,s=Y[:,looks.index('autumn')],Y[:,looks.index('sun')]
+    rng=np.random.default_rng(7); k=np.argsort(a[:,2,2]-a[:,2,0])[:max(60,len(a)//50)]; y=Y[k].reshape(len(k),-1); k=k[np.argsort(np.abs(y-np.median(y,0)).mean(1))[:60]]; print('frost becomes leaves: autumn',Y[k][:,looks.index('autumn')].mean(0).round(2).tolist(),'summer',Y[k][:,looks.index('sun')].mean(0).round(2).tolist())
+    own=[]; n=[0,0]; order=np.argsort(gr,kind='stable'); parts=np.split(kc[order],np.flatnonzero(np.diff(gr[order]))+1); base=RT[np.array([rl[p[0]] for p in parts if int(M[p[0]]) in white and any(w in str(MT[int(M[p[0]])]['name']) for w in NEEDLES)] or [0])]; base=base[np.abs(base-np.median(base,0)).reshape(len(base),-1).mean(1).argmin()]
+    for f_ in (.88,1.,1.13):
+        r_=base.copy()
+        for l,s_ in GREEN.items(): r_[looks.index(l)]=np.r_[np.outer([.3,.59,.11],np.array(s_)*f_),[[0,.004,0]]]
+        own.append(r_)
+    for p in parts:
+        m=int(M[p[0]])
+        if m not in white: continue
+        pine=any(w in str(MT[m]['name']) for w in NEEDLES); rl[p]=count+rng.integers(3) if pine else used[k[rng.integers(len(k))]]; n[pine]+=1
+    print('plants in frost: with leaves',n[0],'with needles',n[1],'of',len(parts)); h['count']=count+3; h['own']=3; t=json.dumps(h).encode(); t+=b' '*(-(8+len(t))%4); R_=np.concatenate([RT[:count],np.stack(own)]).astype(np.float16)
+    with open(OUT+'looks.bin','wb') as q: q.write(b[:4]+struct.pack('<I',len(t))+t); [q.write(R_[:,i].tobytes()) for i in range(len(looks))]
+    return rl
+good=np.flatnonzero(np.asarray(torch.sigmoid(Q['splats']['opacities'][:nf]).numpy())>.3); tree=cKDTree(P[good]); d,j=tree.query(twin,k=8); j=good[j]; w=1/(d+.05)**2; w/=w.sum(1,keepdims=True); med=lambda a: (a[j]*w).sum(1); sky=np.clip(med(L['open'].numpy()),.12,1); cloud=np.clip(med(L['cloud'].numpy()),.12,1.25); up=np.where(CARD,.3001,N[:,2]); under=up<-.2; sky=np.where(up>.3,np.maximum(sky,.8),np.where(under,.12,np.clip(sky,.3,.55))); cloud=np.where(up>.3,np.maximum(cloud,.75),np.where(under,.22,np.clip(cloud,.35,.6))); rl=seasons(rule[pick()]&0x3ffffff) if RULES else np.zeros(len(V),np.uint32)
 # with a clean surface of the street (clean.py) the light is worked out at the body itself: how much sky a corner sees, and the light it got under the cloud
 if os.path.exists(D+'street.npz'):
     from lightlib import Street,CLOUD,lin
