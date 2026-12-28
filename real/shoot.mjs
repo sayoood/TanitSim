@@ -12,7 +12,7 @@ for(const q of list){
  const url=await p.evaluate(async q=>{
   const s=lab.state,R=s.site.real;lab.view.stage.exact=true;R.t=q.t;R.replay=true;R.apart=false;for(const k of Object.keys(R.edits))delete R.edits[k];Object.assign(R.edits,q.edits??{});for(const c of s.cars)delete c.late
   rw.realTraffic(s,0);rw.replayEgo(s,0);for(const c of [...s.cars,...s.people])if(c.realId!=null){const a=s.world.real.scene.actors.find(a=>a.id===c.realId),r=rw.recorded(a,q.t);if(r&&!a.still)Object.assign(c,{x:r.x,z:r.z,h:r.h,ground:r.y,way:r.s,v:r.v})}
-  lab.configure({real:{look:q.look??'filmed',mix:q.mix??1,glass:q.glass??true,detail:q.detail??true}});if(q.js)await (new Function('lab','return (async()=>{'+q.js+'})()'))(lab);lab.chooseView(q.view??'film');lab.render();await new Promise(r=>setTimeout(r,40));lab.render();if(q.detail!==false&&lab.view.stage.detail){await lab.view.stage.detail.settle(lab.view.cam);lab.render()}return lab.raw()
+  lab.configure({real:{look:q.look??'filmed',mix:q.mix??1,glass:q.glass??true,detail:q.detail??true}});if(q.js)await (new Function('lab','return (async()=>{'+q.js+'})()'))(lab);lab.chooseView(q.view??'film');lab.render();await new Promise(r=>setTimeout(r,40));lab.render();if(q.detail!==false&&lab.view.stage.detail){await lab.view.stage.detail.settle(lab.view.cam);lab.render()}if(lab.view.renderer.getContext().isContextLost())throw Error('The graphics card lost the page: too many programs on it. Pictures would be black');return lab.raw()
  },q)
  fs.writeFileSync(path.join(out,q.name+'.jpg'),Buffer.from(url.slice(url.indexOf(',')+1),'base64'));n++
 }

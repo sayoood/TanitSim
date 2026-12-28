@@ -17,7 +17,7 @@ try{
    for(const c of s.cars)delete c.late
    rw.realTraffic(s,0);rw.replayEgo(s,0);for(const c of [...s.cars,...s.people])if(c.realId!=null){const a=S.actors.find(a=>a.id===c.realId),r=rw.recorded(a,t);if(r&&!a.still)Object.assign(c,{x:r.x,z:r.z,h:r.h,ground:r.y,way:r.s,v:r.v})}
    lab.configure({real:{look:'filmed',mix:1,glass:false,detail:false,neutral:true}});lab.chooseView('film');lab.render();lab.render() // twice: the first drawing after a jump still hides and shows by the eye of the picture before
-   const c=lab.view.renderer.domElement,png=c.toDataURL('image/png')
+   if(lab.view.renderer.getContext().isContextLost())throw Error('The graphics card lost the page: too many programs on it. Pictures would be black');const c=lab.view.renderer.domElement,png=c.toDataURL('image/png')
    // distance (logarithm, 0 = nothing) and road user, 384 x 216
    const rt=st.plateOf(lab.view.cam,1920,1080),px=new Uint16Array(1920*1080*4);lab.view.renderer.readRenderTargetPixels(rt,0,0,1920,1080,px,undefined,1);const cam=lab.view.cam,W4=cam.matrixWorld.elements,pr=cam.projectionMatrix.elements,land=s.world.land,H=T3.DataUtils.fromHalfFloat,find=rd.whose(st.users),ride=rd.riding(st.users.map(u=>({...u,carry:u.carry||u.soon}))),eye=[W4[12],W4[13],W4[14]],m=new Uint8Array(384*216*2),on=new Uint8Array(m.length);let any=false
    for(let y=0;y<216;y++)for(let x=0;x<384;x++){const o=((1079-(y*5+2))*1920+x*5+2)*4,a=H(px[o+3]),q=(y*384+x)*2,code=d=>Math.max(1,Math.min(255,Math.round(Math.log(Math.max(d,.5)/.5)/Math.log(400)*254)+1));let d=a<.6?1e9:H(px[o])/a;const g=H(px[o+1])
