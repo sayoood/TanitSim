@@ -20,8 +20,8 @@ export function realUI({look,$,panel,add,fields,select,toast,close,get,redraw,re
   const keys=Object.keys(LOOKS).filter(k=>(!LOOKS[k].style||get().styles().includes(LOOKS[k].style))&&(!LOOKS[k].at||get().styles().includes('sun-anywhere')))
   select('Weather and light',keys.map(k=>LOOKS[k].name),Math.max(0,keys.indexOf(L.look)),i=>{L.look=keys[i];delete L.sunTurn;delete L.sunHigh;redraw();open()}).id='realLook'
   const at=LOOKS[L.look]?.at;if(at){const S={turn:L.sunTurn??at[0],high:L.sunHigh??at[1]};fields(S,[['turn','Direction of the sun',0,360,1,'°'],['high','Height of the sun',2,60,.5,'°']],()=>{L.sunTurn=S.turn;L.sunHigh=S.high;redraw()})}
-  L.mix??=1;L.wet??=0;L.haze??=0;L.snow??=0;L.light??=0;L.warm??=0;L.grain??=.75
-  fields(L,[['mix','Strength of the look',0,1,.01],['wet','Wet road',0,1,.01],['snow','Snow on the ground',0,1,.01],['haze','Haze',0,1,.01],['grain','Grain of the asphalt',0,1.5,.05],['light','Brightness',-2,2,.05,' EV'],['warm','Warm or cool',-1,1,.02]],redraw)
+  L.mix??=1;L.wet??=0;L.haze??=0;L.snow??=0;L.light??=0;L.warm??=0;L.grain??=1
+  fields(L,[['mix','Strength of the look',0,1,.01],['wet','Wet road',0,1,.01],['snow','Snow on the ground',0,1,.01],['haze','Haze',0,1,.01],['grain','Grain of the asphalt',0,3,.05],['light','Brightness',-2,2,.05,' EV'],['warm','Warm or cool',-1,1,.02]],redraw)
   select('Fine structure',['From the film','3D points only'],L.detail===false?1:0,j=>{L.detail=j===0;redraw()})
   select('Lamps',['By the look','On','Off'],L.lamps==null?0:L.lamps?1:2,i=>{if(i)L.lamps=i===1;else delete L.lamps;redraw()})
   add('<h3>Variations</h3><div class="split"><button id="realVary">New variation</button><button id="realVaryBack">Back to the film</button></div>')

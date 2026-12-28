@@ -46,6 +46,16 @@ in vec3 r0,r1,r2,r3,turnN,seeE;layout(location=2) out vec4 o2;layout(location=3)
 #else
 out vec4 o0;
 #endif
+// Ground seen from closer than its picture was made for: a dot covers many pixels, and a kerb becomes a smear. Edges get steeper across their own direction, smooth places stay as they are.
+// Not for walls: plaster and moss would look like an oil painting. Not in the exact replay: the fine structure of the film was measured without it
+vec3 crisp(vec3 p,vec3 c){
+ vec2 size=vec2(textureSize(pages,0).xy),x=dFdx(p.xy)*size,y=dFdy(p.xy)*size;float dots=max(length(x),length(y)),near=1.-smoothstep(.35,.8,dots);if(near<=0.)return c;
+ vec2 t=1./size;const vec3 w=vec3(.3,.59,.11);
+ #define P(a,b) textureLod(pages,vec3(p.xy+vec2(a,b)*t,p.z),0.).rgb
+ vec2 g=vec2(dot(P(1.,0.)-P(-1.,0.),w),dot(P(0.,1.)-P(0.,-1.),w));float l=length(g);if(l<.012)return c;g/=l;
+ vec3 a=P(g.x*1.3,g.y*1.3),b=P(-g.x*1.3,-g.y*1.3),d=a-b;float k=clamp(dot(c-b,d)/max(dot(d,d),1e-5),0.,1.),s=smoothstep(.5-.5*mix(1.,.42,near),.5+.5*mix(1.,.42,near),k);
+ return mix(c,mix(b,a,s),near*smoothstep(.012,.05,l));
+}
 void main(){
  vec3 to=eye-world;float far=length(to);
  // a wide bush or tree hands over as a whole, by the place where it stands
@@ -58,7 +68,7 @@ void main(){
  if(frame.x>0.&&abs(front.x)<-front.z*frame.x&&abs(front.y)<-front.z*frame.y){vec3 n=cross(dFdx(world),dFdy(world));float flatness=n.y/max(length(n),1e-12);if(flatness<(world.y<eye.y?.8:.96))discard;under=true;if(front.y>.19*front.z)gl_FragDepth=1.-(1.-gl_FragCoord.z)*.01;}
 #endif
  if(!under&&dot(film,film)>.01){vec3 to=eye-root;float far=length(to);float a=acos(clamp(dot(to,film)/(far*length(film)),-1.,1.)),k=max(smoothstep(limit-leave.x,limit-leave.x+.1745,a),close>0.?1.-smoothstep(close*(close>8.?.94:.86),close,far):0.);if(leave.y>0.)k=max(k,1.-smoothstep(leave.y*.8,leave.y*1.05,far));if(k<=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;}
- vec4 q=texture(pages,at);vec3 c=min(q.rgb*tint,1.);float a=1.;
+ vec4 q=texture(pages,at);if(!under){vec3 n=cross(dFdx(world),dFdy(world));if(n.y>.9*length(n))q.rgb=crisp(at,q.rgb);}vec3 c=min(q.rgb*tint,1.);float a=1.;
 #ifdef SOFT
  a=clamp(q.a*1.15,0.,1.);if(a>=.6||a<.03)discard;
 #else

@@ -116,9 +116,10 @@ void main(){
  vec2 stone=vec2(0.);if(rough>0.&&tar>.4&&id==0){
   float t=(G.y-E.y)/min(v.y,-1e-4);vec3 vx=mat3(toWorld)*vec3(2.*open.x/screen.x,0.,0.),vy=mat3(toWorld)*vec3(0.,2.*open.y/screen.y,0.);vec2 px=(vx.xz-v.xz*vx.y/min(v.y,-1e-4))*t,py=(vy.xz-v.xz*vy.y/min(v.y,-1e-4))*t;
   // two turned layers, mixed by a slow pattern, so that nothing repeats
-  const mat2 turned=mat2(.819,.574,-.574,.819);float a=smoothstep(.3,.7,noise(G.xz*.6)),k=1./sqrt(a*a+(1.-a)*(1.-a));vec2 p=G.xz/2.56,q=turned*G.xz/2.56+.37,gx=px*(1.+mild)/2.56,gy=py*(1.+mild)/2.56;vec2 s0=textureGrad(grain,p,gx,gy).rg,s1=textureGrad(grain,q,turned*gx,turned*gy).rg; // mild: a lens never draws a stone on one pixel alone
-  stone=vec2(((s0.r-.502)*(1.-a)+(s1.r-.502)*a)*k*2.,mix(s0.g,s1.g,a));stone.r=stone.r>0.?stone.r/(1.+2.2*mild*stone.r):stone.r/(1.-.6*mild*stone.r); // light stones stay stones and do not become white specks
-  float plain=1.-smoothstep(.10,.24,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)));L*=max(0.,1.+rough*plain*smoothstep(.4,.8,tar)*stone.r);}
+  const mat2 turned=mat2(.819,.574,-.574,.819);float a=smoothstep(.3,.7,noise(G.xz*.6)),k=1./sqrt(a*a+(1.-a)*(1.-a));vec2 p=G.xz/2.048,q=turned*G.xz/2.048+.37,gx=px*(1.+mild)/2.048,gy=py*(1.+mild)/2.048;vec2 s0=textureGrad(grain,p,gx,gy).rg,s1=textureGrad(grain,q,turned*gx,turned*gy).rg; // mild: a lens never draws a stone on one pixel alone
+  stone=vec2(((s0.r-.502)*(1.-a)+(s1.r-.502)*a)*k*2.,mix(s0.g,s1.g,a));stone.r*=1.-.65*smoothstep(.40,.58,max(c.r,max(c.g,c.b))); // paint and kerb stones hide the stones of the tar
+  float plain=1.-smoothstep(.10,.24,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)));L*=max(0.,1.+rough*plain*smoothstep(.4,.8,tar)*stone.r);
+  float violet=max(0.,min(L.r,L.b)-L.g);L-=vec3(.9,0.,.9)*violet*smoothstep(.4,.8,tar);} // the points and the ground picture have a slight violet touch that the film does not have
  // grass and fallen leaves of the clean ground: blades and tufts, by the same picture at two larger scales
  else if(rough>0.&&body>.5&&id==0&&tar<.4&&N.y>.7&&v.y<0.){
   float t=(G.y-E.y)/min(v.y,-1e-4);vec3 vx=mat3(toWorld)*vec3(2.*open.x/screen.x,0.,0.),vy=mat3(toWorld)*vec3(0.,2.*open.y/screen.y,0.);vec2 px=(vx.xz-v.xz*vx.y/min(v.y,-1e-4))*t,py=(vy.xz-v.xz*vy.y/min(v.y,-1e-4))*t;
