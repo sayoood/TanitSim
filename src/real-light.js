@@ -124,6 +124,8 @@ void main(){
  else if(rough>0.&&body>.5&&id==0&&tar<.4&&N.y>.7&&v.y<0.){
   float t=(G.y-E.y)/min(v.y,-1e-4);vec3 vx=mat3(toWorld)*vec3(2.*open.x/screen.x,0.,0.),vy=mat3(toWorld)*vec3(0.,2.*open.y/screen.y,0.);vec2 px=(vx.xz-v.xz*vx.y/min(v.y,-1e-4))*t,py=(vy.xz-v.xz*vy.y/min(v.y,-1e-4))*t;
   const mat2 turned=mat2(.819,.574,-.574,.819);float s0=textureGrad(grain,G.xz/3.1,px/3.1,py/3.1).r-.502,s1=textureGrad(grain,turned*G.xz/9.7+.37,turned*px/9.7,turned*py/9.7).r-.502,green=smoothstep(.03,.08,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)))*step(c.b,max(c.r,c.g))*smoothstep(.4,.2,tar);
+  // a red cycle path is painted tar: red with as much green as blue, unlike leaves and dry grass
+  float red=smoothstep(.07,.14,c.r-c.g)*(1.-smoothstep(.25,.5,(c.g-c.b)/max(c.r-c.g,.02)));green*=1.-red;if(red>0.)L*=max(0.,1.+rough*red*2.*(textureGrad(grain,G.xz/2.048,px/2.048,py/2.048).r-.502));
   L*=clamp(1.+rough*green*(2.8*s0+2.5*s1),.25,2.2);}
  // fresh snow on all that looks up to an open sky; on the road the wheels take half of it away
  if(snow>0.){const vec3 lw=vec3(.3,.59,.11);float was=dot(c,lw),most=was*1.25+.05,have=dot(L,lw);if(have>most)L=mix(L,mix(L*most/have,c*most/max(was,.03),.5),snow); // the rule of a snowy place must not brighten tyres, windows and walls
