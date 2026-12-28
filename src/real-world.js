@@ -69,6 +69,13 @@ export function astray(ego,at){
  const {x,z,h}=ego;let k=0,best=1e18;for(let i=0;i<x.length;i++){const a=at.x-x[i],b=at.z-z[i],d=a*a+b*b;if(d<best){best=d;k=i}}
  const side=k>0&&k<x.length-1?Math.sqrt(best):abs((at.x-x[k])*cos(h[k])+(at.z-z[k])*sin(h[k])),u=max(0,min(1,(side-4)/5));return u*u*(3-2*u)
 }
+/** 1 when the car leaves the filmed way for good, 0 in another lane beside it: some distance to the side and another direction than the film had at this place.
+ *  There the film points have already lost their fine structure, so the clean models take over early. Driving against the film does not count, there every point knows its limits. */
+export function parting(ego,at,heading){
+ const {x,z,h}=ego;let k=0,best=1e18;for(let i=0;i<x.length;i++){const a=at.x-x[i],b=at.z-z[i],d=a*a+b*b;if(d<best){best=d;k=i}}
+ const side=k>0&&k<x.length-1?Math.sqrt(best):abs((at.x-x[k])*cos(h[k])+(at.z-z[k])*sin(h[k])),turn=abs(atan2(sin(heading-h[k]),cos(heading-h[k]))),step=(v,a,b)=>{const u=max(0,min(1,(v-a)/(b-a)));return u*u*(3-2*u)}
+ return step(side,1,3.5)*step(turn,.09,.26)*(1-step(turn,1.75,2.45))
+}
 /** True when an eye looks at a road user from a side the film never saw (real/sides.py), from high above or from much nearer. Its points would show gaps there; a clean model stands in. strict: the eye is already above the street, where the smooth bodies of houses stand around it. */
 export function unfilmed(a,eye,strict=false){
  const s=a.sides;if(!s)return false

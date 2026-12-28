@@ -2,7 +2,7 @@
 // Everything is drawn with camera colours. Meshes of TaniWorld are lit by the filmed street itself: a small cube picture of it is taken while driving.
 import * as T from 'three'
 import {readWorld,realSplats} from './real-splats.js'
-import {filmed,unfilmed,aloft,astray,atTime} from './real-world.js'
+import {filmed,unfilmed,aloft,astray,parting,atTime} from './real-world.js'
 import {realSolid} from './real-solid.js'
 import {parseDetail,passing,realDetail,realPlate} from './real-detail.js'
 import {realLight} from './real-light.js'
@@ -84,7 +84,7 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  /** True when this road user is drawn from the film and not as a model. */
  const natural=a=>(a.real>0||a.still&&a.realId!=null)&&!a.swap&&!a.loose&&!a.fall&&!strange(a)
  /** How far the eye has left the filmed way: the clean models take over earlier then. [angle taken off every limit, metres within which only models show] */
- const leaving=(sim,at)=>{if(!houses||!api.bodies||at.y<-1e5)return [0,0];const h=at.y-sim.world.land.height(at.x,at.z);return [0,max(aloft(h),sim.site.real.replay?0:astray(sim.world.real.scene.ego,at))*api.around]}
+ const leaving=(sim,at)=>{if(!houses||!api.bodies||at.y<-1e5)return [0,0];const h=at.y-sim.world.land.height(at.x,at.z);const free=!sim.site.real.replay,ego=sim.world.real.scene.ego,p=free?parting(ego,at,sim.ego.h):0;return [.3*p,max(aloft(h),free?astray(ego,at):0,p)*api.around]}
  // sides.after: from this second on only sides that the film never saw were in its picture (real/ends.py)
  // In the exact replay such a car is carried from 1.4 s before, and every oncoming vehicle in its last metres: its film pixels travel on its simple shape (real-detail.js), and neither points nor a model are drawn
  let moment=0,carrying=false,me=null

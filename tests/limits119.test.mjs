@@ -58,6 +58,14 @@ test('a filmed car seen from a side that the film never saw is drawn as a model'
  assert.equal(unfilmed({...a,h:Math.PI},eye(0,20)),false);assert.equal(unfilmed({...a,sides:undefined},eye(0,20)),false)               // turned round; without a measurement nothing changes
 })
 
+test('119: who turns off hands over to the clean models early, who changes the lane keeps the film',async()=>{
+ const {parting}=await import('../src/real-world.js'),x=[],z=[],h=[];for(let i=0;i<60;i++){x.push(i);z.push(0);h.push(Math.PI/2)}for(let i=1;i<60;i++){x.push(59);z.push(i);h.push(Math.PI)}
+ const ego={x,z,h},at=(a,b,g)=>parting(ego,{x:a,z:b},g),east=Math.PI/2
+ assert.equal(at(20,0,east),0);assert.equal(at(20,-3.6,east),0);assert.equal(at(20,-3.6,east-.05),0)   // the filmed way, the next lane, changing the lane
+ assert.equal(at(20,-.8,0),0);assert.ok(at(20,-2,0)>.1);assert.equal(at(20,-4,0),1)                    // turning off to the north
+ assert.equal(at(20,-3.6,-east),0)                                                                      // driving against the film
+ assert.ok(at(63,1,east)>.9)                                                                            // straight on where the film turned
+})
 test('119: far beside the filmed way the clean models lead, not on it, beside it or beyond its end',async()=>{
  const {astray}=await import('../src/real-world.js'),x=[],z=[],h=[];for(let i=0;i<60;i++){x.push(i);z.push(0);h.push(Math.PI/2)}for(let i=1;i<60;i++){x.push(59);z.push(i);h.push(Math.PI)}
  const ego={x,z,h},at=(a,b)=>astray(ego,{x:a,z:b})
