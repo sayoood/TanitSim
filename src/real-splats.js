@@ -117,7 +117,7 @@ void main(){
  // new paint for a real car where only the points are drawn; otherwise the fine structure does it, pixel by pixel (real-detail.js)
  if(paint.a>0.&&coarse>0.)rgb=coat(rgb,own,texelFetch(texP,ivec2(6,obj),0).xyz,texelFetch(texP,ivec2(5,obj),0).rgb,paint.rgb);
  // points of the road near the filming car (see SOFTLY)
- low=obj==0&&rest>0.?1.-smoothstep(.1-rest,.2-rest,c.y):0.;
+ low=rest>0.?obj==0?1.-smoothstep(.1-rest,.2-rest,c.y):1.-smoothstep(.05-rest,.15-rest,c.y):0.; // and what a road user mirrors in the wet road, which lies below it
  vec3 dir=normalize(world.xyz-eye);
  if(shine>0.&&obj==0){ivec3 g=ivec3(e.xyz);vec3 dl=transpose(M)*dir;
   vec3 sy=vec3(BY(g.x,0),BY(g.x,8),BY(g.x,16)),sz=vec3(BY(g.x,24),BY(g.y,0),BY(g.y,8)),sx=vec3(BY(g.y,16),BY(g.y,24),BY(g.z,0));rgb+=shine*(-dl.y*sy+dl.z*sz-dl.x*sx)*(.4886025/127.);}

@@ -69,7 +69,7 @@ A film from a car shows every house from one side. Points learned from it are sm
 | b | `planes.py`, `pickhouses.py` | walls, eaves and roofs from the measured surface, or from corners picked in film pictures. Result: `houses.json` |
 | c | `textures.py` | every seen wall straightened, 2 cm per dot, from the best film picture for each place |
 | d | `dress.py` + `dress.json` | what a car or tree hid is continued from the same wall; missing windows are copies of windows of the same house |
-| e | `yard.py`, `yardfill.py` + `yard.json` | ground picture, 3 cm per dot. Road, pavement, grass from the film; road lines can be painted anew |
+| e | `yard.py`, `yardfill.py` + `yard.json`, `ribs.py` | ground picture, 3 cm per dot. Road, pavement, grass from the film; road lines can be painted anew. `ribs.py` (once) takes out the dark ribs that the last rows of every film picture left on the road |
 | f | `strips.py` + `strips.json` | garden walls, fences, hedges, railings on measured lines |
 | g | `keyplants.py`, `cards.json`, `posts.json` | plants as upright pictures in the colours of the film; lamp posts and signs, their places from two lines of sight |
 | h | `branches.py` + `branches.json` | side streets and both ends of the street from pieces of the filmed street, houses of the second row |
