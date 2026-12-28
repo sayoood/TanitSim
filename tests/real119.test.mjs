@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {loadReal,place,vary,room,recorded,atTime,realZones,isReal,realTraffic,blocked,bring} from '../src/real-world.js'
+import {loadReal,place,vary,room,overlap,recorded,atTime,realZones,isReal,realTraffic,blocked,bring} from '../src/real-world.js'
 import {createSim,step,pilot,zones} from '../src/sim.js'
 import {takeWheel} from '../src/site.js'
 import {readShell,bodyShape} from '../src/real-solid.js'
@@ -43,6 +43,18 @@ for(const id of clips){
    }
   }
   assert.ok(taken>=2,'pilot asked '+taken)
+ })
+ test(id+': in changed drives nobody vanishes in view and nobody gets stuck in another car',()=>{
+  for(const seed of id==='city'?[4,14,40]:[16]){
+   const s=start(id),R=s.site.real;Object.assign(R.edits,vary(s,seed,['filmed']).edits);let was=new Map();const stuck=new Map()
+   for(let i=0;R.t<S.duration-1;i++){
+    if(blocked(s))takeWheel(s);step(s,R.replay?none:pilot(s));if(i%6)continue
+    const cars=s.cars.filter(c=>!c.hidden&&!c.still),e=s.ego
+    // the recording itself has cars that graze for a moment; more than a second and a half is a fault of ours
+    for(const a of cars)for(const b of cars)if(a!==b&&(a.late||a.added)&&overlap({...a,l:a.l-.3,w:a.w-.3},{...b,l:b.l-.3,w:b.w-.3})){const k=a.id+' '+b.id,n=(stuck.get(k)??0)+1;stuck.set(k,n);assert.ok(n<16,`change ${seed}, second ${R.t.toFixed(1)}: ${a.realId??'new'} in ${b.realId??'new'}`)}
+    if(!R.replay){const now=new Map(cars.filter(c=>c.realId!=null).map(c=>[c.realId,[hypot(c.x-e.x,c.z-e.z),(c.x-e.x)*sin(e.h)-(c.z-e.z)*cos(e.h)]]));for(const [n,[d,f]] of was)assert.ok(now.has(n)||d>80||f<4,`change ${seed}, second ${R.t.toFixed(1)}: ${n} vanished ${d.toFixed(0)} m away`);was=now}
+   }
+  }
  })
  test(id+': every recorded road user stands where it was filmed',()=>{
   const s=start(id);for(let i=0;i<600;i++)step(s,none)

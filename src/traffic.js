@@ -300,7 +300,7 @@ export function extend(site,net,c,metres,pickNext=null){
  while(sum<metres){
   const list=last.next.filter(open)
   if(!list.length)return
-  let n=pickNext?.(list,last)
+  let n=pickNext?.(list,last)??(c.ahead?list.reduce((a,b)=>abs(b.H[b.n-1]-b.H[0])<abs(a.H[a.n-1]-a.H[0])?b:a):null) // ahead: this car follows the main road
   if(!n){
    const weight=l=>l.turn==='straight'?3:l.turn==='uturn'?.05:l.road.type?.[0]?.type==='motorway'&&l.sec?.index===0&&l.lane?.type==='exit'?.6:1
    let u=draw(site)*list.reduce((s,l)=>s+weight(l),0);n=list[0];for(const l of list){u-=weight(l);if(u<=0){n=l;break}}

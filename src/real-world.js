@@ -145,13 +145,13 @@ export function onward(a,{net,land,solids},ego,reach=220){
  if(v<.6){push(x,y,z,h,0,0);return q} // it stood when the film lost it, for example at a red light
  const wall=(x,z)=>solids.some(b=>{const dx=x-b.x,dz=z-b.z;if(abs(dx)+abs(dz)>60||b.height<.3)return false;return abs(dx*cos(b.h)+dz*sin(b.h))<b.w/2+.4&&abs(dx*sin(b.h)-dz*cos(b.h))<b.l/2+.4})
  const lift=p.y[k]-land.height(x,z),at=foot?null:net.nearestLane(x,z,h,kind==='bike'?4:3.5)
- if(!at||abs(wrap(at.h-h))>.7){ // beside the map: straight on
-  for(let d=1;d<=(foot?60:30);d++){const X=x+sin(h),Z=z-cos(h),Y=land.height(X,Z)+lift;if(wall(X,Z)||abs(Y-y)>.3||!foot&&!land.kind(X,Z))break;x=X;z=Z;y=Y;push(x,y,z,h,v,1)}
-  if(foot){q.V[q.V.length-1]=0;push(x,y,z,h,0,0)}return q.t.length>n?q:null
- }
+ // where the map ends or knows nothing: straight on, as far as no wall stands there. Who is on foot or on a bicycle waits then
+ const straight=(far,raise)=>{for(let d=1;d<=far;d++){const X=x+sin(h),Z=z-cos(h),Y=land.height(X,Z)+raise;if(wall(X,Z)||abs(Y-y)>.3)break;x=X;z=Z;y=Y;push(x,y,z,h,v,1)}
+  if(foot||kind==='bike'){q.V[q.V.length-1]=0;push(x,y,z,h,0,0)}return q.t.length>n?q:null}
+ if(!at||abs(wrap(at.h-h))>.7)return straight(foot?60:90,lift)
  let {lane,m:s}=at,done=0;const c=atLane(lane,s),off=(x-c.x)*cos(c.h)+(z-c.z)*sin(c.h)
  while(done<reach){
-  s+=1;done+=1;while(s>lane.length){const next=[...lane.next].sort((a,b)=>bend(a)-bend(b))[0];if(!next){push(x,y,z,h,v,0);q.t[q.t.length-1]=q.t[q.t.length-2]+.01;return q}s-=lane.length;lane=next}
+  s+=1;done+=1;while(s>lane.length){const next=[...lane.next].sort((a,b)=>bend(a)-bend(b))[0];if(!next)return straight(90,0);s-=lane.length;lane=next}
   const c=atLane(lane,s),u=kind==='bike'?1:1-min(1,done/35)**2*(3-2*min(1,done/35)),X=c.x+off*u*cos(c.h),Z=c.z+off*u*sin(c.h),d=hypot(X-x,Z-z);if(d<.05)continue
   const f=atLane(lane,min(lane.length,s+6)),turn=abs(wrap(f.h-c.h))/6,pace=kind==='bike'?max(v0,4):min(max(lane.speed*.9,v0),sqrt(2.4/max(1e-4,turn)));v=max(1.5,sqrt(max(0,v*v+2*clamp((pace-v)*.6,-2.2,1.2)*d)))
   h+=clamp(wrap(atan2(X-x,z-Z)-h),-.12,.12);x=X;z=Z;y=land.height(X,Z)+(foot?lift:lift*max(0,1-done/10));push(x,y,z,h,v,d)
@@ -166,6 +166,11 @@ export function further(a,sim,c){
  const q=atTime(w,R.t),dx=q.x-e.x,dz=q.z-e.z;if(hypot(dx,dz)>170)return null
  if(c&&(R.apart||c.late||c.changed))return q
  const tail=dx*sin(e.h)-dz*cos(e.h)+a.size[0]/2;return w.passed&&(tail<0||abs(dx*cos(e.h)+dz*sin(e.h))>.85*tail)?q:null
+}
+/** Do two road users stand in each other? long, wide: free space wanted around the first one (m). Works for every angle between them. */
+export function overlap(a,b,long=0,wide=0){
+ const dx=b.x-a.x,dz=b.z-a.z,al=a.l/2+long,aw=a.w/2+wide,bl=(b.l??.6)/2,bw=(b.w??.6)/2,C=abs(cos((b.h??0)-a.h)),S=abs(sin((b.h??0)-a.h)),h=b.h??0
+ return abs(dx*sin(a.h)-dz*cos(a.h))<al+bl*C+bw*S&&abs(dx*cos(a.h)+dz*sin(a.h))<aw+bl*S+bw*C&&abs(dx*sin(h)-dz*cos(h))<bl+al*C+aw*S&&abs(dx*cos(h)+dz*sin(h))<bw+al*S+aw*C
 }
 const near=(o,x,z,r)=>abs(o.x-x)<r&&abs(o.z-z)<r
 // Free way in front of an actor on its own recorded path.
@@ -206,15 +211,15 @@ export function realTraffic(sim,dt){
   if(ed?.hide||!q&&!(c&&c.late)){if(c)list.splice(list.indexOf(c),1);continue}
   if(!c){if(!q)continue;c=appear(sim,a);Object.assign(c,{x:q.x,z:q.z,h:q.h,ground:q.y,v:q.v,way:q.s})
    // the film shows a car for the first time where a delayed or a new one stands now: it waits at the start of its way until there is room
-   if(!walker&&!a.still&&(late.length||foreign.length)){const w=a.on??a.path,busy=()=>[...foreign,...late].some(o=>{const dx=o.x-c.x,dz=o.z-c.z;return abs(dx*sin(c.h)-dz*cos(c.h))<(c.l+(o.l??.6))/2+1.5&&abs(dx*cos(c.h)+dz*sin(c.h))<(c.w+(o.w??.6))/2+.3})
+   if(!walker&&!a.still&&(late.length||foreign.length)){const w=a.on??a.path,busy=()=>[...foreign,...late].some(o=>overlap(c,o,1.5,.3))
     if(R.held?.has(a.id)){const r=atWay(w,0);Object.assign(c,{x:r.x,z:r.z,h:r.h,ground:r.y,way:0,late:true})}
     if(busy()){(R.held??=new Set).add(a.id);continue}}
    R.held?.delete(a.id);list.push(c)}
   c.changed=!!(ed&&(ed.pace!=null||ed.stop!=null||ed.cut));if(ed?.paint)c.paint=ed.paint;dress(c,a,ed?.paint);if(ed?.model)c.swap=ed.model
   if(a.still){Object.assign(c,{x:a.x+(ed?.dx??0),z:a.z+(ed?.dz??0),h:a.h+(ed?.dh??0),ground:a.y,v:0,pitch:a.p??0});continue}
   const p=a.on??a.path,want=q?q.s:p.length,v=c.v,pace=ed?.pace??1,halt=ed?.stop!=null&&R.t>=ed.stop
-  // filmed cars that had to change their plan are in the way of others, too. Of two that cross each other one goes first
-  const others=late.length?[...foreign,...late.filter(o=>o!==c&&(cos(o.h-c.h)>.5||o.realId<c.realId))]:foreign
+  // filmed cars that had to change their plan are in the way of others, too. Of two side by side the one in front goes first, of two that cross each other the one with the lower number
+  const others=late.length?[...foreign,...late.filter(o=>o!==c&&(cos(o.h-c.h)>.5?(o.x-c.x)*sin(c.h)-(o.z-c.z)*cos(c.h)>0:o.realId<c.realId))]:foreign
   const hit=others.length&&!walker?gapOn(p,c.way??0,c,others,clamp(v*2.4+v*v/7+8,12,70)):{gap:1/0},red=walker?1/0:lightGap(sim,c,p);if(red<hit.gap){hit.gap=red;hit.who=null}
   const plan=q?q.v:p.V[p.V.length-1],free=hit.gap>max(6,v*2.6)&&!c.changed&&!halt
   if(free&&(!c.late||abs(want-(c.way??0)-plan*dt)<.08)){c.way=want;c.v=plan;c.late=false}
@@ -255,7 +260,7 @@ function own(sim,dt){
   }else if(o.kind==='cone'){if(!sim.objects.some(q=>q.id===id))sim.objects.push({id,kind:'cone',object:true,label:'Cone',x:o.x,z:o.z,h:0,v:0,w:.4,l:.4,height:.75,mass:4,ground:g.height(o.x,o.z)+.01,pinned:true,added:true})}
   else if(!sim.cars.some(c=>c.id===id)){
    const q=net.nearestLane(o.x,o.z,o.h,6,null),c=size({id,kind:o.kind==='truck'?'truck':'car'});Object.assign(c,{x:o.x,z:o.z,h:o.h,v:0,s:0,d:0,off:0,dir:1,track:0,path:[],style:.5,wait:0,since:0,brake:false,indicator:0,ground:g.height(o.x,o.z)+.018,pinned:true,added:true,...(o.kind==='truck'?{}:{roll:[0,0,0,0,0]})})
-   if(o.still||!q)Object.assign(c,{still:true,parked:!o.hazard,hazard:!!o.hazard});else Object.assign(c,{lane:q.lane.index,m:q.m,v:min(sim.ego.v,q.lane.speed)*.9})
+   if(o.still||!q)Object.assign(c,{still:true,parked:!o.hazard,hazard:!!o.hazard});else Object.assign(c,{lane:q.lane.index,m:q.m,v:min(sim.ego.v,q.lane.speed)*.9,ahead:true}) // stays on the filmed road: a turn through filmed cars that do not expect it ends with both waiting for each other
    sim.cars.push(c)
   }
  })
