@@ -5,7 +5,7 @@ from scipy.ndimage import gaussian_filter, distance_transform_edt
 import cv2
 from common import *
 from branches import load
-c,B=sys.argv[1:3]; B+='/'; g=dict(np.load(groundfile(c))); S=float(g['step']); ny,nx=g['height'].shape; m,BR=load(c,B); y=np.load(B+'yard.npz'); L=np.load(B+'land.npz'); out=np.empty((ny,nx),np.float32); m2=np.zeros((ny,nx),bool)
+c,B=sys.argv[1:3]; B+='/'; g=dict(np.load(evenfile(c))); S=float(g['step']); ny,nx=g['height'].shape; m,BR=load(c,B); y=np.load(B+'yard.npz'); L=np.load(B+'land.npz'); out=np.empty((ny,nx),np.float32); m2=np.zeros((ny,nx),bool)
 for j in range(0,ny,60):
     yy,xx=np.mgrid[j:min(ny,j+60),0:nx]; p=np.stack([g['x0']+xx*S,g['y0']+yy*S],-1).astype(np.float64); q=((p-L['lo'])/float(L['step'])).astype(np.float32); h=cv2.remap(L['Z'].astype(np.float32),q[...,1],q[...,0],cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
     for b in BR:

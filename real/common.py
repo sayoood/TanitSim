@@ -73,6 +73,9 @@ def zones(eye,zone,G):
 def groundfile(c):
     """the ground of the page: larger than the measured one when new streets go beyond it (land.py)"""
     f=WORK+c+'/ground-wide.npz'; return f if os.path.exists(f) else WORK+c+'/ground.npz'
+def evenfile(c):
+    """the ground for everything that is modelled: new streets have the shape of a road (evenroad.py). What belongs to the film stands on groundfile()"""
+    f=WORK+c+'/ground-even.npz'; return f if os.path.exists(f) else groundfile(c)
 def pageground(c):
     """with the heights of the modelled surroundings (bodyground.py), where there are any"""
     f=WORK+c+'/ground-bodies.npz'; return f if os.path.exists(f) else groundfile(c)

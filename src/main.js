@@ -45,7 +45,7 @@ import {IMAGERS,sizes,reach} from './imagers.js'
 import {imagerRig,Recording,db,download,Controller,observation,calibrate,camera,cameraRig,lensPreset,refeRig,c1Rig,due} from './data.js'
 import {reviveFrame} from './site-record.js'
 import {studio,firstSite,withoutStory} from './studio.js'
-import {isReal,hasReal,loadReal} from './real-world.js'
+import {isReal,hasReal,loadReal,blocked} from './real-world.js'
 import {takeWheel} from './site.js'
 import {realUI} from './real-ui.js'
 icons()
@@ -1476,6 +1476,7 @@ function advance(n){
    if(controller.completed===null){capture(true);break}
    if(sim.trip&&!controller.last){finishTrip(sim,'offline');endTrip();break}
   }
+  if(mode===0&&blocked(sim)){setMode(1);toast('A change is in the way of the filmed drive. The pilot drives now and reacts to it.',5200)}
   const command=drive()
   if(sim.site?.real?.replay&&(mode===1&&filmMode||mode===0&&(command.throttle>.02||command.brake>.02||Math.abs(command.steer)>.02)))takeWheel(sim)
   step(sim,command)

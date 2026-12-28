@@ -48,7 +48,7 @@ export {skies}
 export const droneDefault={lift:8,back:9.55,height:3.58,side:0,tilt:8.7,fov:57}
 const qualityProfiles={Eco:[.68,180,0],Balanced:[1,300,2048],Ultra:[1.4,440,4096]}
 import {rearOffset,isAudi} from './catalog.js'
-import {standIns} from './real-world.js'
+import {standIns,floorFor} from './real-world.js'
 
 import {makeA6} from './a6.js'
 import {makeEgo} from './ego.js'
@@ -449,7 +449,7 @@ export async function makeView(canvas){
    const o=fleet.get(key)
    const body=o.children[0]
    if(body?.material?.glareSource)body.material=body.material.glareSource
-   o.userData.deck=a.level;o.visible=true;o.position.set(a.x,a.ground??(ped&&Math.abs(a.d)>10?.165:.018),a.z);o.rotation.set(a.pitch??0,-a.h,0,'YXZ');if(a.stand&&!a.loose){o.position.y=a.stand[0];o.rotation.set(a.stand[1],-a.h,a.stand[2],'YXZ')}if(a.sides)fit(o,a)
+   o.userData.deck=a.level;o.visible=true;o.position.set(a.x,(street&&a.realId!=null?floorFor(sim.world,a):a.ground)??(ped&&Math.abs(a.d)>10?.165:.018),a.z);o.rotation.set(a.pitch??0,-a.h,0,'YXZ');if(a.stand&&!a.loose){o.position.y=a.stand[0];o.rotation.set(a.stand[1],-a.h,a.stand[2],'YXZ')}if(a.sides)fit(o,a)
    if(alive)actors.pose(o,a,sim,Math.hypot(a.x-e.x,a.z-e.z),1-day)
    else if(a.object)o.userData.update?.(a)
    else if(ped)o.userData.step(a,footHeight)

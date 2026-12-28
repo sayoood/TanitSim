@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {loadReal,place,vary,recorded,atTime,realZones,isReal,realTraffic} from '../src/real-world.js'
+import {loadReal,place,vary,recorded,atTime,realZones,isReal,realTraffic,blocked} from '../src/real-world.js'
 import {createSim,step,pilot,zones} from '../src/sim.js'
 import {takeWheel} from '../src/site.js'
 import {readShell,bodyShape} from '../src/real-solid.js'
@@ -22,6 +22,21 @@ for(const id of clips){
   const s=start(id),R=s.site.real;for(let i=0;i<30;i++)step(s,none)
   for(const at of [15,4,22]){R.t=at;for(let i=0;i<3;i++)step(s,none);assert.ok(!R.apart,'jump to '+at)}
   assert.ok(takeWheel(s));for(let i=0;i<240;i++)step(s,{steer:0,throttle:0,brake:1});assert.ok(R.away>1.2&&R.apart)
+ })
+ test(id+': a change in the way gives the wheel to the pilot, and nobody is hit',()=>{
+  const s0=start(id);while(s0.site.real.t<S.duration-.1){assert.equal(blocked(s0),false,'the film alone never blocks, second '+s0.site.real.t);step(s0,none)}
+  // two boxes overlap? points of each on the other, 10 cm smaller
+  const on=(a,b)=>[-1,0,1].some(i=>[-1,0,1].some(j=>{const L=(a.l??.5)/2-.1,W=(a.w??.5)/2-.1,x=a.x+sin(a.h??0)*L*i+cos(a.h??0)*W*j-b.x,z=a.z-cos(a.h??0)*L*i+sin(a.h??0)*W*j-b.z;return abs(x*sin(b.h??0)-z*cos(b.h??0))<(b.l??.5)/2-.1&&abs(x*cos(b.h??0)+z*sin(b.h??0))<(b.w??.5)/2-.1}))
+  let taken=0
+  for(const [seed,from] of id==='city'?[[2,0],[21,27],[22,27],[29,27]]:[[3,0],[22,11],[27,11]]){
+   const s=start(id,{start:from}),R=s.site.real;Object.assign(R.edits,vary(s,seed,['filmed','sun','evening','night','rain','snow','autumn']).edits)
+   for(let i=0;i<720&&R.t<S.duration-.1;i++){
+    if(blocked(s)){assert.ok(takeWheel(s));taken++}
+    step(s,R.replay?none:pilot(s));const e={...s.ego,l:4.93,w:1.96}
+    for(const c of [...s.cars,...s.people,...(s.objects??[])])if(!c.hidden&&hypot(c.x-e.x,c.z-e.z)<9)assert.ok(!on(c,e)&&!on(e,c),`change ${seed}, second ${R.t.toFixed(1)}: ${c.kind}`)
+   }
+  }
+  assert.ok(taken>=2,'pilot asked '+taken)
  })
  test(id+': every recorded road user stands where it was filmed',()=>{
   const s=start(id);for(let i=0;i<600;i++)step(s,none)

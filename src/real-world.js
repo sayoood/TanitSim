@@ -54,6 +54,8 @@ export function realWorld(key,index){
  const w={key,net,land,source:scene.net,pads:[],solids,buildings:[],trees:[],lamps:[],rails:[],props:[],slots:[],floors:[],areas:[],under:[],street:[],real:{...data,id}}
  w.grid=index(solids);return w
 }
+/** Height at which the model of a filmed road user stands. Its film points keep the measured height, but a new street has the smooth ground of real/evenroad.py: whoever drives there stands on the road that is drawn, and a parked car never sinks into it. */
+export function floorFor(w,a){const h=w.land?.height(a.x,a.z);if(h==null||a.realId==null||a.loose||a.fall||abs(h-a.ground)>1.2)return a.ground;return a.still?max(a.ground,h-.02):h}
 export function realGround(w,x,z){const t=SOIL[w.land.kind(x,z)];return {y:w.land.height(x,z),n:w.land.normal(x,z),type:t==='none'?'grass':t,at:w.net.locate(x,z,null)?.lane?w.net.locate(x,z,null):null}}
 // -------------------------------------------------------------- everybody else
 const BASE=61000
@@ -221,6 +223,17 @@ export function replayEgo(sim,dt){
 }
 // Hand the wheel over: from here the car drives with physics.
 export function takeOver(sim,ground){const R=sim.site.real;if(!R?.replay)return false;R.replay=false;R.taken=R.t;const v=sim.ego.v,steer=sim.ego.steer;startBody(sim.ego,ground);sim.ego.steer=steer;sim.ego.v=v;return true}
+/** The replay follows the film and cannot brake. Does something that was changed or added (or a filmed car that waits for it) stand or drive in the way of our car, nearer than a calm stop needs? Then somebody has to drive: the page gives the wheel to the pilot. */
+export function blocked(sim){
+ const R=sim.site?.real,red=R?.edits?.lights==='red';if(!R?.replay||!red&&!R.edits.add?.length&&!Object.values(R.edits.actors??{}).some(a=>a&&(a.pace!=null||a.stop!=null||a.cut||a.dx||a.dz)))return false
+ const e=sim.ego,p=sim.world.real.scene.ego,q=atTime(p,R.t),me={...e,w:e.w??1.96,l:e.l??4.93},s=q.s??p.S[find(p.t,R.t)],v=max(e.v,1),calm=lead=>5+v+max(0,v*v-lead*lead)/5
+ if(red&&lightGap(sim,{...me,way:s},p)<calm(0))return true
+ const others=[...sim.cars.filter(c=>c.real==null||c.changed||c.late),...sim.people.filter(c=>c.real==null||c.changed),...(sim.objects??[])];if(!others.length)return false
+ const hit=gapOn(p,s,me,others,calm(0)+6);if(hit.who&&hit.gap<calm(max(0,(hit.who.v??0)*cos((hit.who.h??0)-e.h))))return true
+ // somebody on foot at the kerb who is about to cross
+ for(const o of others)if(o.kind==='person'&&!o.fall)for(let d=2;d<calm(0)+4;d+=2){if(s+d>p.length)break;const a=atWay(p,s+d),dx=o.x-a.x,dz=o.z-a.z;if(abs(dx*sin(a.h)-dz*cos(a.h))<=1&&abs(dx*cos(a.h)+dz*sin(a.h))<4.2)return true}
+ return false
+}
 /** A random but repeatable variation of a filmed drive: the same number gives the same changes. looks: names of the looks this street has. */
 export const PAINTS=[[.93,.94,.95],[.07,.07,.08],[.72,.05,.06],[.06,.18,.55],[.10,.38,.20],[.95,.72,.06],[.93,.38,.05],[.68,.70,.72]]
 export function vary(sim,seed,looks=['filmed']){

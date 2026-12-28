@@ -87,6 +87,15 @@ test('119: a model that stands in for a filmed car has the paint of the film, or
  const was=c.look;dress(c,a,white);assert.equal(c.look,was)                                              // nothing new while nothing changes
  dress(c,a,undefined);assert.deepEqual(c.look.paint,a.paint)                                             // back to the film
 })
+test('119: the model of a filmed car stands on the road that is drawn, its height in the film stays',async()=>{
+ const {floorFor}=await import('../src/real-world.js'),w={land:{height:()=>1.5}}
+ assert.equal(floorFor(w,{realId:7,x:0,z:0,ground:1.1,pinned:true}),1.5)                       // drives on the new, smooth street
+ assert.equal(floorFor(w,{realId:7,x:0,z:0,ground:1.6,still:true,pinned:true}),1.6)            // parked a little higher, on the kerb
+ assert.ok(Math.abs(floorFor(w,{realId:7,x:0,z:0,ground:1.35,still:true})-1.48)<1e-9) // but never sinks in
+ assert.equal(floorFor(w,{realId:7,x:0,z:0,ground:1.7,pinned:true}),1.5);assert.equal(floorFor(w,{realId:7,x:0,z:0,ground:7}),7)                           // on a bridge above
+ assert.equal(floorFor(w,{realId:7,x:0,z:0,ground:1.1,loose:true}),1.1)
+ assert.equal(floorFor(w,{x:0,z:0,ground:1.1}),1.1)
+})
 test('119: an oncoming car whose points stayed blurred is a model near by and film points far away',async()=>{
  const {unfilmed}=await import('../src/real-world.js'),car={x:0,z:0,h:0,ground:0,sides:{view:[-.3,.3],near:5,soft:60}},eye=d=>({x:0,y:1.3,z:-d})
  assert.equal(unfilmed(car,eye(40)),true);assert.equal(unfilmed(car,eye(80)),false)

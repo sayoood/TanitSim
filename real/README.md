@@ -70,9 +70,11 @@ A film from a car shows every house from one side. Points learned from it are sm
 | c | `textures.py` | every seen wall straightened, 2 cm per dot, from the best film picture for each place |
 | d | `dress.py` + `dress.json` | what a car or tree hid is continued from the same wall; missing windows are copies of windows of the same house |
 | e | `yard.py`, `yardfill.py` + `yard.json`, `ribs.py` | ground picture, 3 cm per dot. Road, pavement, grass from the film; road lines can be painted anew. `ribs.py` (once) takes out the dark ribs that the last rows of every film picture left on the road |
+| e2 | `seam.py <folder>` | closes strips of meadow or grey between two pieces of the ground picture (`seams` in `yard.json`). Only cameras to the side and back see them |
 | f | `strips.py` + `strips.json` | garden walls, fences, hedges, railings on measured lines |
 | g | `keyplants.py`, `cards.json`, `posts.json` | plants as upright pictures in the colours of the film; lamp posts and signs, their places from two lines of sight |
 | h | `branches.py` + `branches.json` | side streets and both ends of the street from pieces of the filmed street, houses of the second row |
+| h1 | `evenroad.py <clip> <folder>` | gives every new street the shape of a road: one smooth height along the middle, flat across, at most 2 % lean. The film's own points stay on the measured ground |
 | h2 | `signs.py <clip> <folder>` | the real face of every sign, straightened from the film; `posts.json` says where |
 | i | `street3d.py`, `bodyground.py`, `blender/houses.py` | everything as triangles; Blender 5.2 builds houses, balconies, chimneys and bridges |
 | j | `clean.py`, then `solids.py`, `light.py` | one closed surface for shadows, light, LiDAR and collisions |
@@ -92,6 +94,7 @@ A film from a car shows every house from one side. Points learned from it are sm
 - **The camera is the ruler.** It is fixed to the car, so its height over the road hardly changes. The depth pictures were wrong by up to 80 cm on dark road under a bridge. `ground.py` takes the height from the camera path and the fixed points.
 - **The sky map must end at the horizon.** Otherwise the training hides the road in the sky, and the road is half transparent from another lane.
 - **Nothing floats near the camera path.** Points beside or above the camera, outside its view, hang like a veil in front of a turned eye. `train.py` removes them.
+- **Print slope and lean along every new street.** In pictures from the filmed way a ramp of a metre cannot be seen; the first drive over it shows it at once (`evenroad.py` prints both).
 - **Beyond the measured road the height is a guess.** There the usual size of a car decides its distance, not the ground. The cars then show how high the road really is.
 - **Depth pictures believe that everything stands still.** Never use them for the distance of a moving car.
 - **More pictures are not always better.** See the table.

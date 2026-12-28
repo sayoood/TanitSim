@@ -8,7 +8,7 @@ import sys, os, json, math, numpy as np, cv2
 from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
 from branches import load,corners
-B=sys.argv[1]+'/'; y=np.load(B+'yard.npz'); P,Z,s0,s1,CE,WD,ws,wp,wt,road=y['P'],y['Z'],float(y['s0']),float(y['s1']),float(y['cell']),float(y['wide']),y['ws'],y['wp'],y['wt'],y['road']; T,U,M,O,K,FAR=[],[],[],[],[],[]; MT=[]; clip=sys.argv[2] if len(sys.argv)>2 else 'village'; MA,BR=load(clip,B); far=0
+B=sys.argv[1]+'/'; y=np.load(B+'yard.npz'); P,Z,s0,s1,CE,WD,ws,wp,wt,road=y['P'],y['Z'],float(y['s0']),float(y['s1']),float(y['cell']),float(y['wide']),y['ws'],y['wp'],y['wt'],y['road']; T,U,M,O,K,FAR=[],[],[],[],[],[]; MT=[]; clip=sys.argv[2] if len(sys.argv)>2 else 'village'; MA,BR=load(clip,B); Z=MA.Z; far=0
 BULK=[]   # large parts as arrays: triangles, picture places, material, tar, far
 def mat(name,picture,alpha=False): MT.append(dict(name=name,picture=picture,colour=[.5,.5,.5],alpha=alpha)); return len(MT)-1
 def quad(a,b,c,d,ua,ub,uc,ud,m,off=None,tar=0):
@@ -75,6 +75,10 @@ def inhouse(p):
     return r
 # ---- strips
 SH=json.load(open(B+'strips-shape.json'))
+if MA.even is not None:   # walls and fences go up and down with the ground of evenroad.py
+    from branches import Main
+    MF=Main(B,film=True)
+    for q_ in SH.values(): s_,d_,_=MA.at(np.array(q_['p'])); d_=np.clip(d_,-WD,WD); q_['foot']=(np.array(q_['foot'])+MA.height(s_,d_)-MF.height(s_,d_)).tolist()
 def strip(q,p,n,foot,h,L,ln,m,keep):
     top=np.array(q.get('top',[[0,q['h']],[1,q['h']]]),float); tp=np.interp(ln,top[:,0],top[:,1])+.06; th=q.get('thick',.22); cuts=q.get('cut',[]); shown=lambda j: 0<=j<len(p)-1 and keep[j] and keep[j+1] and not any(c[0]<(ln[j]+ln[j+1])/2*L<c[1] for c in cuts)
     for h0,h1 in q.get('rows',[[-9,99]]):
