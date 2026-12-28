@@ -17,7 +17,7 @@ const say=(s,d)=>says.push({t:+t.toFixed(3),d,s})
 const choose=async(sel,value)=>{await go(await middle(sel));await ring();await p.selectOption(sel,value);await settle();await p.waitForTimeout(250)}
 const press=async sel=>{await go(await middle(sel));await ring();await p.locator(sel).click();await p.waitForTimeout(150);await settle();await p.waitForTimeout(250)}
 await hand();say('Open a video. It stays on this computer',3);await hold(1);await go(await middle('#example2'));await ring();await p.click('#example2');await p.waitForFunction(()=>converterPage.study,null,{timeout:180000});await settle();await p.waitForTimeout(600)
-say('Sharpness and noise of the video are measured',2.8);await hold(1);await go(await middle('#mNoise'),.8);await hold(1.2)
+say('Sharpening, sharpness and noise of the video are measured',3.2);await hold(1);await go(await middle('#mNoise'),.8);await hold(1.2)
 say('Left the video, right the automotive camera',3.4);{const b=await p.locator('#bar').boundingBox(),s=await p.locator('#view').boundingBox(),y=s.y+s.height*.55,x=b.x+b.width/2;await go([x,y],.8);await ring();await p.mouse.down();await go([s.x+s.width*.2,y],1.2);await go([s.x+s.width*.75,y],1.5);await go([s.x+s.width*.45,y],.8);await p.mouse.up()}
 say('Choose one of sixteen imagers',3);await choose('#tKey','imx728');await hold(1.8)
 say('Choose the light: the exposure follows',3.4);await choose('#tScene','street');await hold(2)
