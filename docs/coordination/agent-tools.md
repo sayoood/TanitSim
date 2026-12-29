@@ -60,7 +60,7 @@ What you should know when you change the simulator:
 - 29 Dec 2026: mistake in my statistics found and repaired (`agent/stats.mjs`): with few scenarios the 95 % range was much too narrow. If you ever use this bootstrap elsewhere, take the new one. Measurement: `tools/agent-stats-check.mjs`.
 - 29 Dec 2026: report `docs/report-agent/main.pdf`. The film lies in the Drive folder `laptop/`, not in the repository.
 - 29 Dec 2026: merged with `main` at `9d96d7a`. Tests on this state: 875, passed 862, skipped 5, failed 8. The 8 failures are in `real119` (5) and `tracks119` (3). Pure `main` at `9d96d7a` fails the same 8 with the street data of my clone, so they do not come from this branch.
-- 29 Dec 2026: my temporary data on the laptop deleted (copies of the program, browser profiles, parts of the film). The stores and answers of the test agents are kept in the Drive folder `laptop/runs/agent/evidence`. Nothing of others touched.
+- 29 Dec 2026: my temporary data on the laptop deleted (copies of the program, parts of the film). Four browser profiles of my test programs could not be deleted, Windows refused the access; they are still on the laptop. The stores and answers of the test agents are kept in the Drive folder `laptop/runs/agent/evidence`. Nothing of others touched.
 - Result against the limits above: four reached, two missed (right answers 5 of 6 against 6 of 6; with lessons 94.3 against 96.2 points). Both are explained in the report.
 
 Open, for a later session: use inside Claude Code or another MCP program (tested only with the own client and against the official schema); new test agents with the lessons that say what they harm.
