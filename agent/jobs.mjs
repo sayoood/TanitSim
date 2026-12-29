@@ -32,7 +32,9 @@ export async function wait(j,seconds,{signal,progress}={}){
  return FINAL.has(j.state)
 }
 // ---------------------------------------------------------------- trainings
-const lines=f=>existsSync(f)?readFileSync(f,'utf8').split('\n').filter(Boolean).flatMap(l=>{try{return [JSON.parse(l)]}catch{return []}}):[]
+// In the folder of a cloud drive a new file can be listed some seconds before it can be read. It counts as empty until then.
+const textIn=f=>{try{return readFileSync(f,'utf8')}catch{return ''}},jsonIn=f=>{try{return JSON.parse(textIn(f))}catch{return null}}
+const lines=f=>textIn(f).split('\n').filter(Boolean).flatMap(l=>{try{return [JSON.parse(l)]}catch{return []}})
 const alive=pid=>{try{process.kill(pid,0);return true}catch{return false}}
 // The programs of the halls write the finished network at the end and numbered ones on the way.
 const newest=dir=>{const f=join(dir,'model.bin');if(existsSync(f))return f;const n=readdirSync(dir).filter(x=>/^model\.bin\.\d+$/.test(x)).sort().at(-1);return n?join(dir,n):f}
@@ -40,9 +42,10 @@ export const jobDir=id=>folder('jobs',id)
 /** What the files of a training say. */
 export function readTraining(id){
  const dir=join(home,'jobs',id);if(!existsSync(join(dir,'job.json')))return null
- const job=JSON.parse(readFileSync(join(dir,'job.json'),'utf8')),hall=job.recipe.hall,rows=hall?lines(join(dir,'log.jsonl')).map(r=>({seconds:r.s??r.t,...HALLS[hall].row(r,job.recipe.options)})):lines(join(dir,'progress.jsonl'))
- const end=existsSync(join(dir,'end.json'))?JSON.parse(readFileSync(join(dir,'end.json'),'utf8')):null,file=hall?newest(dir):join(dir,'model.json')
- const pid=existsSync(join(dir,'pid'))?+readFileSync(join(dir,'pid'),'utf8'):0,done=rows.findLast(r=>r.done),running=!end&&!done&&pid&&alive(pid)&&!live.get(id)?.gone
+ const now=live.get(id),job=jsonIn(join(dir,'job.json'))??(now?{id,title:now.title,recipe:now.recipe,at:now.created}:null);if(!job)return null
+ const hall=job.recipe.hall,rows=hall?lines(join(dir,'log.jsonl')).map(r=>({seconds:r.s??r.t,...HALLS[hall].row(r,job.recipe.options)})):lines(join(dir,'progress.jsonl'))
+ const end=jsonIn(join(dir,'end.json')),file=hall?newest(dir):join(dir,'model.json')
+ const pid=+textIn(join(dir,'pid')),done=rows.findLast(r=>r.done),running=!end&&!done&&pid&&alive(pid)&&!live.get(id)?.gone
  return {id,dir,job,rows,file,ready:existsSync(file),state:end?.state??(done?'completed':running?'working':'interrupted'),why:done?.done??end?.why??null}
 }
 export function launch(id,recipe,{title,start:begin=null,again=false}={}){
@@ -54,7 +57,7 @@ export function launch(id,recipe,{title,start:begin=null,again=false}={}){
  writeFileSync(join(dir,'pid'),String(p.pid??0));p.stderr.on('data',d=>{tail=(tail+d).slice(-1500)})
  const j={id,title:title??JSON.parse(readFileSync(join(dir,'job.json'),'utf8')).title,recipe,state:'working',created:iso(),updated:iso(),progress:[0,0,''],waiters:new Set(),training:true,stop(){j.asked=true;if(recipe.hall)p.kill();else writeFileSync(join(dir,'stop'),'')}}
  live.set(id,j)
- const total=recipe.hall?recipe.minutes*60:recipe.steps,timer=setInterval(()=>{const t=readTraining(id),r=t.rows.findLast(x=>x.seconds!==undefined);if(!r)return;j.progress=[Math.round(recipe.hall?r.seconds:r.step),total,recipe.hall?HALLS[recipe.hall].main+' '+r.main+' '+HALLS[recipe.hall].unit:'success '+Math.round(r.success*100)+' %'];j.updated=iso();for(const w of j.waiters)w(j)},1500);timer.unref()
+ const total=recipe.hall?recipe.minutes*60:recipe.steps,timer=setInterval(()=>{const r=readTraining(id)?.rows.findLast(x=>x.seconds!==undefined);if(!r)return;j.progress=[Math.round(recipe.hall?r.seconds:r.step),total,recipe.hall?HALLS[recipe.hall].main+' '+r.main+' '+HALLS[recipe.hall].unit:'success '+Math.round(r.success*100)+' %'];j.updated=iso();for(const w of j.waiters)w(j)},1500);timer.unref()
  j.done=new Promise(resolve=>{const end=code=>{clearInterval(timer);j.gone=true;const t=readTraining(id);j.state=j.asked?'cancelled':code===0?'completed':'failed';if(j.state==='failed')j.error=tail.trim().split('\n').slice(-3).join(' ')||'The program ended with code '+code
    writeFileSync(join(dir,'end.json'),JSON.stringify({state:j.state,why:j.error??t.why,at:iso()}));j.updated=iso()
    if(t.ready&&j.state!=='failed'){j.model=id.replace(/^train-/,'model-');put('model',{recipe:t.job.recipe,file:t.file,head:title??j.title,job:id,state:j.state},j.model)}
