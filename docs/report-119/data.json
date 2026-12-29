@@ -2,9 +2,9 @@
  "title": "TanitSim technical report",
  "build": "0.119.0",
  "tests": {
-  "total": 881,
+  "total": 882,
   "pass": 876,
-  "skip": 5,
+  "skip": 6,
   "fail": 0
  },
  "size": {
@@ -583,7 +583,7 @@
     [
      "People, found again",
      "1 of 2",
-     "64 of 91"
+     "65 of 91"
     ]
    ]
   },
