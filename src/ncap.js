@@ -358,12 +358,15 @@ function drift(id,def,p,ctx,{kind,target=null,cat='target',side='left'}){
  if(kind==='edge'){
   // road edge 3.25 m right of the lane centre: the wheels pass it when the ego centre is 2.145 m out
   const edge=1.75+1.5,out=edge-e.w/2
-  Timp=td+(out+.5)/vl
+  // The straight is about 400 m long. A slow drift would reach the edge behind it, so the car then starts nearer to the edge, still inside its line,
+  // and the test ends before the bend.
+  const near=min(max(0,out+.5-vl*((mImp-e.l/2-2)/v-td)),1.65-e.w/2),way=edge+.5-near
+  Timp=td+(out+.5-near)/vl
   m.criteria=[{type:'laneDeparture',side:'right',edge,max:.0,label:'Wheels stay inside the road edge'}]
   m.meta.ncap.edge=edge
-  setEgo(m,net,lane,mImp-e.l/2-v*Timp,v,'cruise')
-  m.acts=[act('Drift',[{name:'Drift',entity:'Ego',trigger:timeTrig(td),action:{type:'laneOffset',value:-(edge+.5),profile:'linear',time:(edge+.5)/vl}}])]
-  m.duration=td+(edge+.5)/vl+1
+  const from=max(2,mImp-e.l/2-v*Timp);setEgo(m,net,lane,from,v,'cruise');m.ego.start.lane.offset=-round(near*1e4)/1e4
+  m.acts=[act('Drift',[{name:'Drift',entity:'Ego',trigger:timeTrig(td),action:{type:'laneOffset',value:-(edge+.5),profile:'linear',time:way/vl}}])]
+  m.duration=min(td+way/vl+1,(lane.road.length-12-from)/v)
   nominal(m,{kind:'none',T:Timp,edge})
   return m
  }

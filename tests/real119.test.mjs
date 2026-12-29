@@ -10,6 +10,16 @@ const root=new URL('../public/real/',import.meta.url),none={steer:0,throttle:0,b
 const get=async(p,kind)=>{const b=fs.readFileSync(new URL(p,root));return kind==='json'?JSON.parse(b):b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)}
 const clips=['village','city'].filter(id=>fs.existsSync(new URL(id+'/scene.json',root))&&JSON.parse(fs.readFileSync(new URL(id+'/scene.json',root))).net)
 const start=(id,real={})=>createSim(zones.findIndex(z=>z.site==='real:'+id),{egoModel:'q4',real:{replay:true,...real}})
+for(const id of clips)test(id+': the drawn road lies on the height map in every lane, also in the new streets',async()=>{
+ // the map carries the cars and the drawn road is what one sees; where they differ, cars sink into the tar or float
+ if(!fs.existsSync(new URL(id+'/houses.bin',root)))return
+ await loadReal(id,get);const {parseHouses}=await import('../src/real-houses.js'),H=parseHouses(await get(id+'/houses.bin','bin')),s=start(id),net=s.world.net,O=net.origin,want=new Map(),size=2,places=[]
+ for(const l of net.lanes)for(let q=1;q<l.length;q+=7){const p=net.along(l,q,0),o={x:p.x-O.x,z:p.z-O.z,map:s.world.land.height(p.x,p.z),top:-1e9},k=Math.floor(o.x/size)+','+Math.floor(o.z/size);places.push(o);want.has(k)?want.get(k).push(o):want.set(k,[o])}
+ const P=H.pos,I=H.index;for(let i=0;i<I.length;i+=3){const a=I[i]*3,b=I[i+1]*3,c=I[i+2]*3,ax=P[a],az=P[a+2],bx=P[b]-ax,bz=P[b+2]-az,cx=P[c]-ax,cz=P[c+2]-az,D=bx*cz-cx*bz;if(abs(D)<1e-6)continue
+  const x0=Math.min(0,bx,cx)+ax,x1=Math.max(0,bx,cx)+ax,z0=Math.min(0,bz,cz)+az,z1=Math.max(0,bz,cz)+az
+  for(let u=Math.floor(x0/size);u<=Math.floor(x1/size);u++)for(let v=Math.floor(z0/size);v<=Math.floor(z1/size);v++)for(const o of want.get(u+','+v)??[]){const x=o.x-ax,z=o.z-az,m=(x*cz-cx*z)/D,n=(bx*z-x*bz)/D;if(m<-1e-6||n<-1e-6||m+n>1+1e-6)continue;const y=P[a+1]+m*(P[b+1]-P[a+1])+n*(P[c+1]-P[a+1]);if(y<o.map+1.5&&y>o.top)o.top=y}}
+ assert.ok(places.length>200);const off=places.filter(o=>o.top-o.map>.08||o.top-o.map<-.16);assert.ok(off.length<=places.length*.004,off.length+' of '+places.length+' places, first at '+JSON.stringify(off[0]))
+})
 test('both filmed streets are listed as places',()=>{assert.equal(realZones.length,2);for(const z of realZones){assert.ok(isReal(z.site));assert.ok(zones.some(q=>q.site===z.site))}})
 test('a slow disk is asked again, a missing file is not, and a failure is never silent',async()=>{
  const answers=(...codes)=>{let n=0;const f=async()=>{const c=codes[Math.min(n++,codes.length-1)];if(c==='cut')throw Error('cut');return {status:c,ok:c===200}};f.count=()=>n;return f}

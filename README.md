@@ -6,6 +6,8 @@
 
 **Build 0.119.0** · [What is new and how it works](docs/iteration-119.md) · [Steps for your own drive](real/README.md) · [Which techniques we took over](docs/techniques-119.md)
 
+**For AI agents** · [Guide: tools for tests, training and driving over MCP](docs/agent.md) · start with `npm run agent`
+
 **A phone video becomes a street you can drive.** Two real drives are places in TaniWorld now: 474 m through a village and 395 m through a city. The page replays them like the film. Then you take the wheel, turn where the real car went straight on, look back, or change the light, the weather and the traffic.
 
 **The unseen sides are modelled, not smeared.** A film shows each house from one side only. 52 buildings stand as clean models on measured walls, painted with straightened pictures of the film. The same holds for the ground, gardens, plants, signs and the other sides of the cars.

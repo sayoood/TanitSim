@@ -2,14 +2,14 @@
  "title": "TanitSim technical report",
  "build": "0.119.0",
  "tests": {
-  "total": 825,
-  "pass": 821,
-  "skip": 4,
+  "total": 881,
+  "pass": 876,
+  "skip": 5,
   "fail": 0
  },
  "size": {
-  "src": 320,
-  "srcMB": 4.0
+  "src": 384,
+  "srcMB": 4.6
  },
  "core": [
   {
@@ -775,5 +775,10 @@
  "charge": {
   "verdict": "<p>Without protection the policy forgets at once: it can no longer get in or out of the car. With locked nodes the old skills are the same digit by digit. <b>Mixing old lessons into the practice was better at learning the new skill</b> in this short comparison (61, 82 and 63 % against 40, 0 and 0.2 %), and lost at most two points of an old skill. It gives no guarantee, but it is the first thing to try for the next skill, with the tests of all old skills as a gate. With longer practice the locked way reached 97.9 % for \"plug in\".</p>"
  },
- "real": {}
+ "real": {
+  "vPixel": 0.37,
+  "vRoad": 5.6,
+  "cPixel": 0.41,
+  "cRoad": 4.8
+ }
 }

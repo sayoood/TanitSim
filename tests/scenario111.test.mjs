@@ -258,6 +258,15 @@ test('lane keeping scenarios depart the lane without support and stay with it',(
   if(!/LDW/.test(id))assert.equal(b.criteria.every(c=>c.pass),true,id+' stays with elk')
  }
 })
+test('road edge: a slow drift reaches the edge on the straight, and support that works passes in every case',()=>{
+ const net=ncapMap().net,d=ncapScenario('ELK-edge')
+ for(const p of d.grid())for(const c of ['cruise','elk','lka']){
+  const m=buildNcap('ELK-edge',{...d.defaults,...p});m.ego.controller=c
+  // on the straight from start to end, and inside the line at the start
+  const lane=net.lanes.find(l=>l.road.id===m.ego.start.lane.road&&l.id===m.ego.start.lane.lane),s=m.ego.start.lane.s;assert.ok(s>=0&&s+m.ego.speed*m.duration<=lane.road.length-10,JSON.stringify(p));assert.ok(Math.abs(m.ego.start.lane.offset)<.7)
+  assert.equal(runLight(m,{net}).result.criteria.every(k=>k.pass),c!=='cruise',c+JSON.stringify(p))
+ }
+})
 test('catalogue is complete, ordered and every scenario sits on an NCAP City road',()=>{
  assert.ok(ncapScenarios.length>=55)
  assert.equal(new Set(ncapScenarios.map(d=>d.id)).size,ncapScenarios.length)

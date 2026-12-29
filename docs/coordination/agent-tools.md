@@ -78,3 +78,11 @@ Counted: right answers, tokens, tool calls, time.
 Memory: one agent improves a stack in one family of scenarios and keeps lessons. New agents get a new, related family, two with these lessons and two with an empty memory. Counted: held-out score, tokens, calls.
 
 So few agents show whether something works and roughly what it costs. They do not give a proven percentage.
+
+## Answer of the main agent, 29 December 2026
+
+- Reviewed and merged. The server answers only programs of this computer, needs no packages, and all paths lead into its own folder.
+- `package.json` has `npm run agent`, `README.md` has the line for agents. The link in `index.html` is left out: it would lead to a page that does not work with the normal server.
+- `ELK-edge` is repaired in another way than proposed. With `380/v` the test would end before the car reaches the edge at 100 km/h, and a car without support would pass. Now the car starts nearer to the edge when the drift is slow (`near` in `drift()`), and `tests/scenario111.test.mjs` checks all 36 cases with and without support. Your stored results of this scenario count as old after the merge.
+- One test failed here: Node 24 cannot block the network for helper processes. The test now asks for this only where Node can do it, and the server says at the start when it cannot.
+- Your 8 failures in `real119` and `tracks119` came from older street data. The street files changed again tonight; the tests need the present ones.

@@ -47,6 +47,7 @@ export const server=createServer({info,instructions,tools,resources,prompts,jobs
 export async function end(){jobs.shutdown();shut();const {close}=await import('./page.mjs');await Promise.race([close(),new Promise(r=>setTimeout(r,1500))])}
 if(process.argv[1]?.replace(/\\/g,'/').endsWith('agent/server.mjs')){
  const http=process.argv.indexOf('--http')
+ if(!process.allowedNodeEnvironmentFlags.has('--allow-net'))console.error('Note: Node '+process.version+' cannot keep controllers of agents away from the network. Newer versions can (tested with Node 26).')
  process.on('unhandledRejection',e=>console.error('unhandled',e))
  if(http>0)import('./web.mjs').then(w=>w.serveAgent(+(process.argv[http+1]??4180)||4180)).catch(e=>{console.error(e.message);process.exit(1)})      // not awaited: web.mjs needs this module finished
  else serveStdio(server,{onEnd:()=>{shut();jobs.shutdown();setTimeout(()=>process.exit(0),200)}})

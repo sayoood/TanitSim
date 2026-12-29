@@ -98,7 +98,7 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  const carried=a=>carrying&&!a.paint&&a.real>0&&(moment>a.sides?.after-1.4||passing(a,me))
  const eyeAt=new T.Vector3(0,-1e6,0),strange=a=>!carried(a)&&api.models!==false&&unseen(a)&&(!api.standing||a.sides?.none||api.standing(a)),unseen=a=>(moment>a.sides?.after||!(filming&&data?.follows)&&eyeAt.y>-1e5&&unfilmed(a,eyeAt,splat?.uniforms.leave.value.y>0))
  /** Does a model that should stand in for a filmed vehicle still load? Its film points show until then; a recording waits. */
- const lacking=sim=>api.models!==false&&!!api.standing&&sim.cars.some(a=>a.real>0&&!carried(a)&&!a.sides?.none&&unseen(a)&&!api.standing(a))
+ const lacking=sim=>api.models!==false&&!!api.standing&&sim.cars.some(a=>a.real>0&&(a.x-sim.ego.x)**2+(a.z-sim.ego.z)**2<330**2&&!carried(a)&&!a.sides?.none&&unseen(a)&&!api.standing(a))
  let now={...LOOKS.filmed,k:0}
  // ---- lamps in front of the filmed traffic lights; they show only while the user has chosen another state
  const heads=new T.Group();heads.visible=false;root.add(heads);let headsOf=null
