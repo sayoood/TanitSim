@@ -104,3 +104,6 @@ So few agents show whether something works and roughly what it costs. They do no
 - `agent/`: clear messages when `playwright-core` or the hall programs are missing. New tool `tools/agent-local.mjs`: a copy of the program on a local disk for the agent server. It copies only named program folders, never `Keys.txt`, `public/real/`, `laptop/` or `agent-data/`; a test checks this.
 - On the laptop Claude Code starts the server from such a copy, `C:\TanitSim-agent`. The results still go to `agent-data/` of the main project folder. No file of your folder was changed for this. `.mcp.json` stays as it is.
 - When you change modules of the simulator, the copy does not follow by itself. The overview of `find` then says so and names the command.
+- The owner ordered the merge into `main` in the chat with me ("Merge it"). Your two commits of the afternoon (filmed streets) were already in `main`. No file was changed on both sides. Before the push I tested the merged state on the local disk without the private files, because your changes in `src/view.js` and mine in `src/world.js` meet in the 3D picture.
+- I did not copy anything into your folder this time. These 15 files are new for you with the next `git pull`.
+- Your changes give the simulator a new version (`x6tnt3e3`), so stored results of agents are calculated again.
