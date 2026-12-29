@@ -113,6 +113,8 @@ export async function makeView(canvas){
  // Loads the surfaces of the second world once. Resolves when it can draw.
  // clean models for the sides of cars that the film never saw; until they are loaded the filmed points stay
  let standInsOf=null;const wanted=new Set(),stood=new Map();stage.standing=a=>{const m=stood.get(a.realId);if(m&&(!m.userData.garage||m.userData.stats().loaded))return true;if(a.realId!=null)wanted.add(a.realId);return false}
+ /** Middles of the head and tail lamps of the model that stands for a filmed car, in its own metres (front at -z). */
+ stage.lampsOf=a=>{const m=stood.get(a.realId),q=m?.userData.spots,by=p=>[p[0]*m.scale.x,p[1]*m.scale.y,p[2]*m.scale.z];return q?{front:q.front.map(by),rear:q.rear.map(by)}:null}
  function loadStandIns(sim){const {id}=sim.world.real;if(standInsOf===id)return;standInsOf=id;wanted.clear();stood.clear();stage.modelsReady=false;traffic.prepare(standIns(sim),regionOf(sim)).then(()=>{if(standInsOf===id)stage.modelsReady=true},()=>{})}
  function prepareSite(sim){
   if(!sim?.site)return Promise.resolve(false)
@@ -276,6 +278,8 @@ export async function makeView(canvas){
   }
   kerbMoved=!!sim.kerb
  }
+ /** Flat contact shadows of the models: off where the ground itself is dark below them (real-street.js). */
+ const patches=(o,on)=>{let L=o.userData.patches;if(!L||L.count!==o.children.length){L=o.userData.patches=[];o.traverse(m=>{if(m.userData.contactPatch)L.push(m)});L.count=o.children.length}for(const m of L)m.visible=on}
  function poseBody(e){
   const r=e.ride
   ego.rotation.set((r?.pitch??0)+(e.parking?.grade??0),-e.h,(r?.roll??0)+(e.parking?.bank??0),'YXZ')
@@ -415,7 +419,7 @@ export async function makeView(canvas){
   for(const [bulb,side] of headlamps){
    bulb.castShadow=!!e.parking&&renderer.shadowMap.enabled
    const pair=beams(e.parking,side)
-   bulb.intensity=(e.parking ? .33 : 1-day)*pair.light*(photo?.42:1)
+   bulb.intensity=(e.parking ? .33 : street&&stage.dark ? stage.dark : 1-day)*pair.light*(photo?.42:1)
    const lift=e.body?.y??0,dip=e.body?22*Math.tan(e.body.pitch):0
    bulb.position.set(e.x+side*.64*cos(e.h)+2.35*sin(e.h),pair.lamp+lift,e.z+side*.64*sin(e.h)-2.35*cos(e.h))
    // Slight right bias lights the verge while the left unit aims lower.
@@ -424,10 +428,12 @@ export async function makeView(canvas){
   }
   ego.visible=true
   driver.update(e,sim.meters,e.parking?1:1-day,flash(sim.tick),sim,w)
-  poseBody(e)
+  poseBody(e);patches(ego,!(street&&stage.tidy>.5))
   if(e.damage||ego.userData.dentKey)crumple(ego,e.damage?.dents,o=>groundParts.has(o))
   glass.update(sim,w,day)
   for(const obj of fleet.values())obj.visible=false
+  // how fine a car or a person is drawn: by the distance to the car or to the eye of the picture, whichever is nearer
+  const from=street&&stage.eyeAt.y>-1e5?stage.eyeAt:null,off=a=>{const d=Math.hypot(a.x-e.x,a.z-e.z);return from?Math.min(d,Math.hypot(a.x-from.x,a.z-from.z)):d}
   for(const a of [...sim.cars,...sim.people,...(sim.objects||[]),...(sim.elevated||[])]){
    if(a.kerb&&parkedByID.has(a.id)&&!sim.site)continue
    if((a.x-e.x)**2+(a.z-e.z)**2>Math.min(sim.site?340:190,far)**2)continue
@@ -441,7 +447,7 @@ export async function makeView(canvas){
     m??=alive?actors.make(a,sim):a.story&&a.object?site.thing(a):a.object?hazardMesh(A,a):a.role&&!a.appearance?marchWalker(A,a):a.site?crewMesh(A.fleet,a.id):ped?walker(A.fleet,a.id,a.appearance):a.kind==='cyclist'?cyclist(A.fleet):a.kind==='bus'?bus(A.fleet,a.id):a.kind==='truck'?truck(A.fleet,a.id,A.verger,a.look?.paint):vehicle(A.fleet,a.id,false,a.look?.model?Math.max(0,carTable.findIndex(v=>v[0]===a.look.model)):undefined,a.look?.paint)
     if(!alive&&!m.userData.garage){if(ped||a.kind==='cyclist')world.lightWalker(m);maps.mark(m,a.id);lightField.attach(m)}
     if(m.userData.garage&&a.look?.paint)m.userData.paint(new T.Color().setRGB(...a.look.paint,T.LinearSRGBColorSpace),a.realId!=null)
-    if(m.userData.garage)traffic.pose(m,a,Math.hypot(a.x-e.x,a.z-e.z),sim.time)
+    if(m.userData.garage)traffic.pose(m,a,off(a),sim.time)
     scene.add(m);fleet.set(key,m)
    }
    if(a.realId!=null)stood.set(a.realId,fleet.get(key))
@@ -449,14 +455,14 @@ export async function makeView(canvas){
    const o=fleet.get(key)
    const body=o.children[0]
    if(body?.material?.glareSource)body.material=body.material.glareSource
-   o.userData.deck=a.level;o.visible=true;o.position.set(a.x,(street&&a.realId!=null?floorFor(sim.world,a):a.ground)??(ped&&Math.abs(a.d)>10?.165:.018),a.z);o.rotation.set(a.pitch??0,-a.h,0,'YXZ');if(a.stand&&!a.loose){o.position.y=a.stand[0];o.rotation.set(a.stand[1],-a.h,a.stand[2],'YXZ')}if(a.sides)fit(o,a)
-   if(alive)actors.pose(o,a,sim,Math.hypot(a.x-e.x,a.z-e.z),1-day)
+   const g=street&&stage.eased?.(sim,a);o.userData.deck=a.level;o.visible=true;o.position.set(g?g.x:a.x,(street&&a.realId!=null?floorFor(sim.world,g||a):a.ground)??(ped&&Math.abs(a.d)>10?.165:.018),g?g.z:a.z);o.rotation.set((g?g.pitch:a.pitch)??0,-(g||a).h,0,'YXZ');if(a.stand&&!a.loose){const s=a.stand2&&street&&stage.tidy>.5?a.stand2:a.stand;o.position.y=s[0];o.rotation.set(s[1],-a.h,s[2],'YXZ')}if(a.sides)fit(o,a);if(a.kind!=='bus')patches(o,!(street&&stage.tidy>.5))
+   if(alive)actors.pose(o,a,sim,off(a),1-day)
    else if(a.object)o.userData.update?.(a)
    else if(ped)o.userData.step(a,footHeight)
    else if(a.kind==='cyclist')body.rotation.z=a.lean??0
    else if(a.kind==='car'||a.kind==='bus'||a.kind==='truck'){
     const scanned=o.userData.garage
-    if(scanned)traffic.pose(o,a,Math.hypot(a.x-e.x,a.z-e.z),sim.time)
+    if(scanned)traffic.pose(o,a,off(a),sim.time)
     else traffic.damage(o,a)
     if(a.blue&&!o.userData.bar&&!scanned){
      o.userData.bar=lightBar(o.userData.box?.[1]??1.5)
@@ -469,7 +475,7 @@ export async function makeView(canvas){
     let lamps=o.userData.lampGroups
     if(!lamps||lamps.first!==o.children[0]||lamps.count!==o.children.length)lamps=o.userData.lampGroups={brake:o.getObjectByName('brake'),running:o.getObjectByName('running'),first:o.children[0],count:o.children.length}
     const running=lamps.running;lamps.brake.visible=brakeLights(a)
-    running.visible=day<.88||w.rain>.52||w.fog>.42||(w.roadWeather===true&&w.snow>.18)
+    running.visible=day<.88||w.rain>.52||w.fog>.42||(w.roadWeather===true&&w.snow>.18)||!!street&&stage.burning===true
     if(scanned)continue
     if(a.kind==='car')poseWheels(o,a,rolling,(a.x-e.x)**2+(a.z-e.z)**2,sim.time)
     if(a.kind==='car')gloss.apply(o,brakeLights(a),turns[1].visible?1:turns[-1].visible?-1:0,running.visible)

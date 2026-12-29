@@ -16,7 +16,7 @@ FIXED={'city':[58,63,76,81,96],'village':[26,48]}
 # cars: which scanned model of the garage (src/cars-catalog.js, None = by size) comes closest to a filmed vehicle, and its paint (linear red, green, blue as in the garage: white .75, silver .4, black .013).
 # Read by eye in the film: a median of the pixels took glass, blur, lamps and the grey sky in the bonnet for paint, so black cars became light blue and white ones brown
 REVIEW={'village':dict(frost=True, # all plants stood in white frost on that day: in autumn and summer they carry leaves (houses.py)
-    cars={1:(None,(.70,.71,.72)),2:('fabia',(.66,.67,.68)),3:('astra',(.013,.013,.015)),4:('f150',(.020,.023,.029)),5:('fabia',(.028,.031,.038)),6:(None,(.03,.27,.25)),7:('fabia',(.050,.055,.065)),8:('fiat500',(.014,.014,.016)),
+    cars={1:(None,(.70,.71,.72)),2:('fabia',(.66,.67,.68)),3:('astra',(.013,.013,.015)),4:('rs6',(.020,.023,.029)),5:('fabia',(.028,.031,.038)),6:(None,(.03,.27,.25)),7:('fabia',(.050,.055,.065)),8:('fiat500',(.014,.014,.016)),
         11:('sprinter',(.72,.73,.74)),14:('fabia',(.74,.75,.75)),20:('bmw3',(.74,.75,.75)),24:(None,(.52,.075,.03)),29:('fabia',(.40,.41,.41)),32:('rs6',(.035,.037,.043)),35:('sprinter',(.74,.75,.74)),36:('astra',(.055,.058,.060)),37:('model3',(.76,.77,.77)),
         38:('sprinter',(.74,.75,.75)),39:('rs6',(.045,.048,.055)),42:('astra',(.013,.013,.015)),43:('fabia',(.27,.014,.013)),45:('fabia',(.013,.013,.015))},
     nomodel=[46],   # the red car of 43 once more

@@ -58,7 +58,7 @@ test('people and robots stand on the ground of the actor and are not lifted a se
  // The group is placed at actor.ground. The pose therefore takes no height.
  assert.match(read('actors.js'),/function pose\(o,a,sim,distance,night\)/)
  assert.equal(read('actors.js').match(/ud\.step\([^\n]*,0\)/g).length,3)
- assert.match(read('view.js'),/actors\.pose\(o,a,sim,Math\.hypot/)
+ assert.match(read('view.js'),/actors\.pose\(o,a,sim,off\(a\)/)
 })
 
 test('ground that is drawn as paving also drives like paving, and the paddock margin is grass',()=>{

@@ -32,7 +32,7 @@ test('a street that the film never entered shows only from inside, and the filme
  const drawn=eye=>[...out.subarray(0,order(P,O,n,eye,null,out,key,null,-1e9,{aim,range,kind,gates:[gate]}))].sort()
  assert.deepEqual(drawn([0,1.4,0]),[1,2]);assert.deepEqual(drawn([30,1.4,1.7]),[0,2]);assert.deepEqual(drawn([13,1.4,0]),[0,1,2]);assert.deepEqual(drawn([30,1.4,40]),[1,2])
  assert.equal(opening(gate,0,0),0);assert.equal(opening(gate,30,1.7),1);const half=opening(gate,13.2,0);assert.ok(half>.3&&half<.7);assert.equal(opening(gate,12,14),0)
- const s=fs.readFileSync(new URL('../src/real-splats.js',import.meta.url),'utf8');assert.match(s,/many>=64\?1\.-open\[gate\]:open\[gate\]/)
+ const s=fs.readFileSync(new URL('../src/real-splats.js',import.meta.url),'utf8');assert.match(s,/\(many&64\)!=0\?1\.-open\[gate\]:open\[gate\]/)
 })
 test('the C++ sorter draws the same points in the right order',async()=>{
  let a=7;const r=()=>{a=(a+0x6D2B79F5)>>>0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}

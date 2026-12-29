@@ -92,6 +92,25 @@ A film from a car shows every house from one side. Points learned from it are sm
 
 `holes.py <clip>` counts empty places below the horizon in the pictures of `plates.mjs`; it should print zero. `marks.py <clip> list|score …` finds sharp edges that the page has and the film does not, and draws the worst places beside the film. Look at the result from the filmed places first (`shoot.mjs`, with and without `stage.bodies`): there nothing may change. Then look back, to both sides, and into the new streets.
 
+## The clean street: drawn instead of filmed
+
+Film points and pictures of the ground look right only from the place of the film. For every other eye, and for every weather that is not the one of the film, the ground is a drawing (`street.bin`, `src/real-street.js`).
+
+| Step | Program | What it does |
+|---|---|---|
+| 1 | `node real/roads.mjs <clip> <roads.json>` | the lanes of the map every half metre |
+| 2 | `ortho.py <clip folder> <prefix> x0 z0 x1 z1 dot` | picture and height of the ground from above. Draw the plan over it |
+| 3 | `plan.json`, by hand from this picture | widths, kerbs, islands, paths, lawns, lines, arrows, covers, `walls`, `signs` (kind of the catalogue and size), `grass` (`leaf` or `frost`). It shows a real place: keep it on your computer |
+| 4 | `findsigns.py <clip folder> <street folder> <signs.json>` | which triangles of `houses.bin` are sign faces, so that the drawn sign takes their place |
+| 5 | `street.py <clip folder> <plan.json> <roads.json> <prefix> <out> ox oz <signs.json>` | writes `street.bin` and a new `ground.bin` (wheels and feet stand on the drawing). **Always start from the first `ground.bin`**, never from its own result: keep a copy |
+| 6 | `calm.py <clip folder> [plan.json] road=<folder of street.py>` | ways for road users that were seen from far away: direction counts much, distance comes from the true size, only possible movements. The raw way stays for the exact replay |
+| 7 | `restand.py <clip folder> <folder with the first ground.bin>` | a second stance for parked cars, so that their wheels stand on the drawn street too. The exact replay keeps the first one |
+| 8 | `python tools/car-lamps.py public/car-<name>.glb` | rear lamps for scans that had them filed under plastic or glass |
+
+Who sees what: `tidy` in `src/real-view.js` is 0 in the exact replay in the light of the film and 1 everywhere else. Then film points on the ground, round signs, walls and parked cars are left out (`grounded` in `src/real-splats.js`), modelled bodies fill far holes behind all points (`back` in `src/real-houses.js`), only modelled bodies throw shadows, and a film point in front of a modelled wall takes its direction from the wall (`neat` in `src/real-light.js`).
+
+`tests/filmreview119.test.mjs` holds the rules: wheels turn as far as the car moves, one double step covers 0.75 to 1.6 m, nobody jumps, the queue stands at red, lines have one clean edge, every car has rear lamps.
+
 ## Rules that cost time to find
 
 - **The camera is the ruler.** It is fixed to the car, so its height over the road hardly changes. The depth pictures were wrong by up to 80 cm on dark road under a bridge. `ground.py` takes the height from the camera path and the fixed points.
@@ -101,6 +120,10 @@ A film from a car shows every house from one side. Points learned from it are sm
 - **Beyond the measured road the height is a guess.** There the usual size of a car decides its distance, not the ground. The cars then show how high the road really is.
 - **Depth pictures believe that everything stands still.** Never use them for the distance of a moving car.
 - **More pictures are not always better.** See the table.
+- **Look at the film as a film.** Single pictures were checked again and again, and nobody saw that wheels stood still and feet were sliding. Watch every scene once in motion: feet, wheels, distance between cars, lamps, signs.
+- **Tree crowns in the air.** The film stores a far tree crown sometimes at a wrong distance: it then hangs over the road. The list `air` in the plan names boxes `[x0, z0, x1, z1, low, top]` in which film points are not drawn with the clean street. Keep a box to the width of the road, or it cuts the trees beside it.
+- **Test every rule on the running simulation, not only on the stored ways.** After its filmed track a car drives on along the lanes of the map, and one map lane ran over a traffic island. `kerbRoom` in `src/real-world.js` keeps these cars and our own car on the drawn road.
+- **A smoothing filter bends the ends.** A van braked in its first and last second because the filter repeated the last place. Continue the line instead (`calm.py`).
 
 ## Fine structure (`detail.bin`, `src/real-detail.js`)
 

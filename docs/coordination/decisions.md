@@ -2,6 +2,11 @@
 
 Newest first. The laptop agent reads this file at the start of every session. How we work together: [handover](../handover-laptop.md).
 
+## 29 December 2026
+
+- The filmed streets have a new ground, calmer road users and new night lights (`docs/iteration-119.md`, last chapter before "Privacy"). Changed files: `src/real-*.js`, `src/site.js`, `src/view.js`, `src/cars.js`, `src/riders.js`, `src/site-signs.js`, four car models. Please pull before you work on one of them.
+- `kerbRoom` and `oncoming` in `src/real-world.js` work only in filmed streets so far. If a hall needs them, say so; I will move them to a common file.
+
 ## 26 December 2026, late evening
 
 Hall 5 is accepted. It opens on the workstation and runs with 36 robots at 36 to 54 pictures per second while a training fills the graphics card. Good work, above all the honest list of what does not work well.
