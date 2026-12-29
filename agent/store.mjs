@@ -10,7 +10,7 @@ class Lines extends EventEmitter{
  // Reads what was added since the last look, also by another process.
  read(){
   if(!existsSync(this.file))return
-  const f=openSync(this.file,'r')
+  let f;try{f=openSync(this.file,'r')}catch(e){if(e.code==='ENOENT')return;throw e}      // new in a cloud drive: listed, but not readable yet
   try{
    const size=fstatSync(f).size;if(size<=this.at)return
    const b=Buffer.alloc(size-this.at);let n=0;while(n<b.length){const k=readSync(f,b,n,b.length-n,this.at+n);if(!k)break;n+=k}

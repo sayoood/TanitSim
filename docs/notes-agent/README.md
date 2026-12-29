@@ -224,3 +224,10 @@ Checked in a copy with only the files of the repository and `playwright-core`:
 - Not checked: whether the normal 3D view of `index.html` also waited for ever. It uses the same function, so the repair is there as well.
 
 **A mistake in the copy, found at its first real use (29 December 2026).** The server of the copy started, but every new simulation failed with "A helper process stopped". The helper processes may read only the program folder. My code for the copy asked in every process whether the project folder is there, and Node refuses this question with an error. All checks before had set `TANITSIM_AGENT_HOME`, and then this line is not reached. So 33 tests, the picture and the hall training from the copy were fine, and the real start was not. Now the refused question counts as "no", the message names the cause, and a test makes a copy and starts it without any setting, as Claude Code does. With the old file this test fails.
+
+**Two more mistakes, found when a hall training was started from Claude Code with the data on the Drive (29 December 2026).**
+
+- *The server ended after 2 s and took the training with it.* A new file in the Drive folder is listed at once, but for 2 to 4 s it cannot be opened ("not found"). The server reads the log of a training in a timer, and an error there ends the whole process. Now such a file counts as empty until it can be read. Earlier hall trainings through the tools had their data on the local disk.
+- *Progress after the answer.* When a long call becomes a task, the call is answered, but the server went on sending progress for it. Claude Code does not know the call any more and writes down a connection error for each message (98 in one test). Now progress ends with the answer; the state of a task is asked for with `tasks/get`.
+
+Checked in the same way as Claude Code speaks (protocol 2026-07-28, tasks, data on the Drive): hall training completed after 14 s, a test of 98 new cases completed, no late message, server still running. Three new tests in all; each fails with the old code.

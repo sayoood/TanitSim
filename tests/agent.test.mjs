@@ -161,6 +161,14 @@ test('a local copy has the program and nothing private, and knows what is newer 
  const behind=join(home,'behind');for(const f of ['agent/home.mjs','agent/ahead.mjs','src/sim.js']){mkdirSync(join(behind,f,'..'),{recursive:true});writeFileSync(join(behind,f),readFileSync(join(to,f)))}
  await copy(behind,to,{project:from});assert.deepEqual((await ask())[1],['src/sim.js']);writeFileSync(join(behind,'src/sim.js'),'older work');await copy(behind,to,{project:from});assert.deepEqual((await ask())[1],[])
 })
+test('a file that is listed but cannot be read yet does not stop the server: a training goes on without its log',async()=>{
+ const {jobDir,readTraining}=await import('../agent/jobs.mjs'),{mkdirSync,writeFileSync}=await import('node:fs'),dir=jobDir('train-cloud');writeFileSync(join(dir,'job.json'),JSON.stringify({id:'train-cloud',title:'x',recipe:{hall:'wheel',minutes:1,options:{}}}))
+ for(const f of ['log.jsonl','pid','end.json'])mkdirSync(join(dir,f));const t=readTraining('train-cloud');assert.deepEqual([t.rows,t.state],[[],'interrupted']);rmSync(dir,{recursive:true});assert.equal(readTraining('train-cloud'),null)
+})
+test('progress is told only until the call is answered, also when it became a task',async()=>{
+ const told=[],a=await server.handle({jsonrpc:'2.0',id:++n,method:'tools/call',params:{name:'test_stack',arguments:{stack:{assist:'aeb+elk',params:{'aeb.ttc':1.13}}},_meta:{...meta({[keys.can]:{extensions:{[keys.tasks]:{}}}}),progressToken:'p'}}},{notify:m=>told.push(m)});assert.equal(a.result.resultType,'task');const then=told.length
+ const j=(await import('../agent/jobs.mjs')).lookup(a.result.taskId);let steps=0;j.waiters.add(()=>steps++);for(let i=0;i<120&&steps<3;i++)await new Promise(r=>setTimeout(r,250));assert.ok(steps>=3,'the work goes on');assert.equal(told.length,then);await call('job',{do:'stop',id:j.id})
+})
 test('the server of a copy computes, and its data go to the project folder',async()=>{
  // Started like Claude Code does it: nothing says where the data are, only the mark of the copy.
  const {copy}=await import('../tools/agent-local.mjs'),{repo}=await import('../agent/home.mjs'),{mkdirSync,readFileSync}=await import('node:fs'),project=join(home,'owner'),to=join(home,'real-copy');mkdirSync(join(project,'agent'),{recursive:true})

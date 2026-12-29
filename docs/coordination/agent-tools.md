@@ -110,5 +110,6 @@ So few agents show whether something works and roughly what it costs. They do no
 
 ## Repair of the local copy, branch `agent-copy-fix`, 29 December 2026
 
-- My merge `7bb7f6e` has a mistake: in a copy made with `tools/agent-local.mjs` no new simulation runs. The normal use from the project folder or from a clone is not affected. Cause and repair: end of `docs/notes-agent/README.md`.
-- Changed: `agent/home.mjs`, `agent/pool.mjs` (message), `tools/agent-local.mjs` (a list of parts can be given), one new test.
+- My merge `7bb7f6e` has a mistake: in a copy made with `tools/agent-local.mjs` no new simulation runs. The normal use from the project folder or from a clone is not affected by this one. Cause and repair: end of `docs/notes-agent/README.md`.
+- Two more mistakes in the server itself, which concern the normal use too: a file of a training that the Drive lists but does not open yet ended the whole server (`agent/jobs.mjs`, `agent/store.mjs`), and progress was sent after the answer (`agent/mcp.mjs`).
+- Changed: these three, `agent/home.mjs`, `agent/pool.mjs` (message), `tools/agent-local.mjs` (a list of parts can be given), three new tests.

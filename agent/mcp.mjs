@@ -73,9 +73,10 @@ export function createServer({info,instructions,tools,resources,prompts,jobs,onC
    if(msg.method==='server/discover')return reply({result:{resultType:'complete',supportedVersions:SUPPORTED,capabilities:capabilities(true),instructions,...forever,_meta:{[keys.server]:info}}})
    const run=methods[msg.method]
    if(!run||!modern&&msg.method.startsWith('tasks/'))fail(-32601,'Method not found: '+msg.method)
-   const token=meta.progressToken
-   const out=await run(msg.params,{...ctx,modern,client:meta[keys.client]??ctx.client,json:meta[keys.format]==='json',tasks:modern&&!!meta[keys.can]?.extensions?.[TASKS],
-    progress:token===undefined||!ctx.notify?null:(done,total,message)=>ctx.notify({jsonrpc:'2.0',method:'notifications/progress',params:{progressToken:token,progress:done,...(total?{total}:{}),...(message?{message}:{})}})})
+   // Progress belongs to the open call. After the answer, also after the answer "this is a task now", clients no longer know the token and count the message as an error.
+   const token=meta.progressToken;let answered=false,out
+   try{out=await run(msg.params,{...ctx,modern,client:meta[keys.client]??ctx.client,json:meta[keys.format]==='json',tasks:modern&&!!meta[keys.can]?.extensions?.[TASKS],
+    progress:token===undefined||!ctx.notify?null:(done,total,message)=>answered||ctx.notify({jsonrpc:'2.0',method:'notifications/progress',params:{progressToken:token,progress:done,...(total?{total}:{}),...(message?{message}:{})}})})}finally{answered=true}
    if(ctx.signal?.aborted)return null
    if(!modern)return reply({result:out})
    const {task,...rest}=out
