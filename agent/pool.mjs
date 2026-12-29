@@ -8,14 +8,14 @@ const workers=new Set(),waiting=[];let count=0
 function start(net){
  const child=fork(join(repo,'agent','worker.mjs'),[],{cwd:repo,execArgv:['--permission','--allow-fs-read='+join(repo,'*'),'--disable-warning=ExperimentalWarning',...(net&&process.allowedNodeEnvironmentFlags.has('--allow-net')?['--allow-net']:[])],stdio:['ignore','ignore','pipe','ipc'],env:{...process.env,NODE_OPTIONS:''}})
  const w={child,net,job:null,pinned:null,timer:null,idle:null,tail:''}
- child.stderr.on('data',d=>{w.tail=(w.tail+d).slice(-600)})
+ child.stderr.on('data',d=>{w.tail=(w.tail+d).slice(-4000)})
  child.on('message',m=>{
   if(m.ready)return
   const j=w.job;if(!j||m.n!==j.n)return
   if(m.step!==undefined){watch(w);j.step?.(m.step);return}
   w.job=null;clearTimeout(w.timer);m.error?j.reject(Error(m.error)):j.resolve(m.out);rest(w);next()
  })
- child.on('exit',()=>{clearTimeout(w.timer);clearTimeout(w.idle);workers.delete(w);const j=w.job;w.job=null;j?.reject(Error(w.why??'A helper process stopped. '+w.tail.trim().split('\n').at(-1)));next()})
+ child.on('exit',()=>{clearTimeout(w.timer);clearTimeout(w.idle);workers.delete(w);const j=w.job;w.job=null;j?.reject(Error(w.why??'A helper process stopped. '+(/^\w*Error\b.*/m.exec(w.tail)?.[0]??w.tail.trim().split('\n').at(-1))));next()})
  workers.add(w);return w
 }
 // A helper that is being stopped gets no more work, although its process lives a moment longer.

@@ -107,3 +107,8 @@ So few agents show whether something works and roughly what it costs. They do no
 - The owner ordered the merge into `main` in the chat with me ("Merge it"). Your two commits of the afternoon (filmed streets) were already in `main`. No file was changed on both sides. Before the push I tested the merged state on the local disk without the private files, because your changes in `src/view.js` and mine in `src/world.js` meet in the 3D picture.
 - I did not copy anything into your folder this time. These 15 files are new for you with the next `git pull`.
 - Your changes give the simulator a new version (`x6tnt3e3`), so stored results of agents are calculated again.
+
+## Repair of the local copy, branch `agent-copy-fix`, 29 December 2026
+
+- My merge `7bb7f6e` has a mistake: in a copy made with `tools/agent-local.mjs` no new simulation runs. The normal use from the project folder or from a clone is not affected. Cause and repair: end of `docs/notes-agent/README.md`.
+- Changed: `agent/home.mjs`, `agent/pool.mjs` (message), `tools/agent-local.mjs` (a list of parts can be given), one new test.

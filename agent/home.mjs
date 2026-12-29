@@ -9,15 +9,17 @@ export const repo=resolve(dirname(fileURLToPath(import.meta.url)),'..')
 // A copy on a fast disk (tools/agent-local.mjs) keeps its data in the project folder it was made for.
 const mark=()=>{try{return JSON.parse(readFileSync(join(repo,'tanitsim-copy.json'),'utf8'))}catch{return null}}
 export const copyOf=mark()
-export const home=resolve(process.env.TANITSIM_AGENT_HOME||join(copyOf&&existsSync(copyOf.for)?copyOf.for:repo,'agent-data'))
+// A helper process may read only the program: there the question for the project folder is refused with an error. It keeps no data.
+const there=f=>{try{return existsSync(f)}catch{return false}}
+export const home=resolve(process.env.TANITSIM_AGENT_HOME||join(copyOf&&there(copyOf.for)?copyOf.for:repo,'agent-data'))
 /** For a copy: modules that are different and newer in the project folder. The copy keeps the times of the files it was made from. */
 export const newer={files:[]}
 export async function compare(){
  if(!copyOf?.at)return newer
  const plain=t=>t.replace(/\r\n/g,'\n'),time=async f=>(await stat(f)).mtimeMs
  newer.files=(await Promise.all(readAhead().map(async f=>{
-  const name=relative(repo,f),there=join(copyOf.for,name)
-  try{return await time(there)>await time(f)+2000&&plain(await readFile(there,'utf8'))!==plain(textOf(f))?name.replace(/\\/g,'/'):null}catch{return null}
+  const name=relative(repo,f),other=join(copyOf.for,name)
+  try{return await time(other)>await time(f)+2000&&plain(await readFile(other,'utf8'))!==plain(textOf(f))?name.replace(/\\/g,'/'):null}catch{return null}
  }))).filter(Boolean);return newer
 }
 export const src=name=>pathToFileURL(join(repo,'src',name)).href

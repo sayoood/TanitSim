@@ -222,3 +222,5 @@ Checked in a copy with only the files of the repository and `playwright-core`:
 
 - The first picture took 103 s in an earlier run on the same computer, when the graphics programs were not compiled yet. 35.7 s is with these compiled programs, so a new computer needs longer.
 - Not checked: whether the normal 3D view of `index.html` also waited for ever. It uses the same function, so the repair is there as well.
+
+**A mistake in the copy, found at its first real use (29 December 2026).** The server of the copy started, but every new simulation failed with "A helper process stopped". The helper processes may read only the program folder. My code for the copy asked in every process whether the project folder is there, and Node refuses this question with an error. All checks before had set `TANITSIM_AGENT_HOME`, and then this line is not reached. So 33 tests, the picture and the hall training from the copy were fine, and the real start was not. Now the refused question counts as "no", the message names the cause, and a test makes a copy and starts it without any setting, as Claude Code does. With the old file this test fails.

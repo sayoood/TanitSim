@@ -161,6 +161,14 @@ test('a local copy has the program and nothing private, and knows what is newer 
  const behind=join(home,'behind');for(const f of ['agent/home.mjs','agent/ahead.mjs','src/sim.js']){mkdirSync(join(behind,f,'..'),{recursive:true});writeFileSync(join(behind,f),readFileSync(join(to,f)))}
  await copy(behind,to,{project:from});assert.deepEqual((await ask())[1],['src/sim.js']);writeFileSync(join(behind,'src/sim.js'),'older work');await copy(behind,to,{project:from});assert.deepEqual((await ask())[1],[])
 })
+test('the server of a copy computes, and its data go to the project folder',async()=>{
+ // Started like Claude Code does it: nothing says where the data are, only the mark of the copy.
+ const {copy}=await import('../tools/agent-local.mjs'),{repo}=await import('../agent/home.mjs'),{mkdirSync,readFileSync}=await import('node:fs'),project=join(home,'owner'),to=join(home,'real-copy');mkdirSync(join(project,'agent'),{recursive:true})
+ await copy(repo,to,{project,parts:['agent','src','vendor','node_modules/fflate','server.mjs','photo-pass.mjs','package.json']});const env={...process.env};delete env.TANITSIM_AGENT_HOME
+ const p=spawn(process.execPath,['agent/server.mjs'],{cwd:to,env,stdio:['pipe','pipe','ignore']}),answer=new Promise((r,no)=>{let t='';p.stdout.on('data',d=>{t+=d;const l=t.split('\n').find(l=>l.includes('"id":"copy"'));if(l)r(JSON.parse(l))});p.on('exit',()=>no(Error('ended: '+t)))}),ended=new Promise(r=>p.on('exit',r))
+ p.stdin.write(JSON.stringify({jsonrpc:'2.0',id:'copy',method:'tools/call',params:{name:'test_stack',arguments:{stack:'aeb+elk',scenarios:['CPNA-25 v=40']},_meta:meta()}})+'\n')
+ const r=(await answer).result;p.stdin.end();setTimeout(()=>p.kill(),5000).unref();await ended;assert.ok(!r.isError,r.content[0].text);assert.match(r.content[0].text,/points/);assert.match(readFileSync(join(project,'agent-data','records.jsonl'),'utf8'),/CPNA-25/)
+})
 test('the 3D world has a stand-in for every picture that the public repository leaves out',()=>{
  const text=readFileSync(new URL('../src/world.js',import.meta.url),'utf8'),left=readFileSync(new URL('../.gitignore',import.meta.url),'utf8').split(/\r?\n/),used=[...text.matchAll(/'([\w./-]+\.(?:png|jpg))'/g)].map(m=>m[1]),plain=[...text.matchAll(/'([\w./-]+)':'data:image/g)].map(m=>m[1]),need=[...new Set(used.filter(f=>left.includes('public/'+f)))]
  assert.ok(used.length>20);assert.deepEqual(need,['streetRough.png']);assert.deepEqual(plain,need)
