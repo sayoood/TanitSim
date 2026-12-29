@@ -94,6 +94,11 @@ const kinds={
   warn123:()=>({w:.9,h:.78,shape:'triUp',draw:warning((g,W,H,o,q,c)=>{walker(g,W*.42,H*.56,H*.32,c.black);g.fillStyle=c.black;poly(g,[[W*.52,H*.78],[W*.72,H*.78],[W*.62,H*.62]]);g.fill()})}),
   gate:o=>({w:2.4,h:.8,shape:'rect',draw:(g,W,H)=>{g.fillStyle='#10242b';g.fillRect(0,0,W,H);text(g,o.text||'NCAP CITY',W/2,H*.53,H*.4,'#8ff2dc','de',W*.9)}}),
   bend:o=>({w:1.05,h:.6,shape:'rect',draw:(g,W,H)=>{const c=COL.de;g.fillStyle=c.white;g.fillRect(0,0,W,H);g.strokeStyle=c.red;g.lineWidth=H*.07;g.strokeRect(H*.035,H*.035,W-H*.07,H-H*.07);g.fillStyle=c.black;poly(g,o.text==='L'?[[W*.7,H*.15],[W*.3,H*.5],[W*.7,H*.85],[W*.5,H*.85],[W*.1,H*.5],[W*.5,H*.15]]:[[W*.3,H*.15],[W*.7,H*.5],[W*.3,H*.85],[W*.5,H*.85],[W*.9,H*.5],[W*.5,H*.15]]);g.fill()}}),
+  sharedPath:()=>({w:.6,h:.6,shape:'circle',draw:(g,W,H)=>{const c=COL.de;disc(g,W/2,H/2,W/2,c.white);disc(g,W/2,H/2,W*.485,c.blue);walker(g,W*.44,H*.27,H*.36,c.white);walker(g,W*.60,H*.32,H*.25,c.white,-1);g.fillStyle=c.white;g.fillRect(W*.10,H*.488,W*.80,H*.024);bike(g,W/2,H*.72,W*.50,c.white)}}),
+  warn138:()=>({w:.9,h:.78,shape:'triUp',draw:warning((g,W,H,o,q,c)=>bike(g,W*.5,H*.66,W*.40,c.black))}),
+  noOvertake:()=>({w:.6,h:.6,shape:'circle',draw:(g,W,H)=>{const c=COL.de;circleBase(g,W,H,c,.15);for(const [x,k] of [[.33,c.red],[.67,c.black]]){car(g,W*x,H*.52,W*.27,k);g.fillStyle=c.white;poly(g,[[W*(x-.055),H*.448],[W*(x+.05),H*.448],[W*(x+.075),H*.492],[W*(x-.075),H*.492]]);g.fill()}}}),
+  hazard:o=>({w:.75,h:.75,shape:'rect',draw:(g,W,H)=>{const c=COL.de;g.save();rrect(g,0,0,W,H,W*.03);g.fillStyle=c.white;g.fill();g.clip();g.fillStyle=c.red;const s=o?.value===-1?-1:1,b=W*.355;for(let i=-3;i<4;i++){const x=W/2+i*b*2;poly(g,[[x-s*H/2-b/2,0],[x-s*H/2+b/2,0],[x+s*H/2+b/2,H],[x+s*H/2-b/2,H]]);g.fill()}g.restore()}}),
+  plate:o=>({w:.6,h:.33,shape:'rrect',draw:(g,W,H)=>{const c=COL.de;g.fillStyle=c.white;rrect(g,0,0,W,H,H*.09);g.fill();g.strokeStyle=c.black;g.lineWidth=H*.035;rrect(g,H*.05,H*.05,W-H*.1,H*.9,H*.07);g.stroke();const t=o?.text??'';if(t==='<bike>'){bike(g,W/2,H*.40,H*.72,c.black);arrow(g,W*.29,H*.83,W*.30,H*.07,PI,c.black,2.6);arrow(g,W*.71,H*.83,W*.30,H*.07,0,c.black,2.6)}else if(t==='<>'){arrow(g,W*.31,H*.5,W*.38,H*.13,PI,c.black,2.4);arrow(g,W*.69,H*.5,W*.38,H*.13,0,c.black,2.4)}else text(g,t,W/2,H*.53,H*.62,c.black,'de',W*.84)}}),
   bikePath:()=>({w:.63,h:.63,shape:'circle',draw:(g,W,H)=>{disc(g,W/2,H/2,W/2,COL.de.white);disc(g,W/2,H/2,W*.485,COL.de.blue);bike(g,W/2,H*.54,W*.62,COL.de.white)}}),
   motorwayStart:()=>({w:.9,h:.9,shape:'rrect',draw:(g,W,H)=>{const c=COL.de;g.fillStyle=c.white;rrect(g,0,0,W,H,W*.04);g.fill();g.fillStyle=c.blue;rrect(g,W*.02,H*.02,W*.96,H*.96,W*.03);g.fill();g.fillStyle=c.white;poly(g,[[W*.42,H*.12],[W*.58,H*.12],[W*.86,H*.88],[W*.14,H*.88]]);g.fill();g.fillStyle=c.blue;poly(g,[[W*.485,H*.12],[W*.515,H*.12],[W*.53,H*.88],[W*.47,H*.88]]);g.fill();g.fillRect(W*.2,H*.54,W*.6,H*.045);g.fillRect(W*.3,H*.32,W*.4,H*.04)}}),
   exitArrow:o=>({w:1.2,h:1.5,shape:'rect',draw:(g,W,H)=>{const c=COL.de;boardDE(g,W,H);text(g,o.text||'Tanit Ring',W/2,H*.2,H*.09,c.white,'de',W*.86);arrow(g,W*.5,H*.6,H*.62,W*.17,-PI/4,c.white,2.2);text(g,'Ausfahrt',W/2,H*.9,H*.085,c.white,'de',W*.8)}}),
@@ -168,6 +173,8 @@ function outline(shape,w,h){
 let rear=null
 const pole=new Map()
 const countryOf=(s,district)=>{const c=String(s.country||'').toLowerCase();return ['de','us','cn'].includes(c)?c:['us','cn'].includes(district)?district:'de'}
+/** Draws one sign of the catalogue on a canvas, W wide; gives its shape. For streets that bring their own places for signs (real-street.js). */
+export function drawSign(g,name,W,H,o={},country='de'){const k=kinds[country][name](o);k.draw(g,W,H,o);return k.shape}
 export function signFace(s,{sun:district='de',plain,metal,illuminance}){
  const c=countryOf(s,district)
  const o={value:s.value,text:s.text}

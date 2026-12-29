@@ -139,7 +139,7 @@ for(const id of clips){
    const s=start(id,{start:16});step(s,none);s.site.real.edits.lights='red';takeWheel(s);for(let i=0;i<900;i++)step(s,pilot(s))
    const [x,z,h]=S.signals[0].arms[0].stop,ahead=c=>(c.x-x)*sin(h)-(c.z-z)*cos(h);assert.ok(s.ego.v<.3,'speed '+s.ego.v);assert.ok(ahead(s.ego)<0,'ego behind the line '+ahead(s.ego));assert.equal(s.contacts,0)
    const lead=s.cars.find(c=>c.realId===1);assert.ok(lead&&lead.v<.3&&ahead(lead)<.5,'filmed car waits '+(lead&&ahead(lead)))
-   s.site.real.edits.lights='green';for(let i=0;i<600;i++)step(s,pilot(s));assert.ok(ahead(s.ego)>5,'goes on at green '+ahead(s.ego))
+   s.site.real.edits.lights='green';for(let i=0;i<780;i++)step(s,pilot(s));assert.ok(ahead(s.ego)>5,'goes on at green, after the oncoming van '+ahead(s.ego));assert.equal(s.contacts,0)
   })
  }
  if(fs.existsSync(new URL(id+'/shell.bin',root)))test(id+': the solid street fits the road',async()=>{

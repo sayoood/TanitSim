@@ -202,7 +202,7 @@ export function rider(kind,id=0,opts={}){
    veh.rotation.z=a.lean??0;person.rotation.z=a.lean??0
    // the person only needs a neutral clip pose; the post hook overrides the limbs
    if(person.userData.step)person.userData.step({id,v:0,t:0,mode:'wait',pedal:ph,lean:a.lean},0)
-   root.position.y=0;return true
+   return true
   },
   lod(d){person.userData.lod(d)}}
  // feed pedal into hook through actor: the hook reads from the last step argument

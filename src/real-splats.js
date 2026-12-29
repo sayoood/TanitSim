@@ -58,12 +58,12 @@ export function realSplats(world,renderer){
  let lampT=null,ruleT=null;const prepareLight=()=>{lampT??=world.styles._light?wide(world.styles._light,T.RGBAFormat,T.UnsignedByteType,'RGBA8'):blank;ruleT??=world.styles._rule?wide(world.styles._rule,T.RedIntegerFormat,T.UnsignedIntType,'R32UI'):texture(new Uint32Array(1),1,1,T.RedIntegerFormat,T.UnsignedIntType,'R32UI');U.lampT.value=lampT;U.ruleT.value=ruleT}
  const geometry=new T.InstancedBufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3));geometry.setIndex([0,1,2,0,2,3])
  const order=new T.InstancedBufferAttribute(new Uint32Array(n),1);order.gpuType=T.IntType;order.setUsage(T.DynamicDrawUsage);geometry.setAttribute('which',order);geometry.instanceCount=0
- const U={bare:{value:Array.from({length:12},()=>new T.Vector4)},bareAt:{value:Array.from({length:12},()=>new T.Vector2)},bares:{value:0},rest:{value:0},texA:{value:texA},texB:{value:texB},texC:{value:texC},texP:{value:texP},lampT:{value:blank},ruleT:{value:null},rules:{value:blank},hasRule:{value:0},glowing:{value:0},whole:{value:new T.Matrix4},mixA:{value:0},view:{value:new T.Vector2(1,1)},focal:{value:new T.Vector2(1,1)},eye:{value:new T.Vector3},leave:{value:new T.Vector2},shine:{value:sh?1:0},gain:{value:new T.Vector3(1,1,1)},lift:{value:new T.Vector3},
-  haze:{value:new T.Vector4(.7,.75,.8,0)},wetness:{value:0},snow:{value:0},lights:{value:Array.from({length:LIGHTS},()=>new T.Vector4)},lightDir:{value:Array.from({length:LIGHTS},()=>new T.Vector4(0,-1,0,-2))},lightHue:{value:Array.from({length:LIGHTS},()=>new T.Vector3)},lightCount:{value:0},open:{value:new Float32Array(9)},cars:{value:Array.from({length:CARS},()=>new T.Vector4)},carSize:{value:Array.from({length:CARS},()=>new T.Vector4)},carCount:{value:0},sunShadow:{value:new T.Vector3},linear:{value:0},grow:{value:1},only:{value:-1},coarse:{value:1},mirror:{value:blank},ripple:{value:0}}
+ const U={bare:{value:Array.from({length:12},()=>new T.Vector4)},bareAt:{value:Array.from({length:12},()=>new T.Vector2)},bares:{value:0},clean:{value:0},rest:{value:0},texA:{value:texA},texB:{value:texB},texC:{value:texC},texP:{value:texP},lampT:{value:blank},ruleT:{value:null},rules:{value:blank},hasRule:{value:0},glowing:{value:0},whole:{value:new T.Matrix4},mixA:{value:0},view:{value:new T.Vector2(1,1)},focal:{value:new T.Vector2(1,1)},eye:{value:new T.Vector3},leave:{value:new T.Vector2},shine:{value:sh?1:0},gain:{value:new T.Vector3(1,1,1)},lift:{value:new T.Vector3},
+  haze:{value:new T.Vector4(.7,.75,.8,0)},wetness:{value:0},snow:{value:0},lying:{value:0},rime:{value:1},lights:{value:Array.from({length:LIGHTS},()=>new T.Vector4)},lightDir:{value:Array.from({length:LIGHTS},()=>new T.Vector4(0,-1,0,-2))},lightHue:{value:Array.from({length:LIGHTS},()=>new T.Vector3)},lightCount:{value:0},open:{value:new Float32Array(9)},cars:{value:Array.from({length:CARS},()=>new T.Vector4)},carSize:{value:Array.from({length:CARS},()=>new T.Vector4)},carCount:{value:0},sunShadow:{value:new T.Vector3},linear:{value:0},grow:{value:1},only:{value:-1},coarse:{value:1},mirror:{value:blank},ripple:{value:0}}
  const material=new T.ShaderMaterial({name:'real-world',glslVersion:T.GLSL3,uniforms:U,transparent:true,depthTest:true,depthWrite:false,toneMapped:false,fog:false,lights:false,premultipliedAlpha:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendEquation:T.AddEquation,
   vertexShader:`precision highp float;precision highp int;precision highp usampler2D;precision highp sampler2D;
 ${COAT}
-uniform float coarse,rest;out float low;in uint which;uniform usampler2D texA,texB,texC;uniform sampler2D texP,lampT;uniform highp sampler2D rules;uniform mat4 whole;uniform vec2 view,focal,leave;uniform vec3 eye,gain,lift,sunShadow;uniform vec4 haze;uniform float shine,mixA,wetness,snow,grow;uniform int hasRule,lightCount,carCount,only;uniform float open[9];
+uniform float coarse,rest,clean;out float low;in uint which;uniform usampler2D texA,texB,texC;uniform sampler2D texP,lampT;uniform highp sampler2D rules;uniform mat4 whole;uniform vec2 view,focal,leave;uniform vec3 eye,gain,lift,sunShadow;uniform vec4 haze;uniform float shine,mixA,wetness,snow,grow;uniform int hasRule,lightCount,carCount,only;uniform float open[9];
 uniform vec4 lights[${LIGHTS}],lightDir[${LIGHTS}],cars[${CARS}],carSize[${CARS}];uniform vec3 lightHue[${LIGHTS}];
 out vec4 tint;out vec2 at;out float wetGround;
 #ifdef PLATE
@@ -95,9 +95,11 @@ void main(){
   own=p;mat3 Q=transpose(mat3(p0.xyz,p1.xyz,p2.xyz));p=Q*p+vec3(p0.w,p1.w,p2.w);R=Q*R;Qn=Q;paint=texelFetch(texP,ivec2(3,obj),0);}
  vec4 world=modelMatrix*vec4(p,1.);vec4 c=viewMatrix*world;float d=-c.z;if(d<.12)return;
  vec4 clip=projectionMatrix*c;float edge=1.35*clip.w;if(abs(clip.x)>edge||abs(clip.y)>edge)return;
+ // where the clean street lies (real-street.js), the points of the filmed ground go
+ if(obj==0&&(many&128)!=0&&clean>0.){col.a*=1.-clean;if(col.a<.004)return;}
  if(obj==0&&bares>0){col.a*=1.-openRoad(world.xyz);if(col.a<.004)return;}
  // streets that the film never entered: what stands there shows only from inside, and what the film saw of them from far away only from outside
- if(obj==0&&gate>0){col.a*=many>=64?1.-open[gate]:open[gate];if(col.a<.004)return;}
+ if(obj==0&&gate>0){col.a*=(many&64)!=0?1.-open[gate]:open[gate];if(col.a<.004)return;}
  // a filmed point can be wrong seen from a side the film never saw, and an imagined one seen from where another picture took over (real/growgl.py)
  if(obj==0&&((e.w>>24u)>0u||(e.z>>24u)>0u)){vec3 to=transpose(M)*(eye-world.xyz);float far=length(to);if((e.w>>24u)>0u){float cone=(float(e.w>>24u)-1.)/254.*3.14159265;vec3 aim=vec3(BY(e.w,0),BY(e.w,8),BY(e.w,16));cone-=leave.x;col.a*=1.-smoothstep(cone-.0698,cone+.0698,acos(clamp(dot(to,aim)/max(far*length(aim),1e-6),-1.,1.)));if(leave.y>0.)col.a*=smoothstep(leave.y*.8,leave.y*1.05,far);}
   if((e.z>>24u)>0u){float n=.25*exp2((float(e.z>>24u)-1.)/24.);col.a*=n>30.?smoothstep(.985,1.,far/n):n>8.?smoothstep(.96,1.03,far/n):smoothstep(.85,1.1,far/n);}if(col.a<.004)return;}
@@ -192,5 +194,7 @@ void main(){float q=dot(at,at);float a=tint.a*exp(-.5*q)*softly();if(a<.0035)dis
  }
  for(let i=1;i<256;i++)place(i,null)
  return {mesh,twin,uniforms:U,set everything(q){everything=!!q;moved=true},set still(q){still=q},sort,sortExact,settle,place,paint,lit,world,set exact(v){exact=v?1:0},get ready(){return ready>0},get sorting(){return {ms:took,native,drawn:geometry.instanceCount,points:n}},/** One rule for the whole street, for mirrors (12 numbers, strength). */
+  /** Marks the points of the ground: test(x, y, z) of every fixed point. They go where the clean street takes over. */
+  grounded(test){const u=new Uint8Array(C.buffer);let k=0;for(let i=0;i<n;i++)if(object[i]===0&&test(points[i*3],points[i*3+1],points[i*3+2],Math.exp(max(size[i*3],size[i*3+1],size[i*3+2])/255*14-9))){u[i*16+9]|=128;k++}texC.needsUpdate=true;return k},
   rule(m,k){U.mixA.value=m?k:0;if(m)U.whole.value.set(m[0],m[3],m[6],m[9],m[1],m[4],m[7],m[10],m[2],m[5],m[8],m[11],0,0,0,1)},dispose(){worker.terminate();for(const t of [texA,texB,texC,texP,blank,lampT,ruleT])t?.dispose();geometry.dispose();material.dispose()}}
 }

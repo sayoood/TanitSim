@@ -3,6 +3,7 @@
 // drawn at all, so the filmed views stay exactly as they were. They lie in the same depth picture as the points, so both hide each other correctly.
 import * as T from 'three'
 import {bring} from './real-world.js'
+import {loadStreet,realStreet,replaced} from './real-street.js'
 /** houses.bin: head as text, then corners (place, picture place, turn, way of the film with its limit, light, rule), triangles. */
 export function parseHouses(buf){
  const d=new DataView(buf);if(d.getUint32(0,true)!==0x31534f48)throw Error('Not a file with houses')
@@ -37,7 +38,7 @@ void main(){close=light.w*255.;tint=tone.rgb*(255./128.);world=(modelMatrix*vec4
  if(hasRule>0){int i=int(rule);ivec2 t=ivec2((i%512)*3,i/512);vec4 a=texelFetch(rules,t,0),b=texelFetch(rules,t+ivec2(1,0),0),c=texelFetch(rules,t+ivec2(2,0),0);r0=a.xyz;r1=vec3(a.w,b.xy);r2=vec3(b.zw,c.x);r3=c.yzw;}
 #endif
 }`
-const FRAGMENT=`precision highp float;precision highp int;precision highp sampler2DArray;in vec3 at,world,film,root,tint,front;in float limit,close;uniform vec2 frame;uniform sampler2DArray pages;uniform vec2 leave;uniform vec3 eye,gain,lift;uniform vec4 haze;uniform mat4 whole;uniform float mixA,linear,snow;
+const FRAGMENT=`precision highp float;precision highp int;precision highp sampler2DArray;in vec3 at,world,film,root,tint,front;in float limit,close;uniform vec2 frame;uniform sampler2DArray pages;uniform vec2 leave;uniform vec3 eye,gain,lift;uniform vec4 haze;uniform mat4 whole;uniform float mixA,linear,snow,clean;
 #ifdef PLATE
 in float deep;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;
 #ifdef LAMP
@@ -71,11 +72,21 @@ void main(){
  // a point has one distance for its whole length, and ground at its true place would hide the near half of every long point of the road. So it shows only where no point is.
  // What is nearly level is ground, also on a climbing street: nobody sees a level roof from below. Lower down the bonnet hid the street, the points there are loose, and the ground covers them
  bool under=false;
+#ifdef GROUND
+ if(clean>fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard; // the clean street takes over (real-street.js)
+#endif
 #ifdef STILL
  gl_FragDepth=gl_FragCoord.z;
  if(frame.x>0.&&abs(front.x)<-front.z*frame.x&&abs(front.y)<-front.z*frame.y){vec3 n=cross(dFdx(world),dFdy(world));float flatness=n.y/max(length(n),1e-12);if(flatness<(world.y<eye.y?.8:.96))discard;under=true;if(front.y>.19*front.z)gl_FragDepth=1.-(1.-gl_FragCoord.z)*.01;}
 #endif
- if(!under&&dot(film,film)>.01&&!(bares>0&&openRoad(world)>.3)){vec3 to=eye-root;float far=length(to);float a=acos(clamp(dot(to,film)/(far*length(film)),-1.,1.)),k=max(smoothstep(limit-leave.x,limit-leave.x+.1745,a),close>0.?1.-smoothstep(close*(close>8.?.94:.86),close,far):0.);if(leave.y>0.)k=max(k,1.-smoothstep(leave.y*.8,leave.y*1.05,far));if(k<=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;}
+ if(!under&&dot(film,film)>.01&&!(bares>0&&openRoad(world)>.3)){vec3 to=eye-root;float far=length(to);float a=acos(clamp(dot(to,film)/(far*length(film)),-1.,1.)),k=max(smoothstep(limit-leave.x,limit-leave.x+.1745,a),close>0.?1.-smoothstep(close*(close>8.?.94:.86),close,far):0.);if(leave.y>0.)k=max(k,1.-smoothstep(leave.y*.8,leave.y*1.05,far));if(k<=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))){
+#ifdef STILL
+  // free driving on the clean street: where cars stood in the way of the film nothing is known of the distance. There the body shows, but behind every point
+  float off=length(eye-world);if(clean>.5&&off>55.&&world.y-eye.y<.06*off)gl_FragDepth=1.-(1.-gl_FragCoord.z)*.01;else discard;
+#else
+  discard;
+#endif
+ }}
  vec4 q=texture(pages,at);if(!under){vec3 n=cross(dFdx(world),dFdy(world));if(n.y>.9*length(n))q.rgb=crisp(at,q.rgb);}vec3 c=min(q.rgb*tint,1.);float a=1.;
 #ifdef SOFT
  a=clamp(q.a*1.15,0.,1.);if(a>=.6||a<.03)discard;
@@ -98,24 +109,30 @@ void main(){
 const SHADOW=`precision highp float;in vec3 position;in vec3 place;in vec2 card;uniform mat4 viewMatrix,projectionMatrix,modelMatrix;uniform vec3 sunTo;out vec3 at;void main(){vec3 w=(modelMatrix*vec4(position,1.)).xyz;if(card.x!=0.||card.y!=0.)w+=card.x*normalize(vec3(sunTo.z,0.,-sunTo.x)+vec3(1e-6))+vec3(0.,card.y,0.);at=place;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`
 const HOLES=`precision highp float;precision highp sampler2DArray;in vec3 at;uniform sampler2DArray pages;out vec4 o;void main(){if(textureLod(pages,at,1.).a<.5)discard;o=vec4(1.);}`
 /** U: the values of the points (real-splats.js), which the bodies share: eye, gain, haze, rules. */
-export function realHouses(renderer,file,pictures,U,encoded){
+export function realHouses(renderer,file,pictures,U,encoded,street=null){
  const {head,pos,uv,turn,aim,light,card,rule,index,tone}=file,g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('place',new T.BufferAttribute(uv,3))
  g.setAttribute('turn',new T.BufferAttribute(turn,4,true));g.setAttribute('aim',new T.BufferAttribute(aim,4,true));g.setAttribute('light',new T.BufferAttribute(light,4,true));g.setAttribute('card',new T.BufferAttribute(card,2));g.setAttribute('tone',new T.BufferAttribute(tone,4,true));const r=new T.BufferAttribute(rule,1);r.gpuType=T.IntType;g.setAttribute('rule',r);g.setIndex(new T.BufferAttribute(index,1));
+ // the filmed ground stands apart when a clean street can take its place
+ let g4=null;if(street){const a=[],b=[];for(let i=0;i<head.triangles;i++){const t=replaced(street,i)?b:a;t.push(index[i*3],index[i*3+1],index[i*3+2])}g.setIndex(new T.BufferAttribute(new Uint32Array(a),1));g4=new T.BufferGeometry();for(const [k,q] of Object.entries(g.attributes))g4.setAttribute(k,q);g4.setIndex(new T.BufferAttribute(new Uint32Array(b),1))}
  // parts with open places (fences, plants) are drawn twice: what is dense like all others, then the soft edge on top
  const g2=new T.BufferGeometry();for(const [k,a] of Object.entries(g.attributes))g2.setAttribute(k,a);g2.setIndex(new T.BufferAttribute(index.slice((head.triangles-head.soft)*3),1))
  const size=head.page,dots=new Uint8Array(size*size*4*pictures.length),board=new OffscreenCanvas(size,size),draw=board.getContext('2d',{willReadFrequently:true});const take=p=>{draw.drawImage(p,0,0);p.close?.();return draw.getImageData(0,0,size,size).data};pictures.forEach(([p,h],i)=>{const o=i*size*size*4;dots.set(take(p),o);if(h){const a=take(h);for(let k=0;k<a.length;k+=4)dots[o+k+3]=a[k]}})
  const pages=new T.DataArrayTexture(dots,size,size,pictures.length);pages.colorSpace=T.NoColorSpace;pages.format=T.RGBAFormat;pages.minFilter=T.LinearMipmapLinearFilter;pages.magFilter=T.LinearFilter;pages.generateMipmaps=true;pages.anisotropy=renderer.capabilities.getMaxAnisotropy();pages.needsUpdate=true;pages.onUpdate=()=>{pages.image.data=null}
  let still=null // the camera of the exact replay, or nothing. Only there the bodies use the shader that writes its own distance, because that is slower
- const out={get still(){return still},set still(v){if(!v!==!still)for(const m of all)m.material=m.userData.both[v?1:0];still=v}}
- const own={...U,pages:{value:pages},frame:{value:new T.Vector2}},A=new T.Vector3,B=new T.Vector3,all=[],make=(kind,soft,still)=>new T.RawShaderMaterial({name:'real-houses-'+kind,glslVersion:T.GLSL3,uniforms:own,defines:{...(kind==='lamp'?{PLATE:1,LAMP:1}:kind==='plate'?{PLATE:1}:{}),...(soft?{SOFT:1}:{}),...(still?{STILL:1}:{})},vertexShader:VERTEX,fragmentShader:FRAGMENT,side:T.FrontSide,depthTest:true,depthWrite:!soft,...(soft?{transparent:true,premultipliedAlpha:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendEquation:T.AddEquation}:{}),toneMapped:false,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:4})
- const one=(kind,soft)=>{const usual=make(kind,soft),exact=make(kind,soft,true),m=new T.Mesh(soft?g2:g,usual);m.userData.both=[usual,exact];all.push(m);m.frustumCulled=false;m.name='real-houses';m.renderOrder=soft?-8:-9;m.onBeforeRender=(r,s,cam)=>{cam.getWorldPosition(U.eye.value);const q=out.still;own.frame.value.set(0,0);if(q&&A.setFromMatrixPosition(q.cam.matrixWorld).distanceTo(U.eye.value)<.05&&A.setFromMatrixColumn(q.cam.matrixWorld,2).dot(B.setFromMatrixColumn(cam.matrixWorld,2))>.999)own.frame.value.copy(q.frame);U.linear.value=kind==='film'&&r.getRenderTarget()&&!encoded()?1:0;m.material.uniformsNeedUpdate=true};return m},mesh=kind=>{const q=new T.Group();q.name='real-houses';q.add(one(kind,false));if(head.soft)q.add(one(kind,true));return q}
+ let back=false // free driving on the clean street: far bodies fill what the film never saw, behind all points
+ const out={get still(){return still},set still(v){still=v;out.pick()},get back(){return back},set back(v){back=!!v;out.pick()},pick(){const k=still||back?1:0;for(const m of all)if(m.material!==m.userData.both[k])m.material=m.userData.both[k]}}
+ const own={...U,pages:{value:pages},frame:{value:new T.Vector2}},A=new T.Vector3,B=new T.Vector3,all=[],make=(kind,soft,still,ground)=>new T.RawShaderMaterial({name:'real-houses-'+kind,glslVersion:T.GLSL3,uniforms:own,defines:{...(kind==='lamp'?{PLATE:1,LAMP:1}:kind==='plate'?{PLATE:1}:{}),...(soft?{SOFT:1}:{}),...(still?{STILL:1}:{}),...(ground?{GROUND:1}:{})},vertexShader:VERTEX,fragmentShader:FRAGMENT,side:T.FrontSide,depthTest:true,depthWrite:!soft,...(soft?{transparent:true,premultipliedAlpha:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendEquation:T.AddEquation}:{}),toneMapped:false,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:4})
+ const one=(kind,soft,ground)=>{const usual=make(kind,soft,false,ground),exact=make(kind,soft,true,ground),m=new T.Mesh(ground?g4:soft?g2:g,usual);m.userData.both=[usual,exact];all.push(m);m.frustumCulled=false;m.name='real-houses';m.renderOrder=soft?-8:-9;m.onBeforeRender=(r,s,cam)=>{cam.getWorldPosition(U.eye.value);const q=out.still;own.frame.value.set(0,0);if(q&&A.setFromMatrixPosition(q.cam.matrixWorld).distanceTo(U.eye.value)<.05&&A.setFromMatrixColumn(q.cam.matrixWorld,2).dot(B.setFromMatrixColumn(cam.matrixWorld,2))>.999)own.frame.value.copy(q.frame);U.linear.value=kind==='film'&&r.getRenderTarget()&&!encoded()?1:0;m.material.uniformsNeedUpdate=true};return m},mesh=kind=>{const q=new T.Group();q.name='real-houses';q.add(one(kind,false));if(g4)q.add(one(kind,false,true));if(head.soft)q.add(one(kind,true));return q}
  const body=mesh('film'),lamp=mesh('lamp'),plate=mesh('plate')
  // for the picture from the sun (real-light.js): closed bodies, and what has open places
  const closed=(head.triangles-(head.soft??0))*3,g3=new T.BufferGeometry();g3.setAttribute('position',g.attributes.position);g3.setIndex(new T.BufferAttribute(index.subarray(0,closed),1))
  const whole=new T.Mesh(g3,new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false})),leaves=new T.Mesh(g2,new T.RawShaderMaterial({name:'real-houses-shadow',glslVersion:T.GLSL3,uniforms:{pages:{value:pages},sunTo:{value:new T.Vector3(0,1,0)}},vertexShader:SHADOW,fragmentShader:HOLES,side:T.DoubleSide,colorWrite:false}));whole.frustumCulled=leaves.frustumCulled=false;leaves.visible=!!head.soft
- return Object.assign(out,{mesh:body,lamp,plate,shadow:{whole,leaves,box:head.box},head,pages,dispose(){g3.dispose();whole.material.dispose();leaves.material.dispose();g.dispose();g2.dispose();pages.dispose();for(const m of [body,lamp,plate]){m.removeFromParent();for(const c of m.children)for(const q of c.userData.both)q.dispose()}}})
+ return Object.assign(out,{mesh:body,lamp,plate,shadow:{whole,leaves,box:head.box},head,pages,dispose(){g4?.dispose();g3.dispose();whole.material.dispose();leaves.material.dispose();g.dispose();g2.dispose();pages.dispose();for(const m of [body,lamp,plate]){m.removeFromParent();for(const c of m.children)for(const q of c.userData.both??[])q.dispose()}}})
 }
 export async function loadHouses(renderer,base,U,encoded){
  const r=await bring(base+'houses.bin');if(!r)return null
- const file=parseHouses(await r.arrayBuffer()),picture=n=>bring(base+n).then(q=>{if(!q)throw Error(n+' is missing');return q.blob()}).then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'})),pictures=await Promise.all(file.head.pages.map((n,i)=>Promise.all([picture(n),file.head.holes?.[i]?picture(file.head.holes[i]):null])));return realHouses(renderer,file,pictures,U,encoded)
+ const street=await loadStreet(base),file=parseHouses(await r.arrayBuffer()),picture=n=>bring(base+n).then(q=>{if(!q)throw Error(n+' is missing');return q.blob()}).then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'})),pictures=await Promise.all(file.head.pages.map((n,i)=>Promise.all([picture(n),file.head.holes?.[i]?picture(file.head.holes[i]):null]))); const h=realHouses(renderer,file,pictures,U,encoded,street?.file)
+ // 0: the ground as filmed, 1: the clean street
+ let now=-1;if(street){const s=h.street=realStreet(renderer,street.file,street.pictures,U,encoded),old=[h.mesh,h.lamp,h.plate].map(g=>g.children[1]);h.mesh.add(s.film);h.lamp.add(s.lamp);h.plate.add(s.plate);const end=h.dispose;h.dispose=()=>{s.dispose();end()};h.clean=v=>{U.clean.value=v;if(v===now)return;now=v;for(const m of old)m.visible=v<1;s.show(v>0)};h.clean(0)}
+ return h
 }

@@ -117,7 +117,7 @@ function smokedRear(m,lod){
  const base=m.onBeforeCompile
  m.onBeforeCompile=(s,r)=>{base.call(m,s,r)
   s.vertexShader='varying float vLensZ;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLensZ=position.z;')
-  s.fragmentShader='varying float vLensZ;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nif(vLensZ>.6)diffuseColor=vec4(.045,.004,.003,max(diffuseColor.a,.74));')}
+  s.fragmentShader='varying float vLensZ;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nif(vLensZ>.6)diffuseColor=vec4(.20,.007,.005,max(diffuseColor.a,.80));')}
  m.customProgramCacheKey=()=>'car-lens'+lod
 }
 // Rear privacy tint: behind the B pillar (z > zp) the glass is much darker. One material per (zp, dents) pair.
@@ -286,7 +286,7 @@ export function garage(loader){
   for(const s of[-1,1]){turns[s].visible=false;root.add(turns[s])}
   u.turns=turns
   for(const g of[running,brake,turns[-1],turns[1]])g.scale.setScalar(sc)
-  const L=e.lamps,sx=v=>v*sc
+  const L=e.lamps,sx=v=>v*sc;u.spots={front:L.front.map(p=>p.map(sx)),rear:L.rear.map(p=>p.map(sx))}
   const plates=[]
   const ev=EV.has(e.key),reg=plateRegion(u.region,ev)
   const addPlate=(p,rear)=>{

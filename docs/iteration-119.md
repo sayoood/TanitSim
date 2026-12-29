@@ -201,6 +201,20 @@ In the page: `src/real-world.js` (replay, taking over, changes), `src/real-view.
 - **No surface sends back more light than fresh snow.** At night the light pass divided the filmed colour by the light under which it was filmed. Under the sill of a house or on a car this gave a reflectance above 1, and a red car glowed. The limit is 0.85 now, and the low beam has a cut-off.
 - **One graphics card, several projects.** Two trainings at the same time stopped each other for lack of memory. All sessions on this computer now take a common lock file first.
 
+## After the owner watched the film (29 December)
+
+The measured values were good, but a person saw faults at once: smeared arrows and signs, sliding people, wheels that did not turn, cars half inside each other, black rear lamps, a patchy sun, a road with spotted snow. The answer, in the order of its effect:
+
+- **The ground is drawn, not filmed**, for every eye that is not the exact replay: `real/street.py` makes it from a plan, `src/real-street.js` draws it. Lines are stored as a distance to their edge, signs come from the catalogue.
+- **Calm ways** (`real/calm.py`): one camera knows the direction to a far car well and its distance badly. The tracks are solved again with true sizes and possible movements. The exact replay keeps the raw ones.
+- **`tidy`, `novel` and `eased`** in `src/real-view.js` decide who is seen: filmed points in the exact replay, drawn street and models on calm ways everywhere else, also when only the weather is changed.
+- **Nobody over a kerb**: `onroad` in `calm.py` for the stored ways, `kerbRoom` in `src/real-world.js` for our car and for cars after the end of their track. An island is passed on the right.
+- **Who turns left, waits** (`oncoming`), our own car and delayed filmed cars.
+- **Contact shadows are part of the ground shader.** A flat sheet below a car disappears in a slope, and then the car floats.
+- **Rear lamps** (`tools/car-lamps.py`), head light with an even beam, glow at the lamps of the model.
+
+What to take from it: a high PSNR says nothing about the parts that no film picture shows. Look at a film as a film, from above as well, and turn every fault that you see into a test (`tests/filmreview119.test.mjs`). A check of stored data is not enough: two faults only existed in the running simulation.
+
 ## Privacy
 
 The videos show real people and number plates. Plates and faces are blurred before any training. The videos, the worlds made from them and the pictures of them stay on this computer and are not in the public repository. See [repository.md](repository.md).
