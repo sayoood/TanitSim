@@ -6,6 +6,7 @@ import {spawn} from 'node:child_process'
 import {join} from 'node:path'
 import {availableParallelism} from 'node:os'
 import {repo} from './home.mjs'
+import {ToolError} from './mcp.mjs'
 import {share} from './stats.mjs'
 const pub=f=>join(repo,'public',f),program=name=>join(repo,'gym','bin',name+(process.platform==='win32'?'.exe':''))
 export const threads=()=>Math.max(1,Math.min(8,Math.floor(availableParallelism()*2/3)))
@@ -58,8 +59,8 @@ export const HALLS={
 }
 export const hallOfModel=name=>Object.keys(HALLS).find(h=>HALLS[h].models.includes(name))??null
 export const shippedFile=name=>pub(name+'.bin')
-const about='The programs of the halls are built from source: sh gym/build.sh native (needs "pip install ziglang"). The task names of the learning lab (lane_keep, ebrake, ...) work without them.'
-export function need(hall){const h=HALLS[hall];if(!existsSync(program(h.exe)))throw Error('The program '+h.exe+' of this hall is not on this computer. '+about);return h}
+const about='Build the programs of the halls once: sh gym/build.sh native (needs "pip install ziglang"), or use a copy of TanitSim that has them (docs/agent.md). The task names of the learning lab (lane_keep, ebrake, ...) work without them.'
+export function need(hall){const h=HALLS[hall];if(!existsSync(program(h.exe)))throw new ToolError('The program '+h.exe+' of this hall is not in '+join(repo,'gym','bin')+'. '+about);return h}
 export const available=()=>Object.keys(HALLS).filter(h=>existsSync(program(HALLS[h].exe)))
 /** Runs one of the fixed commands; answers with its text. */
 export function run(hall,args,{signal,cwd}={}){

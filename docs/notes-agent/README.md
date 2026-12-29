@@ -202,3 +202,23 @@ Limits, fixed before the change, and what was measured (same folder, same hour, 
 - A broken file of the simulator does not end the server. The call says what is wrong.
 - Before Node 22.15 the reading ahead is left out. The first answers are still fast, the first call is slow on such a drive. Not tested, no such version is here.
 - After a change of a tool: `node agent/server.mjs --write-tools`. A test fails when `tools.json` is old, and the server says so at the start.
+
+## Pictures in a fresh download, and a copy on the local disk (29 December 2026)
+
+Found when the owner connected Claude Code and the tools were used from there for the first time.
+
+- **Fault:** the 3D page loads all its textures first. `public/streetRough.png` is not in the public repository, because its rights are not confirmed. Without it the page never became ready, so `look` gave no answer to anybody who downloaded TanitSim from GitHub. We did not notice, because our own folders have the file.
+- **Repair:** a plain grey of 8 x 8 points stands in for this one texture, the same grey as in our public films. If another texture is missing, the page now says which one, instead of waiting. A test compares the textures of `src/world.js` with `.gitignore`, so the next file that is left out needs a stand-in too.
+- **Two messages** called a missing package and missing hall programs "a fault of the server". They now say what is missing and what to do.
+- **Copy:** `tools/agent-local.mjs` puts the program on a local disk (docs/agent.md).
+
+Checked in a copy with only the files of the repository and `playwright-core`:
+
+| | Before | Now |
+|---|---|---|
+| First picture | no answer | 35.7 s |
+| Second picture, another case | no answer | 1.6 s |
+| Example video, 30 pictures | worked | 25.2 s, with a second test beside it |
+
+- The first picture took 103 s in an earlier run on the same computer, when the graphics programs were not compiled yet. 35.7 s is with these compiled programs, so a new computer needs longer.
+- Not checked: whether the normal 3D view of `index.html` also waited for ever. It uses the same function, so the repair is there as well.

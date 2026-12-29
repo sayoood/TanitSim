@@ -16,6 +16,7 @@ export const load=()=>loading??=(async()=>{
  await ahead(['agent/app.mjs','agent/calm.json',...['sim.js','site.js','story.js','ncap.js','studio.js','rl-env.js','rl-core.js','agent-run.js'].map(f=>'src/'+f)])
  app=await import('./app.mjs')
  if(defs.length&&JSON.stringify(app.definitions())!==JSON.stringify(defs))console.error('agent/tools.json is older than the tools. Run: node agent/server.mjs --write-tools')
+ app.compare().then(n=>{if(n.files.length)console.error('This program is a copy, and '+n.files.length+' files of the project folder are newer (tools/agent-local.mjs)')}).catch(()=>{})
  return app
 })()
 let defs;try{defs=JSON.parse(readFileSync(own('tools.json'),'utf8'))}catch{defs=[];defs=(await load()).definitions()}

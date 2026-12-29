@@ -147,6 +147,24 @@ test('the first answers need only a few small files, and the tools described the
  say({id:1,method:'initialize',params:{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'t',version:'1'}}});say({id:2,method:'tools/call',params:{name:'find',arguments:{what:'places'}}});say({id:3,method:'tools/list',params:{}});await until(3);p.stdin.end();await new Promise(r=>p.on('exit',r))
  const l=out.trim().split('\n').map(x=>JSON.parse(x));assert.deepEqual(l.map(m=>m.id),[1,3,2]);assert.equal(l[1].result.tools.length,tools.length);assert.ok(!l[2].result.isError)
 })
+test('a local copy has the program and nothing private, and knows what is newer in the project folder',async()=>{
+ const {copy,MARK}=await import('../tools/agent-local.mjs'),{existsSync,mkdirSync,readFileSync,utimesSync,writeFileSync}=await import('node:fs'),from=join(home,'project'),to=join(home,'copy'),put=(f,t='x')=>{mkdirSync(join(from,f,'..'),{recursive:true});writeFileSync(join(from,f),t)}
+ for(const f of ['agent/home.mjs','agent/ahead.mjs'])put(f,readFileSync(new URL('../'+f,import.meta.url),'utf8'))
+ for(const f of ['src/sim.js','server.mjs','package.json','public/a.jpg','gym/bin/a.exe','gym/bin/a.pdb','Keys.txt','laptop/film.mp4','public/real/village/film.json','agent-data/records.jsonl','docs/a.md','.git/config'])put(f)
+ const one=await copy(from,to);assert.equal(one.files,7);for(const f of ['Keys.txt','laptop','public/real','agent-data','docs','.git','gym/bin/a.pdb'])assert.ok(!existsSync(join(to,f)),f)
+ put('src/sim.js','changed');rmSync(join(from,'public/a.jpg'));const two=await copy(from,to);assert.deepEqual([two.copied,two.removed],[1,1]);assert.equal(readFileSync(join(to,'src/sim.js'),'utf8'),'changed');assert.equal((await copy(from,to)).copied,0)
+ await assert.rejects(copy(from,join(from,'inside')),/outside/);mkdirSync(join(home,'other'));writeFileSync(join(home,'other','mine.txt'),'x');await assert.rejects(copy(from,join(home,'other')),/not empty/);assert.ok(existsSync(join(home,'other','mine.txt')));assert.equal(JSON.parse(readFileSync(join(to,MARK),'utf8')).for,from)
+ // The copy keeps its data in the project folder. Only a file that is different and newer there is reported.
+ const ask=()=>new Promise(r=>{const env={...process.env};delete env.TANITSIM_AGENT_HOME;const p=spawn(process.execPath,['--input-type=module','-e',"const h=await import(process.argv[1]),{ahead}=await import(process.argv[2]);await ahead(['src/sim.js']);await h.compare();console.log(JSON.stringify([h.home,h.newer.files]))",new URL('file:///'+join(to,'agent/home.mjs')).href,new URL('file:///'+join(to,'agent/ahead.mjs')).href],{env});let t='';p.stdout.on('data',d=>t+=d);p.on('exit',()=>r(JSON.parse(t)))}),old=new Date(Date.now()-864e5),later=new Date(Date.now()+6e4)
+ assert.deepEqual(await ask(),[join(from,'agent-data'),[]]);put('src/sim.js','older work');utimesSync(join(from,'src/sim.js'),old,old);assert.deepEqual((await ask())[1],[]);utimesSync(join(from,'src/sim.js'),later,later);assert.deepEqual((await ask())[1],['src/sim.js'])
+ // Copied again from a folder that is itself behind: the notice stays.
+ const behind=join(home,'behind');for(const f of ['agent/home.mjs','agent/ahead.mjs','src/sim.js']){mkdirSync(join(behind,f,'..'),{recursive:true});writeFileSync(join(behind,f),readFileSync(join(to,f)))}
+ await copy(behind,to,{project:from});assert.deepEqual((await ask())[1],['src/sim.js']);writeFileSync(join(behind,'src/sim.js'),'older work');await copy(behind,to,{project:from});assert.deepEqual((await ask())[1],[])
+})
+test('the 3D world has a stand-in for every picture that the public repository leaves out',()=>{
+ const text=readFileSync(new URL('../src/world.js',import.meta.url),'utf8'),left=readFileSync(new URL('../.gitignore',import.meta.url),'utf8').split(/\r?\n/),used=[...text.matchAll(/'([\w./-]+\.(?:png|jpg))'/g)].map(m=>m[1]),plain=[...text.matchAll(/'([\w./-]+)':'data:image/g)].map(m=>m[1]),need=[...new Set(used.filter(f=>left.includes('public/'+f)))]
+ assert.ok(used.length>20);assert.deepEqual(need,['streetRough.png']);assert.deepEqual(plain,need)
+})
 test('modules read ahead are the files on the disk, with everything they import',async()=>{
  const {ahead,textOf}=await import('../agent/ahead.mjs'),{repo}=await import('../agent/home.mjs'),n=await ahead(['agent/engine.mjs']);assert.ok(n>40,n+' files')
  for(const f of ['agent/engine.mjs','src/agent-run.js','src/ncap.js','src/sim.js'])assert.equal(textOf(join(repo,f)),readFileSync(join(repo,f),'utf8'),f)

@@ -96,3 +96,14 @@ So few agents show whether something works and roughly what it costs. They do no
 - The version of the simulator is the same, so stored results stay valid.
 - For you: when you change a tool in `agent/tools/`, run `node agent/server.mjs --write-tools`. A test reminds you.
 - The owner ordered the merge into `main` in the chat with me ("yes merge"), and also that I copy the 11 files of this branch into the main project folder, because Claude Code starts the server from there. Before that, 8 of them were there and the same as `main` at `c119245`, 3 were new. No other file of your folder was touched. This was an exception; I still only read there.
+
+## Missing texture and local copy, branch `agent-local`, 29 December 2026
+
+- The owner ordered both after the first use in Claude Code ("Do both"). Reasons and numbers: last section of `docs/notes-agent/README.md`.
+- **Please look at `src/world.js`, function `assets()`:** three lines, a plain grey when `public/streetRough.png` is missing. With the file nothing changes. A fresh clone gave no 3D picture before.
+- `agent/`: clear messages when `playwright-core` or the hall programs are missing. New tool `tools/agent-local.mjs`: a copy of the program on a local disk for the agent server. It copies only named program folders, never `Keys.txt`, `public/real/`, `laptop/` or `agent-data/`; a test checks this.
+- On the laptop Claude Code starts the server from such a copy, `C:\TanitSim-agent`. The results still go to `agent-data/` of the main project folder. No file of your folder was changed for this. `.mcp.json` stays as it is.
+- When you change modules of the simulator, the copy does not follow by itself. The overview of `find` then says so and names the command.
+- The owner ordered the merge into `main` in the chat with me ("Merge it"). Your two commits of the afternoon (filmed streets) were already in `main`. No file was changed on both sides. Before the push I tested the merged state on the local disk without the private files, because your changes in `src/view.js` and mine in `src/world.js` meet in the 3D picture.
+- I did not copy anything into your folder this time. These 15 files are new for you with the next `git pull`.
+- Your changes give the simulator a new version (`x6tnt3e3`), so stored results of agents are calculated again.
