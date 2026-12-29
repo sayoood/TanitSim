@@ -213,6 +213,7 @@ The measured values were good, but a person saw faults at once: smeared arrows a
 - **Contact shadows are part of the ground shader.** A flat sheet below a car disappears in a slope, and then the car floats.
 - **Rear lamps** (`tools/car-lamps.py`), head light with an even beam, glow at the lamps of the model and only to the side where the lamp shines.
 - **Borrowed walls**: a wall without film takes the picture of its front. If it runs the other way, posters are mirrored: `real/readable.py`.
+- **No way back to the old ground.** Who took the wheel in another weather saw the old, blurred ground for a second, because the change always began at zero: `cleanShare` in `src/real-world.js`. Only the moving film showed it, single pictures did not.
 - **A guard rail is steel**, not paint on a wall: `real/guardrail.py`.
 - **A sun needs exact walls.** Film points beside the road give ragged shadows, so the clean models lead as soon as the look has a sun (`houses?.clean` in `src/real-view.js`), also on the filmed way.
 - **Needles are dark.** A frosted conifer is nearly white in the film, and its summer rule made it lime green. `GREEN` in `real/houses.py` is darker now. Twigs and leaves send back at most 14 % of a lamp's light.

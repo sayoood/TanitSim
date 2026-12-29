@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import {pathToFileURL} from 'node:url'
-import {loadReal,redLines,vary,blocked,floorFor} from '../src/real-world.js'
+import {loadReal,redLines,vary,blocked,floorFor,cleanShare} from '../src/real-world.js'
 import {createSim,step,pilot,zones} from '../src/sim.js'
 import {takeWheel} from '../src/site.js'
 import {parseStreet} from '../src/real-street.js'
@@ -104,4 +104,10 @@ test('the halo of a car lamp shows only to the side where the lamp shines',()=>{
  const src=fs.readFileSync(new URL('../src/cars.js',import.meta.url),'utf8');assert.match(src,/new T\.Sprite\(beam\(hex,op,z\)\)/);assert.match(src,/scale\*=smoothstep\(\.08,\.45,dot\(normalize\(modelMatrix\[2\]\.xyz\)/)
  const three=fs.readFileSync(new URL('../vendor/three.module.min.js',import.meta.url),'utf8');assert.ok(three.includes('vec2 alignedPosition =')) // the place in the shader of three.js where the rule goes in
  assert.match(fs.readFileSync(new URL('../src/real-view.js',import.meta.url),'utf8'),/f=facing\(own_\(x,y\+p\[1\],z\)/)
+})
+
+test('taking the wheel in another weather never brings the old ground back',()=>{
+ assert.equal(cleanShare(true,0),0,'the exact replay shows the film');assert.equal(cleanShare(true,1),1,'another weather shows the drawn street')
+ for(let t=5;t<7;t+=1/30)assert.equal(cleanShare(false,1,{t,taken:5}),1,'and it stays when somebody takes the wheel')
+ let last=0;for(let t=5;t<7;t+=1/30){const s=cleanShare(false,0,{t,taken:5});assert.ok(s>=last&&s<=1);last=s}assert.equal(last,1);assert.equal(cleanShare(false,0,{}),1)
 })

@@ -1,7 +1,7 @@
 {
  "title": "TanitSim technical report",
  "build": "0.119.0",
- "tests": {"total": 905, "pass": 900, "skip": 5, "fail": 0},
+ "tests": {"total": 906, "pass": 901, "skip": 5, "fail": 0},
  "size": {
   "src": 384,
   "srcMB": 4.6

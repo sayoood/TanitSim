@@ -105,6 +105,8 @@ export function parting(ego,at,heading){
 }
 /** 1 for a camera whose picture reaches far beyond what the film saw at this place (a side or rear camera, a very wide lens), 0 for one that looks along the filmed way.
  *  heading: where the camera looks, half: half its angle of view. Houses close beside the car smear in such pictures, so the clean models lead there. */
+/** How much of the drawn street is shown. On the filmed way only a changed weather asks for it. Who takes the wheel gets it within .9 s, but never less than the weather had shown before: the old ground must not come back for a moment. */
+export const cleanShare=(follows,air,{t=0,taken=null,replay=false}={})=>follows?air:taken!=null&&!replay?Math.max(air,Math.min(1,Math.max(0,(t-taken)/.9))):1
 export function aside(ego,at,heading,half){
  const {x,z,h}=ego;let k=0,best=1e18;for(let i=0;i<x.length;i++){const a=at.x-x[i],b=at.z-z[i],d=a*a+b*b;if(d<best){best=d;k=i}}
  const u=max(0,min(1,(abs(atan2(sin(heading-h[k]),cos(heading-h[k])))+half-.87)/.14));return u*u*(3-2*u)

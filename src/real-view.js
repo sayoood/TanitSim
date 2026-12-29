@@ -2,7 +2,7 @@
 // Everything is drawn with camera colours. Meshes of TaniWorld are lit by the filmed street itself: a small cube picture of it is taken while driving.
 import * as T from 'three'
 import {readWorld,realSplats} from './real-splats.js'
-import {floorFor,covered,glowAt,recorded,filmed,unfilmed,aloft,astray,turned,parting,aside,atTime,bring} from './real-world.js'
+import {cleanShare,floorFor,covered,glowAt,recorded,filmed,unfilmed,aloft,astray,turned,parting,aside,atTime,bring} from './real-world.js'
 import {realSolid} from './real-solid.js'
 import {parseDetail,passing,realDetail,realPlate} from './real-detail.js'
 import {realLight} from './real-light.js'
@@ -98,7 +98,7 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  // In the exact replay such a car is carried from 1.4 s before, and every oncoming vehicle in its last metres: its film pixels travel on its simple shape (real-detail.js), and neither points nor a model are drawn
  let moment=0,carrying=false,me=null
  const carried=a=>carrying&&filming&&data?.follows&&!a.paint&&a.real>0&&(moment>a.sides?.after-1.4||passing(a,me))
- let novel=0,tidy=0; // share of the clean street in this picture
+ let novel=0,tidy=0,air=0; // share of the clean street in this picture, and what the chosen weather alone asks for
  const eyeAt=new T.Vector3(0,-1e6,0),strange=a=>!carried(a)&&api.models!==false&&unseen(a)&&(!api.standing||a.sides?.none||api.standing(a)),unseen=a=>(!(filming&&data?.follows)||moment>a.sides?.after||!(filming&&data?.follows)&&eyeAt.y>-1e5&&unfilmed(a,eyeAt,splat?.uniforms.leave.value.y>0))
  /** Does a model that should stand in for a filmed vehicle still load? Its film points show until then; a recording waits. */
  const lacking=sim=>api.models!==false&&!!api.standing&&sim.cars.some(a=>a.real>0&&(a.x-sim.ego.x)**2+(a.z-sim.ego.z)**2<330**2&&!carried(a)&&!a.sides?.none&&unseen(a)&&!api.standing(a))
@@ -118,9 +118,9 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  /** Places, looks, lights and shadows for one moment. */
  function update(sim,w,far,eyes){
   if(!splat||id!==sim.world.real.id)return null
-  if(eyes)eyeAt.setFromMatrixPosition(eyes.matrixWorld);const side=looking(sim,eyes);splat.uniforms.leave.value.set(...(api.leave??leaving(sim,eyeAt,side)));{const R=sim.site.real,q=R.replay?atTime(sim.world.real.scene.ego,R.t):null;moment=R.t;const W=w.real??{},on=!!q&&!R.apart&&side<.5&&hypot(sim.ego.x-q.x,sim.ego.z-q.z)<.6;novel=on&&houses?.clean&&W.look&&W.look!=='filmed'&&LOOKS[W.look]?clamp(clamp(W.mix??1,0,1)*3-1,0,1):0;if(houses?.clean&&!api.leave&&LOOKS[W.look]?.sun){const v=splat.uniforms.leave.value;v.y=max(v.y,clamp(clamp(W.mix??1,0,1)*3-1,0,1)*api.around)}/* a hard sun needs exact walls: film points beside the road get ragged shadows, so the models lead */data.follows=on&&novel<.5/* another weather on the filmed way: ground and road users of that weather are drawn, the film has only its own */} // the exact replay shows filmed road users only; not so a camera at the side of the car (R.apart, real/data.mjs)
+  if(eyes)eyeAt.setFromMatrixPosition(eyes.matrixWorld);const side=looking(sim,eyes);splat.uniforms.leave.value.set(...(api.leave??leaving(sim,eyeAt,side)));{const R=sim.site.real,q=R.replay?atTime(sim.world.real.scene.ego,R.t):null;moment=R.t;const W=w.real??{},on=!!q&&!R.apart&&side<.5&&hypot(sim.ego.x-q.x,sim.ego.z-q.z)<.6;air=houses?.clean&&W.look&&W.look!=='filmed'&&LOOKS[W.look]?clamp(clamp(W.mix??1,0,1)*3-1,0,1):0;novel=on?air:0;if(houses?.clean&&!api.leave&&LOOKS[W.look]?.sun){const v=splat.uniforms.leave.value;v.y=max(v.y,clamp(clamp(W.mix??1,0,1)*3-1,0,1)*api.around)}/* a hard sun needs exact walls: film points beside the road get ragged shadows, so the models lead */data.follows=on&&novel<.5/* another weather on the filmed way: ground and road users of that weather are drawn, the film has only its own */} // the exact replay shows filmed road users only; not so a camera at the side of the car (R.apart, real/data.mjs)
   // the ground: as filmed through the lens of the film, clean for every other eye; after taking the wheel it changes within a second
-  tidy=0;if(houses?.clean){const F=sim.site.real;tidy=api.ground??(filming&&(data.follows||novel>0)?novel:F.taken!=null&&!F.replay?clamp((F.t-F.taken)/.9,0,1):1);houses.clean(tidy);houses.back=tidy>.5&&filming}relight.uniforms.neat.value=houses&&tidy>.5?1:0;
+  tidy=0;if(houses?.clean){const F=sim.site.real;tidy=api.ground??cleanShare(filming&&(data.follows||novel>0),air,F);houses.clean(tidy);houses.back=tidy>.5&&filming}relight.uniforms.neat.value=houses&&tidy>.5?1:0;
   splat.still=null;if(houses)splat.still=houses.still=filming&&data.follows&&eyes?{cam:eyes,up:data.scene.camera.up,frame:data.frame??=new T.Vector2(data.scene.camera.cx??960,data.scene.camera.cy??540).divideScalar(data.scene.camera.f)}:null
   const U=splat.uniforms,R=w.real??{},L=LOOKS[R.look]??LOOKS.filmed,k=clamp(R.mix??1,0,1),e=sim.ego,pure=!!sim.site.real.replay&&!Object.values(sim.site.real.edits?.actors??{}).some(e=>e&&(e.hide||e.swap||e.kind));me=e;carrying=filming&&data.follows&&pure&&(L===LOOKS.filmed||k<=0)&&(R.neutral||!!detail&&R.detail!==false);now={...L,k};seen.clear();const actorsNow=new Map();for(const a of sim.cars)if(a.realId!=null)actorsNow.set(a.realId,a)
   for(const a of [...sim.cars,...sim.people]){if(!natural(a)||!(a.real>0)||carried(a))continue;E.set(a.pitch??0,-a.h,0);m.compose(v.set(a.x,a.ground,a.z),q.setFromEuler(E),one);splat.place(a.real,m);splat.paint(a.real,a.paint??null,a.paint?[a.l,a.w,a.height]:undefined,a.tone);const o=data.actorOf?.get(a.real),g=o?.lit,s=o?.swing,t=sim.site.real.t,x=s?again(s.t,t):0;splat.lit(a.real,g?valueAt(g,t):0,s?valueAt({t:s.t,v:s.a},x):0,s?valueAt({t:s.t,v:s.b},x):0);seen.add(a.real)}
