@@ -11,6 +11,12 @@ Table~\ref{tab:tools} shows the tools and what their definitions cost, Table~\re
 \rows{tab-calls.tex}\bottomrule\end{tabularx}\end{minipage}
 \end{table}
 
+\textbf{Training in all five halls.} Table~\ref{tab:halls} shows one short training per hall, started and judged through the tools. It proves that the way works, not that a minute is enough. The whole trip comes close to the shipped network fast, because it copies two finished teachers. The car door and the plug need far longer. A second training that went on from the first, and the second skill of the charging hall, were tested too: the older skill stayed at exactly 96.0\,\%.
+
+\begin{table}[h]\centering\small\caption{One short training per hall on the laptop, judged on starts that training never saw. Only for the steering error a lower number is better.}\label{tab:halls}
+\begin{tabular}{@{}llrrrr@{}}\toprule\textbf{Hall} & \textbf{Judged by} & \textbf{Minutes} & \textbf{Million steps} & \textbf{Short training} & \textbf{Shipped}\\\midrule
+\rows{tab-halls.tex}\bottomrule\end{tabular}\end{table}
+
 \subsection{Agents with tools and agents with the source code}
 \label{sec:agents}
 Seven tasks were given to new agents (Claude Sonnet) that did not know the project: six questions with one right answer, and one tuning task judged on held-out cases. Two agents had only the tools, two had only the source code and a shell. Both kinds had the same text of the tasks.

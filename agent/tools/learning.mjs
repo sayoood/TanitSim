@@ -14,7 +14,7 @@ const PRE={lane_keep:{algo:'ppo',steps:100000},ebrake:{algo:'ppo',steps:100000,e
 const curve=(rows,n=8)=>{const r=rows.filter(r=>r.success!==undefined||r.main!==undefined);if(r.length<=n)return r;return Array.from({length:n},(_,i)=>r[Math.round(i*(r.length-1)/(n-1))])}
 /** A training in five lines: where it is, the curve, what the curve says. */
 export function trainingText(t,j){
- const o=t.job.recipe,h=o.hall?HALLS[o.hall]:null,rows=curve(t.rows),last=rows.at(-1),val=r=>h?r.main:100*r.success,unit=h?' '+h.unit:' %'
+ const o=t.job.recipe,h=o.hall?{...HALLS[o.hall],...HALLS[o.hall].live}:null,rows=curve(t.rows),last=rows.at(-1),val=r=>h?r.main:100*r.success,unit=h?' '+h.unit:' %'
  const notes=t.rows.filter(r=>r.note).map(r=>r.note+(r.success!==undefined?' '+pct(r.success):'')),copied=[...new Set(notes.map(n=>n.replace(/ [\d.]+ %$/,'')))]
  const all=t.rows.filter(r=>r.success!==undefined||r.main!==undefined),low=h?.better==='low',best=all.length?all.reduce((a,b)=>(low?val(b)<val(a):val(b)>val(a))?b:a):null
  const third=all.slice(-Math.max(2,Math.round(all.length/3))),flat=all.length>=6&&Math.abs(val(third.at(-1))-val(third[0]))<(h?Math.max(.02*Math.abs(val(all[0])),.2):4)
@@ -27,7 +27,7 @@ export function trainingText(t,j){
 }
 const train={
  name:'train',title:'Train a network',
- description:'Reinforcement learning (RL) training as a background job: a driving task of the learning lab or a robot skill of the five halls (steering wheel, car door, mirrors, truck). Stops by itself when it is good or stuck. Gives a job id and, at the end, a model id for evaluate, test_stack and drive.',
+ description:'Reinforcement learning (RL) training as a background job: a driving task of the learning lab or a robot skill of the five halls (steering wheel, car door, car trip, charging, mirrors, truck). Stops by itself when it is good or stuck. Gives a job id and, at the end, a model id for evaluate, test_stack and drive.',
  input:{type:'object',additionalProperties:false,required:['task'],properties:{
   task:{type:'string',enum:[...Object.keys(TASKS),...Object.keys(HALLS).filter(h=>HALLS[h].train).map(h=>'hall:'+h)],description:'Lab task or hall'},
   algo:{type:'string',enum:['ppo','sac','td3','dqn','cem','es'],description:'Lab only. Default ppo'},

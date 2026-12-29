@@ -122,6 +122,16 @@ test('a short training runs as a job, stops, goes on and gives a network',async(
  assert.equal(g.status,'completed',JSON.stringify(g));assert.match(g.result.content[0].text,/model-\w+/);const id=/model-\w+/.exec(g.result.content[0].text)[0];assert.match(await text('evaluate',{model:id,episodes:4}),/success/);assert.match(await text('job',{do:'status',id:t.taskId}),/After 3000 of 3000 steps/)
  assert.match(await text('train',{task:'ebrake',steps:3000,minutes:1,seed:2}),/Trained before/)
 })
+test('every hall can be trained, and a training writes only into its own folder',async t=>{
+ const {HALLS,available,trainArgs}=await import('../agent/halls.mjs');for(const [k,h] of Object.entries(HALLS))assert.ok(h.train&&h.row&&h.eval,k)
+ const here=available();if(!here.length)return t.skip('the programs of the halls are not on this computer')
+ for(const k of here)for(const from of [undefined,join(home,'before.bin')])for(const options of k==='charging'?[{},{skill:2}]:[{}]){
+  const {args}=trainArgs(k,join(home,'job'),{minutes:1,options,from}),all=args.filter(a=>/^resume=/.test(a)),shipped=args.filter(a=>a.includes('public')&&/policy|lib/.test(a))
+  assert.equal(args[0],'train',k);assert.ok(args.includes(join(home,'job','model.bin')),k);assert.ok(args.includes('log='+join(home,'job','log.jsonl')));assert.ok(args.includes('seconds=60'));assert.ok(shipped.every(a=>/^(resume|teacher2?|look)=/.test(a)),k+' must only read shipped networks: '+shipped)
+  assert.ok(all.length<=1,k+' starts from one network');if(from)assert.equal(all[0],'resume='+from);assert.ok(!args.some(a=>a.startsWith('skill=')))
+ }
+ assert.match(await wrong('train',{task:'hall:charging',options:{skill:3}}),/skill must be a number from 1 to 2/)
+})
 test('HTTP: headers must fit the body, other web pages stay outside',async()=>{
  const web=http.createServer((q,s)=>serveHttp(server,q,s)).listen(0,'127.0.0.1');await new Promise(r=>web.once('listening',r));const url='http://127.0.0.1:'+web.address().port+'/mcp',body={jsonrpc:'2.0',id:5,method:'tools/call',params:{name:'find',arguments:{},_meta:meta()}},H={'Content-Type':'application/json','MCP-Protocol-Version':'2026-07-28','Mcp-Method':'tools/call','Mcp-Name':'find'},post=(h,b=body)=>fetch(url,{method:'POST',headers:h,body:JSON.stringify(b)})
  const ok=await post(H);assert.equal(ok.status,200);assert.match((await ok.json()).result.content[0].text,/TanitSim/);const no=await post({...H,'Mcp-Name':'drive'});assert.equal(no.status,400);assert.equal((await no.json()).error.code,-32020)

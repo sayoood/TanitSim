@@ -150,3 +150,20 @@ Repair: scenarios are drawn, then cases within each one; and with fewer than six
 ## A real phone drive through the tool (29 December 2026)
 
 Two seconds of a real drive (Android phone, 1920 x 1080, 30 pictures a second) were converted with one call of `convert` to the OX03C10. The tool gives the same sharpness as the camera page gave for this drive before: 60.0 % of the real imager. It found and took off the sharpening of the phone (4.0 x). The picture was looked at beside the original. The video is private and not part of the repository.
+
+## Training in all five halls through the tools (29 December 2026)
+
+A check before the end showed two gaps: no training in a hall had been started through the tool, and the charging hall and the whole trip could only be judged. Both can be trained now. One short training per hall, seed 1, on the laptop, judged with `evaluate`:
+
+| Hall | Judged by | Minutes | Million steps | Short training | Shipped network |
+|---|---|---|---|---|---|
+| Hall 1, steering wheel (`hall:wheel`) | steering error, degrees | 1 | 8.4 | 2.21 | 0.21 |
+| Hall 2, car door (`hall:car-door`) | got in, % | 1 | 3 | 0 | 100 |
+| Hall 2, whole trip (`hall:car-trip`) | whole trip, % | 1.5 | 3 | 92.2 | 98.5 |
+| Hall 3, plug in (`hall:charging`) | plugged in, % | 8.5 | 18.2 | 0.9 | 96.0 |
+| Hall 4, looking (`hall:look`) | right, % | 1 | 2.4 | 8.5 | 84.9 |
+| Hall 5, mirrors of the truck (`hall:truck`) | right, % | 1 | 2.2 | 9.2 | 82.5 |
+
+- Charging was trained for 1.5 minutes and then 7 minutes more with `from`. In practice 13.6 % were right at the end, from the whole start only 0.9 %. The curve still rises.
+- The second skill of the charging hall (`"options": {"skill": 2}`), 2 minutes: finishing right in 1.4 %. The older skill stayed at 96.0 %, as it must, because its weights are frozen.
+- A short training shows that the way works. It is not a finished network. Data: `data/halls.json`.

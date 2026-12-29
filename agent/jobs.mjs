@@ -40,7 +40,7 @@ export const jobDir=id=>folder('jobs',id)
 /** What the files of a training say. */
 export function readTraining(id){
  const dir=join(home,'jobs',id);if(!existsSync(join(dir,'job.json')))return null
- const job=JSON.parse(readFileSync(join(dir,'job.json'),'utf8')),hall=job.recipe.hall,rows=hall?lines(join(dir,'log.jsonl')).map(r=>({seconds:r.s??r.t,...HALLS[hall].row(r)})):lines(join(dir,'progress.jsonl'))
+ const job=JSON.parse(readFileSync(join(dir,'job.json'),'utf8')),hall=job.recipe.hall,rows=hall?lines(join(dir,'log.jsonl')).map(r=>({seconds:r.s??r.t,...HALLS[hall].row(r,job.recipe.options)})):lines(join(dir,'progress.jsonl'))
  const end=existsSync(join(dir,'end.json'))?JSON.parse(readFileSync(join(dir,'end.json'),'utf8')):null,file=hall?newest(dir):join(dir,'model.json')
  const pid=existsSync(join(dir,'pid'))?+readFileSync(join(dir,'pid'),'utf8'):0,done=rows.findLast(r=>r.done),running=!end&&!done&&pid&&alive(pid)&&!live.get(id)?.gone
  return {id,dir,job,rows,file,ready:existsSync(file),state:end?.state??(done?'completed':running?'working':'interrupted'),why:done?.done??end?.why??null}
