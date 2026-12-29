@@ -1,0 +1,1076 @@
+[
+ {
+  "name": "find",
+  "title": "Find",
+  "reads": true,
+  "repeatable": true,
+  "always": true,
+  "description": "Search TanitSim: scenarios (NCAP), places, training tasks and halls, models, camera imagers, stacks and their parameters, earlier runs, guides, statistics of the tool calls. Without arguments: an overview. Start here.",
+  "input": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "what": {
+     "type": "string",
+     "enum": [
+      "scenarios",
+      "places",
+      "tasks",
+      "models",
+      "imagers",
+      "stacks",
+      "runs",
+      "guides",
+      "callstats",
+      "lessons"
+     ]
+    },
+    "query": {
+     "type": "string",
+     "description": "Words that must fit, e.g. \"pedestrian night\"; a guide by its name gives its text"
+    },
+    "limit": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 80,
+     "default": 20
+    }
+   }
+  },
+  "example": {
+   "what": "scenarios",
+   "query": "bicyclist"
+  }
+ },
+ {
+  "name": "recall",
+  "title": "Recall lessons",
+  "reads": true,
+  "repeatable": true,
+  "always": true,
+  "description": "Memory: lessons from earlier sessions that fit a task, tested ones first. Call it once before a new kind of work. Lessons marked ✓ were confirmed by the simulator on held-out cases; notes are unproven.",
+  "input": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "task"
+   ],
+   "properties": {
+    "task": {
+     "type": "string",
+     "description": "What you are about to do, in a few words"
+    },
+    "limit": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 20,
+     "default": 5
+    }
+   }
+  },
+  "example": {
+   "task": "tune AEB for pedestrians"
+  }
+ },
+ {
+  "name": "test_stack",
+  "title": "Test a driving stack",
+  "reads": false,
+  "repeatable": true,
+  "always": true,
+  "description": "Test, score or compare a driving stack (AEB, ACC, lane keeping, own controller, own program, trained network) in NCAP scenarios with full vehicle physics. Gives points, false alarms in harmless twins and the worst cases. Known cases come from the store at once.",
+  "input": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "stack": {
+     "type": [
+      "string",
+      "object"
+     ],
+     "description": "Who drives: \"assist\" (what each protocol asks for), functions joined with + from cruise, aeb, acc, elk, lka, isa, \"pilot\", a code-/model- id, \"http://127.0.0.1:<port>/...\", or {\"assist\":\"aeb+elk\",\"params\":{\"aeb.ttc\":1.2}}, {\"code\":\"code-...\",\"base\":\"aeb+elk\",\"params\":{}} (own code on top of built-in functions)",
+     "default": "assist"
+    },
+    "against": {
+     "type": [
+      "string",
+      "object"
+     ],
+     "description": "Second stack for a paired comparison on the same cases"
+    },
+    "scenarios": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1,
+     "maxItems": 60,
+     "default": [
+      "all"
+     ],
+     "description": "Ids, groups or words: [\"CPNA-25\",\"bicyclist\"]; also single cases: [\"CCRs v=10,20,30\"], [\"CPNA-25 v=20:60:10 impact=25\"]"
+    },
+    "vary": {
+     "type": "object",
+     "description": "One number of the stack, several values: {\"aeb.ttc\":\"0.8:1.4:0.1\"} or {\"aeb.ttc\":[0.9,1.2]}. One result line per value"
+    },
+    "set": {
+     "type": "string",
+     "enum": [
+      "nominal",
+      "grid"
+     ],
+     "default": "nominal",
+     "description": "nominal: one case per scenario, seconds. grid: all speeds and offsets of the protocols, about a minute"
+    },
+    "split": {
+     "type": "string",
+     "enum": [
+      "dev",
+      "held-out"
+     ],
+     "default": "dev",
+     "description": "held-out: only to confirm a finished stack; answers with totals, looks are counted"
+    },
+    "limit": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 905,
+     "description": "At most this many cases, spread over the scenarios"
+    },
+    "show": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 40,
+     "default": 5,
+     "description": "How many failed cases to list"
+    }
+   }
+  },
+  "example": {
+   "stack": "aeb+elk",
+   "scenarios": [
+    "pedestrian"
+   ],
+   "set": "grid"
+  }
+ },
+ {
+  "name": "search_failures",
+  "title": "Search for failures",
+  "repeatable": true,
+  "description": "Search critical scenarios: find where a driving stack crashes. Spends a fixed number of runs in one scenario, also between the grid points, and tells the failure rate, the limit from which it fails, the worst and the mildest case.",
+  "input": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "scenario"
+   ],
+   "properties": {
+    "scenario": {
+     "type": "string",
+     "description": "One scenario id, e.g. CPNCO-50 (find {\"what\":\"scenarios\"})"
+    },
+    "stack": {
+     "type": [
+      "string",
+      "object"
+     ],
+     "description": "Who drives: \"assist\" (what each protocol asks for), functions joined with + from cruise, aeb, acc, elk, lka, isa, \"pilot\", a code-/model- id, \"http://127.0.0.1:<port>/...\", or {\"assist\":\"aeb+elk\",\"params\":{\"aeb.ttc\":1.2}}, {\"code\":\"code-...\",\"base\":\"aeb+elk\",\"params\":{}} (own code on top of built-in functions)",
+     "default": "assist"
+    },
+    "ranges": {
+     "type": "object",
+     "description": "Limits per parameter, e.g. {\"v\":[20,60],\"side\":\"far\"}. Default: the whole range"
+    },
+    "budget": {
+     "type": "integer",
+     "minimum": 8,
+     "maximum": 400,
+     "default": 60,
+     "description": "Number of runs"
+    }
+   }
+  },
+  "example": {
+   "scenario": "CCFtap",
+   "stack": "aeb+elk",
+   "ranges": {
+    "v": [
+     10,
+     25
+    ]
+   }
+  }
+ },
+ {
+  "name": "tune",
+  "title": "Tune numbers",
+  "repeatable": true,
+  "description": "Tune, optimise or calibrate numbers of a driving stack with few runs: many candidates on few cases, the best on all development cases, and a last check of the winner on held-out cases. For built-in functions (aeb.ttc, aeb.decel, acc.gap, elk.margin, elk.time, lka.line) and for params of an own controller.",
+  "input": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "ranges"
+   ],
+   "properties": {
+    "ranges": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2
+     },
+     "description": "Name to [lowest, highest], e.g. {\"aeb.ttc\":[0.8,2.5]}"
+    },
+    "stack": {
+     "type": [
+      "string",
+      "object"
+     ],
+     "description": "Who drives: \"assist\" (what each protocol asks for), functions joined with + from cruise, aeb, acc, elk, lka, isa, \"pilot\", a code-/model- id, \"http://127.0.0.1:<port>/...\", or {\"assist\":\"aeb+elk\",\"params\":{\"aeb.ttc\":1.2}}, {\"code\":\"code-...\",\"base\":\"aeb+elk\",\"params\":{}} (own code on top of built-in functions)",
+     "default": "assist"
+    },
+    "scenarios": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1,
+     "maxItems": 60,
+     "default": [
+      "all"
+     ],
+     "description": "Ids, groups or words: [\"CPNA-25\",\"bicyclist\"]; also single cases: [\"CCRs v=10,20,30\"], [\"CPNA-25 v=20:60:10 impact=25\"]"
+    },
+    "candidates": {
+     "type": "integer",
+     "minimum": 4,
+     "maximum": 60,
+     "default": 18
+    },
+    "starts": {
+     "type": "array",
+     "items": {
+      "type": "object"
+     },
+     "maxItems": 12,
+     "description": "Own guesses to try first, e.g. [{\"aeb.ttc\":1.1}]. Good guesses save runs. Settings from confirmed lessons are tried by themselves"
+    },
+    "objective": {
+     "type": "string",
+     "enum": [
+      "score",
+      "safety",
+      "calm"
+     ],
+     "default": "score",
+     "description": "score = safety x calm"
+    }
+   }
+  },
+  "example": {
+   "ranges": {
+    "aeb.ttc": [
+     0.8,
+     2.5
+    ]
+   },
+   "scenarios": [
+    "pedestrian",
+    "bicyclist"
+   ]
+  }
+ },
+ {
+  "name": "inspect",
+  "title": "Look into a result",
+  "reads": true,
+  "repeatable": true,
+  "description": "Explain one result: why a case failed (time line, braking, criteria), what is in a suite, search, tuning, drive, controller, model, job or lesson, or what differs between two ids.",
+  "input": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "An id from an earlier answer, or a case such as \"CPNA-25 v=40 impact=25\""
+    },
+    "stack": {
+     "type": [
+      "string",
+      "object"
+     ],
+     "description": "For a case: who drives",
+     "default": "assist"
+    },
+    "compare": {
+     "type": "string",
+     "description": "Second id: shows the difference in settings and results"
+    }
+   }
+  },
+  "example": {
+   "id": "CCFtap v=20",
+   "stack": "aeb+elk"
+  }
+ },
+ {
+  "name": "drive",
+  "title": "Free drive",
+  "repeatable": true,
+  "description": "Run a free simulation drive in a town, country road, motorway, race track or car park with traffic, people and events, driven by the built-in pilot or by a stack. Gives distance, contacts, time to collision, comfort and events. Several seeds give a rate.",
+  "input": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "place"
+   ],
+   "properties": {
+    "place": {
+     "type": "string",
+     "description": "Name of a place, e.g. \"Little Germany\", \"Ring Motorway\", \"Tanit Garage\" (find {\"what\":\"places\"})"
+    },
+    "traffic": {
+     "type": "string",
+     "enum": [
+      "none",
+      "light",
+      "normal",
+      "busy"
+     ],
+     "default": "normal"
+    },
+    "events": {
+     "type": "boolean",
+     "description": "Sudden events: jaywalkers, animals, breakdowns"
+    },
+    "friction": {
+     "type": "number",
+     "minimum": 0.05,
+     "maximum": 1.2,
+     "description": "Grip of the road: 1 dry, 0.45 wet, 0.25 snow, 0.12 ice"
+    },
+    "speed": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 200,
+     "description": "Speed at the start, km/h"
+    },
+    "seconds": {
+     "type": "number",
+     "minimum": 1,
+     "maximum": 600,
+     "default": 60
+    },
+    "seeds": {
+     "type": "array",
+     "items": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 999999
+     },
+     "minItems": 1,
+     "maxItems": 40,
+     "default": [
+      1
+     ],
+     "description": "One run per seed; equal seeds give equal traffic"
+    },
+    "stack": {
+     "type": [
+      "string",
+      "object"
+     ],
+     "description": "Who drives: \"assist\" (what each protocol asks for), functions joined with + from cruise, aeb, acc, elk, lka, isa, \"pilot\", a code-/model- id, \"http://127.0.0.1:<port>/...\", or {\"assist\":\"aeb+elk\",\"params\":{\"aeb.ttc\":1.2}}, {\"code\":\"code-...\",\"base\":\"aeb+elk\",\"params\":{}} (own code on top of built-in functions)",
+     "default": "pilot"
+    },
+    "parking": {
+     "type": "string",
+     "description": "A parking task of the Tanit Garage, e.g. \"Reverse into bay\"; \"bay\" parks at the roadside in a town"
+    },
+    "style": {
+     "type": "string",
+     "enum": [
+      "race",
+      "drift",
+      "trail"
+     ],
+     "description": "Special pilots for Tanit Ring and Off-road Park"
+    }
+   }
+  },
+  "example": {
+   "place": "Street Life",
+   "seconds": 60,
+   "seeds": [
+    1,
+    2,
+    3
+   ]
+  }
+ },
+ {
+  "name": "world",
+  "title": "Act in a world",
+  "description": "Drive yourself, step by step: open a world, act for some seconds, read the scene. A car that follows the lane does the fine work; you set speed and lane, or pedals and steering. The id stays valid, also after a restart, because the world is played again from its actions.",
+  "input": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "do"
+   ],
+   "properties": {
+    "do": {
+     "type": "string",
+     "enum": [
+      "open",
+      "act",
+      "close"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "description": "World to act in (from open)"
+    },
+    "place": {
+     "type": "string",
+     "description": "Name of a place, e.g. \"Little Germany\", \"Ring Motorway\", \"Tanit Garage\" (find {\"what\":\"places\"})"
+    },
+    "traffic": {
+     "type": "string",
+     "enum": [
+      "none",
+      "light",
+      "normal",
+      "busy"
+     ],
+     "default": "normal"
+    },
+    "events": {
+     "type": "boolean",
+     "description": "Sudden events: jaywalkers, animals, breakdowns"
+    },
+    "friction": {
+     "type": "number",
+     "minimum": 0.05,
+     "maximum": 1.2,
+     "description": "Grip of the road: 1 dry, 0.45 wet, 0.25 snow, 0.12 ice"
+    },
+    "speed": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 200,
+     "description": "Speed at the start, km/h"
+    },
+    "seed": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 999999,
+     "default": 1
+    },
+    "seconds": {
+     "type": "number",
+     "minimum": 0.1,
+     "maximum": 30,
+     "default": 3,
+     "description": "act: how long"
+    },
+    "kmh": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 250,
+     "description": "act: wanted speed; 0 stops"
+    },
+    "lane": {
+     "type": "string",
+     "enum": [
+      "keep",
+      "left",
+      "right"
+     ],
+     "description": "act: change lane once"
+    },
+    "steer": {
+     "type": "number",
+     "minimum": -1,
+     "maximum": 1,
+     "description": "act: own steering, left is positive"
+    },
+    "throttle": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "brake": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "reverse": {
+     "type": "boolean"
+    },
+    "care": {
+     "type": "boolean",
+     "default": true,
+     "description": "act: the car still brakes for others when kmh is used"
+    },
+    "until": {
+     "type": "string",
+     "enum": [
+      "stop"
+     ],
+     "description": "act: end early when the car stands"
+    }
+   }
+  },
+  "example": {
+   "do": "open",
+   "place": "Ring Motorway",
+   "traffic": "light"
+  }
+ },
+ {
+  "name": "train",
+  "title": "Train a network",
+  "description": "Reinforcement learning (RL) training as a background job: a driving task of the learning lab or a robot skill of the five halls (steering wheel, car door, car trip, charging, mirrors, truck). Stops by itself when it is good or stuck. Gives a job id and, at the end, a model id for evaluate, test_stack and drive.",
+  "input": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "task"
+   ],
+   "properties": {
+    "task": {
+     "type": "string",
+     "enum": [
+      "lane_keep",
+      "follow",
+      "highway",
+      "race",
+      "drift",
+      "trail",
+      "park_bay",
+      "park_parallel",
+      "park_guided",
+      "ebrake",
+      "hall:wheel",
+      "hall:car-door",
+      "hall:car-trip",
+      "hall:charging",
+      "hall:look",
+      "hall:truck"
+     ],
+     "description": "Lab task or hall"
+    },
+    "algo": {
+     "type": "string",
+     "enum": [
+      "ppo",
+      "sac",
+      "td3",
+      "dqn",
+      "cem",
+      "es"
+     ],
+     "description": "Lab only. Default ppo"
+    },
+    "steps": {
+     "type": "integer",
+     "minimum": 1000,
+     "maximum": 5000000,
+     "description": "Lab: most control steps"
+    },
+    "minutes": {
+     "type": "number",
+     "minimum": 0.2,
+     "maximum": 600,
+     "description": "Most minutes. Default lab 10, hall 5"
+    },
+    "seed": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9999,
+     "default": 1
+    },
+    "env": {
+     "type": "object",
+     "description": "Lab: {\"reward\":\"safe\"|\"comfort\"|\"sport\"|{term:weight}, \"observation\":[...]}; find {\"what\":\"tasks\",\"query\":\"ebrake\"} lists them"
+    },
+    "config": {
+     "type": "object",
+     "description": "Lab: numbers of the algorithm, e.g. {\"lr\":0.0003,\"hidden\":[64,64]}"
+    },
+    "options": {
+     "type": "object",
+     "description": "Hall: named numbers, e.g. {\"goal\":0,\"kl\":0.02}"
+    },
+    "imitate": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 200,
+     "description": "Lab: first copy this many drives of the built-in pilot. Often the fastest start"
+    },
+    "from": {
+     "type": "string",
+     "description": "Go on from this model id"
+    },
+    "stop_at": {
+     "type": "number",
+     "minimum": 0.1,
+     "maximum": 1,
+     "default": 0.95,
+     "description": "Lab: stop when two checks reach this success"
+    },
+    "patience": {
+     "type": "integer",
+     "minimum": 2,
+     "maximum": 100,
+     "default": 8,
+     "description": "Lab: stop after so many checks without progress"
+    }
+   }
+  },
+  "example": {
+   "task": "ebrake",
+   "steps": 80000,
+   "env": {
+    "reward": "safe"
+   }
+  }
+ },
+ {
+  "name": "evaluate",
+  "title": "Evaluate a network",
+  "repeatable": true,
+  "description": "Judge, benchmark or compare trained networks and policies on starts that training never saw: success rate with its 95 % range, reasons of failure, and a paired comparison. For lab models, hall policies and the shipped ones.",
+  "input": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "model"
+   ],
+   "properties": {
+    "model": {
+     "type": "string",
+     "description": "model- id, a shipped name (lane-ship, brake-ship, gym-policy-0, rig-policy-2, look-policy, truck-policy ...) or \"pilot:<task>\""
+    },
+    "against": {
+     "type": "string",
+     "description": "Second network of the same task"
+    },
+    "episodes": {
+     "type": "integer",
+     "minimum": 4,
+     "maximum": 4096,
+     "description": "Default lab 48, hall about 500"
+    },
+    "seed": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 99000000,
+     "description": "Lab: the episodes start from the seeds seed, seed+1, ... Default 2000000; training uses 1 to 999999, its checks 1000000 on"
+    },
+    "vehicle": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 20,
+     "description": "Hall truck: 0 car ... 16 road train"
+    }
+   }
+  },
+  "example": {
+   "model": "brake-ship",
+   "against": "pilot:ebrake"
+  }
+ },
+ {
+  "name": "job",
+  "title": "Background jobs",
+  "repeatable": true,
+  "description": "Status, progress, wait, stop or resume of background jobs (trainings, long tests, conversions). wait returns when the job ends, at the latest after some seconds.",
+  "input": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "do": {
+     "type": "string",
+     "enum": [
+      "list",
+      "status",
+      "wait",
+      "stop",
+      "resume"
+     ],
+     "default": "list"
+    },
+    "id": {
+     "type": "string"
+    },
+    "seconds": {
+     "type": "number",
+     "minimum": 1,
+     "maximum": 110,
+     "default": 50,
+     "description": "wait: longest time"
+    }
+   }
+  },
+  "example": {
+   "do": "wait",
+   "id": "train-abc234"
+  }
+ },
+ {
+  "name": "save",
+  "title": "Save a controller or scenario",
+  "repeatable": true,
+  "description": "Store an own driving controller (JavaScript) or an own scenario (OpenSCENARIO XML 1.x, OpenSCENARIO DSL 2 or JSON) and get an id for test_stack, search, tune, drive. Checked at once. The guide \"controller\" shows the interface.",
+  "input": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "what"
+   ],
+   "properties": {
+    "what": {
+     "type": "string",
+     "enum": [
+      "controller",
+      "scenario"
+     ]
+    },
+    "text": {
+     "type": "string",
+     "maxLength": 400000,
+     "description": "controller: function drive(o, memory){ return {accel, steer} }, called 20 times a second"
+    },
+    "file": {
+     "type": "string",
+     "description": "Instead of text: a file on this computer"
+    },
+    "title": {
+     "type": "string",
+     "maxLength": 120
+    }
+   }
+  },
+  "example": {
+   "what": "controller",
+   "title": "brake early",
+   "text": "function drive(o){const near=o.objects.find(p=>p.x>0&&p.x<o.v*2&&Math.abs(p.y)<1.5);return near?{accel:-8,steer:o.base.steer}:o.base}"
+  }
+ },
+ {
+  "name": "export",
+  "title": "Export files",
+  "repeatable": true,
+  "description": "Write a file for other tools: a scenario as OpenSCENARIO XML or DSL, the map as OpenDRIVE, a run as CSV, JSON or MCAP (ROS 2 messages for Foxglove). Answers with the path.",
+  "input": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "format"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "A case (\"CCRs v=50\"), a scenario-, drive-, world- or model- id"
+    },
+    "format": {
+     "type": "string",
+     "enum": [
+      "openscenario",
+      "openscenario2",
+      "opendrive",
+      "csv",
+      "json",
+      "mcap"
+     ]
+    },
+    "stack": {
+     "type": [
+      "string",
+      "object"
+     ],
+     "description": "Who drives, for csv, json and mcap of a case",
+     "default": "assist"
+    },
+    "version": {
+     "type": "string",
+     "enum": [
+      "1.2",
+      "1.3",
+      "1.4",
+      "1.7",
+      "1.8",
+      "1.9"
+     ],
+     "description": "OpenSCENARIO 1.2–1.4 (default 1.4), OpenDRIVE 1.7–1.9 (default 1.9)"
+    },
+    "file": {
+     "type": "string",
+     "description": "Full path of a new file. Default: a name in the folder of the exports"
+    }
+   }
+  },
+  "example": {
+   "id": "CPNCO-50 v=40",
+   "format": "openscenario"
+  }
+ },
+ {
+  "name": "convert",
+  "title": "Convert a real drive",
+  "repeatable": true,
+  "description": "Camera converter: turn a real drive video (smartphone, GoPro, dashcam) into the picture of an automotive imager: resolution, field of view, exposure, colour filter, shutter, noise. Without file: only the prediction what a camera pair can reach, at once. The result stays on this computer.",
+  "input": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "source"
+   ],
+   "properties": {
+    "file": {
+     "type": "string",
+     "description": "Path of the video (.mp4, .mov, .webm) or \"example\""
+    },
+    "source": {
+     "type": "string",
+     "description": "Camera of the video: phone, phone73, phoneWide, iphone15, gopro, goproLinear, dashcam4k, dashcam, web, straight"
+    },
+    "imager": {
+     "type": "string",
+     "default": "ox03c10",
+     "description": "Target, e.g. ox03c10, imx728, ar0820 (find {\"what\":\"imagers\"}); \"all\" without file compares all"
+    },
+    "lens": {
+     "type": "string",
+     "enum": [
+      "far",
+      "main60",
+      "main70",
+      "wide",
+      "plain"
+     ],
+     "default": "main60",
+     "description": "main60 is the usual one"
+    },
+    "scene": {
+     "type": "string",
+     "enum": [
+      "sun",
+      "cloud",
+      "shade",
+      "dusk",
+      "street",
+      "dark"
+     ],
+     "default": "cloud",
+     "description": "Light on the street"
+    },
+    "pattern": {
+     "type": "string",
+     "enum": [
+      "RGGB",
+      "RCCB",
+      "RCCG",
+      "RYYCy",
+      "RCCC",
+      "MONO"
+     ]
+    },
+    "shutter": {
+     "type": "string",
+     "enum": [
+      "rolling",
+      "global"
+     ],
+     "default": "rolling"
+    },
+    "size": {
+     "type": "string",
+     "pattern": "^\\d{3,5}x\\d{3,5}$",
+     "default": "1920x1080",
+     "description": "Prediction only: size of the video, e.g. 3840x2160. It decides the sharpness"
+    },
+    "hfov": {
+     "type": "number",
+     "minimum": 15,
+     "maximum": 170,
+     "description": "Field of view of the source in degrees, when it is known"
+    },
+    "seconds": {
+     "type": "number",
+     "minimum": 0.1,
+     "maximum": 3600,
+     "description": "Convert only the first seconds"
+    },
+    "picture": {
+     "type": "boolean",
+     "default": false,
+     "description": "Also return one picture before | after"
+    }
+   }
+  },
+  "example": {
+   "source": "phone",
+   "imager": "imx728",
+   "lens": "main60"
+  }
+ },
+ {
+  "name": "look",
+  "title": "Look at a run",
+  "reads": true,
+  "repeatable": true,
+  "description": "Render 3D pictures (screenshots) of a case, drive or world at given moments. A picture costs about 300 tokens; text answers of the other tools are exact, use this for what numbers do not show.",
+  "input": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "A case (\"CPNA-25 v=40\"), a scenario-, drive- or world- id"
+    },
+    "stack": {
+     "type": [
+      "string",
+      "object"
+     ],
+     "description": "For a case: who drives",
+     "default": "assist"
+    },
+    "t": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 600
+     },
+     "minItems": 1,
+     "maxItems": 4,
+     "description": "Seconds, up to 4 moments. Default: the contact, or the middle; a world: now"
+    },
+    "view": {
+     "type": "string",
+     "enum": [
+      "drone",
+      "front",
+      "cabin"
+     ],
+     "default": "drone"
+    },
+    "size": {
+     "type": "string",
+     "enum": [
+      "small",
+      "large"
+     ],
+     "default": "small",
+     "description": "640 x 360 or 1280 x 720"
+    },
+    "night": {
+     "type": "boolean"
+    },
+    "rain": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    }
+   }
+  },
+  "example": {
+   "id": "CCFtap v=20",
+   "stack": "aeb+elk",
+   "t": [
+    3
+   ]
+  }
+ },
+ {
+  "name": "remember",
+  "title": "Keep, check or retire a lesson",
+  "repeatable": true,
+  "description": "Memory: add one lesson that helps later sessions, check it with its test, or retire it. With a test {\"better\": stack, \"than\": stack, \"scenarios\": [...]} or {\"models\":[better, worse]} the simulator itself confirms or refutes it at once on held-out cases. Say what to do and when, not what happened.",
+  "input": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "do"
+   ],
+   "properties": {
+    "do": {
+     "type": "string",
+     "enum": [
+      "add",
+      "check",
+      "retire"
+     ]
+    },
+    "text": {
+     "type": "string",
+     "minLength": 12,
+     "maxLength": 300,
+     "description": "add: one sentence, at most 300 characters. retire: the reason"
+    },
+    "scope": {
+     "type": "string",
+     "maxLength": 120,
+     "description": "When it holds, e.g. \"AEB, crossing pedestrians, 20-60 km/h\""
+    },
+    "tags": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 8
+    },
+    "evidence": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 8,
+     "description": "Ids of runs"
+    },
+    "test": {
+     "type": "object",
+     "description": "See above. Optional \"measure\": \"all\" | \"safety\" | \"calm\""
+    },
+    "id": {
+     "type": "string",
+     "description": "check, retire: the lesson; check without id tests all that are open or old"
+    }
+   }
+  },
+  "example": {
+   "do": "add",
+   "text": "Start emergency lane keeping earlier: elk.margin 0.4 instead of 0.15.",
+   "scope": "lane departure",
+   "test": {
+    "better": {
+     "assist": "assist",
+     "params": {
+      "elk.margin": 0.4
+     }
+    },
+    "than": "assist",
+    "scenarios": [
+     "Lane departure"
+    ]
+   }
+  }
+ }
+]

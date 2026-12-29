@@ -14,6 +14,8 @@ An AI agent can use the simulator through tools, a person sees the same runs in 
 
 Protocol: Model Context Protocol 2026-07-28, also 2025-11-25 and older. Tested with Node 26. Pictures and camera conversion also need Google Chrome. No other packages.
 
+If the program lies in the folder of a cloud drive, the first call can take about 20 s, because the simulator is loaded from there. Later calls do not wait.
+
 ## The page
 
 `node agent/server.mjs --http`, then open `http://127.0.0.1:4180/agent.html`. Left: every call of every agent. Right: its result, the lessons, running jobs, and a place to try a tool. Middle: each run in 3D, repeated step by step from its commands. A click on a square of a test shows that case.
