@@ -12,6 +12,8 @@ const LINK=/\bfrom\s*['"](\.[^'"]+)['"]|^\s*import\s*['"](\.[^'"]+)['"]|\bimport
 const read=f=>{if(!asked.has(f))asked.set(f,readFile(f,'utf8').then(t=>{texts.set(f,t);return t},()=>null));return asked.get(f)}
 /** The text of a file that was read ahead, or undefined. */
 export const textOf=f=>texts.get(f)
+/** The paths of all files that were read ahead. */
+export const readAhead=()=>[...texts.keys()]
 /** Reads these files (paths inside the program) and everything they import. */
 export async function ahead(files){
  if(!node.registerHooks)return 0      // before Node 22.15: everything works, only slower on such a drive

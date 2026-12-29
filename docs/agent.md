@@ -12,9 +12,18 @@ An AI agent can use the simulator through tools, a person sees the same runs in 
 | An agent with a shell only | `node agent/client.mjs` lists the tools, `node agent/client.mjs test_stack '{"stack":"aeb+elk"}'` calls one |
 | A program | `import {connect} from './agent/client.mjs'` |
 
-Protocol: Model Context Protocol 2026-07-28, also 2025-11-25 and older. Tested with Node 26. Pictures and camera conversion also need Google Chrome. No other packages.
+Protocol: Model Context Protocol 2026-07-28, also 2025-11-25 and older. Tested with Node 26. Pictures and camera conversion also need Google Chrome and the package `playwright-core` (`npm install`). The halls need their programs (`sh gym/build.sh native`). All other tools need no packages.
 
-If the program lies in the folder of a cloud drive, the first call can take about 20 s, because the simulator is loaded from there. Later calls do not wait.
+The first picture on a computer takes one to two minutes, because the graphics programs are compiled. Later pictures take seconds.
+
+## When the program lies in a cloud drive
+
+There the first call can take about 20 s, and pictures can fail, because hundreds of files are read. Use a copy on a local disk:
+
+1. `node tools/agent-local.mjs C:/TanitSim-agent --for="<project folder>"` makes the copy (about 650 MB) and later brings it up to date. Run it in a folder that has `node_modules` and `gym/bin`, then the copy has them too.
+2. In the project folder: `claude mcp add --scope local tanitsim -- node C:/TanitSim-agent/agent/server.mjs`. This entry is only for you and goes before `.mcp.json`.
+
+Results and lessons stay in `agent-data/` of the project folder. The copy does not follow the project by itself: when modules there are newer, the overview of `find` says so and names the command. Only program folders are copied, never keys, real drives or `agent-data/`.
 
 ## The page
 

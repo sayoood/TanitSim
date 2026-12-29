@@ -5,7 +5,7 @@ import {ToolError} from '../mcp.mjs'
 import {fingerprint,folder,repo,version} from '../home.mjs'
 import {get,put} from '../store.mjs'
 import {closest} from '../schema.mjs'
-import {convert as convertVideo,pictures} from '../page.mjs'
+import {convert as convertVideo,isOpen,pictures} from '../page.mjs'
 import {recording} from './library.mjs'
 import {long,stackSchema} from './shared.mjs'
 import {join,num,pct} from '../say.mjs'
@@ -15,7 +15,8 @@ const look={
  description:'Render 3D pictures (screenshots) of a case, drive or world at given moments. A picture costs about 300 tokens; text answers of the other tools are exact, use this for what numbers do not show.',
  input:{type:'object',additionalProperties:false,required:['id'],properties:{id:{type:'string',description:'A case ("CPNA-25 v=40"), a scenario-, drive- or world- id'},stack:{...stackSchema,default:'assist',description:'For a case: who drives'},t:{type:'array',items:{type:'number',minimum:0,maximum:600},minItems:1,maxItems:4,description:'Seconds, up to 4 moments. Default: the contact, or the middle; a world: now'},view:{type:'string',enum:['drone','front','cabin'],default:'drone'},size:{type:'string',enum:['small','large'],default:'small',description:'640 x 360 or 1280 x 720'},night:{type:'boolean'},rain:{type:'number',minimum:0,maximum:1}}},
  example:{id:'CCFtap v=20',stack:'aeb+elk',t:[3]},
- run:(a,ctx)=>long(ctx,{id:'job-'+fingerprint({t:'look',a,n:get(a.id)?.acts?.length,v:version()}),title:'look at '+a.id,recipe:{tool:'look',...a},work:async()=>{
+ run:(a,ctx)=>long(ctx,{id:'job-'+fingerprint({t:'look',a,n:get(a.id)?.acts?.length,v:version()}),title:'look at '+a.id,recipe:{tool:'look',...a},work:async c=>{
+  if(!isOpen('world'))c?.progress?.(0,1,'starting the 3D page; the first picture on a computer takes one to two minutes, the next ones seconds')
   const r=await recording(a.id,a.stack,ctx),end=r.commands.length/60,times=(a.t??[r.o&&r.name.startsWith('world-')?end:r.contact??end/2]).map(t=>Math.min(t,end)),[width,height]=a.size==='large'?[1280,720]:[640,360]
   const shots=await pictures(r,{times,view:a.view,width,height,weather:{...(a.night?{hour:22}:{hour:13}),...(a.rain?{rain:a.rain,clouds:.8}:{})}})
   return {text:r.title+' · '+a.view+' view at '+shots.map(s=>'t='+s.t+' s ('+(Math.abs(s.ego[3])*3.6).toFixed(0)+' km/h)').join(', '),pictures:shots.map(s=>({data:s.data})),refs:[r.name],data:shots.map(({data,...s})=>s)}

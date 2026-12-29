@@ -2,7 +2,7 @@
 import {existsSync,readFileSync,readdirSync,writeFileSync} from 'node:fs'
 import {basename,dirname,extname,isAbsolute,join as path} from 'node:path'
 import {ToolError} from '../mcp.mjs'
-import {fingerprint,folder,repo,version} from '../home.mjs'
+import {copyOf,fingerprint,folder,newer,repo,version} from '../home.mjs'
 import {find as search,get,near,put,recentCalls} from '../store.mjs'
 import {caseName,calm,ncapGroups,ncapScenarios,parseCase} from '../cases.mjs'
 import {ASSISTS,KNOBS,label} from '../stack.mjs'
@@ -39,7 +39,7 @@ const lookFor={
  input:{type:'object',additionalProperties:false,properties:{what:{type:'string',enum:[...Object.keys(SHELVES),'lessons']},query:{type:'string',description:'Words that must fit, e.g. "pedestrian night"; a guide by its name gives its text'},limit:{type:'integer',minimum:1,maximum:80,default:20}}},
  example:{what:'scenarios',query:'bicyclist'},
  run(a){
-  if(!a.what&&!a.query)return {text:join('TanitSim: '+ncapScenarios.length+' NCAP scenarios ('+ncapGroups.map(g=>g.replace('Frontal: ','')).join('; ')+') with '+calm.length+' harmless twins, '+places.length+' places, '+Object.keys(TASKS).length+' lab tasks, '+available().length+' halls ready, '+Object.keys(IM.IMAGERS).length+' imagers.','Store: '+runs()+' runs, '+lessons().length+' lessons (recall {"task":"your goal"}).',
+  if(!a.what&&!a.query)return {text:join('TanitSim: '+ncapScenarios.length+' NCAP scenarios ('+ncapGroups.map(g=>g.replace('Frontal: ','')).join('; ')+') with '+calm.length+' harmless twins, '+places.length+' places, '+Object.keys(TASKS).length+' lab tasks, '+available().length+' halls ready, '+Object.keys(IM.IMAGERS).length+' imagers.','Store: '+runs()+' runs, '+lessons().length+' lessons (recall {"task":"your goal"}).',newer.files.length&&'This program is a copy, and '+newer.files.length+' files of the project folder are newer. '+(path(copyOf.from)===path(copyOf.for)?'Bring':'It is made from '+copyOf.from+'; bring that folder to the newest state first. Then bring')+' the copy up to date and start the server again: node "'+path(copyOf.from,'tools','agent-local.mjs')+'" "'+repo+'" --for="'+copyOf.for+'"',
    'Shelves: '+[...Object.keys(SHELVES),'lessons'].join(', ')+'. Example: find {"what":"scenarios","query":"pedestrian"}','Guides (find {"what":"guides","query":"<name>"}): '+guides().map(g=>g.name).join(', '))}
   const words=(a.query??'').toLowerCase().split(/\s+/).filter(Boolean),hit=([n,t])=>words.every(w=>(n+' '+t).toLowerCase().includes(w))
   if(a.what==='guides'||!a.what){const g=guides().find(g=>g.name===(a.query??'').trim().toLowerCase());if(g)return {text:g.text,refs:[]}

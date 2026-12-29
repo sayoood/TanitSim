@@ -19,5 +19,5 @@ export async function stage(canvas){
 }
 // Without a window: agent.html?view has only the canvas.
 if(typeof document!=='undefined'&&new URLSearchParams(location.search).has('view')){
- document.body.className='bare';const s=await stage(document.getElementById('world'));globalThis.agentStage=s
+ document.body.className='bare';globalThis.agentStage=await stage(document.getElementById('world')).catch(e=>{globalThis.agentFault=e?.message??String(e);throw e})
 }

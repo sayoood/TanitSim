@@ -7,14 +7,16 @@ import {join} from 'node:path'
 import {createRequire} from 'node:module'
 import {host} from './web.mjs'
 import {repo} from './home.mjs'
+import {ToolError} from './mcp.mjs'
 const files=new Map(),QUIET=600000;let open=null,timer=null,line=Promise.resolve()
 // The server of the program, plus single files that the user named. A file has a random address and can only be read.
 async function start(){
- const {chromium}=createRequire(join(repo,'x.js'))('playwright-core'),server=await host(0,(q,s)=>{
+ let chromium;try{({chromium}=createRequire(join(repo,'x.js'))('playwright-core'))}catch{throw new ToolError('Pictures and conversions need the package playwright-core, which is not in '+repo+'. Run "npm install" there, or use a copy of the program that has it (docs/agent.md). All other tools work without it.')}
+ const server=await host(0,(q,s)=>{
   const f=files.get(/^\/agent-file\/([a-f0-9]+)$/.exec(q.url)?.[1]);if(!f)return false
   s.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':statSync(f).size,'Cache-Control':'no-store'});createReadStream(f).pipe(s);return true
  })
- // An own profile in the folder for temporary files keeps the compiled graphics programs: the first picture ever takes about a minute, later starts some seconds.
+ // An own profile in the folder for temporary files keeps the compiled graphics programs: the first picture ever takes one to two minutes, later starts some seconds.
  const options={channel:'chrome',headless:true,viewport:{width:640,height:360},acceptDownloads:true,args:['--disk-cache-size=1000000','--enable-gpu','--use-angle=d3d11','--ignore-gpu-blocklist','--disable-background-timer-throttling','--disable-renderer-backgrounding']}
  let browser;try{browser=await chromium.launchPersistentContext(join(tmpdir(),'tanitsim-agent-browser'),options).catch(e=>{if(/executable|not found|install/i.test(e.message))throw e;return chromium.launchPersistentContext('',options)})}catch(e){server.close();throw Error('Pictures and conversions need Google Chrome on this computer. '+e.message.split('\n')[0])}
  const it={browser,server,url:'http://127.0.0.1:'+server.address().port,pages:{}};browser.on('close',()=>{if(open===it)open=null;server.close()});return it
@@ -26,7 +28,7 @@ export function use(kind,work){
   try{
    if(!open.pages[kind]){
     const p=await open.browser.newPage();p.setDefaultTimeout(0);p.faults=[];p.on('pageerror',e=>{p.faults.push(e.message);console.error('page:',e.message.slice(0,400))})
-    await p.goto(open.url+(kind==='world'?'/agent.html?view':'/camera.html'));await p.waitForFunction(()=>window.agentStage||window.converterPage,null,{timeout:120000});open.pages[kind]=p
+    await p.goto(open.url+(kind==='world'?'/agent.html?view':'/camera.html'));await p.waitForFunction(()=>window.agentStage||window.converterPage||window.agentFault,null,{timeout:120000});const fault=await p.evaluate(()=>window.agentFault);if(fault){await p.close();throw Error('The 3D page did not start: '+fault)}open.pages[kind]=p
    }
    return await work(open.pages[kind],open)
   }finally{timer=setTimeout(close,QUIET);timer.unref()}
@@ -34,6 +36,8 @@ export function use(kind,work){
  line=mine.catch(()=>{});return mine
 }
 export async function close(){clearTimeout(timer);const o=open;open=null;if(o){await o.browser.close().catch(()=>{});o.server.close()}}
+/** Is the page for this work open already? The first picture takes long, the next ones do not. */
+export const isOpen=kind=>!!open?.pages[kind]
 export const offer=file=>{const key=randomBytes(12).toString('hex');files.set(key,file);return {url:'/agent-file/'+key,end:()=>files.delete(key)}}
 /** Pictures of a run at some moments. run: {model|o, seed, commands}; the page repeats the run step by step. */
 export const pictures=(run,{times,view='drone',width=640,height=360,weather={},quality=.8,drone={}})=>use('world',async page=>{

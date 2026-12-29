@@ -45,9 +45,11 @@ import {fleetAssets,vehicle} from './fleet.js'
 import {mat,mesh,block,texture,contact} from './models.js'
 import {at,length,norm,width,town,motorway,narrow,crosses,signal,sideSignal,random,delta,rad,zones,speedSigns as limits} from './sim.js'
 const {cos,sin,PI,abs,max,min}=Math
+// The public repository leaves this texture out (docs/repository.md). Without it a plain grey stands in, so that a fresh clone has a 3D picture.
+const PLAIN={'streetRough.png':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFklEQVR4nGP0ORI0nwEPYMInOXwUAAAVKAIRu+mJ/gAAAABJRU5ErkJggg=='}
 export async function assets(){
  const load=async path=>{
-  const t=await new T.TextureLoader().loadAsync('public/'+path)
+  const t=await new T.TextureLoader().loadAsync('public/'+path).catch(()=>{if(!PLAIN[path])throw Error('The picture public/'+path+' could not be loaded');console.warn('public/'+path+' is not here, a plain grey stands in');return new T.TextureLoader().loadAsync(PLAIN[path])})
   t.colorSpace=/nor_gl|Rough|palmN|repairs/.test(path)?T.NoColorSpace:T.SRGBColorSpace;t.anisotropy=8;t.wrapS=t.wrapT=T.RepeatWrapping
   return t
  }

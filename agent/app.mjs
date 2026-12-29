@@ -5,7 +5,7 @@ import library,{guides} from './tools/library.mjs'
 import media from './tools/media.mjs'
 import memory from './tools/memory.mjs'
 import * as jobs from './jobs.mjs'
-import {version} from './home.mjs'
+import {compare,version} from './home.mjs'
 import {get,noteCall} from './store.mjs'
 import {all,line} from './lessons.mjs'
 import {shut,warm} from './pool.mjs'
@@ -13,4 +13,4 @@ const [findIt,inspect,save,give]=library,[test,search,tune,drive,world]=driving,
 export const tools=[findIt,recall,test,search,tune,inspect,drive,world,train,evaluate,job,save,give,convert,look,remember]
 /** What a client may know about the tools before they are loaded: agent/tools.json. */
 export const definitions=()=>JSON.parse(JSON.stringify(tools.map(({run,...rest})=>rest)))
-export {all,get,guides,jobs,line,noteCall,shut,version,warm}
+export {all,compare,get,guides,jobs,line,noteCall,shut,version,warm}
