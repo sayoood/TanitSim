@@ -61,5 +61,6 @@ G=json.load(open(f'{data}/stats.json',encoding='utf8'))['rows'];v('stats/firston
 g=K['learner']['group'];v('mem/grouplow',f1(g['low']));v('mem/grouphigh',f1(g['high']))
 q=K['learner']['allheld'];v('mem/alllow',f1(abs(q['low'])));v('mem/allhigh',f1(abs(q['high'])))
 f=[r['against']['aeb+elk'] for r in K['rows']];v('mem/gainfrom',f1(min(x['gain'] for x in f)));v('mem/gainto',f1(max(x['gain'] for x in f)));v('mem/lowfrom',f1(min(x['low'] for x in f)));v('mem/lowto',f1(max(x['low'] for x in f)))
+open(out+'/tab-halls.tex','w',encoding='utf8').write('\n'.join(f"{esc(r['hall'])} & {esc(r['judged'])} & {r['minutes']:g} & {r['msteps']:g} & {r['short']} & {r['shipped']}\\\\" for r in json.load(open(data+'/halls.json',encoding='utf8'))['rows'])+'\n')
 cost=lambda n:mean([r['cost'] for r in L['rows'] if r['name']==n]);v('learn/widecost',f"{100*(cost('cold 18')/cost('cold 6')-1):.0f}");v('maxanswer',th(M['answers']['max']));v('medianswer',th(M['answers']['median']));v('answers',M['answers']['calls'])
 open(out+'/values.tex','w',encoding='utf8').write('% written by tools/agent-report.py\n'+''.join(f'\\expandafter\\def\\csname v:{k}\\endcsname{{{x}}}\n' for k,x in V.items()));print(len(V),'numbers')

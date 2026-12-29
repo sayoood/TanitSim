@@ -1,0 +1,60 @@
+{
+ "date": "2026-12-29",
+ "what": "one training per hall, started and judged through the tools on the laptop, seed 1",
+ "rows": [
+  {
+   "task": "hall:wheel",
+   "hall": "Hall 1, steering wheel",
+   "judged": "steering error, degrees",
+   "minutes": 1,
+   "msteps": 8.4,
+   "short": "2.21",
+   "shipped": "0.21"
+  },
+  {
+   "task": "hall:car-door",
+   "hall": "Hall 2, car door",
+   "judged": "got in, %",
+   "minutes": 1,
+   "msteps": 3.0,
+   "short": "0",
+   "shipped": "100"
+  },
+  {
+   "task": "hall:car-trip",
+   "hall": "Hall 2, whole trip",
+   "judged": "whole trip, %",
+   "minutes": 1.5,
+   "msteps": 3.0,
+   "short": "92.2",
+   "shipped": "98.5"
+  },
+  {
+   "task": "hall:charging",
+   "hall": "Hall 3, plug in",
+   "judged": "plugged in, %",
+   "minutes": 8.5,
+   "msteps": 18.2,
+   "short": "0.9",
+   "shipped": "96.0"
+  },
+  {
+   "task": "hall:look",
+   "hall": "Hall 4, looking",
+   "judged": "right, %",
+   "minutes": 1,
+   "msteps": 2.4,
+   "short": "8.5",
+   "shipped": "84.9"
+  },
+  {
+   "task": "hall:truck",
+   "hall": "Hall 5, mirrors of the truck",
+   "judged": "right, %",
+   "minutes": 1,
+   "msteps": 2.2,
+   "short": "9.2",
+   "shipped": "82.5"
+  }
+ ]
+}

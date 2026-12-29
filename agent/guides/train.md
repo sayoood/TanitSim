@@ -11,4 +11,4 @@ How to come to a good policy with few steps.
 5. One seed is one try. Train the winner again with two other seeds before you believe in a setting.
 6. `remember` with `"test": {"models": [better, worse]}`.
 
-Halls: `train {"task": "hall:look", "minutes": 5}` runs the native program of the hall. The shipped networks took from half an hour to many hours; a short run shows the direction, not the end. `evaluate {"model": "look-policy"}` gives the level to reach.
+Halls: `train {"task": "hall:look", "minutes": 5}` runs the native program of the hall. The shipped networks took from half an hour to many hours; a short run shows the direction, not the end. Fast is only `hall:car-trip` (copies two teachers, 92 % after 1.5 minutes). `hall:charging` has two skills: `{"options": {"skill": 2}}`. Go on with `"from": "model-..."`. `evaluate {"model": "look-policy"}` gives the level to reach.
