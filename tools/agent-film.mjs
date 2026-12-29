@@ -1,6 +1,6 @@
 // The evidence film of the agent server. Every picture is calculated for its exact time.
 //   node tools/agent-film.mjs <out folder> <data folder with film.json, runs and pictures> [--only=id,id] [--w=1920 --h=1080 --fps=30] [--still=.3/.8]
-// Cut and music: gym/tools/film-gym.py <out folder> <film.mp4>
+// Cut and music: FILM_FPS=30 FILM_SONG=114 gym/tools/film-gym.py <out folder> <film.mp4> (without FILM_FPS the program takes 60)
 import {lab} from './convert-lab.mjs'
 import {appendFileSync,existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'

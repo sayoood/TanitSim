@@ -146,3 +146,7 @@ A lesson about turning across traffic was marked "confirmed" with a gain of +75 
 | 58 | 16 | 4.8 % | 1.1 % |
 
 Repair: scenarios are drawn, then cases within each one; and with fewer than six cases that differ the range always reaches zero. All ranges in the report and on this page were calculated again; scores did not change. The head-on lesson stays confirmed (+30.6, range +25.0 to +43.8, 9 cases). The lesson about turning is now "open" (4 cases). **The test agents of the sections above worked with the first version**: they saw this lesson as confirmed, and small differences as proven too easily.
+
+## A real phone drive through the tool (29 December 2026)
+
+Two seconds of a real drive (Android phone, 1920 x 1080, 30 pictures a second) were converted with one call of `convert` to the OX03C10. The tool gives the same sharpness as the camera page gave for this drive before: 60.0 % of the real imager. It found and took off the sharpening of the phone (4.0 x). The picture was looked at beside the original. The video is private and not part of the repository.
