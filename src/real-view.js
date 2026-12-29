@@ -2,7 +2,7 @@
 // Everything is drawn with camera colours. Meshes of TaniWorld are lit by the filmed street itself: a small cube picture of it is taken while driving.
 import * as T from 'three'
 import {readWorld,realSplats} from './real-splats.js'
-import {covered,recorded,filmed,unfilmed,aloft,astray,parting,aside,atTime,bring} from './real-world.js'
+import {covered,glowAt,recorded,filmed,unfilmed,aloft,astray,parting,aside,atTime,bring} from './real-world.js'
 import {realSolid} from './real-solid.js'
 import {parseDetail,passing,realDetail,realPlate} from './real-detail.js'
 import {realLight} from './real-light.js'
@@ -53,9 +53,9 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  const ring=(core,inside,glow)=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),r=g.createRadialGradient(64,64,0,64,64,64),s=(o,q,a)=>r.addColorStop(o,`rgba(${q},${a})`);s(0,inside,1);s(core,inside,1);s(core*1.5,glow,.52);s(core*2.6,glow,.20);s(.55,glow,.05);s(1,glow,0);g.fillStyle=r;g.fillRect(0,0,128,128);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t}
  const glowMat=[[.06,'255,226,176','255,150,58'],[.09,'255,252,242','225,228,255'],[.13,'255,70,48','255,26,16'],[.17,'255,120,96','255,30,20']].map(q=>new T.SpriteMaterial({map:ring(...q),transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,fog:false})),bulbs=[]
  function shine(sim,on,e){
-  let n=0;const put=(x,y,z,size,m)=>{let s=bulbs[n];if(!s){s=new T.Sprite(glowMat[0]);s.renderOrder=2;bulbs.push(s);glows.add(s)}s.material=glowMat[m];const far=hypot(x-e.x,y-1.5,z-e.z),t=min(.4,1.4/max(far,.1));s.position.set(x+(e.x-x)*t,y+(1.5-y)*t,z+(e.z-z)*t);s.scale.setScalar(size*(1-t));s.visible=true;n++}
+  let n=0;const eye={x:e.x,y:(e.body?.y??0)+1.4,z:e.z},put=(x,y,z,size,m)=>{let s=bulbs[n];if(!s){s=new T.Sprite(glowMat[0]);s.renderOrder=2;bulbs.push(s);glows.add(s)}s.material=glowMat[m];const g=glowAt({x,y,z},eye);s.position.set(g.x,g.y,g.z);s.scale.setScalar(size*g.size);s.visible=true;n++}
   if(on){for(const s of data.scene.lamps??[])if(hypot(s.x-e.x,s.z-e.z)<180)put(s.x,s.y,s.z,4.2,0)
-   for(const a of sim.cars){if(a.kind==='cyclist'||a.parked||!natural(a)||hypot(a.x-e.x,a.z-e.z)>120)continue;const sn=sin(a.h),c=cos(a.h),l=(a.l??4.5)/2,w=(a.w??1.8)/2-.22,y=a.ground??0,to=(e.x-a.x)*sn-(e.z-a.z)*c;for(const s of [-1,1])to>0?put(a.x+(l+.05)*sn+s*w*c,y+.68,a.z-(l+.05)*c+s*w*sn,2.6,1):put(a.x-(l+.05)*sn+s*w*c,y+.86,a.z+(l+.05)*c+s*w*sn,a.brake?2.4:1.9,a.brake?3:2)}}
+   for(const a of sim.cars){if(a.kind==='cyclist'||a.parked||!natural(a)||hypot(a.x-e.x,a.z-e.z)>120)continue;const sn=sin(a.h),c=cos(a.h),l=(a.l??4.5)/2,w=(a.w??1.8)/2-.22,y=a.ground??0,to=(e.x-a.x)*sn-(e.z-a.z)*c;for(const s of [-1,1])to>0?put(a.x+(l+.05)*sn+s*w*c,y+.68,a.z-(l+.05)*c+s*w*sn,2.6,1):put(a.x-(l+.05)*sn+s*w*c,y+.86,a.z+(l+.05)*c+s*w*sn,a.brake?1.7:1.4,a.brake?3:2)}}
   for(let i=n;i<bulbs.length;i++)bulbs[i].visible=false
  }
  // ---- light for meshes: the street around the car, one side per picture

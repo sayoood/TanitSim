@@ -52,9 +52,15 @@ vec3 crisp(vec3 p,vec3 c){
  vec2 size=vec2(textureSize(pages,0).xy),x=dFdx(p.xy)*size,y=dFdy(p.xy)*size;float dots=max(length(x),length(y)),near=1.-smoothstep(.35,.8,dots);if(near<=0.)return c;
  vec2 t=1./size;const vec3 w=vec3(.3,.59,.11);
  #define P(a,b) textureLod(pages,vec3(p.xy+vec2(a,b)*t,p.z),0.).rgb
+ // smooth reading (cubic spline from four reads): a slanted line has no steps
+ vec2 u=p.xy*size-.5,f=fract(u),o=floor(u)+.5,q=1.-f,w1=(3.*f*f*f-6.*f*f+4.)/6.,w3=f*f*f/6.,h=q*q*q/6.+w1,e0=o-1.+w1/h,e1=o+1.+w3/(1.-h);
+ #define Q(a,b) textureLod(pages,vec3(vec2(a,b)*t,p.z),0.).rgb
+ c=mix(c,mix(mix(Q(e1.x,e1.y),Q(e0.x,e1.y),h.x),mix(Q(e1.x,e0.y),Q(e0.x,e0.y),h.x),h.y),near);
  vec2 g=vec2(dot(P(1.,0.)-P(-1.,0.),w),dot(P(0.,1.)-P(0.,-1.),w));float l=length(g);if(l<.012)return c;g/=l;
- vec3 a=P(g.x*1.3,g.y*1.3),b=P(-g.x*1.3,-g.y*1.3),d=a-b;float k=clamp(dot(c-b,d)/max(dot(d,d),1e-5),0.,1.),s=smoothstep(.5-.5*mix(1.,.42,near),.5+.5*mix(1.,.42,near),k);
- return mix(c,mix(b,a,s),near*smoothstep(.012,.05,l));
+ vec3 a=P(g.x*1.3,g.y*1.3),b=P(-g.x*1.3,-g.y*1.3),d=a-b,r=P(0.,0.);float n=max(dot(d,d),1e-5),k=dot(r-b,d)/n,
+  // a real edge goes on beyond its two sides; a line of one or two dots turns back there and would get a double contour, so it stays smooth
+  turn=max(dot(a-P(g.x*2.6,g.y*2.6),d),dot(P(-g.x*2.6,-g.y*2.6)-b,d))/n,real=(1.-smoothstep(.12,.45,turn))*(1.-smoothstep(0.,.12,max(k-1.,-k)));k=clamp(k,0.,1.);float s=smoothstep(.5-.5*mix(1.,.42,near),.5+.5*mix(1.,.42,near),k);
+ return mix(c,mix(b,a,s),near*real*smoothstep(.012,.05,l));
 }
 uniform vec4 bare[12];uniform vec2 bareAt[12];uniform int bares;
 float openRoad(vec3 w){float k=0.;for(int i=0;i<bares;i++){vec4 b=bare[i];if(abs(w.y-bareAt[i].x)>1.2)continue;vec2 d=b.zw-b.xy;float u=clamp(dot(w.xz-b.xy,d)/max(dot(d,d),1e-4),0.,1.);k=max(k,1.-smoothstep(bareAt[i].y-.35,bareAt[i].y+.15,length(w.xz-b.xy-d*u)));}return k;}

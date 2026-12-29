@@ -35,6 +35,8 @@ function way(p){
 }
 const find=(A,v)=>{let a=0,b=A.length-1;if(v<=A[0])return 0;if(v>=A[b])return b-1;while(b-a>1){const m=(a+b)>>1;A[m]<=v?a=m:b=m}return a}
 const mixAt=(p,i,u)=>{const j=min(i+1,p.t.length-1),q={x:p.x[i]+(p.x[j]-p.x[i])*u,y:p.y[i]+(p.y[j]-p.y[i])*u,z:p.z[i]+(p.z[j]-p.z[i])*u,h:p.h[i]+wrap(p.h[j]-p.h[i])*u,v:p.V[i]+(p.V[j]-p.V[i])*u,s:p.S[i]+(p.S[j]-p.S[i])*u,t:p.t[i]+(p.t[j]-p.t[i])*u};if(p.pitch){q.pitch=p.pitch[i]+(p.pitch[j]-p.pitch[i])*u;q.roll=p.roll[i]+(p.roll[j]-p.roll[i])*u}if(p.p)q.pitch=p.p[i]+(p.p[j]-p.p[i])*u;return q}
+/** Where the glow of a lamp is drawn: a little nearer to the eye than the lamp, on the line between them, so that the lamp itself does not hide it. On a climbing street the eye climbs too. */
+export const glowAt=(lamp,eye)=>{const t=min(.4,1.4/max(hypot(lamp.x-eye.x,lamp.y-eye.y,lamp.z-eye.z),.1));return {x:lamp.x+(eye.x-lamp.x)*t,y:lamp.y+(eye.y-lamp.y)*t,z:lamp.z+(eye.z-lamp.z)*t,size:1-t}}
 export const atTime=(p,t)=>{const i=find(p.t,t),d=p.t[i+1]-p.t[i];return mixAt(p,i,p.t.length<2?0:clamp((t-p.t[i])/(d||1),0,1))}
 export const atWay=(p,s)=>{const i=find(p.S,s),d=p.S[i+1]-p.S[i];return mixAt(p,i,p.t.length<2?0:clamp((s-p.S[i])/(d||1),0,1))}
 function ready(scene,buf){
