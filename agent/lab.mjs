@@ -1,6 +1,8 @@
 // Learning lab without a page: trains and judges networks of the tasks in src/rl-env.js.
 // As a program (node agent/lab.mjs <job folder>) it reads job.json, writes progress.jsonl and model.json there and nothing else.
 import {src} from './home.mjs'
+import {ahead} from './ahead.mjs'
+await ahead(['src/rl-env.js','src/rl-core.js'])
 const {makeEnv,makeVecEnv,Trainer,evaluate,taskNames,presets,observationSets,termNames,expertDataset,dagger}=await import(src('rl-env.js')),{create,makePolicy,defaults}=await import(src('rl-core.js'))
 export {taskNames,presets,observationSets,termNames,defaults}
 export const SHIPPED={'lane-ship':'policy-lane.js','race-ship':'policy-race.js','park-ship':'policy-park.js','drift-ship':'policy-drift.js','brake-ship':'policy-brake.js'}

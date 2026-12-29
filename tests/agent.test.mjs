@@ -137,6 +137,21 @@ test('HTTP: headers must fit the body, other web pages stay outside',async()=>{
  const ok=await post(H);assert.equal(ok.status,200);assert.match((await ok.json()).result.content[0].text,/TanitSim/);const no=await post({...H,'Mcp-Name':'drive'});assert.equal(no.status,400);assert.equal((await no.json()).error.code,-32020)
  assert.equal((await post({...H,Origin:'https://example.com'})).status,403);assert.equal((await fetch(url)).status,405);assert.equal((await post(H,{jsonrpc:'2.0',method:'notifications/cancelled',params:{_meta:meta()}})).status,400);web.close()
 })
+// Claude Code waits 30 s for the first answer. In the folder of a cloud drive every file can take half a second.
+test('the first answers need only a few small files, and the tools described there are the real ones',async()=>{
+ const seen=new Set(),walk=f=>{if(seen.has(f))return;seen.add(f);for(const m of readFileSync(new URL('../agent/'+f,import.meta.url),'utf8').matchAll(/^(?:import|export)\b[^'"\n]*?from\s*['"]\.\/([^'"]+)['"]/gm))walk(m[1])};walk('server.mjs')
+ assert.deepEqual([...seen].sort(),['ahead.mjs','mcp.mjs','schema.mjs','server.mjs'],'server.mjs must not load the simulator before it answers')
+ const {definitions}=await import('../agent/app.mjs');assert.deepEqual(JSON.parse(readFileSync(new URL('../agent/tools.json',import.meta.url),'utf8')),definitions(),'run: node agent/server.mjs --write-tools')
+ const p=spawn(process.execPath,['agent/server.mjs'],{env:{...process.env},stdio:['pipe','pipe','ignore']});let out='';p.stdout.on('data',d=>out+=d);const say=m=>p.stdin.write(JSON.stringify({jsonrpc:'2.0',...m})+'\n'),until=n=>new Promise(r=>{const i=setInterval(()=>{if(out.split('\n').length>n){clearInterval(i);r()}},20)})
+ // A call that comes before the simulator is there waits for it; the list, asked later, is answered first.
+ say({id:1,method:'initialize',params:{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'t',version:'1'}}});say({id:2,method:'tools/call',params:{name:'find',arguments:{what:'places'}}});say({id:3,method:'tools/list',params:{}});await until(3);p.stdin.end();await new Promise(r=>p.on('exit',r))
+ const l=out.trim().split('\n').map(x=>JSON.parse(x));assert.deepEqual(l.map(m=>m.id),[1,3,2]);assert.equal(l[1].result.tools.length,tools.length);assert.ok(!l[2].result.isError)
+})
+test('modules read ahead are the files on the disk, with everything they import',async()=>{
+ const {ahead,textOf}=await import('../agent/ahead.mjs'),{repo}=await import('../agent/home.mjs'),n=await ahead(['agent/engine.mjs']);assert.ok(n>40,n+' files')
+ for(const f of ['agent/engine.mjs','src/agent-run.js','src/ncap.js','src/sim.js'])assert.equal(textOf(join(repo,f)),readFileSync(join(repo,f),'utf8'),f)
+ assert.equal(await ahead(['agent/not-there.mjs']),1);assert.equal(textOf(join(repo,'agent/not-there.mjs')),undefined)
+})
 test('stdio: nothing but messages on stdout, and it ends with its input',async()=>{
  const p=spawn(process.execPath,['agent/server.mjs'],{env:{...process.env},stdio:['pipe','pipe','ignore']});let out='';p.stdout.on('data',d=>out+=d);p.stdin.write(JSON.stringify({jsonrpc:'2.0',id:'a',method:'tools/call',params:{name:'find',arguments:{what:'places'},_meta:meta()}})+'\nnot json\n');await new Promise(r=>{const i=setInterval(()=>{if(out.split('\n').length>2){clearInterval(i);r()}},50)});p.stdin.end();await new Promise(r=>p.on('exit',r));const l=out.trim().split('\n').map(x=>JSON.parse(x));assert.equal(l.length,2);assert.ok(l.some(m=>m.error?.code===-32700));assert.ok(l.some(m=>m.id==='a'&&m.result))
 })

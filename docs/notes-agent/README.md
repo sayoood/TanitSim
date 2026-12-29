@@ -167,3 +167,38 @@ A check before the end showed two gaps: no training in a hall had been started t
 - Charging was trained for 1.5 minutes and then 7 minutes more with `from`. In practice 13.6 % were right at the end, from the whole start only 0.9 %. The curve still rises.
 - The second skill of the charging hall (`"options": {"skill": 2}`), 2 minutes: finishing right in 1.4 %. The older skill stayed at 96.0 %, as it must, because its weights are frozen.
 - A short training shows that the way works. It is not a finished network. Data: `data/halls.json`.
+
+## Slow start in the folder of a cloud drive (29 December 2026)
+
+Claude Code started the server for the first time and gave up after 30 s. The program itself was not slow, the folder was: the project lies in a Google Drive folder. That morning every file took about 0.4 to 0.5 s to read, large or small, also the second time. Many files at once took hardly longer than one.
+
+| Reading from this folder | Time |
+|---|---:|
+| 12 files, one after the other | 5.8 s |
+| the same 12 again | 5.6 s |
+| 48 files at once, 4 readers (what Node does) | 6.1 s |
+| 48 files at once, 32 readers | 1.8 to 2.7 s |
+
+Before its first answer the server loaded 99 modules, one after the other, and then read 76 files again for the version of the simulator.
+
+What changed:
+
+- `server.mjs` answers the first questions with six small files. The definitions of the tools are in `tools.json`. The simulator (`app.mjs`) is loaded meanwhile, and a call waits for it.
+- `ahead.mjs` reads all modules at once and hands them to Node from memory. The helper processes and trainings do the same. The version uses these texts, so no file is read twice.
+
+Limits, fixed before the change, and what was measured (same folder, same hour, old and new):
+
+| | Limit | Old | New |
+|---|---:|---:|---:|
+| First answer, slow drive | 10 s | 92.5 s | 2.6 to 3.4 s (6 starts) |
+| First simulation finished, slow drive | 30 s | 139 s | 21.6 and 22.4 s |
+| First answer, local disk | 1 s | 0.4 to 0.6 s | 0.1 to 0.3 s |
+| First simulation finished, local disk | not slower | 4.8 to 5.8 s | 5.0 to 5.9 s |
+| Version of the simulator | the same | `aduc3u2z` | `aduc3u2z` |
+
+- The old version was measured once on the slow drive, because one run takes more than two minutes. Two earlier starts were stopped after 40 s without an answer.
+- A drive folder is not always slow. In the same morning one start of the old version took 1.6 s.
+- The agent tests: 31 of 31 on the local disk (129 s) and 31 of 31 in the slow folder (241 s). With the old version 3 of 29 failed there in a run with other work beside it, and 1 of 29 when repeated alone, all at time limits.
+- A broken file of the simulator does not end the server. The call says what is wrong.
+- Before Node 22.15 the reading ahead is left out. The first answers are still fast, the first call is slow on such a drive. Not tested, no such version is here.
+- After a change of a tool: `node agent/server.mjs --write-tools`. A test fails when `tools.json` is old, and the server says so at the start.

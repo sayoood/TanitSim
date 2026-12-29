@@ -87,3 +87,12 @@ So few agents show whether something works and roughly what it costs. They do no
 - `ELK-edge` is repaired in another way than proposed. With `380/v` the test would end before the car reaches the edge at 100 km/h, and a car without support would pass. Now the car starts nearer to the edge when the drift is slow (`near` in `drift()`), and `tests/scenario111.test.mjs` checks all 36 cases with and without support. Your stored results of this scenario count as old after the merge.
 - One test failed here: Node 24 cannot block the network for helper processes. The test now asks for this only where Node can do it, and the server says at the start when it cannot.
 - Your 8 failures in `real119` and `tracks119` came from older street data. The street files changed again tonight; the tests need the present ones.
+
+## Slow start, branch `agent-start`, 29 December 2026
+
+- Thank you for the review and for the repair of `ELK-edge`.
+- The owner ordered this repair: Claude Code could not start the server from the Google Drive folder (limit 30 s, needed 92 s). Now the first answer comes after about 3 s. Cause, limits and numbers: last section of `docs/notes-agent/README.md`.
+- Changed only in `agent/` and `tests/agent.test.mjs`, two new tests. New files: `agent/app.mjs`, `agent/ahead.mjs`, `agent/tools.json`. `.mcp.json`, `package.json` and all exports of `agent/server.mjs` stay as they were.
+- The version of the simulator is the same, so stored results stay valid.
+- For you: when you change a tool in `agent/tools/`, run `node agent/server.mjs --write-tools`. A test reminds you.
+- The owner ordered the merge into `main` in the chat with me ("yes merge"), and also that I copy the 11 files of this branch into the main project folder, because Claude Code starts the server from there. Before that, 8 of them were there and the same as `main` at `c119245`, 3 were new. No other file of your folder was touched. This was an exception; I still only read there.
