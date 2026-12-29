@@ -1,0 +1,136 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[a4paper,left=22mm,right=22mm,top=20mm,bottom=22mm]{geometry}
+\usepackage{newtxtext}
+\usepackage{amsmath,graphicx,booktabs,xcolor,microtype,array,tabularx,enumitem}
+\usepackage{newtxmath}
+\usepackage{fontspec}\setsansfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic,Scale=.9]\setmonofont{texgyrecursor}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,Scale=.82]
+\usepackage{placeins}
+\renewcommand{\topfraction}{.92}\renewcommand{\bottomfraction}{.6}\renewcommand{\textfraction}{.06}\renewcommand{\floatpagefraction}{.85}\setcounter{topnumber}{3}\setcounter{totalnumber}{4}
+\usepackage[hidelinks]{hyperref}
+\usepackage[font=small,labelfont={bf,sf},textfont=normalfont]{caption}
+\usepackage[nobottomtitles]{titlesec}\renewcommand{\bottomtitlespace}{.14\textheight}\usepackage{fancyhdr}
+\usepackage{tikz}\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{ink}{HTML}{1F2A30}\definecolor{mut}{HTML}{5F6E75}\definecolor{blu}{HTML}{2A78D6}\definecolor{ora}{HTML}{EB6834}\definecolor{grn}{HTML}{14875F}\definecolor{amb}{HTML}{B06F00}\definecolor{pale}{HTML}{EFF5F3}
+\color{ink}\graphicspath{{figures/}}
+\titleformat{\section}{\sffamily\bfseries\large\color{ink}}{\thesection}{.7em}{}\titleformat{\subsection}{\sffamily\bfseries\normalsize\color{ink}}{\thesubsection}{.7em}{}
+\titlespacing*{\section}{0pt}{12pt plus 2pt}{4pt}\titlespacing*{\subsection}{0pt}{8pt plus 2pt}{2pt}
+\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[L]{\sffamily\footnotesize\color{mut}TanitSim for AI agents, technical report}\fancyfoot[R]{\sffamily\footnotesize\color{mut}\thepage}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt plus 1pt}\setlist{topsep=2pt,itemsep=2pt,parsep=0pt,leftmargin=1.3em}
+\newcommand{\val}[1]{\ifcsname v:#1\endcsname\csname v:#1\endcsname\else\textcolor{red}{[#1]}\fi}
+\newcommand{\yes}{\textcolor{grn}{\textbf{reached}}}\newcommand{\no}{\textcolor{ora}{\textbf{not reached}}}\newcommand{\partly}{\textcolor{amb}{\textbf{partly}}}\newcommand{\nd}{\textcolor{mut}{not done}}
+% the primitive \input, so that a rule may follow the rows of a table
+\makeatletter\newcommand{\rows}[1]{\@@input #1 }\makeatother
+\input{values.tex}
+\begin{document}
+\begin{flushleft}
+{\sffamily\color{mut}\small TaniWorld \textbar{} Technical report \textbar{} December 2026}\\[6pt]
+{\sffamily\bfseries\LARGE TanitSim for AI Agents}\\[5pt]
+{\sffamily\large\color{mut} One simulator, used by people in 3D and by agents through tools}\\[8pt]
+{\small The TanitSim Project. Software, experiments and text were made with the help of an AI system (Claude, Anthropic). Not peer reviewed.}
+\end{flushleft}
+\vspace{2pt}
+\colorbox{pale}{\parbox{\dimexpr\textwidth-2\fboxsep}{\vspace{3pt}
+{\sffamily\bfseries Summary.} TanitSim now has a server with \val{tools}~tools. An AI agent can test and tune driving stacks, search for failures, write its own controllers, drive step by step, train networks in the learning lab and in the halls, and convert real drive videos. A page shows people every call, and repeats every run in 3D.
+
+The agent pays for every word it reads, forgets everything between sessions, and tends to believe its own success. The design answers these three problems: short answers with details on request; a store that never computes a case twice and keeps lessons; and proofs on cases that were held out from the search.
+
+\textbf{Main results.} \val{summary}
+\vspace{3pt}}}
+
+\section{Task}
+The simulator was made for people: a 3D world, menus, halls in which robots learn. An agent could use it only by reading \val{lines} lines of source and writing programs. The task: declare all functions as tools, keep the quality for people, and find out what an agent needs to work fast, cheaply and honestly.
+
+Other traffic simulators have been connected to agents before. SUMO-MCP~\cite{sumomcp} and TrafficSimAgent~\cite{trafficsimagent} offer traffic simulation as tools; AgentDrive~\cite{agentdrive} lets language models write scenarios. We did not find one that joins vehicle tests, learning, camera conversion, memory and a 3D view for people in one server.
+
+\section{What an agent needs}
+Table~\ref{tab:needs} lists what we took from published work and what it became here.
+
+\begin{table}[h]
+\centering\small
+\caption{From published findings to the design.}\label{tab:needs}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{.44\textwidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Finding} & \textbf{In TanitSim}\\\midrule
+Few tools that do whole pieces of work are used better than many small ones~\cite{writingtools} & \val{tools} tools; one call runs a complete test, search or tuning\\
+Tool definitions and long results fill the context~\cite{codeexec,advancedtools} & All definitions together \val{deftokens} tokens; plain short lines; ids instead of data; a limit for every answer\\
+Load knowledge only when it is needed~\cite{contexteng} & Six guides, read by name\\
+Programs that call tools save tokens~\cite{codeexec} & A client module with the same tools for scripts\\
+Research agents fit their validation data; little feedback works nearly as well~\cite{mlagents,gap} & A fixed held-out part, totals only, every look counted\\
+A memory that is rewritten again and again gets worse~\cite{faulty} & Single lessons, added and retired one by one\\
+A lesson should be tested before it is kept~\cite{fgse} & The simulator tests each lesson on held-out cases\\
+Skills that are kept as programs can be used again~\cite{voyager,reasoningbank,ace} & Controllers, networks and scenarios stay in the store with an id\\
+Many candidates on few cases, few on many~\cite{hyperband} & Tuning in rounds, with the same cases for all\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{How it is built}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[font=\sffamily\small,>={Stealth[length=2mm]},n/.style={draw=ink!35,rounded corners=2pt,align=center,minimum height=10mm,inner xsep=7pt,fill=white},m/.style={n,fill=pale}]
+\node[n] (a) {AI agent};\node[n,below=7mm of a] (p) {Person\\in the browser};
+\node[m,right=17mm of a,yshift=-8.5mm,minimum height=22mm] (s) {\textbf{Server}\\protocol, checks,\\\val{tools} tools};
+\node[n,right=15mm of s,yshift=14mm] (w) {Helper processes\\simulation, own controllers};
+\node[n,right=15mm of s] (j) {Jobs\\trainings, halls};
+\node[n,right=15mm of s,yshift=-14mm] (c) {Hidden browser\\pictures, camera conversion};
+\node[n,below=9mm of s] (d) {Store: cases, runs, lessons, models};
+\draw[<->] (a) -- node[above,font=\sffamily\scriptsize]{MCP} (s.west|-a);\draw[<->] (p) -- node[below,font=\sffamily\scriptsize]{page} (s.west|-p);
+\draw[<->] (s.east|-w) -- (w);\draw[<->] (s) -- (j);\draw[<->] (s.east|-c) -- (c);\draw[<->] (s) -- (d);
+\end{tikzpicture}
+\caption{The parts. Everything runs on one computer; the server listens only to programs on it.}\label{fig:parts}
+\end{figure}
+
+\textbf{Protocol.} The server speaks the Model Context Protocol of 28~July 2026~\cite{mcp2026}, over standard input and over HTTP, and also the versions of 2025. Long work uses the tasks extension~\cite{mcptasks} when the client knows it; other clients get the name of a job and ask again. There are no packages to install.
+
+\textbf{A run is its recipe.} The name of a run is a fingerprint of everything that decides its result: the stack, its numbers, the case, the physics and the version of the simulator. The same question is therefore answered from the store. The version is a fingerprint of the source files that a run without pictures uses, so a changed simulator never answers with old numbers.
+
+\textbf{Repeat instead of film.} A run is stored as its start and its driving commands. The page drives it once more, step by step, and the same picture appears for the person and for the agent. The commands are rounded before they are used, so that the stored numbers are the ones that drove the car.
+
+\textbf{Own controllers.} An agent may send a driving function in JavaScript. It runs in a helper process that can read the program folder, but cannot write files, start programs or open connections. Random numbers and the clock are switched off, because a run must be repeatable. This guards against mistakes. It is not a prison for hostile code.
+
+\section{Numbers that can be trusted}
+\label{sec:trust}
+\textbf{Harmless twins.} A car that always brakes passes every emergency braking test. For \val{twins} harmless situations, made from the dangerous ones, the right answer is to drive on: the pedestrian stops at the kerb, the other car passes with enough room. Braking harder than the limit there is a false alarm. The score of a stack is
+\begin{equation}
+\text{score}=\text{safety}\times\text{calm},
+\end{equation}
+with safety the share of the points in dangerous cases and calm the share of harmless cases without false alarm. A stack that always brakes gets the score~0.
+
+\textbf{Held-out cases.} The \val{grid}~cases of the protocols are split by a fingerprint of their names: \val{dev} for development, \val{held} held out. The server answers questions about the held-out part with totals only, counts how often it was asked, and says how many of these cases were looked at one by one.
+
+\textbf{Paired comparison.} Two stacks drive the same cases. The range of the difference comes from a bootstrap that draws whole scenarios, because the cases within one scenario are alike. Then cases are drawn within each scenario. If the range includes zero, the server says that nothing is proven. With fewer than six cases that differ it always says so, because five that point the same way happen by chance more often than once in twenty times.
+
+\textbf{A mistake of our own.} The first version drew only whole scenarios. For one scenario the range then has no width, and every small difference looked proven. We found this late, when a lesson with four cases had the range $+75$ to $+75$. A check with two equally good stacks, compared \val{stats/tries} times in 14 settings, shows the size of the mistake: with one scenario the first version called \val{stats/firstone} to \val{stats/firstworst}\,\% of the comparisons proven. Now it is at most \val{stats/nowworst}\,\% in all settings; 5\,\% was the aim. All ranges in this report were calculated again. The scores did not change. One of the three lessons that the agents in Section~\ref{sec:memory} found as confirmed is now open. The test agents still worked with the first version.
+
+\section{Memory that has to prove itself}
+A lesson is one sentence with its scope and, if possible, a test: \emph{this stack is better than that one in these scenarios}. The simulator runs the test on held-out cases at once. The lesson is \emph{confirmed} when the whole range of the difference lies above zero. It is \emph{refuted} when the whole range lies at or below zero and the cases could have shown a difference (at least 20 cases, or one case that ended differently). Otherwise it stays \emph{open}. Refuted lessons are kept, as warnings. Lessons without a test are marked as unproven notes.
+
+A lesson can be right in its own scenarios and do harm in others. Therefore the simulator also drives one case of every other scenario and the harmless twins there. The lesson then says what it costs outside. This part came last, after a test with real agents had shown that it was missing (Section~\ref{sec:memory}).
+
+Lessons are used in three places. \texttt{recall} gives the few that fit a task. \texttt{test\_stack} mentions a confirmed lesson when it fits the scenarios of the test. \texttt{tune} tries the settings of confirmed lessons before it searches. When the simulator changes, old lessons are marked and can be tested again with one call.
+
+\section{The page for people}
+\begin{figure}[h]\centering\includegraphics[width=.93\textwidth]{page.jpg}\caption{The agent corner. Left: the calls of all agents. Middle: a run, repeated in 3D. Right: every case of a test as a square; circles are harmless twins.}\label{fig:page}\end{figure}
+
+The page is a client like every agent and uses the same tools. A person sees what was asked and answered, opens any case in 3D with a click, sees which lessons are proven, follows trainings, and can try each tool. Held-out cases stay closed for people too.
+
+\input{results.tex}
+
+\section{Limits}
+\begin{itemize}
+\item The stacks see the true positions of all road users. A good result here is not yet a good result with cameras.
+\item The points follow the published limits of the Euro NCAP protocols where the simulator has them. They are not official ratings.
+\item Held-out cases come from the same scenario families. They show that numbers were not fitted to single cases, no more.
+\item The tests with real agents are few, on one computer and with one language model. They show that the way works and roughly what it costs.
+\item The agents used the tools through the shell client. The server was checked against the official protocol schema and with its own client, but not yet inside Claude Code or another MCP program.
+\item One test scene has a fault that the agents found: when a car drifts slowly to the edge of the road, the test goes on after the straight road has ended. With \texttt{aeb+elk} 2 of the \val{grid} cases fail only for this reason, with permanent lane keeping 5. It is reported to the main development, and all numbers here are from before the repair.
+\item The times are rough, because other programs ran on the laptop at the same time.
+\item Pictures and camera conversion need Google Chrome. The first picture on a computer takes about a minute, because graphics programs are compiled.
+\end{itemize}
+
+\section{How to repeat it}
+\texttt{docs/agent.md} explains the connection. \texttt{node agent/server.mjs -{}-http} starts the server and the page. The tests are in \texttt{tests/agent.test.mjs}, the memory experiment in \texttt{tools/agent-learn.mjs}, the tasks and answers of the agents in \texttt{docs/notes-agent/}.
+
+{\footnotesize\setlength{\parskip}{1pt}\bibliographystyle{unsrt}\bibliography{refs}}
+\end{document}

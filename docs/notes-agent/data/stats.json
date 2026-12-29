@@ -1,0 +1,89 @@
+{
+ "note": "Two equally good stacks compared 2000 times: how often a difference was called proven, in percent. first = before the repair, now = after it.",
+ "rows": [
+  {
+   "scenarios": 1,
+   "cases": 4,
+   "now": 0,
+   "first": 65.2
+  },
+  {
+   "scenarios": 1,
+   "cases": 16,
+   "now": 4.8,
+   "first": 84.5
+  },
+  {
+   "scenarios": 2,
+   "cases": 4,
+   "now": 0.1,
+   "first": 20.9
+  },
+  {
+   "scenarios": 2,
+   "cases": 16,
+   "now": 6.2,
+   "first": 37.9
+  },
+  {
+   "scenarios": 3,
+   "cases": 4,
+   "now": 0.6,
+   "first": 8.7
+  },
+  {
+   "scenarios": 3,
+   "cases": 16,
+   "now": 5,
+   "first": 17.6
+  },
+  {
+   "scenarios": 5,
+   "cases": 4,
+   "now": 1.7,
+   "first": 13.7
+  },
+  {
+   "scenarios": 5,
+   "cases": 16,
+   "now": 4.3,
+   "first": 15.8
+  },
+  {
+   "scenarios": 10,
+   "cases": 4,
+   "now": 1.8,
+   "first": 8.7
+  },
+  {
+   "scenarios": 10,
+   "cases": 16,
+   "now": 2.5,
+   "first": 9.4
+  },
+  {
+   "scenarios": 20,
+   "cases": 4,
+   "now": 2.1,
+   "first": 6.7
+  },
+  {
+   "scenarios": 20,
+   "cases": 16,
+   "now": 1.7,
+   "first": 7.5
+  },
+  {
+   "scenarios": 58,
+   "cases": 4,
+   "now": 1.1,
+   "first": 4.7
+  },
+  {
+   "scenarios": 58,
+   "cases": 16,
+   "now": 1.1,
+   "first": 4.8
+  }
+ ]
+}

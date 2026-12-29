@@ -169,3 +169,12 @@ No video, model or picture was downloaded. The numbers of the imagers come from 
 | `docs/report-convert/figures/fig-page.jpg`, `fig-truth.jpg` | **own renderings**: the page with the example drive, and one picture of the night drive. The night drive was rendered with the normal world, like the street pictures in `docs/report-118/`; the texture file `streetRough.png` itself is not in it | `tools/convert-film-walk.mjs`, `tools/convert-film.mjs` |
 
 The pictures in the report `docs/report-convert/` and in the film come from the same drives and from the page itself.
+
+## AI agents (`agent.html`, `docs/report-agent/`)
+
+No picture, model or video was downloaded.
+
+| File | Made from | By |
+|---|---|---|
+| `docs/report-agent/figures/page.jpg` | **own rendering**: the page of the agents with a run in 3D. A plain grey stands for the texture `streetRough.png`, whose rights are not confirmed | `agent.html` |
+| `docs/report-agent/figures/fig-*.pdf` | own charts from `docs/notes-agent/data/` | `tools/agent-report.py` |

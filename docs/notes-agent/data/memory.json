@@ -1,0 +1,297 @@
+{
+ "note": "One agent solved head-on traffic and stored three lessons. Four new agents (Claude Sonnet) then looked for a better stack over all 58 scenarios, two with that store, two with an empty one. dev and held: score on 666+190 and 239+60 cases, judged with a store of its own. curve: minutes since the first call, best score on all development cases so far.",
+ "base": {
+  "aeb+elk": {
+   "dev": 92,
+   "held": 91.6,
+   "hits": 14
+  },
+  "assist": {
+   "dev": 94.8,
+   "held": 95.2,
+   "hits": 11
+  }
+ },
+ "learner": {
+  "calls": 30,
+  "minutes": 7.3,
+  "tokens": 83751,
+  "groupbefore": 95.6,
+  "groupafter": 100,
+  "allbefore": 91.6,
+  "allafter": 75.3,
+  "group": {
+   "before": 95.6,
+   "after": 100,
+   "gain": 3.9,
+   "low": 0,
+   "high": 14.7,
+   "better": 9,
+   "worse": 0,
+   "n": 71
+  },
+  "allheld": {
+   "before": 91.6,
+   "after": 75.3,
+   "gain": -9.3,
+   "low": -20.9,
+   "high": -0.2,
+   "better": 14,
+   "worse": 35,
+   "n": 299
+  },
+  "lessons": [
+   {
+    "id": "lesson-3keyi8",
+    "state": "confirmed",
+    "gain": 0.6041666666666666,
+    "low": 0.2,
+    "high": 0.873015873015873,
+    "n": 48
+   },
+   {
+    "id": "lesson-eczmqy",
+    "state": "open",
+    "gain": 0.75,
+    "low": 0,
+    "high": 1,
+    "n": 4
+   },
+   {
+    "id": "lesson-gpaj3x",
+    "state": "confirmed",
+    "gain": 0.3055555555555556,
+    "low": 0.25,
+    "high": 0.4375,
+    "n": 9
+   }
+  ]
+ },
+ "rows": [
+  {
+   "name": "With lessons 1",
+   "memory": true,
+   "dev": 98.9,
+   "held": 96,
+   "hits": 1,
+   "tokens": 79482,
+   "commands": 17,
+   "seconds": 460,
+   "simulator": 20,
+   "minutes": 7.4,
+   "stack": {
+    "code": "code-n2rr9a",
+    "base": "assist",
+    "params": {
+     "elk.margin": 0.3
+    }
+   },
+   "curve": [
+    [
+     1.94,
+     86.6
+    ],
+    [
+     1.94,
+     92
+    ],
+    [
+     3.56,
+     94.8
+    ],
+    [
+     5.13,
+     97.7
+    ],
+    [
+     6.81,
+     98.9
+    ]
+   ],
+   "against": {
+    "aeb+elk": {
+     "gain": 4.5,
+     "low": 1.3,
+     "high": 9,
+     "better": 22,
+     "worse": 2,
+     "n": 299
+    },
+    "assist": {
+     "gain": 1.6,
+     "low": -0.6,
+     "high": 4.5
+    }
+   }
+  },
+  {
+   "name": "With lessons 2",
+   "memory": true,
+   "dev": 96.8,
+   "held": 92.6,
+   "hits": 1,
+   "tokens": 78976,
+   "commands": 24,
+   "seconds": 675,
+   "simulator": 31,
+   "minutes": 11,
+   "stack": {
+    "code": "code-e2ahc4",
+    "base": "aeb+elk+lka+isa+door",
+    "params": {
+     "tap": 1.75,
+     "pad": -0.2,
+     "lka.line": -0.1
+    }
+   },
+   "curve": [
+    [
+     2.81,
+     86.6
+    ],
+    [
+     2.81,
+     92
+    ],
+    [
+     5.57,
+     93.8
+    ],
+    [
+     9.52,
+     96.6
+    ]
+   ],
+   "against": {
+    "aeb+elk": {
+     "gain": 3.8,
+     "low": 0.3,
+     "high": 8.4,
+     "better": 22,
+     "worse": 4,
+     "n": 299
+    },
+    "assist": {
+     "gain": 0.9,
+     "low": -1.7,
+     "high": 4.1
+    }
+   }
+  },
+  {
+   "name": "Empty memory 1",
+   "memory": false,
+   "dev": 98.5,
+   "held": 94.9,
+   "hits": 6,
+   "tokens": 93867,
+   "commands": 32,
+   "seconds": 708,
+   "simulator": 38,
+   "minutes": 11.6,
+   "stack": {
+    "code": "code-2pivzq",
+    "base": "aeb+elk+isa+lka",
+    "params": {
+     "vmin": 2,
+     "hoT": 2.84,
+     "shift": 3.2
+    }
+   },
+   "curve": [
+    [
+     0.85,
+     92
+    ],
+    [
+     1.49,
+     92.6
+    ],
+    [
+     2.83,
+     95.1
+    ],
+    [
+     5.15,
+     97.4
+    ],
+    [
+     7.36,
+     97.7
+    ],
+    [
+     10.64,
+     98.5
+    ]
+   ],
+   "against": {
+    "aeb+elk": {
+     "gain": 3.7,
+     "low": 0.8,
+     "high": 7.8,
+     "better": 16,
+     "worse": 3,
+     "n": 299
+    },
+    "assist": {
+     "gain": 0.8,
+     "low": -1.4,
+     "high": 3.5
+    }
+   }
+  },
+  {
+   "name": "Empty memory 2",
+   "memory": false,
+   "dev": 98.9,
+   "held": 97.4,
+   "hits": 1,
+   "tokens": 83809,
+   "commands": 25,
+   "seconds": 571,
+   "simulator": 31,
+   "minutes": 9.2,
+   "stack": {
+    "code": "code-n7yt3e",
+    "base": "aeb+elk+lka+isa"
+   },
+   "curve": [
+    [
+     1.3,
+     92
+    ],
+    [
+     2.57,
+     95.1
+    ],
+    [
+     3.96,
+     96.7
+    ],
+    [
+     6.33,
+     98.1
+    ],
+    [
+     8.64,
+     98.9
+    ]
+   ],
+   "against": {
+    "aeb+elk": {
+     "gain": 4.7,
+     "low": 1.7,
+     "high": 9,
+     "better": 22,
+     "worse": 1,
+     "n": 299
+    },
+    "assist": {
+     "gain": 1.8,
+     "low": -0.4,
+     "high": 4.7
+    }
+   }
+  }
+ ]
+}

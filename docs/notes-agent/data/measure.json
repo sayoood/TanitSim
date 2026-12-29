@@ -1,0 +1,187 @@
+{
+ "calls": [
+  {
+   "label": "overview",
+   "name": "find",
+   "args": {},
+   "ms": 137,
+   "tokens": 130
+  },
+  {
+   "label": "one guide",
+   "name": "find",
+   "args": {
+    "what": "guides",
+    "query": "improve"
+   },
+   "ms": 36,
+   "tokens": 452
+  },
+  {
+   "label": "one case, helpers cold",
+   "name": "test_stack",
+   "args": {
+    "stack": "aeb",
+    "scenarios": [
+     "CCRs v=50"
+    ]
+   },
+   "ms": 5662,
+   "tokens": 32
+  },
+  {
+   "label": "one case",
+   "name": "test_stack",
+   "args": {
+    "stack": "aeb",
+    "scenarios": [
+     "CCRs v=40"
+    ]
+   },
+   "ms": 109,
+   "tokens": 32
+  },
+  {
+   "label": "all scenarios, one case each",
+   "name": "test_stack",
+   "args": {
+    "stack": "aeb+elk"
+   },
+   "ms": 7767,
+   "tokens": 215
+  },
+  {
+   "label": "the same again",
+   "name": "test_stack",
+   "args": {
+    "stack": "aeb+elk"
+   },
+   "ms": 17,
+   "tokens": 217
+  },
+  {
+   "label": "one run in detail",
+   "name": "inspect",
+   "args": {
+    "id": "CPNA-25 v=60",
+    "stack": "aeb"
+   },
+   "ms": 71,
+   "tokens": 204
+  },
+  {
+   "label": "camera prediction",
+   "name": "convert",
+   "args": {
+    "source": "phone",
+    "imager": "ar0341"
+   },
+   "ms": 205,
+   "tokens": 88
+  },
+  {
+   "label": "all imagers",
+   "name": "convert",
+   "args": {
+    "source": "phone",
+    "imager": "all"
+   },
+   "ms": 355,
+   "tokens": 220
+  },
+  {
+   "label": "30 seconds in a town",
+   "name": "drive",
+   "args": {
+    "place": "Little Germany",
+    "seconds": 30
+   },
+   "ms": 2644,
+   "tokens": 82
+  }
+ ],
+ "start": 1638,
+ "tools": [
+  {
+   "name": "find",
+   "tokens": 162
+  },
+  {
+   "name": "recall",
+   "tokens": 120
+  },
+  {
+   "name": "test_stack",
+   "tokens": 473
+  },
+  {
+   "name": "search_failures",
+   "tokens": 280
+  },
+  {
+   "name": "tune",
+   "tokens": 421
+  },
+  {
+   "name": "inspect",
+   "tokens": 155
+  },
+  {
+   "name": "drive",
+   "tokens": 466
+  },
+  {
+   "name": "world",
+   "tokens": 465
+  },
+  {
+   "name": "train",
+   "tokens": 476
+  },
+  {
+   "name": "evaluate",
+   "tokens": 253
+  },
+  {
+   "name": "job",
+   "tokens": 121
+  },
+  {
+   "name": "save",
+   "tokens": 172
+  },
+  {
+   "name": "export",
+   "tokens": 225
+  },
+  {
+   "name": "convert",
+   "tokens": 440
+  },
+  {
+   "name": "look",
+   "tokens": 241
+  },
+  {
+   "name": "remember",
+   "tokens": 281
+  }
+ ],
+ "deftokens": 4751,
+ "lines": 55910,
+ "kilotokens": 1193,
+ "nominal": 58,
+ "dev": 666,
+ "devcalm": 190,
+ "held": 239,
+ "heldcalm": 60,
+ "grid": 905,
+ "twins": 250,
+ "answers": {
+  "note": "All answers that the nine test agents with tools got: characters divided by four",
+  "calls": 309,
+  "median": 133,
+  "p95": 707,
+  "max": 1222
+ }
+}
