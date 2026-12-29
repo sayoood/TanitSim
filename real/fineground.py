@@ -30,7 +30,12 @@ for q in np.where(near&flat&(T[:,:,1].max(1)<low))[0]:
     uv=a[m][:,None]*w[q,0]+b[m][:,None]*w[q,1]+c[m][:,None]*w[q,2]; img[s][m]=spline(pages[int(round(U[I[q,0],2]))],uv[:,0],uv[:,1])*(tone[I[q,0]]*a[m][:,None]+tone[I[q,1]]*b[m][:,None]+tone[I[q,2]]*c[m][:,None])[:,::-1]; top[s][m]=y[m]; who[s][m]=q
 gap=(who<0); print('patch',W,'x',H,'dots, without ground',round(float(gap.mean())*100,2),'%; dots of the old picture there (m): median',round(float(np.median(dots[who[~gap]])),3),'most',round(float(dots[who[~gap]].max()),3))
 yy,xx=np.mgrid[0:H,0:W]; X=np.stack([x0+(xx+.5)*dot,z0+(yy+.5)*dot],-1)
-for L in plan.get('ease',[]): # two pieces of tar with another tone meet along a line: the difference fades over some metres. side 1: only the right side of the line changes, 0: both by half
+for L in plan.get('join',[]): # two pieces of a street end at a line, with kerbs and gutters at another place: beyond the line the first piece goes on, turned by its slope, and changes into the second one over some metres. side: where the second one lies, shift: metres along the line that its kerbs are moved at the line
+    a,b=np.array(L['p'],float); e=(b-a)/np.linalg.norm(b-a); nn=np.array([-e[1],e[0]])*L['side']; q=X-a; d=q@nn; u=q@e; f=1-np.clip(d/L['wide'],0,1); f=f*f*(3-2*f)
+    def take(d_,u_): p=a+d_[...,None]*nn+u_[...,None]*e; return cv2.remap(img,((p[...,0]-x0)/dot-.5).astype(np.float32),((p[...,1]-z0)/dot-.5).astype(np.float32),cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)
+    m=(d>-.24)&(u>0)&(u<np.linalg.norm(b-a)); end=np.clip(np.minimum(u,np.linalg.norm(b-a)-u)/.3,0,1); on=take(-np.abs(d)-(.24-np.minimum(np.abs(d),.24))*(d<0)-.24*(d>=0),u-L['slope']*np.maximum(d,0)); own=take(np.maximum(d,.24),u-L['shift']*f); w=(f*end)[...,None]; out_=on*w+own*(1-w); img=np.where(m[...,None],out_.astype(np.float32),img)
+for L in plan.get('ease',[]): # two pieces of tar with another tone meet along a line: the difference fades over some metres. side 1: only the right side of the line changes, 0: both by half. rules 1: only the weather rules (after a join)
+    if L.get('rules'): continue
     p=np.array(L['p'],float); d=np.full((H,W),1e9); u=np.zeros((H,W)); sg=np.ones((H,W)); run=0
     for a,b in zip(p[:-1],p[1:]):
         e=b-a; n2=e@e; kk=np.clip(((X-a)@e)/n2,0,1); r=np.linalg.norm(X-a-kk[...,None]*e,axis=-1); m=r<d; d[m]=r[m]; u[m]=(run+kk*np.sqrt(n2))[m]; sg[m]=np.sign(e[0]*(X-a)[...,1]-e[1]*(X-a)[...,0])[m]; run+=np.sqrt(n2)

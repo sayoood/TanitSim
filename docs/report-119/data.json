@@ -498,10 +498,10 @@
     ],
     [
      "Evening, live page",
-     "2.6",
-     "5.0",
-     "5.3",
-     "4.0"
+     "0.7",
+     "1.4",
+     "1.0",
+     "1.1"
     ],
     [
      "Night, painted sharp",
@@ -512,10 +512,10 @@
     ],
     [
      "Night, live page",
-     "3.9",
-     "7.5",
-     "8.0",
-     "6.0"
+     "1.1",
+     "2.1",
+     "1.4",
+     "1.1"
     ],
     [
      "Rain, painted sharp",
@@ -526,10 +526,10 @@
     ],
     [
      "Rain, live page",
-     "2.0",
-     "3.8",
-     "3.9",
-     "3.0"
+     "0.5",
+     "1.1",
+     "0.8",
+     "0.7"
     ],
     [
      "Autumn, painted sharp",
@@ -540,10 +540,10 @@
     ],
     [
      "Autumn, live page",
-     "3.2",
-     "6.2",
-     "6.6",
-     "5.0"
+     "0.9",
+     "1.7",
+     "1.2",
+     "0.9"
     ]
    ],
    "note": "Road from above, 4.5 to 7.5 m in front of the camera, median of 6 places (real/tar.py)."
@@ -578,14 +578,172 @@
     [
      "Vehicles that a detector finds in the film, found again",
      "249 of 253",
-     "307 of 324"
+     "306 of 324"
     ],
     [
      "People, found again",
      "1 of 2",
-     "62 of 91"
+     "64 of 91"
     ]
    ]
+  },
+  "realData": {
+   "dense": true,
+   "head": [
+    "Drive",
+    "Film support",
+    "Detector finds",
+    "Other boxes",
+    "Cameras differ (0 to 255)",
+    "Sharpness"
+   ],
+   "rows": [
+    [
+     "<b>Village: real film</b>",
+     "100 %",
+     "86 %",
+     "6 %",
+     "–",
+     "1.00"
+    ],
+    [
+     "Village: as filmed, front cameras",
+     "82 %",
+     "87 %",
+     "8 %",
+     "9.5",
+     "1.79"
+    ],
+    [
+     "Village: as filmed, side and rear cameras",
+     "29 %",
+     "78 %",
+     "30 %",
+     "6.3",
+     "0.79"
+    ],
+    [
+     "Village: 1 m beside, front cameras",
+     "82 %",
+     "87 %",
+     "10 %",
+     "9.3",
+     "1.89"
+    ],
+    [
+     "Village: 1 m beside, side and rear cameras",
+     "29 %",
+     "69 %",
+     "32 %",
+     "6.2",
+     "0.79"
+    ],
+    [
+     "Village: other weather and light, front cameras",
+     "82 %",
+     "83 %",
+     "7 %",
+     "13.1",
+     "1.88"
+    ],
+    [
+     "Village: other weather and light, side and rear cameras",
+     "29 %",
+     "66 %",
+     "28 %",
+     "8.6",
+     "0.77"
+    ],
+    [
+     "Village: random changes, front cameras",
+     "82 %",
+     "84 %",
+     "7 %",
+     "10.1",
+     "1.86"
+    ],
+    [
+     "Village: random changes, side and rear cameras",
+     "29 %",
+     "82 %",
+     "24 %",
+     "6.7",
+     "0.80"
+    ],
+    [
+     "<b>City: real film</b>",
+     "100 %",
+     "64 %",
+     "12 %",
+     "–",
+     "1.00"
+    ],
+    [
+     "City: as filmed, front cameras",
+     "86 %",
+     "79 %",
+     "19 %",
+     "11.4",
+     "1.66"
+    ],
+    [
+     "City: as filmed, side and rear cameras",
+     "29 %",
+     "93 %",
+     "27 %",
+     "7.3",
+     "1.06"
+    ],
+    [
+     "City: 1 m beside, front cameras",
+     "85 %",
+     "80 %",
+     "15 %",
+     "11.3",
+     "1.73"
+    ],
+    [
+     "City: 1 m beside, side and rear cameras",
+     "28 %",
+     "95 %",
+     "28 %",
+     "7.0",
+     "1.08"
+    ],
+    [
+     "City: other weather and light, front cameras",
+     "86 %",
+     "76 %",
+     "16 %",
+     "12.4",
+     "1.62"
+    ],
+    [
+     "City: other weather and light, side and rear cameras",
+     "29 %",
+     "91 %",
+     "31 %",
+     "8.1",
+     "0.89"
+    ],
+    [
+     "City: random changes, front cameras",
+     "85 %",
+     "84 %",
+     "19 %",
+     "11.3",
+     "1.90"
+    ],
+    [
+     "City: random changes, side and rear cameras",
+     "29 %",
+     "96 %",
+     "31 %",
+     "7.3",
+     "1.03"
+    ]
+   ],
+   "note": "Detector finds: share of the labelled road users. Other boxes: share of its boxes that fit no label. The real film is the reference."
   }
  },
  "look": {
@@ -617,10 +775,5 @@
  "charge": {
   "verdict": "<p>Without protection the policy forgets at once: it can no longer get in or out of the car. With locked nodes the old skills are the same digit by digit. <b>Mixing old lessons into the practice was better at learning the new skill</b> in this short comparison (61, 82 and 63 % against 40, 0 and 0.2 %), and lost at most two points of an old skill. It gives no guarantee, but it is the first thing to try for the next skill, with the tests of all old skills as a gate. With longer practice the locked way reached 97.9 % for \"plug in\".</p>"
  },
- "real": {
-  "vPixel": 0.37,
-  "vRoad": 5.6,
-  "cPixel": 0.41,
-  "cRoad": 4.8
- }
+ "real": {}
 }
