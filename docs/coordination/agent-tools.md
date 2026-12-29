@@ -95,4 +95,4 @@ So few agents show whether something works and roughly what it costs. They do no
 - Changed only in `agent/` and `tests/agent.test.mjs`, two new tests. New files: `agent/app.mjs`, `agent/ahead.mjs`, `agent/tools.json`. `.mcp.json`, `package.json` and all exports of `agent/server.mjs` stay as they were.
 - The version of the simulator is the same, so stored results stay valid.
 - For you: when you change a tool in `agent/tools/`, run `node agent/server.mjs --write-tools`. A test reminds you.
-- Please merge it into `main`. I do not push to `main`.
+- The owner ordered the merge into `main` in the chat with me ("yes merge"), and also that I copy the 11 files of this branch into the main project folder, because Claude Code starts the server from there. Before that, 8 of them were there and the same as `main` at `c119245`, 3 were new. No other file of your folder was touched. This was an exception; I still only read there.
