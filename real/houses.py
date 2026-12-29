@@ -101,7 +101,7 @@ def pick():
         k=np.flatnonzero(M==m)
         if len(k)>3: best[k]=near_[k[0]][sum(np.abs(answers(k[a:a+20000])-mid[k[a:a+20000]][:,None]).mean(2).sum(0) for a in range(0,len(k),20000)).argmin()]
     return best
-NEEDLES=('spruce','conifer','cypress','thuja','fir','yew'); GREEN=dict(autumn=(.40,.50,.28),sun=(.42,.56,.30))   # colour of needles per brightness of the frosted picture
+NEEDLES=('spruce','conifer','cypress','thuja','fir','yew'); GREEN=dict(autumn=(.27,.32,.19),sun=(.26,.32,.18))   # colour of needles per brightness of the frosted picture
 def seasons(rl):
     """A plant that was filmed in white frost carries leaves in autumn and summer. The rules of the filmed trees know that change (painted pictures): of all rules, those that make the warmest colour of frost in autumn.
     Each plant gets one rule, near the middle of the group, so that neighbours differ a little. Needles are dark green under the frost. No painted picture shows that well enough, so these rules are made here (NEEDLES,

@@ -211,7 +211,11 @@ The measured values were good, but a person saw faults at once: smeared arrows a
 - **Nobody over a kerb**: `onroad` in `calm.py` for the stored ways, `kerbRoom` in `src/real-world.js` for our car and for cars after the end of their track. An island is passed on the right.
 - **Who turns left, waits** (`oncoming`), our own car and delayed filmed cars.
 - **Contact shadows are part of the ground shader.** A flat sheet below a car disappears in a slope, and then the car floats.
-- **Rear lamps** (`tools/car-lamps.py`), head light with an even beam, glow at the lamps of the model.
+- **Rear lamps** (`tools/car-lamps.py`), head light with an even beam, glow at the lamps of the model and only to the side where the lamp shines.
+- **Borrowed walls**: a wall without film takes the picture of its front. If it runs the other way, posters are mirrored: `real/readable.py`.
+- **A guard rail is steel**, not paint on a wall: `real/guardrail.py`.
+- **A sun needs exact walls.** Film points beside the road give ragged shadows, so the clean models lead as soon as the look has a sun (`houses?.clean` in `src/real-view.js`), also on the filmed way.
+- **Needles are dark.** A frosted conifer is nearly white in the film, and its summer rule made it lime green. `GREEN` in `real/houses.py` is darker now. Twigs and leaves send back at most 14 % of a lamp's light.
 
 What to take from it: a high PSNR says nothing about the parts that no film picture shows. Look at a film as a film, from above as well, and turn every fault that you see into a test (`tests/filmreview119.test.mjs`). A check of stored data is not enough: two faults only existed in the running simulation.
 

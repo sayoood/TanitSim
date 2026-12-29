@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import {pathToFileURL} from 'node:url'
-import {loadReal,redLines,vary,blocked} from '../src/real-world.js'
+import {loadReal,redLines,vary,blocked,floorFor} from '../src/real-world.js'
 import {createSim,step,pilot,zones} from '../src/sim.js'
 import {takeWheel} from '../src/site.js'
 import {parseStreet} from '../src/real-street.js'
@@ -93,4 +93,15 @@ test('every car darkens the drawn ground under itself; no flat sheet that a slop
  const src=f=>fs.readFileSync(new URL('../src/'+f,import.meta.url),'utf8'),g=src('real-street.js')
  assert.match(g,/uniform vec4 cars\[32\],carSize\[32\];uniform int carCount/);assert.match(g,/c\*=1\.-dark/);assert.match(src('view.js'),/patches\(ego,!\(street&&stage\.tidy>\.5\)\)/)
  assert.match(src('real-view.js'),/const q=poseOf\(a\);add\(q,q\.w\?\?1\.8/) // at the place where the model is drawn, also in changed weather
+})
+test('people who stand in the film stand exactly on the drawn ground',()=>{
+ const w={land:{height:()=>6.40}},high={x:0,z:0,realId:87,still:true,ground:6.58},low={...high,ground:6.1}
+ assert.equal(floorFor(w,high,true),6.40);assert.equal(floorFor(w,low,true),6.40) // two people of the city film hung 16 and 19 cm in the air before
+ assert.equal(floorFor(w,high),6.58) // the exact replay keeps the height of the film
+ const src=fs.readFileSync(new URL('../src/view.js',import.meta.url),'utf8');assert.match(src,/floorFor\(sim\.world,g\|\|a,stage\.tidy>\.5\)/)
+})
+test('the halo of a car lamp shows only to the side where the lamp shines',()=>{
+ const src=fs.readFileSync(new URL('../src/cars.js',import.meta.url),'utf8');assert.match(src,/new T\.Sprite\(beam\(hex,op,z\)\)/);assert.match(src,/scale\*=smoothstep\(\.08,\.45,dot\(normalize\(modelMatrix\[2\]\.xyz\)/)
+ const three=fs.readFileSync(new URL('../vendor/three.module.min.js',import.meta.url),'utf8');assert.ok(three.includes('vec2 alignedPosition =')) // the place in the shader of three.js where the rule goes in
+ assert.match(fs.readFileSync(new URL('../src/real-view.js',import.meta.url),'utf8'),/f=facing\(own_\(x,y\+p\[1\],z\)/)
 })

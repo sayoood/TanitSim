@@ -4,7 +4,7 @@
 import * as T from 'three'
 import {bring} from './real-world.js'
 import {drawSign,fontsReady} from './site-signs.js'
-export const KINDS=['grass','road','path','yard','paving','red path','island','cover','kerb','kerb face']
+export const KINDS=['grass','road','path','yard','paving','red path','island','cover','kerb','kerb face','concrete','guard rail']
 /** Reads street.bin; the parts are packed. */
 export async function parseStreet(buf){
  const d=new DataView(buf);if(d.getUint32(0,true)!==0x31525453)throw Error('Not a clean street')
@@ -68,6 +68,8 @@ void main(){
   vec2 q=N.y>.6?p:vec2(s,world.y);float f=abs(fract(s/2.5)-.5)*2.5,h=hash(vec2(floor(s/2.5),5.)),w=max(dot1*.6,.004),run=noise(vec2(s*5.3,world.y*.45))*.6+noise(vec2(s*17.,world.y*.8))*.4;
   c*=(.95+.10*h)*(1.+.14*wave(q,70.)+.12*wave(q,23.)+.12*(noise(q*vec2(2.2,3.1))-.5)+.16*(noise(q*.55+3.)-.5));if(N.y<.6){float ridge=abs(fract(s/.125)-.5)*2.,seen_=1.-smoothstep(.25,.7,dot1*8.);c*=1.-.10*seen_*smoothstep(.72,.95,ridge)+.03*seen_*(ridge-.5);c*=1.-.34*smoothstep(.50,.86,run)*smoothstep(.3,.6,noise(vec2(s*.31,9.)));c*=1.-.62*(1.-smoothstep(.007,.007+w*2.,1.25-f))*min(1.,.02/max(dot1*.7,.008));}else c=mix(c,c*vec3(.72,.76,.58),.55*smoothstep(.45,.75,noise(q*2.7)));
   cover=snow>0.?(N.y>.6?1.:.10*smoothstep(.6,.8,noise(q*3.))):1.;
+ }else if(what==11){ // galvanised steel: a dull grey with the spots of the zinc, lapped joints every 4 m with bolts, grey dirt in the lower wave
+  vec2 q=vec2(s,world.y);float w=max(dot1*.6,.002),lap=abs(fract(s/4.)-.5)*4.;c*=1.+.05*wave(q,60.)+.05*wave(q,17.)+.08*(noise(q*vec2(1.3,2.7))-.5);c*=1.-.35*(1.-smoothstep(.003,.003+w*2.,abs(2.-lap)))*min(1.,.008/max(dot1*.7,.005));c*=1.-.22*smoothstep(.45,.8,noise(vec2(s*3.1,world.y*1.7)))*(1.-smoothstep(-.2,.5,N.y));c*=.90+.16*clamp(N.y+.35,0.,1.);cover=snow>0.?(N.y>.5?.9:.04):1.;
  }else if(road){
   tar=1.;c*=1.+.06*(n1-.5)+.05*(n2-.5)+.06*wave(p,6.)+.05*wave(p,19.);
   // where the tyres run the tar is polished, between them drops of oil have darkened it
@@ -105,7 +107,7 @@ void main(){
  // corners that see little sky are darker, as in the film; the light pass divides by the same number
  c*=mix(1.,clamp(seen.y/free,.55,1.),.75);
  // under a car or a person hardly any light comes to the ground. Drawn here and not as a sheet below the model, so it always lies on the ground, also on a slope
- if(what!=10){float dark=0.;for(int i=0;i<carCount;i++){vec4 k=cars[i];vec2 o=world.xz-k.xy;if(dot(o,o)>30.)continue;float up=world.y-carSize[i].z;if(up>.45||up<-.6)continue;vec2 l=vec2(abs(dot(o,vec2(k.w,k.z))),abs(dot(o,vec2(k.z,-k.w)))),q=l-carSize[i].xy;float r=min(.55,min(carSize[i].x,carSize[i].y));q+=r;float f=smoothstep(.30,-.38,length(max(q,0.))+min(max(q.x,q.y),0.)-r);dark=max(dark,min(.93,carSize[i].w*1.8)*f*mix(f,1.,.35));}c*=1.-dark;}
+ if(what<10){float dark=0.;for(int i=0;i<carCount;i++){vec4 k=cars[i];vec2 o=world.xz-k.xy;if(dot(o,o)>30.)continue;float up=world.y-carSize[i].z;if(up>.45||up<-.6)continue;vec2 l=vec2(abs(dot(o,vec2(k.w,k.z))),abs(dot(o,vec2(k.z,-k.w)))),q=l-carSize[i].xy;float r=min(.55,min(carSize[i].x,carSize[i].y));q+=r;float f=smoothstep(.30,-.38,length(max(q,0.))+min(max(q.x,q.y),0.)-r);dark=max(dark,min(.93,carSize[i].w*1.8)*f*mix(f,1.,.35));}c*=1.-dark;}
  c=clamp(c,0.,1.);
 #ifdef PLATE
  // the third number says: a modelled body (-1), here with its own rule for snow (-2 to -3)

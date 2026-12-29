@@ -455,7 +455,7 @@ export async function makeView(canvas){
    const o=fleet.get(key)
    const body=o.children[0]
    if(body?.material?.glareSource)body.material=body.material.glareSource
-   const g=street&&stage.eased?.(sim,a);o.userData.deck=a.level;o.visible=true;o.position.set(g?g.x:a.x,(street&&a.realId!=null?floorFor(sim.world,g||a):a.ground)??(ped&&Math.abs(a.d)>10?.165:.018),g?g.z:a.z);o.rotation.set((g?g.pitch:a.pitch)??0,-(g||a).h,0,'YXZ');if(a.stand&&!a.loose){const s=a.stand2&&street&&stage.tidy>.5?a.stand2:a.stand;o.position.y=s[0];o.rotation.set(s[1],-a.h,s[2],'YXZ')}if(a.sides)fit(o,a);if(a.kind!=='bus')patches(o,!(street&&stage.tidy>.5))
+   const g=street&&stage.eased?.(sim,a);o.userData.deck=a.level;o.visible=true;o.position.set(g?g.x:a.x,(street&&a.realId!=null?floorFor(sim.world,g||a,stage.tidy>.5):a.ground)??(ped&&Math.abs(a.d)>10?.165:.018),g?g.z:a.z);o.rotation.set((g?g.pitch:a.pitch)??0,-(g||a).h,0,'YXZ');if(a.stand&&!a.loose){const s=a.stand2&&street&&stage.tidy>.5?a.stand2:a.stand;o.position.y=s[0];o.rotation.set(s[1],-a.h,s[2],'YXZ')}if(a.sides)fit(o,a);if(a.kind!=='bus')patches(o,!(street&&stage.tidy>.5))
    if(alive)actors.pose(o,a,sim,off(a),1-day)
    else if(a.object)o.userData.update?.(a)
    else if(ped)o.userData.step(a,footHeight)

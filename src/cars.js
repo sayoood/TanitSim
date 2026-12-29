@@ -148,6 +148,8 @@ const glowTex=once('glow',()=>{
  g.fillStyle=gr;g.fillRect(0,0,128,128);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t
 })
 const halo=(hex,op)=>once('halo'+hex+op,()=>new T.SpriteMaterial({map:glowTex,color:hex,opacity:op,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false,transparent:true}))
+// the halo of a lamp that shines to the front (-1) or to the rear (1): from beside or behind the lamp there is none
+const beam=(hex,op,end)=>once('beam'+hex+op+end,()=>{const m=halo(hex,op).clone();m.onBeforeCompile=s=>{const a='vec2 alignedPosition =';if(!s.vertexShader.includes(a))throw Error('Sprite shader changed');s.vertexShader=s.vertexShader.replace(a,`scale*=smoothstep(.08,.45,dot(normalize(modelMatrix[2].xyz)*${end.toFixed(1)},normalize(cameraPosition-modelMatrix[3].xyz)));`+a)};m.customProgramCacheKey=()=>'beam'+end;return m})
 const glowMat=(hex,op)=>once('glowmat'+hex+op,()=>new T.MeshBasicMaterial({color:hex,transparent:true,opacity:op,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}))
 const solidGlow=(hex)=>once('solidglow'+hex,()=>new T.MeshBasicMaterial({color:hex,toneMapped:false}))
 const brokenMat=once('broken',()=>new T.MeshStandardMaterial({color:0x2a2420,roughness:.55,metalness:.1,transparent:true,opacity:.92,side:T.DoubleSide}))
@@ -301,7 +303,7 @@ export function garage(loader){
   function lampOverlays(){
    const D=st.data
    const mkGlow=(geo,mat,grp)=>{const m=new T.Mesh(geo,mat);m.castShadow=false;m.renderOrder=3;grp.add(m);return m}
-   const sprites=(pts,hex,op,scale,grp,z)=>{for(const p of pts){const sp=new T.Sprite(halo(hex,op));sp.position.set(p[0],p[1],p[2]+z*.05);sp.scale.set(scale[0],scale[1],1);grp.add(sp)}}
+   const sprites=(pts,hex,op,scale,grp,z)=>{for(const p of pts){const sp=new T.Sprite(beam(hex,op,z));sp.position.set(p[0],p[1],p[2]+z*.05);sp.scale.set(scale[0],scale[1],1);grp.add(sp)}}
    if(D.lampF)D.lampF.forEach((g,i)=>{const side=i?'FR':'FL';const m=mkGlow(g,glowMat(0xfff2d8,.78),running);m.userData.lamp=side})
    if(D.lampR){D.lampR.forEach((g,i)=>{const side=i?'RR':'RL';const m=mkGlow(g,glowMat(0xff1a0a,.34),running);m.userData.lamp=side;const b=mkGlow(g,glowMat(0xff2410,.82),brake);b.userData.lamp=side})}
    sprites(L.front,0xfff0d4,.55,[1.5,1.1],running,-1);sprites(L.rear,0xff1608,.4,[.9,.6],running,1);sprites(L.rear,0xff2a14,.55,[1.1,.8],brake,1)

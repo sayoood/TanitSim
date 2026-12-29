@@ -75,7 +75,7 @@ export function realWorld(key,index){
 }
 const TRUE={person:[.5,.6,1.72],bike:[1.8,.62,1.72],motorbike:[2.1,.8,1.5],van:[5.6,2,2.5],hatch:[4.2,1.78,1.47],small:[4,1.75,1.45],sedan:[4.7,1.83,1.45],wagon:[4.75,1.84,1.48]}
 /** Height at which the model of a filmed road user stands. Its film points keep the measured height, but a new street has the smooth ground of real/evenroad.py: whoever drives there stands on the road that is drawn, and a parked car never sinks into it. */
-export function floorFor(w,a){const h=w.land?.height(a.x,a.z);if(h==null||a.realId==null||a.loose||a.fall||abs(h-a.ground)>1.2)return a.ground;return a.still?max(a.ground,h-.02):h}
+export function floorFor(w,a,drawn=false){const h=w.land?.height(a.x,a.z);if(h==null||a.realId==null||a.loose||a.fall||abs(h-a.ground)>1.2)return a.ground;return a.still&&!drawn?max(a.ground,h-.02):h} // drawn: the street is drawn from its plan, so everybody stands exactly on it
 export function realGround(w,x,z){const t=SOIL[w.land.kind(x,z)];return {y:w.land.height(x,z),n:w.land.normal(x,z),type:t==='none'?'grass':t,at:w.net.locate(x,z,null)?.lane?w.net.locate(x,z,null):null}}
 // -------------------------------------------------------------- everybody else
 const BASE=61000
