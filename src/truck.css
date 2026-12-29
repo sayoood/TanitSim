@@ -1,3 +1,6 @@
 /* Hall 5. Everything else comes from gym.css, rig.css and look.css */
 .halls{gap:2px}.halls a{white-space:nowrap}
 @media (max-width:1500px){.top #hallInfo{display:none}}
+/* The box about the robot has more text than in hall 4: it grows upwards instead of hanging over the row of buttons */
+@media(min-width:1301px){#seen:not(.big){height:auto;align-items:flex-end}#seen:not(.big) #eye{height:252px}#seen:not(.big) #robot{min-height:252px;box-sizing:border-box}}
+@media(min-width:1501px){#seen:not(.big){width:min(826px,calc(100vw - 660px))}#seen:not(.big) #eye{height:268px}#seen:not(.big) #robot{min-height:268px}}

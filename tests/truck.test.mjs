@@ -50,3 +50,15 @@ test('wheel and brake of the truck feel like those of a real one',()=>{
 test('layout: groups of four behind each other, vehicles grow from left to right',()=>{
  for(const n of [12,36,72]){const f=fleetOf(n),l=layout(n);assert.equal(f.length,n/4);assert.equal(l.st.length,n);assert.equal(f[0],0);assert.equal(f[Math.min(f.length,9)-1],16);for(let i=0;i<n;i++)for(let j=0;j<i;j++)assert.ok(Math.hypot(l.st[i].x-l.st[j].x,l.st[i].z-l.st[j].z)>4.7)}
 })
+test('shop signs can be read on every wall that is seen from the road',async()=>{
+ // the two lines of the shader that decide how the picture of a house is turned, run as JavaScript. Halls 4 and 5 use the same text
+ const {scenery}=await import('../src/look-scenery.js'),su=scenery.match(/float su=(alongX\?.*?),u=abs\(su\);/)?.[1],turn=scenery.match(/if\((su\*.*?)\)fu=1\.-fu;/)?.[1];assert.ok(su&&turn,'the lines are there')
+ const js=s=>s.replace(/(\d)\.(?!\d)/g,'$1'),place=Function('alongX','p','B','s','return '+js(su)),flip=Function('alongX','d','su','return '+js(turn)),L=40;let walls=0
+ for(const nav of [4,5,6,7,8,9])for(let i=0;i<(nav===9?8:nav>6?2:4);i++){const front=i<2,left=!(i&1),up=i<6
+  const b=nav===9?i<4?[front?-1e3:L+40.8,front?L-9:1e3,left?7.5:-1e3,left?1e3:-6.5]:[left?L-9:L+22.4,left?L+9.4:L+40.8,up?27:-1e3,up?1e3:-23.5]:nav>6?[-1e3,1e3,left?7.5:-1e3,left?1e3:-6.5]:[front?-1e3:L+11.5,front?L-3.6:1e3,left?7.5:-1e3,left?1e3:-6.5],B={x:b[0],y:b[1],z:b[2],w:b[3]}
+  for(const [alongX,at,look] of [[true,B.z,1],[true,B.w,-1],[false,B.x,1],[false,B.y,-1]]){if(Math.abs(at)>900)continue;const lo=alongX?B.x:B.z,hi=alongX?B.y:B.w
+   for(const q of [Math.max(lo,-60)+2,Math.min(hi,120)-2]){const p=alongX?{x:q,y:at}:{x:at,y:q},d=alongX?{x:0,y:look}:{x:look,y:0},from=place(alongX,p,B,{line:L})
+    // u grows away from the corner; the right hand of somebody who looks along d points to (d.y, -d.x)
+    const grows=Math.sign(from)*(flip(alongX,d,from)?-1:1),right=alongX?d.y:-d.x;assert.equal(grows,right,`situation ${nav}, block ${i}, ${alongX?'along the road':'side street'}, at ${q}`);walls++}}}
+ assert.ok(walls>90,`${walls} places`)
+})

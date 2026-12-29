@@ -8,8 +8,6 @@
 import * as T from 'three'
 import {CARS,INFO,LOOK} from './truck-core.js'
 import {scenery as scenery4,sceneOf} from './look-scenery.js'
-// on streets without a side road the shop signs before the zebra crossing would read backwards
-const turned='if(alongX==((B.y<900.)==(B.w>900.)))fu=1.-fu;'
 // The crossing of a long vehicle. At a turn the engine puts the side road and the houses deeper (EXT, up to 5.4 m), because a trailer needs the room. Hall 4 knows only the small crossing, so its text gets a second one here.
 // ext 0 (car, and everything that is not a turn) runs through the old lines. The sign stands before the wide kerb, the traffic light hangs on a wire: at their old places the trailer would drive over them
 const wide=`
@@ -30,7 +28,7 @@ vec3 crossing(vec2 p,vec2 q,float x,float e,vec3 road,vec3 walk,vec3 lawn,vec3 w
   float on=step(abs(p.z-5.35-.5*w*w),.02+e*.4)*step(w,1.)+step(abs(abs(p.y)-D)*1.414,.08+e*.3)*step(p.z,6.);if(on>.5&&p.z>0.){c=vec3(.33,.34,.35)*(onWall(vec3(-1.,0.,0.),L)*1.1+vec3(.10));t=n;}}}
 `
 const swap=(text,...pairs)=>pairs.reduce((t,[a,b])=>{if(t.split(a).length!==2)throw Error('look-scenery.js has changed: '+a.slice(0,60));return t.replace(a,()=>b)},text)
-const scenery=swap(scenery4,[turned,turned+'if(alongX&&B.y>900.&&B.x<-900.&&p.x<s.line+3.)fu=1.-fu;'],
+const scenery=swap(scenery4,
  ['struct Scene{float nav,rule,line,end,scene;};','struct Scene{float nav,rule,line,end,scene,ext;};'],
  ['// the ground at place p;',wide+'// the ground at place p;'],
  [' float side=step(3.,x)*step(x,10.),',' if(s.ext>0.)return crossing(p,q,x,e,road,walk,lawn,white,s);\n float side=step(3.,x)*step(x,10.),'],
