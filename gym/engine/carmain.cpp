@@ -28,23 +28,27 @@ static int tally[2] = {0, 0}; static bool count = false;
 #endif
 static void load(const uint8_t *b) { const int32_t *h = (const int32_t *)b; const float *q = (const float *)(b + 56); enum { NC = look::Env::NC }; if (h[1] != look::Env::NO || h[2] != look::Env::NA || h[10] != NC) { printf("the policy of the looking brain does not fit\n"); exit(1); } h1 = h[3]; h2 = h[4]; m.assign(q, q + NC); s.assign(q + NC, q + 2 * NC); p.assign(q + 2 * NC, q + 2 * NC + h[5]); 
 #ifdef HALL5
-  look::fleet().make();
+  look::fleet().make(); look::SECOND_LOOK = h[13] >> 4 & 15;      // the driver file says what this driver learned with (truck.h)
 #endif
   tb.make(); M.resize(8192); }
 #ifdef HALL5
+static float halt = 0;     // in this share of the situations something stops the vehicle in the middle of the turn. In normal traffic this is so rare that the foot never learned to leave the throttle with the wheel turned far
+static float drill = 0;    // this share of the situations is the right turn past cyclists: there the foot must also brake while the hands turn the wheel
+static void next(look::World &w) { w.reset(tb, drill > 0 && w.r.p(drill) ? (int)look::TURN : -1); w.haltFor = 0; if (halt > 0 && w.r.p(halt)) w.haltAt = w.r.r(-1, 14), w.haltFor = w.r.r(2.f, 7.f), w.haltTo = w.r.p(.7f) ? 0 : w.r.r(.5f, 2.f); }
 static float mix = 0;      // share of the drives in which another vehicle of the family answers to this wheel and these pedals: a tractor without its trailer has the cab of the road train, but it asks for much quicker hands
 static void drives(look::World &w, const car::Env &E) { w.which = mix > 0 && w.r.p(mix) ? (int)(w.r.u() * (look::FAMILY - .01f)) : E.veh; } static void cabOf(car::Env &E, int veh) { E.veh = veh; }
 #else
+static void next(look::World &w) { w.reset(tb); }
 static void drives(look::World &, const car::Env &) {} static void cabOf(car::Env &, int) {}
 #endif
 static void traffic(car::Env &E, car::Env::Block &b) {
   enum { NO = look::Env::NO, NA = look::Env::NA }; if (!b.id) { b.id = ++ids; memset(&M[b.id], 0, sizeof(Minds)); M[b.id].tick = b.id % 5; } Minds &q = M[b.id]; const bool judge = ++q.tick >= 5; if (judge) q.tick = 0;
-  for (int l = 0; l < W; l++) { look::World &w = q.w[l]; b.dT[l] = 1e9f; if (b.dt[l] < 1.5f * car::CDT || !w.r.s) { memset(&w, 0, sizeof w); w.r.s = b.rng.next()[l] | 1u; drives(w, E); w.reset(tb); q.dare[l] = w.r.p(.4f) ? 0 : w.r.r(0, .5f); for (float &x : q.a[l]) x = 0; continue; }
+  for (int l = 0; l < W; l++) { look::World &w = q.w[l]; b.dT[l] = 1e9f; if (b.dt[l] < 1.5f * car::CDT || !w.r.s) { memset(&w, 0, sizeof w); w.r.s = b.rng.next()[l] | 1u; drives(w, E); next(w); q.dare[l] = w.r.p(.4f) ? 0 : w.r.r(0, .5f); for (float &x : q.a[l]) x = 0; continue; }
     w.neck(-9); w.tick(tb, b.s.dq[0][l], look::clampf(b.s.dq[1][l] * 2.2936f, 0, 1), look::clampf(b.s.dq[2][l] * 2.2936f, 0, 1)); if (judge) { float cut, r; int e; w.others(tb, cut); w.judge(tb, cut, r, e);
 #ifdef HALL5
       if (e && count && !l) tally[w.right() ? 0 : 1]++;
 #endif
-      if (e) w.reset(tb); } }
+      if (e) next(w); } }
   if (judge) { static thread_local vf o[NO], y[NA + 1], z1[512], a1[512], z2[512], a2[512]; float v[NO]; for (int l = 0; l < W; l++) { q.w[l].own(tb, v); for (int i = 0; i < NO; i++) o[i][l] = look::clampf((v[i] - m[i]) * s[i], -6, 6); } Mlp{NO, h1, h2, NA}.forward(p.data(), o, 1, z1, a1, z2, a2, y, 1); for (int l = 0; l < W; l++) { look::World &w = q.w[l]; for (int i = 0; i < NA; i++) q.a[l][i] = y[i][l] + q.dare[l] * w.r.g(); w.decide(tb, q.a[l]); } }
   static const float ahead[5] = {0.f, .1f, .25f, .5f, .9f}; for (int l = 0; l < W; l++) { for (int i = 0; i < 5; i++) { float o[3]; q.w[l].want(tb, ahead[i], o); for (int c = 0; c < 3; c++) b.dr[i][c][l] = o[c]; } b.spd[l] = q.w[l].v; } }
 }
@@ -163,7 +167,7 @@ int main(int c, char **v) {
   t.setup(); t.stats(false);
   if (g("stagger", 0)) { t.stagger = true; t.when.seed(t.seed * 131 + 7); for (int i = 0; i < t.parts; i++) t.scatter(i); }
 #ifdef HALL5
-  live::mix = g("mix", 0);
+  live::mix = g("mix", 0); live::drill = g("drill", 0); live::halt = g("halt", 0);
 #endif
   int iters = g("iters", 1000), every = g("print", 20), snap = g("snap", 0); double budget = g("seconds", 1e9); FILE *lf = logp.empty() ? nullptr : fopen(logp.c_str(), "w"); printf("%d robots, %d threads, %d steps, policy %d-%d-%d-%d, critic %d-%d-%d-1, %d parameters, %.0f MB\n", t.envs, t.threads, t.T, Trainer::NO, t.h1, t.h2, NA, Trainer::NC, t.c1, t.c2, (int)t.p.size(), t.bytes / 1048576.); fflush(stdout);
   const float kl0 = t.kl, stdend = g("stdend", 0);      // stdend: exploration noise at the end, lowered in the last quarter of the training. The finished policy acts without noise

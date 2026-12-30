@@ -10,7 +10,7 @@ const file=n=>{const b=fs.readFileSync(new URL('../public/'+n,import.meta.url));
 const body=()=>C.readBody(file(fs.existsSync(new URL('../public/truck-body.bin',import.meta.url))?'truck-body.bin':'look-body.bin')),brain=()=>C.readPolicy(file(fs.existsSync(new URL('../public/truck-policy.bin',import.meta.url))?'truck-policy.bin':'look-policy.bin'))
 async function hall(blocks,fleet){
  const e=await C.engine(module),x=e.x,[head,at]=C.unpack(file('truck-cabs.bin')),all=file('truck-cabs.bin'),part=([o,n])=>all.slice(at+o,at+o+n),b=body(),p=brain(),nb=x.tg_show_init(e.put(part(head.cabs[0].model)),e.put(part(head.cabs[0].plans)),blocks,b.h1,b.h2,p.h1,p.h2,7)
- for(let k=1;k<9;k++)assert.equal(x.tl_cab(e.put(part(head.cabs[k].model)),e.put(part(head.cabs[k].plans))),k);const set=(at_,v)=>e.f32(at_,v.length).set(v);set(x.tg_show_params(),C.bodyActor(b));set(x.tg_show_mean(),b.mean);set(x.tg_show_scale(),b.scale);set(x.tl_show_params(),C.actor(p));set(x.tl_show_mean(),p.mean);set(x.tl_show_scale(),p.scale);fleet.forEach((v,k)=>x.tl_vehicle(k,v));x.tl_head(0)
+ for(let k=1;k<9;k++)assert.equal(x.tl_cab(e.put(part(head.cabs[k].model)),e.put(part(head.cabs[k].plans))),k);const set=(at_,v)=>e.f32(at_,v.length).set(v);x.tl_second(C.longer(p));set(x.tg_show_params(),C.bodyActor(b));set(x.tg_show_mean(),b.mean);set(x.tg_show_scale(),b.scale);set(x.tl_show_params(),C.actor(p));set(x.tl_show_mean(),p.mean);set(x.tl_show_scale(),p.scale);fleet.forEach((v,k)=>x.tl_vehicle(k,v));x.tl_head(0)
  return {e,x,nb,n:blocks*4,row:i=>e.f32(x.tg_info()+4*i*C.ROW,C.ROW)}
 }
 test('older brains fit: the new inputs have weight 0',()=>{

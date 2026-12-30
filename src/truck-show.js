@@ -1,6 +1,6 @@
 // Runs the robots of hall 5 in web workers. Every group of four robots has its own vehicle and its own driver place; clock and exchange of the pictures are those of halls 2 to 4.
 import {LookShow} from './look-show.js'
-import {actor,bodyActor} from './truck-core.js'
+import {actor,bodyActor,longer} from './truck-core.js'
 export class TruckShow extends LookShow{
  constructor(n,core,stations,{fleet,...o}={}){super(n,core,stations,{hall:5,...o});this.fleet=fleet}
  async start(){
@@ -10,7 +10,7 @@ export class TruckShow extends LookShow{
   await Promise.all(jobs);this.workers.forEach((w,i)=>w.onmessage=({data:m})=>{if(m.op==='step'){const f=this.frames.get(m.id);if(!f)return;f.parts[i]=m.frame;this.ms=Math.max(this.ms*.98,m.ms);if(!--f.left)f.done?.()}else if(m.op==='error')this.onError(m.text)});this.body(b0)
  }
  body(b){const params=bodyActor(b);for(const w of this.workers)w.postMessage({op:'body',params,mean:b.mean,scale:b.scale})}
- policy(p,head=0){this.now=p;const params=actor(p);for(const w of this.workers){w.postMessage({op:'policy',params,mean:p.mean,scale:p.scale});w.postMessage({op:'head',head});w.postMessage({op:'tally'})}}
+ policy(p,head=0){this.now=p;const params=actor(p);for(const w of this.workers){w.postMessage({op:'policy',params,mean:p.mean,scale:p.scale,longer:longer(p)});w.postMessage({op:'head',head});w.postMessage({op:'tally'})}}
  // fleet: vehicle of every group of four robots
  vehicles(fleet){this.fleet=fleet;for(const w of this.workers)w.postMessage({op:'vehicle',list:Array.from({length:w.groups},(_,k)=>[k,fleet[w.group+k]])})}
  own(){}

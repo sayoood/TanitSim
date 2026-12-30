@@ -34,6 +34,10 @@ export function widen(p,O,S){
 }
 const HERE={OBS,ALL,ACT},HALL4={OBS:227,ALL:419,ACT},HALL3={OBS:238,ALL:248,ACT:31}
 export const readPolicy=buf=>read(buf,HERE,HALL4),readBody=buf=>read(buf,BODY,HALL3)
+// What this driver learned with at a right turn (SECOND_LOOK in gym/engine/truck.h). 1: it decides a second time before the cycle path, 2: it expects cyclists to stay on the cycle path, 4: it judges how hard a cyclist would have to brake, 8: it knows how long it has looked to the right.
+// Its file says so in the field "algorithm" (times 16).
+// Older drivers have 0 there and keep the rules they learned with, so their numbers stay the same
+export const longer=p=>(p.algorithm??0)>>4&15
 export function writePolicy(p){
  const buf=new ArrayBuffer(56+4*(2*ALL+p.params.length)),v=new DataView(buf);new Uint8Array(buf).set([84,71,80,50]);[OBS,ACT,p.h1,p.h2,p.params.length,p.task??20,p.iters].forEach((q,i)=>v.setInt32(4+4*i,q,true));v.setFloat64(32,p.steps,true);[ALL,p.c1,p.c2,p.algorithm??0].forEach((q,i)=>v.setInt32(40+4*i,q,true))
  const a=new Float32Array(buf,56);a.set(p.mean);a.set(p.scale,ALL);a.set(p.params,2*ALL);return buf

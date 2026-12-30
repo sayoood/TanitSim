@@ -1,5 +1,5 @@
 // The learner of hall 5: that of hall 4 (look-trainer.js) with a curriculum over the vehicles. "morph": the vehicle grows from the car to the truck while they learn; otherwise all drivers get the vehicles lo..hi.
-import {engine,paramCount,ALL,ACT,NS,NAVS,PER} from './truck-core.js'
+import {engine,paramCount,ALL,ACT,NS,NAVS,PER,longer} from './truck-core.js'
 export const RECIPE={coach:0,coachend:.3,wander:0,wanderend:.6,dare:0,dare0:.5,dareend:.75,calm0:.15,calm1:.8,price:.05,price0:.5,price1:.8,shape:0,know:0,shapeend:.8,focus:.4,lasting:2}
 let W=[],me,o,P,om,ov,on,grads,it=0,steps=0,seconds=0,lr,run=false,busy=null,bytes=0,last=0,shared,tried=[],went=[]
 const all=(msg,each)=>Promise.all(W.map((w,i)=>new Promise((ok,no)=>{w.onmessage=({data})=>data.op==='error'?no(Error(data.text)):ok(data);w.onerror=e=>no(Error(e.message||'A learning thread stopped.'));const m={...msg,...each?.(i)};if(!shared&&msg.op!=='boot')m.params=P;w.postMessage(m)})))
@@ -8,7 +8,7 @@ function statistics(r){
  let n=0;const s=new Float64Array(ALL),q=new Float64Array(ALL);for(const m of r){n+=m.st[NS+4];for(let i=0;i<ALL;i++){s[i]+=m.os[i];q[i]+=m.os2[i]}}
  const cap=Math.min(on,4e6),tot=cap+n;for(let i=0;i<ALL;i++){const m=s[i]/n,v=q[i]/n-m*m,d=m-om[i];ov[i]=(ov[i]*cap+v*n+d*d*cap*n/tot)/tot;om[i]+=d*n/tot}on=tot
 }
-const snapshot=()=>{const mean=new Float32Array(ALL),scale=new Float32Array(ALL);for(let i=0;i<ALL;i++){mean[i]=om[i];scale[i]=1/Math.sqrt(ov[i]+1e-4)}return {h1:o.h1,h2:o.h2,c1:o.c1,c2:o.c2,task:20+(o.head??0),algorithm:0,iters:it,steps,mean,scale,params:new Float32Array(P)}}
+const snapshot=()=>{const mean=new Float32Array(ALL),scale=new Float32Array(ALL);for(let i=0;i<ALL;i++){mean[i]=om[i];scale[i]=1/Math.sqrt(ov[i]+1e-4)}return {h1:o.h1,h2:o.h2,c1:o.c1,c2:o.c2,task:20+(o.head??0),algorithm:o.longer<<4,iters:it,steps,mean,scale,params:new Float32Array(P)}}
 // chances of the situations in the tries that practise weak points, added up to 1: the share that went wrong lately, never quite 0
 function weak(){const q=Array.from({length:NAVS},(_,i)=>tried[i]>50?1.02-went[i]/tried[i]:1),sum=q.reduce((a,b)=>a+b,0);let at=0;return q.map(v=>at+=v/sum)}
 async function iteration(){
@@ -27,12 +27,12 @@ async function iteration(){
 async function loop(){while(run)await iteration()}
 const ops={
  async boot(m){
-  o={calm:300,...m};const np=paramCount(o.h1,o.h2,o.c1,o.c2),share=typeof SharedArrayBuffer!=='undefined'&&self.crossOriginIsolated,buf=n=>new Float32Array(share?new SharedArrayBuffer(4*n):4*n);P=buf(np);shared=share?{params:P,mean:buf(ALL),scale:buf(ALL)}:null;lr=o.lr;it=0;steps=0;seconds=0;tried=[];went=[]
+  o={calm:300,...m,longer:m.policy?longer(m.policy):0};const np=paramCount(o.h1,o.h2,o.c1,o.c2),share=typeof SharedArrayBuffer!=='undefined'&&self.crossOriginIsolated,buf=n=>new Float32Array(share?new SharedArrayBuffer(4*n):4*n);P=buf(np);shared=share?{params:P,mean:buf(ALL),scale:buf(ALL)}:null;lr=o.lr;it=0;steps=0;seconds=0;tried=[];went=[]
   me=await engine(m.module);me.pp=me.x.tg_alloc(4*np);me.gp=me.x.tg_alloc(4*np);me.x.tg_adam_init(np)
   if(m.policy){P.set(m.policy.params);om=Float64Array.from(m.policy.mean);ov=Float64Array.from(m.policy.scale,s=>1/(s*s)-1e-4);on=4e6;it=m.policy.iters;steps=m.policy.steps;for(let i=np-ACT;i<np;i++)P[i]=Math.max(P[i],Math.log(m.std))}
   else{om=new Float64Array(ALL);ov=new Float64Array(ALL).fill(1);on=1;me.x.tg_start(me.pp,o.h1,o.h2,o.c1,o.c2,m.std,o.seed);P.set(me.f32(me.pp,np))}
   const nm=norm();grads=[];W=Array.from({length:o.threads},()=>new Worker(new URL('./truck-worker.js',import.meta.url),{type:'module'}))
-  const r=await all({op:'boot',kind:'learn',module:m.module,parts:{},h1:o.h1,h2:o.h2,c1:o.c1,c2:o.c2,steps:o.steps,head:o.head,only:o.only,lo:o.lo,hi:o.hi,edge:0,params:P,...nm},i=>{if(share)grads[i]=buf(np);return {seed:o.seed*1000+i,blocks:o.blocks,shared:share?{...shared,grad:grads[i]}:null}})
+  const r=await all({op:'boot',kind:'learn',module:m.module,parts:{},h1:o.h1,h2:o.h2,c1:o.c1,c2:o.c2,steps:o.steps,head:o.head,only:o.only,lo:o.lo,hi:o.hi,edge:0,longer:o.longer,params:P,...nm},i=>{if(share)grads[i]=buf(np);return {seed:o.seed*1000+i,blocks:o.blocks,shared:share?{...shared,grad:grads[i]}:null}})
   o.robots=o.threads*o.blocks*r[0].width;bytes=r.reduce((a,q)=>a+q.bytes,0);postMessage({op:'ready',robots:o.robots,threads:o.threads,bytes:bytes+me.bytes(),shared:share,parameters:np});postMessage({op:'policy',policy:snapshot()})
  },
  async run(){if(run)return;run=true;busy=loop();await busy},

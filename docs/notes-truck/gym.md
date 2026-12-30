@@ -62,7 +62,38 @@ The graphics chip of the laptop draws one to two film pictures per second. 30 pi
 
 A round of the looking brain (three ways side by side, 60 million decisions each) takes a bit more than an hour on a laptop with 6 threads, a round of hands and feet (two ways, 2000 steps) 35 to 45 minutes.
 
+### Keys for one situation
+
+| Program | Key | Meaning |
+|---|---|---|
+| `truck-look.exe train` | `drill=.35` | this share of the tries is the right turn past cyclists |
+| | `crowd=.4` | up to this share less room between the cyclists there |
+| | `harsh=3` | a mistake in a right turn costs this many times as much as elsewhere |
+| | `hit=5` | a contact in a right turn costs this many times as much as the other mistakes there |
+| | `strict=2` | while practising, a cyclist who has to brake with 2 m/s² already counts as a mistake. The test always takes 3.8 |
+| | `stuck=.25` | in this share of the right turns a cyclist stands beside the half-turned truck where the trailer will pass, and steps back only after the truck has waited |
+| | `haste=2.5` | waiting in a right turn costs this many times as much |
+| | `yield=4` | every metre costs this much while a cyclist stands where tractor or trailer will pass |
+| | `guide=1` | help for the eyes in the right turn, full for the first 35 % of the training, from 70 % on only the share `keep` (0 without this key): every moment that the eyes are on the right side pays at once, until 2 s are reached; what fades is taken back, and waiting longer earns nothing |
+| `train`, `eval`, `rules`, `turns` | `second=0..15` | rules of the right turn (`SECOND_LOOK` in `truck.h`), 1: decide again before the cycle path, 2: cyclists stay on their path in the memory, 4: judge how hard a cyclist would have to brake, 8: know how long one has looked to the right; add the numbers. Without the key the driver file says what it learned with |
+| `train`, `eval` | `back=0` | nobody steps back from a truck that stands on the cycle path. Give the results with and without it |
+| `eval` | `only=5` | one situation, here the right turn |
+| `turns <driver>` | `n=2048` | why somebody had to brake: was the cyclist in a mirror at the last moment to stop, did the robot know it, how far do remembered cyclists drift |
+| `tanitlook.exe eval` (hall 4) | `whole=1` | waits for every try. Without it the numbers are those of `docs/notes-117` |
+| `truck-car.exe train` | `drill=.35` | the same share for hands and feet |
+| | `halt=.5` | in this share of the situations the truck is told to stop in the middle of the turn, so that the foot learns to brake with the wheel turned far |
+| `truck-test.mjs` | `only=5` | both networks in one situation |
+
 ## 4. Things that cost us time
+
+- **More practice does not help against a wrong rule.** Three trainings with more right turns and denser traffic changed nothing. The driver had to decide three seconds before its front reached the cycle path and could not change its mind. Look first at what the driver could know at the moment of its decision (`turns`), then train.
+- **An input that is always the same says nothing.** The number for the free room at the cycle path was below zero in almost every turn of the road train, because it asked for a gap of ten seconds. A driver knows how the trailer moves and asks another question: does somebody have to brake, and how hard?
+- **The brain cannot wait for something that it does not know.** With the new rules, more practice stopped at 14 % hard braking, also with dearer mistakes and with a bonus at the end of the turn. The brain has no memory, and nothing told it how long it had already looked. One new number brought it to 8 to 10 %, together with a bonus that is paid at once for every moment of looking and not three seconds later. That bonus stays to the end of the training, so these drivers were told that looking to the right is good. The driver of the hall was not.
+- **Measure what the driver wants before you make its mistakes dearer.** Four rounds with dearer contacts changed nothing. While crossing, its wish "slower" rested at -0.47 and only counted above 0, with a noise of 0.15: it had never tried to stop, so it could not learn that stopping helps.
+- **Two who wait for each other wait for ever.** When the trucks had learned to stop for a cyclist beside them, 15 % of the turns were not done in time. Some of it was the traffic (nobody made room), most of it was too much caution after practising this one case too often.
+- **Halving one mistake is not enough when a worse one grows.** The last drivers halve hard braking, but with both networks together 2.1 % of the turns end with contact instead of 0.1 %. The limits were written down before, so the decision was easy: they are not in the hall.
+- **A new rule for the eyes is a new task for the feet.** The looking brain learned to stop in the middle of a turn. Hands and feet had never braked with the wheel turned far, and the foot did not go to the brake at all. The looking brain alone looked good, both networks together touched cyclists in 8 % of the turns.
+- **Look at the traffic, too.** Cyclists who had stopped beside the truck started again for half a second, again and again, and crept into the trailer.
 
 - **Hands and feet are the hard part, not the eyes.** The car's looking brain does fairly well in the truck without any training. Its hands lose the wheel.
 - **Compare the forces with a real truck before the training.** We did it after. The wheel had a fifth of the real friction and half of the torque in a tight turn, the brake a third of the force at its end, and the trailer drifted to the wrong side at speed. The old hands and feet lost 10 to 15 of 100 drives more in the corrected place, and all trainings of the body had to be done again. The looking brain did not notice the difference.

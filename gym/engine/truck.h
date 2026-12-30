@@ -6,6 +6,8 @@ enum { MIRRORS = 6, VIEWS = MIRRORS + 1, ND = 16 };                             
 inline float ASIDE = 3;                                                          // price of making way for an ambulance that is not there. In hall 4 it is 1.2: a brain that learns many vehicles then settles on moving aside for every siren, and never comes back
 inline float SHARPEST = 3;                                                       // of the truck. The colour camera of the G1 has about 1400 pixels per radian, 3.8 times as many as the picture of the detector
 inline int COVERED = 0;                                                          // only for tests: these mirrors (bit 0 left main .. bit 5 front and kerb) are covered, and nobody tells the driver
+inline int SECOND_LOOK = 0;                                                       // right turn past cyclists. 1: after the line the driver has to decide a second time, before the cycle path; 2: the driver expects cyclists near the cycle path to stay on it; 4: it judges how hard a cyclist would have to brake; 8: it knows how long it has looked to the right (15: all)
+inline bool STEP_BACK = true;      // with rule 1: a cyclist steps back from a truck that has stood on the cycle path for two seconds. back=0 in truck-look.exe turns this off to measure what it changes
 struct Veh {
   float lam = 0;
   float HL = 2.3f, HW = 1.f, AXLE = 2.76f, REAR = 1.38f;                        // half length and half width of the towing vehicle, wheelbase, rear axle behind the middle
