@@ -54,10 +54,10 @@ void main(){vec2 s=gl_FragCoord.xy/vec2(768.,192.);float a=(s.x*2.-1.)*3.1415926
   toWorld:{value:new T.Matrix4},open:{value:new T.Vector2},clip:{value:new T.Vector2},screen:{value:new T.Vector2},linear:{value:0},gain:{value:new T.Vector3(1,1,1)},lift:{value:new T.Vector3},
   mode:{value:new T.Vector4},sunTo:{value:new T.Vector3(0,1,0)},sunLight:{value:new T.Vector3},skyLight:{value:new T.Vector3},wb:{value:new T.Vector3(1,1,1)},expose:{value:1},shadeOf:{value:new T.Matrix4},shadeSize:{value:new T.Vector4},
   cars:{value:Array.from({length:CARS},()=>new T.Vector4)},box:{value:Array.from({length:CARS},()=>new T.Vector4)},tall:{value:new Float32Array(CARS)},who:{value:new Int32Array(CARS)},count:{value:0},
-  haze:{value:new T.Vector4},wet:{value:0},time:{value:0},lights:{value:Array.from({length:LIGHTS},()=>new T.Vector4)},lightDir:{value:Array.from({length:LIGHTS},()=>new T.Vector4(0,-1,0,-2))},lightHue:{value:Array.from({length:LIGHTS},()=>new T.Vector3)},lightCount:{value:0}}
+  haze:{value:new T.Vector4},wet:{value:0},pond:{value:new T.Vector4(0,1,0,0)}/* the plane that mirrors: direction away from it, and its place */,time:{value:0},lights:{value:Array.from({length:LIGHTS},()=>new T.Vector4)},lightDir:{value:Array.from({length:LIGHTS},()=>new T.Vector4(0,-1,0,-2))},lightHue:{value:Array.from({length:LIGHTS},()=>new T.Vector3)},lightCount:{value:0}}
  const material=new T.ShaderMaterial({name:'real-light',glslVersion:T.GLSL3,uniforms:U,depthTest:true,depthWrite:true,transparent:true,blending:T.NoBlending,toneMapped:false,fog:false,vertexShader:FULL,fragmentShader:`precision highp float;precision highp int;
 #define SKY ${SKY}
-uniform sampler2D film,plate,rule0,rule1,rule2,rule3,turn,sees,skyA,skyB,air,shade,solid,mirror,road,grain;uniform vec4 field;uniform mat4 toWorld,shadeOf;uniform vec2 open,clip,screen;uniform vec3 gain,lift,sunTo,sunLight,skyLight,wb;uniform vec4 mode,shadeSize,haze;uniform float linear,expose,wet,time,cloudy,snow,rough,mild,crisp,neat,tall[${CARS}];
+uniform sampler2D film,plate,rule0,rule1,rule2,rule3,turn,sees,skyA,skyB,air,shade,solid,mirror,road,grain;uniform vec4 field;uniform mat4 toWorld,shadeOf;uniform vec2 open,clip,screen;uniform vec3 gain,lift,sunTo,sunLight,skyLight,wb;uniform vec4 mode,shadeSize,haze,pond;uniform float linear,expose,wet,time,cloudy,snow,rough,mild,crisp,neat,tall[${CARS}];
 uniform vec4 cars[${CARS}],box[${CARS}],lights[${LIGHTS}],lightDir[${LIGHTS}];uniform vec3 lightHue[${LIGHTS}];uniform int who[${CARS}],count,lightCount;out vec4 result;
 ${CAMERA}
 ${MEET}
@@ -144,7 +144,11 @@ void main(){
  if(wet>0.&&tar>.1){float dull=max(L.r,max(L.g,L.b))-min(L.r,min(L.g,L.b));L=mix(L,dot(L,vec3(.3,.59,.11))*vec3(.98,1.,1.03),.8*tar*(1.-smoothstep(.05,.13,dull))); // wet tar is grey: a violet or brown tint of the colour rule does not belong to it
   float flat1=1.-clamp(-e.y,0.,1.),grain=noise(G.xz*2.3)*.5+noise(G.xz*.7+3.)*.5,pool=smoothstep(.48,.80,noise(G.xz*.23+11.)*.55+noise(G.xz*1.1+7.)*.3+noise(G.xz*4.)*.15),f=.02+.98*pow(flat1,5.),m=clamp(tar*wet*f*mix(mix(.75,1.3,grain),1.7,pool),0.,.92);
   // rough tar smears what it mirrors into upright streaks; standing water shows it clearly
-  vec3 M=vec3(0.);float tall=mix(.030,.004,pool);for(int i=0;i<7;i++){float a=float(i)/3.-1.;M+=textureLod(mirror,s+vec2((noise(G.xz*11.+float(i)*5.)-.5)*.003,a*tall),mix(2.4,1.2,pool)).rgb/7.;}{float dull=max(M.r,max(M.g,M.b))-min(M.r,min(M.g,M.b));M=mix(M,dot(M,vec3(.3,.59,.11))*vec3(.98,1.,1.03),.8*(1.-smoothstep(.06,.2,dull)));}
+  // where the road lies higher or lower than the mirroring plane, the picture is read higher or lower, so that wheels touch their mirror image
+  float lie=clamp(dot(vec4(G,1.),pond),-.4,.4)*length(v)/(max(length(G-E),2.)*open.y);
+  vec3 M=vec3(0.);float tall=mix(.030,.004,pool);for(int i=0;i<7;i++){float a=float(i)/3.-1.;M+=textureLod(mirror,vec2(s.x,1.-s.y+lie)+vec2((noise(G.xz*11.+float(i)*5.)-.5)*.003,a*tall),mix(2.4,1.2,pool)).rgb/7.;}{float dull=max(M.r,max(M.g,M.b))-min(M.r,min(M.g,M.b));M=mix(M,dot(M,vec3(.3,.59,.11))*vec3(.98,1.,1.03),.8*(1.-smoothstep(.06,.2,dull)));}
+  // the road below a car mirrors its dark floor, not the sky behind it (who -1: our own car, not in the picture of its cameras)
+  for(int i=0;i<count;i++){if(who[i]<0)continue;vec4 k=cars[i],b=box[i];vec2 o=G.xz-k.xy;if(dot(o,o)>40.||abs(G.y-b.z)>.6)continue;vec2 q=abs(vec2(o.x*k.w+o.y*k.z,o.x*k.z-o.y*k.w))-b.xy;M*=1.-.9*smoothstep(.12,-.22,max(q.x,q.y));}
   L=mix(L*mix(1.,.66,tar*wet*mix(.6,1.,pool)),enc(M),m);}
  L=mix(c,L,mode.z);vec3 k=mix(filmSky,newSky,mode.z);
  if(haze.w>0.){L=mix(L,haze.rgb,1.-exp(-haze.w*d));k=mix(k,haze.rgb,clamp((1.-exp(-haze.w*160.))*exp(-max(e.y,0.)*2.2),0.,1.));}

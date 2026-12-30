@@ -24,8 +24,8 @@ out float deep;
 #ifdef LAMP
 in uint rule;uniform highp sampler2D rules;uniform int hasRule;out vec3 r0,r1,r2,r3,turnN,seeE;
 #endif
-out float close;
-void main(){close=light.w*255.;tint=tone.rgb*(255./128.);world=(modelMatrix*vec4(position,1.)).xyz;root=world;vec3 away=eye-world;
+out float close,alone;
+void main(){close=light.w*255.;alone=turn.w;tint=tone.rgb*(255./128.);world=(modelMatrix*vec4(position,1.)).xyz;root=world;vec3 away=eye-world;
  // plants: a card that turns to the viewer
  if(card.y!=0.||card.x!=0.)world+=card.x*normalize(vec3(away.z,0.,-away.x)+vec3(1e-6))+vec3(0.,card.y,0.);
  vec4 v=viewMatrix*vec4(world,1.);front=v.xyz;gl_Position=projectionMatrix*v;at=place;film=aim.xyz;limit=(aim.w*127.+127.)/254.*3.14159265;
@@ -38,7 +38,7 @@ void main(){close=light.w*255.;tint=tone.rgb*(255./128.);world=(modelMatrix*vec4
  if(hasRule>0){int i=int(rule);ivec2 t=ivec2((i%512)*3,i/512);vec4 a=texelFetch(rules,t,0),b=texelFetch(rules,t+ivec2(1,0),0),c=texelFetch(rules,t+ivec2(2,0),0);r0=a.xyz;r1=vec3(a.w,b.xy);r2=vec3(b.zw,c.x);r3=c.yzw;}
 #endif
 }`
-const FRAGMENT=`precision highp float;precision highp int;precision highp sampler2DArray;in vec3 at,world,film,root,tint,front;in float limit,close;uniform vec2 frame;uniform sampler2DArray pages;uniform vec2 leave;uniform vec3 eye,gain,lift;uniform vec4 haze;uniform mat4 whole;uniform float mixA,linear,snow,clean;
+const FRAGMENT=`precision highp float;precision highp int;precision highp sampler2DArray;in vec3 at,world,film,root,tint,front;in float limit,close,alone;uniform vec2 frame;uniform sampler2DArray pages;uniform vec2 leave;uniform vec3 eye,gain,lift;uniform vec4 haze;uniform mat4 whole;uniform vec2 foot;uniform float mixA,linear,snow,clean;
 #ifdef PLATE
 in float deep;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;
 #ifdef LAMP
@@ -82,7 +82,12 @@ void main(){
  if(!under&&dot(film,film)>.01&&!(bares>0&&openRoad(world)>.3)){vec3 to=eye-root;float far=length(to);float a=acos(clamp(dot(to,film)/(far*length(film)),-1.,1.)),k=max(smoothstep(limit-leave.x,limit-leave.x+.1745,a),close>0.?1.-smoothstep(close*(close>8.?.94:.86),close,far):0.);if(leave.y>0.)k=max(k,1.-smoothstep(leave.y*.8,leave.y*1.05,far));if(k<=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))){
 #ifdef STILL
   // free driving on the clean street: where cars stood in the way of the film nothing is known of the distance. There the body shows, but behind every point
-  float off=length(eye-world);if(clean>.5&&off>55.&&world.y-eye.y<.06*off)gl_FragDepth=1.-(1.-gl_FragCoord.z)*.01;else discard;
+  float off=length(eye-world);if(clean>.5&&off>55.&&world.y-eye.y<.06*off)gl_FragDepth=1.-(1.-gl_FragCoord.z)*.01;
+#ifndef SOFT
+  // the foot of a near garden wall or fence (marked by real/freewalls.py): its film points are thin, the film's ground closed them. On the drawn ground one would look through it, so the modelled wall stands half a metre behind the points
+  else if(foot.x>0.&&clean>.5&&off<40.&&world.y-eye.y<-foot.x&&alone>.5)gl_FragDepth=1.-(1.-gl_FragCoord.z)*off/(off+foot.y);
+#endif
+  else discard;
 #else
   discard;
 #endif
@@ -120,8 +125,8 @@ export function realHouses(renderer,file,pictures,U,encoded,street=null){
  const pages=new T.DataArrayTexture(dots,size,size,pictures.length);pages.colorSpace=T.NoColorSpace;pages.format=T.RGBAFormat;pages.minFilter=T.LinearMipmapLinearFilter;pages.magFilter=T.LinearFilter;pages.generateMipmaps=true;pages.anisotropy=renderer.capabilities.getMaxAnisotropy();pages.needsUpdate=true;pages.onUpdate=()=>{pages.image.data=null}
  let still=null // the camera of the exact replay, or nothing. Only there the bodies use the shader that writes its own distance, because that is slower
  let back=false // free driving on the clean street: far bodies fill what the film never saw, behind all points
- const out={get still(){return still},set still(v){still=v;out.pick()},get back(){return back},set back(v){back=!!v;out.pick()},pick(){const k=still||back?1:0;for(const m of all)if(m.material!==m.userData.both[k])m.material=m.userData.both[k]}}
- const own={...U,pages:{value:pages},frame:{value:new T.Vector2}},A=new T.Vector3,B=new T.Vector3,all=[],make=(kind,soft,still,ground)=>new T.RawShaderMaterial({name:'real-houses-'+kind,glslVersion:T.GLSL3,uniforms:own,defines:{...(kind==='lamp'?{PLATE:1,LAMP:1}:kind==='plate'?{PLATE:1}:{}),...(soft?{SOFT:1}:{}),...(still?{STILL:1}:{}),...(ground?{GROUND:1}:{})},vertexShader:VERTEX,fragmentShader:FRAGMENT,side:T.FrontSide,depthTest:true,depthWrite:!soft,...(soft?{transparent:true,premultipliedAlpha:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendEquation:T.AddEquation}:{}),toneMapped:false,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:4})
+ const out={get still(){return still},set still(v){still=v;out.pick()},get back(){return back},get foot(){return own.foot}/* metres below the eye from which a near modelled wall stands behind the film points; 0: never */,set back(v){back=!!v;out.pick()},pick(){const k=still||back?1:0;for(const m of all)if(m.material!==m.userData.both[k])m.material=m.userData.both[k]}}
+ const own={...U,pages:{value:pages},foot:{value:new T.Vector2(.35,.5)},frame:{value:new T.Vector2}},A=new T.Vector3,B=new T.Vector3,all=[],make=(kind,soft,still,ground)=>new T.RawShaderMaterial({name:'real-houses-'+kind,glslVersion:T.GLSL3,uniforms:own,defines:{...(kind==='lamp'?{PLATE:1,LAMP:1}:kind==='plate'?{PLATE:1}:{}),...(soft?{SOFT:1}:{}),...(still?{STILL:1}:{}),...(ground?{GROUND:1}:{})},vertexShader:VERTEX,fragmentShader:FRAGMENT,side:T.FrontSide,depthTest:true,depthWrite:!soft,...(soft?{transparent:true,premultipliedAlpha:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendEquation:T.AddEquation}:{}),toneMapped:false,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:4})
  const one=(kind,soft,ground)=>{const usual=make(kind,soft,false,ground),exact=make(kind,soft,true,ground),m=new T.Mesh(ground?g4:soft?g2:g,usual);m.userData.both=[usual,exact];all.push(m);m.frustumCulled=false;m.name='real-houses';m.renderOrder=soft?-8:-9;m.onBeforeRender=(r,s,cam)=>{cam.getWorldPosition(U.eye.value);const q=out.still;own.frame.value.set(0,0);if(q&&A.setFromMatrixPosition(q.cam.matrixWorld).distanceTo(U.eye.value)<.05&&A.setFromMatrixColumn(q.cam.matrixWorld,2).dot(B.setFromMatrixColumn(cam.matrixWorld,2))>.999)own.frame.value.copy(q.frame);U.linear.value=kind==='film'&&r.getRenderTarget()&&!encoded()?1:0;m.material.uniformsNeedUpdate=true};return m},mesh=kind=>{const q=new T.Group();q.name='real-houses';q.add(one(kind,false));if(g4)q.add(one(kind,false,true));if(head.soft)q.add(one(kind,true));return q}
  const body=mesh('film'),lamp=mesh('lamp'),plate=mesh('plate')
  // for the picture from the sun (real-light.js): closed bodies, and what has open places

@@ -220,6 +220,41 @@ The measured values were good, but a person saw faults at once: smeared arrows a
 
 What to take from it: a high PSNR says nothing about the parts that no film picture shows. Look at a film as a film, from above as well, and turn every fault that you see into a test (`tests/filmreview119.test.mjs`). A check of stored data is not enough: two faults only existed in the running simulation.
 
+## The camera data again, on the drawn street (29 December, evening)
+
+The virtual camera data came from the time before the film review, so all 4,368 pictures were recorded and measured again. Looking at them brought up faults that the numbers had not shown:
+
+- **The wet road mirrored upside down.** The mirrored camera stands below the road, so its picture has to be read from the other end. It was read from the wrong end since the first version: the road showed an empty grey instead of houses, and looked like ice. Both shaders read it correctly now (`1.-s.y`), the mirroring plane follows the slope of the road (`mirrored` in `src/real-view.js`), and each place of the road corrects for its own height, so that wheels touch their mirror image (`lie` in `src/real-light.js`).
+- **An index is not a name.** The height of the mirror came from entry 0 of the list of dark places, which used to be our own car. When our own car left this list, the mirror hung at the height of a stranger. The height has its own variable now (`under`).
+- **The dark place under our own car** lay as a black spot in the pictures of its own cameras, which do not show the car: `ownShade`.
+- **Fresh snow lay under cars**, because the light pass lays snow after the ground is drawn. The ground now says "no snow here" where a car stands.
+- **The foot of garden walls was half transparent** on the drawn ground: `real/freewalls.py`.
+- **A sign on an island was a see-through disc**: `real/addsign.py` with the sign "pass on the right" in `src/site-signs.js`.
+- **Street lamps stood twice.** 23 modelled lamps were up to 4 m beside the filmed ones and up to 1.4 m too high or too low. When the model took over near the car, a second grey post grew out of the sky, also in the exact replay. The film shows the mast in 3 to 15 views; `real/lampposts.py` straightens a strip around the expected line in each view, and all views vote for one place. Height, arm and head were read from the lamp heads in up to five views. All new places lie on pavement or grass (a lamp of the village had stood on the road), which nobody had told the search. Light, signs and the surface for the laser move along.
+- **A no-stopping sign floated in the air** beside the junction of the city. It was invented together with a lamp that is really the upper part of the traffic light mast. It is gone, and a test now looks for a post or a wall behind every sign.
+- **A violet tree** in the city was the wrong picture of a plant. The film shows a small forked tree with a few red leaves.
+
+What to take from it: a modelled thing beside the film must be compared with the film in the picture, from several views, not only by its distance to the points. And look at the pictures of every camera in every weather, not only at the front camera in the light of the film. A mirror picture must be tested with a lamp whose mirror image is known (`tests/cameradata119.test.mjs`).
+
+Measured the same way as before (`real/dataq.py`, same detector, same questions, same limits), front main camera of the unchanged drive:
+
+| | Village before | Village now | City before | City now | Real film (village / city) |
+|---|---|---|---|---|---|
+| Labelled road users found | 80 % | 91 % | 72 % | 84 % | 86 % / 64 % |
+| Boxes that fit no label | 6.7 % | 1.2 % | 20.3 % | 7.9 % | 5.8 % / 11.8 % |
+| Colour difference between two cameras (of 255) | 9.4 | 7.2 | 10.7 | 7.0 | - |
+| The same between two cameras in rain | 23.8 | 13.3 | 20.4 | 14.2 | - |
+| Colour difference one second later | 12.4 | 10.9 | 14.9 | 13.1 | 12.6 / 16.7 |
+| Fine structure (film = 1) | 1.31 | 1.33 | 1.29 | 1.47 | 1 |
+
+In the changed drives the front main camera finds 83 to 97 % (before 75 to 92 %) in the village and 80 to 94 % (before 61 to 83 %) in the city. Night in the city was the weakest case with 61 % and is at 81 % now. Of 4,368 pictures 2,357 are good, 1,203 are worth a look and 808 are left out (before 2,206 / 1,331 / 831).
+
+**How to read the gain.** A part of it is not better pictures. The clean models have tighter label boxes, so fewer far cars pass the size limit of 40 pixels (village, front main: 66 counted instead of 92). Compared on the same road users that are large enough in both versions, over all cameras and drives, the detector finds 88 instead of 86 % in the village (1,413 cases) and 91 instead of 82 % in the city (2,136 cases). And a clean model is easier to find than a car blurred by the film: a value above the film is not "better than reality".
+
+**Filmed or modelled vehicles?** On the filmed way both can be drawn. In the front main camera the detector finds 76 % with filmed and 84 % with modelled vehicles in the city; in the village both have 87 % on the same road users. So the models stay in the data of all cameras.
+
+**One number did know it.** The rain drives had by far the largest difference between two cameras. A mirror image does look different from each place, so nobody followed the hint. It was the mirror read from the wrong end.
+
 ## Privacy
 
 The videos show real people and number plates. Plates and faces are blurred before any training. The videos, the worlds made from them and the pictures of them stay on this computer and are not in the public repository. See [repository.md](repository.md).

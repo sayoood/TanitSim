@@ -88,7 +88,7 @@ A film from a car shows every house from one side. Points learned from it are sm
 | q | `parkfit.py <clip> <world> <json>`, `… hubs <json>`, `… write <json>` | where a parked car really stands: outline in 12 pictures and measured surface, then wheel hubs read by eye (`hubs.json`), each weighted by what it knows. The nose is named in `common.py` (`nose`) |
 | r | `page.sh <village or city> <folder of the modelled street> [port]` | makes all files of the page in the right order with the settings used: cut, pack, scene, lanes, ends, sides, houses |
 
-`TANI_REAL=<folder>` (server and all Python steps): the page files lie there instead of in `public/real`, for example on a fast local disk or for a trial. `data.mjs` makes pictures and labels of virtual cameras (plan: `data-plan.json`), `dataq.py <clip> <folder>` measures them; write them to a local disk.
+`TANI_REAL=<folder>` (server and all Python steps): the page files lie there instead of in `public/real`, for example on a fast local disk or for a trial. `data.mjs` makes pictures and labels of virtual cameras (plan: `data-plan.json`), `dataq.py <clip> <folder>` measures them; write them to a local disk. `REF=<quality.json of an earlier run>` takes the values of the real film from there. `python tools/film119-cameras.py <folder> <out.mp4> <scenario:label>` makes the film scene of all eight cameras.
 
 `holes.py <clip>` counts empty places below the horizon in the pictures of `plates.mjs`; it should print zero. `marks.py <clip> list|score …` finds sharp edges that the page has and the film does not, and draws the worst places beside the film. Look at the result from the filmed places first (`shoot.mjs`, with and without `stage.bodies`): there nothing may change. Then look back, to both sides, and into the new streets.
 
@@ -107,9 +107,14 @@ Film points and pictures of the ground look right only from the place of the fil
 | 7 | `restand.py <clip folder> <folder with the first ground.bin>` | a second stance for parked cars, so that their wheels stand on the drawn street too. The exact replay keeps the first one |
 | 7a | `readable.py <houses.bin> x,y,z ...` | turns the picture of a wall around where borrowed posters or writing read backwards. Look at every wall that the film never saw |
 | 7b | `guardrail.py <clip folder> <plan>` | turns a filmed guard rail that was painted on a wall into steel: posts and a W-shaped rail along the course in the plan (`rails`), and hides the painted strip. Always start from the street.bin of `street.py` |
+| 7c | `addsign.py <clip folder> <plan>` | signs that have no modelled body, or a wrong one, with post and back (`boards` in the plan). The place comes from the film points of the sign, not from the lines of sight alone: these were 48 cm wrong. After `guardrail.py`; a second run changes nothing |
+| 7d | `freewalls.py <houses.bin> <strips-shape.json>` | marks garden walls and fences, so that the page puts them half a metre behind the film points (`foot` in `src/real-houses.js`). The film knows the foot of a wall only thinly, and on the drawn ground one would look through it. After every step that writes `houses.bin` |
+| 7e | `lampposts.py out <clip folder> <copy>`, then `data.mjs` with one front camera on the copy, then `lampposts.py find <clip folder> <recording/original> <out.json> <sheet.jpg>`, then `lampposts.py move <clip folder> <plan.json>` | street lamps stand where the film shows them: all views vote for one place. Height, arm and head go into the plan by hand, read from the lamp heads. `move` takes along what hangs on the mast, the light (`scene.json`) and the surface for the laser (`shell.bin`); it also gives a plant another picture (`cards`) |
 | 8 | `python tools/car-lamps.py public/car-<name>.glb` | rear lamps for scans that had them filed under plastic or glass |
 
 Who sees what: `tidy` in `src/real-view.js` is 0 in the exact replay in the light of the film and 1 everywhere else. Then film points on the ground, round signs, walls and parked cars are left out (`grounded` in `src/real-splats.js`), modelled bodies fill far holes behind all points (`back` in `src/real-houses.js`), only modelled bodies throw shadows, and a film point in front of a modelled wall takes its direction from the wall (`neat` in `src/real-light.js`).
+
+`tests/cameradata119.test.mjs` holds the rules for the virtual cameras: no shadow of our own car that is not drawn, the wet road mirrors the right way up, no fresh snow under cars, signs on their post or wall, street lamps in one piece and beside the roads.
 
 `tests/filmreview119.test.mjs` holds the rules: wheels turn as far as the car moves, one double step covers 0.75 to 1.6 m, nobody jumps, the queue stands at red, lines have one clean edge, every car has rear lamps.
 

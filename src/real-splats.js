@@ -161,7 +161,7 @@ void main(){float q=dot(at,at);float a=tint.a*exp(-.5*q)*softly();if(a<.0035)dis
 #else
 out vec4 colour;uniform float linear;uniform sampler2D mirror;uniform float ripple;
 void main(){float q=dot(at,at);float a=tint.a*exp(-.5*q)*softly();if(a<.0035)discard;vec3 c=tint.rgb;
- if(wetGround>.01){vec2 s=gl_FragCoord.xy/view;vec3 m=textureLod(mirror,vec2(s.x,s.y)+ripple*vec2(sin(gl_FragCoord.y*.9),sin(gl_FragCoord.x*.23+gl_FragCoord.y*.61))*.0015,1.5).rgb;m=mix(m*12.92,1.055*pow(max(m,0.),vec3(1./2.4))-.055,step(.0031308,m));c=mix(c,m,wetGround*.62);}if(linear>.5)c=mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));colour=vec4(c*a,a);}
+ if(wetGround>.01){vec2 s=gl_FragCoord.xy/view;vec3 m=textureLod(mirror,vec2(s.x,1.-s.y)+ripple*vec2(sin(gl_FragCoord.y*.9),sin(gl_FragCoord.x*.23+gl_FragCoord.y*.61))*.0015,1.5).rgb;m=mix(m*12.92,1.055*pow(max(m,0.),vec3(1./2.4))-.055,step(.0031308,m));c=mix(c,m,wetGround*.62);}if(linear>.5)c=mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));colour=vec4(c*a,a);}
 #endif`})
  let still=null;const cA=new T.Vector3,cB=new T.Vector3,resting=cam=>{U.rest.value=still&&cA.setFromMatrixPosition(still.cam.matrixWorld).distanceTo(U.eye.value)<.05&&cA.setFromMatrixColumn(still.cam.matrixWorld,2).dot(cB.setFromMatrixColumn(cam.matrixWorld,2))>.999?still.up:0}
  const doors=()=>{const g=world.head.gates;if(!g?.length)return;const e=v4.copy(U.eye.value).applyMatrix4(inv2.copy(mesh.matrixWorld).invert());g.forEach((q,i)=>U.open.value[i+1]=opening(q,e.x,e.z))},v4=new T.Vector3,inv2=new T.Matrix4

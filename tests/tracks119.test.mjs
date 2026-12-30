@@ -1,11 +1,13 @@
 // The filmed road users of both drives must move like real ones: no jumps, also not in the first and last pictures in which they are cut by the border.
 // The worlds stay on the computer of the owner; without them these tests are left out.
+import {pathToFileURL} from 'node:url'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {parseWorld} from '../src/real-splats.js'
+const root=(process.env.TANI_REAL?pathToFileURL(process.env.TANI_REAL.replace(/[\\/]*$/,'/')):new URL('../public/real/',import.meta.url))
 for(const clip of ['village','city']){
- const file=new URL('../public/real/'+clip+'/scene.json',import.meta.url),there=existsSync(file)
+ const file=new URL(clip+'/scene.json',root),there=existsSync(file)
  test(clip+': filmed road users move without jumps',{skip:!there&&'the filmed street is not on this computer'},()=>{
   const s=JSON.parse(readFileSync(file));let moving=0
   for(const a of s.actors){
@@ -16,7 +18,7 @@ for(const clip of ['village','city']){
   }
   assert.ok(moving>3,'too few moving road users')
  })
- const world=new URL('../public/real/'+clip+'/world.tsr',import.meta.url)
+ const world=new URL(clip+'/world.tsr',root)
  test(clip+': the filmed points of a parked car fill its box',{skip:!existsSync(world)&&'the filmed street is not on this computer'},()=>{
   // a box that stands metres away from its points hides, paints and replaces the wrong things (real/parkfit.py)
   const b=readFileSync(world),w=parseWorld(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)),s=JSON.parse(readFileSync(file)),cars=new Map(s.actors.filter(a=>a.still&&a.n&&a.kind!=='person').map(a=>[a.n,{a,at:[]}]))

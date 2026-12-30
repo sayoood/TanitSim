@@ -1,4 +1,5 @@
 // Filmed streets: the replay keeps the recorded way, the wheel can be taken at any moment, changes of the user work, sensors get a solid street.
+import {pathToFileURL} from 'node:url'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -6,7 +7,7 @@ import {covered,glowAt,loadReal,place,vary,room,overlap,recorded,atTime,realZone
 import {createSim,step,pilot,zones} from '../src/sim.js'
 import {takeWheel} from '../src/site.js'
 import {readShell,bodyShape} from '../src/real-solid.js'
-const root=new URL('../public/real/',import.meta.url),none={steer:0,throttle:0,brake:0},{hypot,abs,cos,sin,PI}=Math
+const root=(process.env.TANI_REAL?pathToFileURL(process.env.TANI_REAL.replace(/[\\/]*$/,'/')):new URL('../public/real/',import.meta.url)),none={steer:0,throttle:0,brake:0},{hypot,abs,cos,sin,PI}=Math
 const get=async(p,kind)=>{const b=fs.readFileSync(new URL(p,root));return kind==='json'?JSON.parse(b):b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)}
 const clips=['village','city'].filter(id=>fs.existsSync(new URL(id+'/scene.json',root))&&JSON.parse(fs.readFileSync(new URL(id+'/scene.json',root))).net)
 const start=(id,real={})=>createSim(zones.findIndex(z=>z.site==='real:'+id),{egoModel:'q4',real:{replay:true,...real}})

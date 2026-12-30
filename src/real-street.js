@@ -107,7 +107,7 @@ void main(){
  // corners that see little sky are darker, as in the film; the light pass divides by the same number
  c*=mix(1.,clamp(seen.y/free,.55,1.),.75);
  // under a car or a person hardly any light comes to the ground. Drawn here and not as a sheet below the model, so it always lies on the ground, also on a slope
- if(what<10){float dark=0.;for(int i=0;i<carCount;i++){vec4 k=cars[i];vec2 o=world.xz-k.xy;if(dot(o,o)>30.)continue;float up=world.y-carSize[i].z;if(up>.45||up<-.6)continue;vec2 l=vec2(abs(dot(o,vec2(k.w,k.z))),abs(dot(o,vec2(k.z,-k.w)))),q=l-carSize[i].xy;float r=min(.55,min(carSize[i].x,carSize[i].y));q+=r;float f=smoothstep(.30,-.38,length(max(q,0.))+min(max(q.x,q.y),0.)-r);dark=max(dark,min(.93,carSize[i].w*1.8)*f*mix(f,1.,.35));}c*=1.-dark;}
+ if(what<10){float dark=0.;for(int i=0;i<carCount;i++){vec4 k=cars[i];vec2 o=world.xz-k.xy;if(dot(o,o)>30.)continue;float up=world.y-carSize[i].z;if(up>.45||up<-.6)continue;vec2 l=vec2(abs(dot(o,vec2(k.w,k.z))),abs(dot(o,vec2(k.z,-k.w)))),q=l-carSize[i].xy;float r=min(.55,min(carSize[i].x,carSize[i].y));q+=r;float f=smoothstep(.30,-.38,length(max(q,0.))+min(max(q.x,q.y),0.)-r);dark=max(dark,min(.93,carSize[i].w*1.8)*f*mix(f,1.,.35));}c*=1.-dark;cover*=1.-dark;/* the light pass lays snow after this: no fresh snow under a car */}
  c=clamp(c,0.,1.);
 #ifdef PLATE
  // the third number says: a modelled body (-1), here with its own rule for snow (-2 to -3)
