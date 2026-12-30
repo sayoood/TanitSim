@@ -50,8 +50,8 @@ export function opsWorld(w){
  const follow=l=>{const out=[];for(const n of l.next){if(n.road.closed&&n.road.district!=='ops')continue;out.push(n);const e=enter.get(n.index);if(e)out.push(e)}return out}
  // ------------------------------------------------------------ level ground
  {
-  const g=w.land,C=2,{W,H,x0,y0,field}=g,cx=(g.bounds[2]-x0)/(W-1),cy=(g.bounds[3]-y0)/(H-1),rect=[[X0-55,X0+57,ROAD.y+2,hallBox.y1+6,FLOOR],[X0-6.5,X0+6.5,edge+1,ROAD.y+4,null]];void C
-  for(let j=floor((edge-20-y0)/cy);j<=ceil((hallBox.y1+26-y0)/cy);j++)for(let i=floor((X0-80-x0)/cx);i<=ceil((X0+82-x0)/cx);i++){
+  const g=w.land,C=2,{W,H,x0,y0,field}=g,cx=(g.bounds[2]-x0)/(W-1),cy=(g.bounds[3]-y0)/(H-1),rect=[[X0-61,X0+63,ROAD.y+2,hallBox.y1+6,FLOOR],[X0-6.5,X0+6.5,edge+1,ROAD.y+4,null]];void C
+  for(let j=floor((edge-20-y0)/cy);j<=ceil((hallBox.y1+26-y0)/cy);j++)for(let i=floor((X0-82-x0)/cx);i<=ceil((X0+84-x0)/cx);i++){
    const x=x0+i*cx,y=y0+j*cy,kk=j*W+i;let best=1e9,z=FLOOR
    for(const [a,b2,c2,d,l] of rect){const q=hypot(max(0,a-x,x-b2),max(0,c2-y,y-d));if(q<best){best=q;z=l??zW+(FLOOR-zW)*max(0,min(1,(y-edge)/(ROAD.y-edge)))}}
    if(best>18||y<edge+1.2)continue
@@ -61,14 +61,14 @@ export function opsWorld(w){
  // ------------------------------------------------------------ footpath to the town
  const town=net.foot.nodes.filter(n=>n.links.length===1).sort((a,b)=>hypot(a.x-o.x-X0-121,a.z-o.z+1071)-hypot(b.x-o.x-X0-121,b.z-o.z+1071))[0]
  const path=[];{const s1=net.projectOn(wald,town.x,town.z).s;for(let s=min(s1-3,wald.length-2);s>s0+6.5;s-=4){const p=net.pose(wald,s,5.45);path.push([p.x,p.z,p.y+.02])}
-  const add=(x,y,z=FLOOR+.02)=>{const p=at(x,y);path.push([p.x,p.z,z])};add(X0+5.6,edge+2.6,zW+.1);add(X0+4.35,edge+5,zW+.13);add(X0+4.35,ROAD.y-2.5,FLOOR+.15);add(X0+8,ROAD.y+3.2);add(X0+k-L.r+1,ROAD.y+3.2);add(X0+k+3.2,L.south+5);add(X0+k+3.9,L.south+9);add(X0+k+3.9,L.north-6);add(X0+k+1,PLAZA.y0+3.6);add(X0+30,PLAZA.y0+3.4);add(X0,PLAZA.y0+3.4)}
+  const add=(x,y,z=FLOOR+.02)=>{const p=at(x,y);path.push([p.x,p.z,z])};add(X0+5.9,edge+2.6,zW+.1);add(X0+4.9,edge+5,zW+.13);add(X0+4.9,ROAD.y-2.5,FLOOR+.15);add(X0+8,ROAD.y+2.6);const cx=X0+k-L.r,cy=L.south+L.r;for(let i=0;i<=6;i++){const a=-PI/2+i/6*PI/2;add(cx+11.4*cos(a),cy+11.4*sin(a))}add(cx+11.4,L.north-6);add(X0+k+1.5,PLAZA.y0+3.4);add(X0+30,PLAZA.y0+3.4);add(X0,PLAZA.y0+3.4)}
  path.unshift([town.x,town.z,town.y])
  // ------------------------------------------------------------ nothing grows on the new ground
  const onPath=(x,z,r)=>path.some((p,i)=>{const q=path[i+1];if(!q)return false;const dx=q[0]-p[0],dz=q[1]-p[1],u=max(0,min(1,((x-p[0])*dx+(z-p[1])*dz)/(dx*dx+dz*dz||1)));return hypot(x-p[0]-u*dx,z-p[1]-u*dz)<r})
- const inside=(q,r=0)=>{const x=q.x-o.x,y=o.z-q.z;return x>X0-60-r&&x<X0+62+r&&y>edge+.5-r&&y<hallBox.y1+10+r||onPath(q.x,q.z,2.2+r)&&x<X0+118}
+ const inside=(q,r=0)=>{const x=q.x-o.x,y=o.z-q.z;return x>X0-64-r&&x<X0+66+r&&y>edge+.5-r&&y<hallBox.y1+10+r||onPath(q.x,q.z,2.2+r)&&x<X0+118}
  const removed={};for(const key of ['trees','under','street','props']){const list=w[key],stay=list.filter(q=>!inside(q,key==='trees'?2.5:0));removed[key]=list.length-stay.length;if(stay.length!==list.length){list.length=0;list.push(...stay)}}
  {const stay=w.solids.filter(q=>!(['tree','rock','stump','furniture','bush'].includes(q.kind)&&inside(q,q.kind==='tree'?2.5:0)));removed.solids=w.solids.length-stay.length;w.solids.length=0;w.solids.push(...stay)}
- for(const t of w.trees){const x=t.x-o.x,y=o.z-t.z;if(abs(x-X0)<84&&y>edge-1&&y<hallBox.y1+30)t.y=w.land.height(t.x,t.z)-.1}
+ for(const t of w.trees){const x=t.x-o.x,y=o.z-t.z;if(abs(x-X0)<88&&y>edge-1&&y<hallBox.y1+30)t.y=w.land.height(t.x,t.z)-.1}
  // ------------------------------------------------------------ walls, floors, lamps
  for(const [x,y,ww,l,height,kind] of walls()){const p=at(x,y);w.solids.push({x:p.x,z:p.z,h:0,w:ww,l,y:FLOOR-.3,height:height+.3,kind,event:kind==='building'?'Building contact':kind==='pump'?'Charger contact':'Column contact'})}
  const floorOf=(x0,x1,y0,y1,type,kind,y=FLOOR-.02)=>{const a=at(x0,y1),b2=at(x1,y0);w.floors.push({x0:a.x,x1:b2.x,z0:a.z,z1:b2.z,y,type,kind})}
@@ -100,7 +100,7 @@ export function taxiStops(w,ops){
    if(k>i){const a=list[i],b=list[k],m0=a.m-a.l/2,m1=b.m+b.l/2;if(m0>13&&m1<lane.length-12)picks.push({m0,m1,a})}
    i=k+1
   }
-  for(const q of picks){const e=net.onLane(lane,q.a.x,q.a.z);if(abs(e.d)>4.5||e.d<1)continue;put(lane,q.m1-q.m0>15?(q.m0+q.m1)/2:q.m1-3.05,e.d-.06,{kind:'bay',m0:q.m0,m1:q.m1})}
+  for(const q of picks){const e=net.onLane(lane,q.a.x,q.a.z);if(abs(e.d)>4.5||e.d<1)continue;put(lane,(q.m0+q.m1)/2,e.d-.06,{kind:'bay',m0:q.m0,m1:q.m1})}
  }
  for(const l of net.lanes)if(l.type==='driving'&&!l.junction&&l.alias==null&&!l.road.closed&&!rows.has(l.index)&&!l.outer&&l.speed<9.5&&l.length>90)put(l,l.length*.55,max(.2,(l.W?.[l.n>>1]??3.2)/2-TAXIW/2-.12),{kind:'kerb'})
  // at most two stops for one side of a street, far from each other
@@ -114,7 +114,7 @@ export function footGraph(w,ops){
  const add=(a,b,pts,o={})=>{const M=[0];for(let i=1;i<pts.length;i++)M.push(M[i-1]+hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));const e={i:edges.length,a,b,pts,M,length:M.at(-1),...o};edges.push(e);nodes[a].links.push(e.i);nodes[b].links.push(e.i);return e}
  for(const e of old.edges)add(e.a,e.b,e.pts,{w:e.w,cross:!!e.cross,old:e.i,arm:e.arm,junction:e.junction,road:e.road?.name,flat:e.flat,curb:e.curb})
  const from=old.nodes.indexOf(ops.town),end=nodes.length;nodes.push({x:ops.path.at(-1)[0],z:ops.path.at(-1)[1],y:ops.path.at(-1)[2],links:[]})
- add(from,end,ops.path,{w:.9,cross:false,road:'Path to the operation center',own:true})
+ add(from,end,ops.path,{w:1.7,cross:false,road:'Path to the operation center',own:true})
  // Stops: in the middle of pavements of the town
  const o=w.net.origin,stops=[];for(const e of edges){if(e.cross||e.own||e.length<26)continue;const n=e.length>85?2:1;for(let k=0;k<n;k++){const m=e.length*(k+1)/(n+1),p=onPath(e,m),region=townOf(p.x-o.x,o.z-p.z);if(region)stops.push({i:stops.length,edge:e.i,m,x:p.x,z:p.z,y:p.y,region,name:e.road??'Pavement'})}}
  const count={},no={};for(const s of stops)count[s.name]=(count[s.name]??0)+1;for(const s of stops){no[s.name]=(no[s.name]??0)+1;s.label=s.name+(count[s.name]>1?' '+no[s.name]:'')}

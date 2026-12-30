@@ -190,6 +190,7 @@ export function stepSite(sim,cmd,dt){
  sim.story?.before?.(sim,dt)
  moveWalkers(sim,dt);moveCars(sim,dt);loose(sim,dt)
  sim.story?.after?.(sim,dt)
+ sim.ops?.step(sim,dt)
  if(site.real?.replay){replayEgo(sim,dt);locateEgo(sim);sim.contact=false;sim.event='';site.off=false;site.left=0;site.surface='asphalt';return sim}
  const priorV=e.v,priorH=e.h
  const shift=cmd.reverse===undefined?e.gear:cmd.reverse?-1:1

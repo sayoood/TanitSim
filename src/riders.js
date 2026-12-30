@@ -78,6 +78,7 @@ function rigger(p,tmpl){
  return {WQ,WP,idxOf}
 }
 const NAMES=['pelvis','spine','spine1','spine2','neck','head','clavL','armL','foreL','handL','thumbL','idxL','fingL','clavR','armR','foreR','handR','thumbR','idxR','fingR','thighL','calfL','footL','toeL','thighR','calfR','footR','toeR']
+export {pose as ride}
 function pose(p,spec){
  // spec: {pelvis:[x,y,z], lean, hands:[L,R], feet:[L,R], kneeOut, headUp}
  const ud=p.userData

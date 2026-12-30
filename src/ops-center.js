@@ -169,10 +169,10 @@ export class Center{
   if(s.stage==='toStart'){
    m.times.there=this.t;if(s.kind==='taxi')this.k.pickup.push(this.t-m.t)
    this.set(s,s.kind==='taxi'?'boarding':s.kind==='bot'?'loading':'ready')
-   this.at(r.lognormal(s.kind==='taxi'?34:s.kind==='bot'?40:4,.3),'boarded',s)
+   const d=r.lognormal(s.kind==='taxi'?34:s.kind==='bot'?40:4,.3);s.until=this.t+d;this.at(d,'boarded',s)
   }else if(s.stage==='trip'){
    this.set(s,s.kind==='taxi'?'leaving':s.kind==='bot'?'handover':'arrived')
-   this.at(r.lognormal(s.kind==='taxi'?20:s.kind==='bot'?45:4,.3),'left',s)
+   const d=r.lognormal(s.kind==='taxi'?20:s.kind==='bot'?45:4,.3);s.until=this.t+d;this.at(d,'left',s)
   }else{this.stamp(s,'parked');this.set(s,'free');s.home=s.place===kindTown(this.town,s.kind).depot;this.next(s)}
  }
  on_boarded(s){
@@ -276,6 +276,7 @@ export class Center{
   return {id,p,from}
  }
  critical(s,forced=null){
+  if(!forced&&this.mover.stage?.(s))return null // in the world the moment is played on the road first
   const {id,p,from}=forced??this.pickCase(s),v=this.versions[s.version],q=play(id,p,v.rules,{series:false});this.k.critical++;v.stats.critical++
   const sev=severity(id,q),c={id:'C-'+String(++this.caseN).padStart(4,'0'),t:this.t,sys:s.id,kind:s.kind,scenario:id,p,from,version:v.id,rules:v.rules,hit:q.hit&&{t:q.hit.t,v:q.hit.v,side:q.hit.side,place:q.hit.place},kmh:+q.v.toFixed(1),gap:+q.gap.toFixed(2),ttc:q.ttc===Infinity?null:+q.ttc.toFixed(2),dec:+q.dec.toFixed(1),harm:q.harm,severity:sev,near:q.near,active:true,stage:s.stage??s.state,mission:s.mission?.id??null,passengers:s.kind==='taxi'&&['trip','leaving'].includes(s.stage)?s.mission?.party??0:0,weather:this.weather.kind,light:this.light,x:s.x,z:s.z,silent:s.silent?.what??null,degraded:s.degraded}
   this.stamp(s,'emergency manoeuvre',c.id);s.resume??='travel'
@@ -454,6 +455,16 @@ export class Center{
   if(c.kind==='unground'){const v=c.version;if(!this.grounded.delete(v))return no('This version is not grounded');for(const q of this.systems)if(q.state==='off'&&q.why==='version '+v+' grounded'){q.locked=null;q.why=null;this.set(q,'free');q.service=true;this.next(q)}else if(q.state==='grounded')this.enter(q);return {ok:true}}
   if(c.kind==='goal'){if(!s)return no('Which system?');const from=c.from??s.place,q=this.reserve(s.kind,from,c.to,c.guest);return q.ok?{ok:true,mission:q.mission.id}:no(q.why)}
   if(c.kind==='answer'){const o=this.crew.find(q=>q.human)??null,t=this.tasks.get(c.task);if(!t)return no('This request is closed');if(!o||t.op!==o.id)return no('Take the desk first');o.queue=o.queue.filter(q=>q!==t);t.first=this.t-t.t0;const q=tasks[t.kind];if(q.red)this.k.first.red.push(t.first);else if(q.limit===30)this.k.first.amber.push(t.first);this.finish(o,t,c.choice??null);return {ok:true}}
+  // For tests and drills: an event or a critical moment at a chosen system. It is marked as injected and does not count as natural.
+  if(c.kind==='inject'){
+   if(!s)return no('Which system?');if(!s.service||s.locked||s.event)return no(s.id+' is not free for an event now')
+   if(c.event){const e=events[c.event];if(!e||e.critical||!(e.who??[]).includes(s.kind))return no('No such event for this kind of system');if(!s.moving&&!s.leg)return no(s.id+' does not drive now');this.k.injected=(this.k.injected??0)+1
+    if(c.event==='silent'){s.silent={t:this.t,what:'injected fault'};return {ok:true}}if(c.event==='link'){this.linkLost(s);return {ok:true}}if(c.event==='attack')return this.command({kind:'goal',sys:s.id,by:'unknown sender',sign:null})
+    if(this.mover instanceof FastMover)this.part(s);s.resume=s.leg?'travel':s.resume;s.moving=0;this.happen(s,c.event);return {ok:true}}
+   const id=c.scenario;if(!cases[id]||cases[id].who!==s.kind)return no('No such scenario for this kind of system');if(!s.leg)return no(s.id+' does not drive now');const q={id,p:{...point(id,Object.keys(cases[id].p).map(()=>.5)),...(c.p??{})},from:'injected'};this.k.injected=(this.k.injected??0)+1
+   if(this.mover.stage){const ok=this.mover.stage(s,q);return ok?{ok:true}:no('There is no room for this moment here. Please try again in some seconds')}
+   s.seq++;if(this.mover instanceof FastMover)this.part(s);const r=this.critical(s,q);return {ok:true,case:r?.id}
+  }
   return no('Unknown command '+c.kind)
  }
  halt(s,why){if(s.moving){if(this.mover instanceof FastMover)this.part(s);this.mover.stop?.(s)}s.seq++;if(s.event){s.event.state='closed';const t=this.tasks.get(s.event.task);if(t)this.drop(t);s.event=null}this.lose(s,'switched off');if(s.leg){s.place=s.leg.done>s.leg.dist/2?s.leg.to:s.leg.from;s.leg=null}this.set(s,'off');s.service=false;s.locked='off';s.why=why;this.k.mrc++;this.stamp(s,'remote termination',why);this.stamp(s,'safe stop reached',why)}
