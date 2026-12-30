@@ -461,12 +461,14 @@ export class Center{
    if(c.event){const e=events[c.event];if(!e||e.critical||!(e.who??[]).includes(s.kind))return no('No such event for this kind of system');if(!s.moving&&!s.leg)return no(s.id+' does not drive now');this.k.injected=(this.k.injected??0)+1
     if(c.event==='silent'){s.silent={t:this.t,what:'injected fault'};return {ok:true}}if(c.event==='link'){this.linkLost(s);return {ok:true}}if(c.event==='attack')return this.command({kind:'goal',sys:s.id,by:'unknown sender',sign:null})
     if(this.mover instanceof FastMover)this.part(s);s.resume=s.leg?'travel':s.resume;s.moving=0;this.happen(s,c.event);return {ok:true}}
-   const id=c.scenario;if(!cases[id]||cases[id].who!==s.kind)return no('No such scenario for this kind of system');if(!s.leg)return no(s.id+' does not drive now');const q={id,p:{...point(id,Object.keys(cases[id].p).map(()=>.5)),...(c.p??{})},from:'injected'};this.k.injected=(this.k.injected??0)+1
-   if(this.mover.stage){const ok=this.mover.stage(s,q);return ok?{ok:true}:no('There is no room for this moment here. Please try again in some seconds')}
+   const id=c.scenario;if(!cases[id]||cases[id].who!==s.kind)return no('No such scenario for this kind of system');if(!s.leg&&!this.mover.stages?.has(id))return no(s.id+' does not drive now');const q={id,p:{...point(id,Object.keys(cases[id].p).map(()=>.5)),...(c.p??{})},from:'injected'};this.k.injected=(this.k.injected??0)+1
+   if(this.mover.stage&&this.mover.stages?.has(id)){if(this.mover.stage(s,q))return {ok:true};s.armed={q,until:this.t+240};this.at(.5,'armed',s);return {ok:true,waits:true}}
    s.seq++;if(this.mover instanceof FastMover)this.part(s);const r=this.critical(s,q);return {ok:true,case:r?.id}
   }
   return no('Unknown command '+c.kind)
  }
+ /** An injected moment waits for a free piece of road. */
+ on_armed(s){const a=s.armed;if(!a)return;if(!s.service||s.locked||this.t>a.until){s.armed=null;this.say('info','The test event found no free place',s);return}if(s.leg&&s.moving&&!s.event&&this.mover.stage(s,a.q)){s.armed=null;return}this.at(.5,'armed',s)}
  halt(s,why){if(s.moving){if(this.mover instanceof FastMover)this.part(s);this.mover.stop?.(s)}s.seq++;if(s.event){s.event.state='closed';const t=this.tasks.get(s.event.task);if(t)this.drop(t);s.event=null}this.lose(s,'switched off');if(s.leg){s.place=s.leg.done>s.leg.dist/2?s.leg.to:s.leg.from;s.leg=null}this.set(s,'off');s.service=false;s.locked='off';s.why=why;this.k.mrc++;this.stamp(s,'remote termination',why);this.stamp(s,'safe stop reached',why)}
  desk(i,human){const o=this.crew[i];if(!o)return false;for(const q of this.crew){q.human=false}o.human=human;if(human){if(o.task){this.account(o);if(o.task.kind!=='round')o.queue.unshift(o.task);o.task=null;o.seq++}}for(const q of this.crew)if(!q.human)this.work(q);return true}
  // ------------------------------------------------------------ software
@@ -493,7 +495,7 @@ export class Center{
  }
  checksum(){return hash(JSON.stringify([this.t,this.n,this.missionN,this.k.km.toFixed(6),this.k.contacts,this.k.near,this.k.done,this.k.first.red.length,this.systems.map(s=>[s.state,s.km.toFixed(5),s.soc.toFixed(5),s.version]),this.crew.map(o=>o.busy.toFixed(3))]))}
 }
-const sticky=new Set(['team'])
+const sticky=new Set(['team','armed'])
 const mean=l=>l.length?+(l.reduce((a,b)=>a+b,0)/l.length).toFixed(2):null
 export function stat(){return {km:0,events:0,critical:0,contacts:0,near:0,harm:0}}
 /** Chain of check sums over the stamps of a system: a later change of one entry breaks every following sum. */

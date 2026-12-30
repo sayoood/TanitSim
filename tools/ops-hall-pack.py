@@ -5,7 +5,7 @@ import sys, json, struct, numpy as np
 from PIL import Image
 src, dst = sys.argv[1], sys.argv[2]
 a = np.load(src+'/light.npy'); lit = a.sum(-1) > 0
-# soft filter over neighbours of the same part, against the noise of the bake
+# soft filter over neighbours of the same part (the noise was removed before with the denoiser of Blender, tools/ops-hall-light.py)
 def blur(a, m, n=1):
     for _ in range(n):
         s = np.zeros_like(a); w = np.zeros(a.shape[:2], np.float32)
@@ -13,7 +13,7 @@ def blur(a, m, n=1):
             q = np.roll(a, (dy, dx), (0, 1)); near = np.abs(np.log((q.sum(-1)+.02)/(a.sum(-1)+.02))) < .5; f = k*np.roll(m, (dy, dx), (0, 1))*near; s += q*f[..., None]; w += f
         a = np.where(w[..., None] > 0, s/np.maximum(w, 1e-6)[..., None], a)
     return a
-a = blur(a, lit, 3); TOP = 4.; b = (np.sqrt(np.clip(a/TOP, 0, 1))*255+.5).astype(np.uint8)[::-1]
+a = blur(a, lit, 1); TOP = 4.; b = (np.sqrt(np.clip(a/TOP, 0, 1))*255+.5).astype(np.uint8)[::-1]
 Image.fromarray(b).save(dst+'/ops-hall-light.webp', quality=88, method=6); print('light', [round(float(np.percentile(a[lit], q)), 3) for q in (5, 50, 95, 99.5)], 'clipped', round(float((a[lit].max(-1) > TOP).mean()), 4))
 def pack(name):
     d = open(f'{src}/{name}-raw.glb', 'rb').read(); n = struct.unpack('<I', d[12:16])[0]; g = json.loads(d[20:20+n]); B = d[28+n:]; out = bytearray(); views = []; done = {}

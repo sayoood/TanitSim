@@ -7,12 +7,14 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head><body>
 <canvas id="world" tabindex="0" aria-label="The town with robotaxis, delivery bots and humanoid robots. Drag to look around, use the wheel to go nearer, click a system to follow it."></canvas>
+<canvas id="names" aria-hidden="true"></canvas>
 <header>
  <a class="brand" href="index.html" title="Back to the driving simulator"><img alt="" src="public/mark.svg">Tanit Operation Center</a>
  <span id="clock"></span><span id="sky"></span>
  <div class="end">
   <div class="tabs" id="speeds" role="group" aria-label="Speed of time"><button data-speed="0">Pause</button><button data-speed="1">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button></div>
   <label>Daylight <select id="hour"><option value="">Clock of the center</option><option value="9">Morning</option><option value="13">Noon</option><option value="18.2">Evening</option><option value="22">Night</option></select></label>
+  <label class="tick"><input id="labels" type="checkbox" checked>Names</label>
   <label>Picture <select id="quality"><option>Eco</option><option selected>Balanced</option><option>Ultra</option></select></label>
   <span id="fps"></span>
  </div>

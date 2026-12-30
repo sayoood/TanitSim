@@ -6,10 +6,11 @@ import {cases,ruleTable} from './ops-cases.js'
 import {sides,clock,report30,analyse} from './ops-incident.js'
 import {prove} from './ops-proof.js'
 import {Center,DAY} from './ops-center.js'
-import {ink,kindName,wordOf,levelOf,answers,secs,hms,drawSense,drawReplay,drawTimeline,sideColour} from './ops-board.js'
+import {ink,kindName,wordOf,levelOf,answers,secs,hms,drawSense,drawReplay,drawTimeline,sideColour,lawName} from './ops-board.js'
 const $=id=>document.getElementById(id),el=(t,o={},...k)=>{const e=document.createElement(t);for(const [a,b] of Object.entries(o)){if(a==='class')e.className=b;else if(a==='html')e.innerHTML=b;else if(a.startsWith('on'))e[a]=b;else if(a in e&&a!=='role')e[a]=b;else e.setAttribute(a,b)}e.append(...k.filter(q=>q!=null));return e}
 const {max,min,round,PI,floor}=Math,q=new URLSearchParams(location.search),test=q.has('test')
-const cfg={...defaults};for(const [k,v] of q)if(k in defaults)cfg[k]=v
+// The page starts with a busy town; the study uses the defaults.
+const cfg={...defaults,taxis:12,bots:10,humanoids:4,taxiDemand:5,botDemand:4,walkDemand:6};for(const [k,v] of q)if(k in defaults)cfg[k]=v
 Object.assign(cfg,readConfig(cfg));let scene,tab='systems',pick=null,running=true,chosenCase=null,chosenScene=null,busy=false,extra={weeks:+(q.get('weeks')??0)}
 const say=(t,bad=false)=>{const m=$('message');m.textContent=t;m.hidden=false;m.classList.toggle('bad',bad);clearTimeout(say.t);say.t=setTimeout(()=>{m.hidden=true},7000)}
 // ------------------------------------------------------------ settings
@@ -51,7 +52,7 @@ async function start(){
 const views=[['map','Town'],['follow','Follow'],['ride','On board'],['seat','Guest seat'],['yard','Yard'],['lobby','Entrance'],['control','Control room'],['wall','Video wall'],['desk','Desk'],['incident','Incident room'],['scenario','Scenario room']]
 let view='follow'
 function look(v){
- view=v;const c=scene.cam;if(places[v])Object.assign(c,{mode:'room',room:v,free:{...places[v]},fov_:null});else if(v==='map')Object.assign(c,{mode:'map',yaw:0,tilt:-50,high:150,at:null});else Object.assign(c,{mode:v,yaw:v==='follow'?.35:0,tilt:v==='follow'?-14:null,dist:13})
+ view=v;const c=scene.cam;if(places[v])Object.assign(c,{mode:'room',room:v,free:{...places[v]},fov_:null});else if(v==='map')Object.assign(c,{mode:'map',yaw:0,tilt:-52,high:185,at:{x:scene.origin.x-880,z:scene.origin.z-1075}});else Object.assign(c,{mode:v,yaw:v==='follow'?.35:0,tilt:v==='follow'?-14:null,dist:13})
  for(const b of $('views').children){b.classList.toggle('on',b.dataset.v===v);b.setAttribute('aria-pressed',b.dataset.v===v)}
 }
 $('views').append(...views.map(([v,t])=>el('button',{textContent:t,'data-v':v,onclick:()=>look(v)})))
@@ -101,7 +102,7 @@ const panels={
   const c=scene.center;return [el('h2',{textContent:'Releases'}),el('p',{class:'hint',textContent:`Every ${cfg.releaseDays} days the safety team changes the rules that caused contacts. A release goes out only when no stored case becomes worse.`}),...[...c.versions].reverse().map(v=>{const s=v.shadow,g=c.grounded.has(v.id);return el('div',{class:'card'},el('div',{class:'row'},el('b',{textContent:v.id}),el('span',{class:'soft',textContent:g?'grounded':v===c.versions[c.live]?'in use':v.state})),...(v.changes??[]).map(q=>el('p',{textContent:`${ruleTable[q.key].text}: ${q.from} → ${q.to} ${ruleTable[q.key].unit}`})),s?el('p',{class:'soft',textContent:`${s.cases} stored cases tested, ${s.worse} worse. Harm ${s.before} → ${s.after}`}):null,el('button',{textContent:g?'Allow again':'Ground this version',onclick:()=>{const r=c.command({kind:g?'unground':'ground',version:v.id,by:'user',sign:'desk'});say(r.ok?'Done':r.why,!r.ok);draw()}}))})]
  },
  law(){
-  const l=prove(scene.center);return [el('h2',{textContent:'Duties and their proof'}),el('p',{class:'hint',textContent:'Each line is checked with the data of this moment. This is an engineering check and no legal advice.'}),el('table',{},...l.map(r=>el('tr',{},el('td',{class:r.ok===false?'l2':r.ok==null?'soft':'ok',textContent:r.ok===false?'open':r.ok==null?'not yet':r.ok==='design'?'built in':'proven'}),el('td',{},el('b',{textContent:`${r.source??r.src} ${r.clause}`}),el('br'),r.duty,el('br'),el('span',{class:'soft',textContent:r.proof??r.note??''})))))]
+  const l=prove(scene.center);return [el('h2',{textContent:'Duties and their proof'}),el('p',{class:'hint',textContent:'Each line is checked with the data of this moment. This is an engineering check and no legal advice.'}),el('table',{},...l.map(r=>el('tr',{},el('td',{class:r.ok===false?'l2':r.ok==null?'soft':'ok',textContent:r.ok===false?'open':r.ok==null?'not yet':r.ok==='design'?'built in':'proven'}),el('td',{},el('b',{textContent:`${lawName[r.src]} ${r.clause}`}),el('br'),r.duty,el('br'),el('span',{class:'soft',textContent:r.text??''})))))]
  },
  numbers(){
   const c=scene.center,n=c.numbers(),p=v=>v==null||!Number.isFinite(v)?'–':round(v*100)+' %';return [el('h2',{textContent:'Since the start'}),el('dl',{},...row('Missions done',n.done.taxi+n.done.bot+n.done.humanoid),...row('Distance',n.km.toFixed(1)+' km'),...row('Pick-up time, median',secs(n.pickup)),...row('Critical moments',n.critical),...row('Near misses',n.near),...row('Contacts',n.contacts),...row('Safe stops',n.mrc),...row('Requests to operators',n.asked),...row('Solved without a person',n.alone)),
@@ -127,15 +128,20 @@ function draw(){
 for(const b of $('speeds').children)b.onclick=()=>{scene.speed=+b.dataset.speed;for(const o of $('speeds').children)o.classList.toggle('on',o===b)};$('speeds').children[1].classList.add('on')
 $('hour').onchange=()=>{scene.hour=$('hour').value===''?null:+$('hour').value};$('quality').onchange=()=>{scene.view.resize($('quality').value)}
 $('restart').onclick=start;$('on').onchange=()=>{if($('on').checked)start();else{scene.live.on=false;scene.live.stop();say('The mode is off. The town goes on without autonomous systems.')}}
-$('inject').onclick=()=>{const v=$('event').value,s=scene.center.byId.get(pick);if(!s)return;const r=scene.center.command(v.startsWith('case:')?{kind:'inject',sys:pick,scenario:v.slice(5),by:'user',sign:'desk'}:{kind:'inject',sys:pick,event:v.split(':')[1],by:'user',sign:'desk'});say(r.ok?`Triggered at ${pick}`:r.why,!r.ok);if(r.ok&&!places[view])look('follow')}
+$('inject').onclick=()=>{const v=$('event').value,s=scene.center.byId.get(pick);if(!s)return;const r=scene.center.command(v.startsWith('case:')?{kind:'inject',sys:pick,scenario:v.slice(5),by:'user',sign:'desk'}:{kind:'inject',sys:pick,event:v.split(':')[1],by:'user',sign:'desk'});say(r.ok?r.waits?`${pick} is armed. The event starts at the next free piece of road`:`Triggered at ${pick}`:r.why,!r.ok);if(r.ok&&!places[view])look('follow')}
 addEventListener('resize',()=>scene?.view.resize())
 // ------------------------------------------------------------ loop
 let last=0,frames=0,slow=0,tick=0
+/** Names over the systems, on their own layer above the picture. */
+function names(){
+ const c=$('names'),on=$('labels').checked&&!places[view]&&view!=='seat'&&view!=='ride';scene.pins=on;c.hidden=!on;if(!on)return
+ const k=min(2,devicePixelRatio||1),W=round(c.clientWidth*k),H=round(c.clientHeight*k);if(c.width!==W||c.height!==H){c.width=W;c.height=H}scene.labels(c.getContext('2d'),W,H,pick)
+}
 function frame(t){
  if(!test)requestAnimationFrame(frame);const dt=min(.1,(t-last)/1000);last=t;if(busy||!scene?.live||!running)return
  if($('on').checked&&scene.speed)scene.step(dt*scene.speed);walkHall(dt);scene.render(dt);frames++
  if(t-tick>500){$('fps').textContent=round(frames*1000/(t-tick))+' /s';frames=0;tick=t;const c=scene.center;$('clock').textContent=clock(c.t).replace(/ \d\d:\d\d$/,'')+' '+hms(c.t);$('sky').textContent={clear:'Clear',rain:'Rain',storm:'Storm',fog:'Fog',snow:'Snow'}[c.weather.kind];if((slow=(slow+1)%2)===0&&['systems','desk','numbers'].includes(tab)&&!document.activeElement?.matches?.('#body select'))draw()}
- if(live_&&(frames%3===0))live_()
+ names();if(live_&&(frames%3===0))live_()
 }
-form();start().then(()=>{look(q.get('view')??'follow');globalThis.page={scene,look,choose,start,draw,tab:t=>{tab=t;draw()},frame,cfg,extra};globalThis.ready=true;if(!test)requestAnimationFrame(t=>{last=t;frame(t)})}).catch(e=>{$('loadText').textContent='The page could not start: '+e.message;console.error(e)})
+form();start().then(()=>{look(q.get('view')??'follow');globalThis.page={scene,look,choose,start,draw,names,tab:t=>{tab=t;draw()},frame,cfg,extra};globalThis.ready=true;if(!test)requestAnimationFrame(t=>{last=t;frame(t)})}).catch(e=>{$('loadText').textContent='The page could not start: '+e.message;console.error(e)})
 void ink;void PI

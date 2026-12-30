@@ -3,7 +3,7 @@
 import {makeView,skies,droneDefault} from './view.js'
 import {createSite,stepSite,siteZones} from './site.js'
 import {opsLive} from './ops-live.js'
-import {History,TownMap} from './ops-board.js'
+import {History,TownMap,ink,levelOf,wordOf} from './ops-board.js'
 const {sin,cos,atan2,hypot,PI,max,min,exp}=Math
 const wrap=a=>atan2(sin(a),cos(a)),clamp=(v,a,b)=>max(a,min(b,v))
 const START={x:-1262,y:1072}
@@ -51,10 +51,24 @@ export class OpsScene{
   const s=this.sim,base={...s.ego,body:null,ride:null,parking:null,v:0},focus=Object.create(s,{ego:{value:{...base,x:e.focus.x,z:e.focus.z,h:e.h}}}),eye=Object.create(s,{ego:{value:{...base,x:e.x,z:e.z,h:e.h}}}),W=this.canvas.width,H=this.canvas.height
   this.view.update(focus,this.look);this.view.show(eye,this.look,'sensor',droneDefault,null,{width:W,height:H,fov:2*Math.atan(Math.tan(e.fov*PI/360)*W/H)*180/PI*1,right:0,up:e.y,forward:0,yaw:0,pitch:e.tilt,roll:0,exposure:1})
  }
+ /** Place of a world point in the picture (0..1 from the left and from the top), or null behind the camera. */
+ project(x,y,z,W=this.canvas.clientWidth,H=this.canvas.clientHeight){
+  const e=this.eye,t=Math.tan(e.fov*PI/360),p=e.tilt*PI/180,dx=x-e.x,dz=z-e.z,F=dx*sin(e.h)-dz*cos(e.h),R=dx*cos(e.h)+dz*sin(e.h),Y=y-e.y,far=F*cos(p)+Y*sin(p);if(far<.5)return null
+  return {x:.5+R/far/t*H/W/2,y:.5-(Y*cos(p)-F*sin(p))/far/t/2,far}
+ }
  /** The ground point under a pixel, for clicks on systems. */
  pick(px,py){
-  const e=this.eye,W=this.canvas.clientWidth,H=this.canvas.clientHeight,t=Math.tan(e.fov*PI/360),u=(px/W*2-1)*t*W/H,v=(1-py/H*2)*t,p=e.tilt*PI/180,f=cos(p)-v*sin(p),up=sin(p)+v*cos(p);let best=null,d=1e9
-  for(const q of this.live.mover.units.values()){const b=q.body,dx=b.x-e.x,dz=b.z-e.z,F=dx*sin(e.h)-dz*cos(e.h),R=dx*cos(e.h)+dz*sin(e.h),Y=(b.ground??0)+.8-e.y,cz=F*cos(p)+Y*sin(p),cy=-F*sin(p)+Y*cos(p);if(cz<1)continue;const sx=R/cz/t*H/W,sy=cy/cz/t,r=hypot((sx-(px/W*2-1))*W/2,(sy-(1-py/H*2))*H/2);if(r<max(26,1.6/cz/t*H/2)&&cz<d){best=q.s.id;d=cz}}void u;void f;void up
+  const W=this.canvas.clientWidth,H=this.canvas.clientHeight,t=Math.tan(this.eye.fov*PI/360);let best=null,d=1e9
+  for(const q of this.live.mover.units.values()){const b=q.body,s=this.project(b.x,(b.ground??0)+.8,b.z,W,H);if(!s)continue;const r=min(hypot(s.x*W-px,s.y*H-py),this.pins?hypot(s.x*W-px,s.y*H-27-py):1e9);if(r<max(26,1.6/s.far/t*H/2)&&s.far<d){best=q.s.id;d=s.far}}
   return best
+ }
+ /** Labels of all systems: colour of the kind, name, and a word when somebody is needed. */
+ labels(g,W,H,focus=null){
+  g.clearRect(0,0,W,H);const s=H/900,list=[];for(const u of this.live.mover.units.values()){const b=u.body,p=this.project(b.x,(b.ground??0)+(u.kind==='taxi'?2.2:1.4),b.z,W,H);if(p&&p.x>-.02&&p.x<1.02&&p.y>-.02&&p.y<1.05&&p.far<900)list.push([p,u])}
+  list.sort((a,b)=>b[0].far-a[0].far);g.textBaseline='middle';const used=[]
+  for(const [p,u] of list){const l=levelOf(u.s),x=p.x*W,y=p.y*H,big=u.s.id===focus,rest=u.at==='home'&&!l;if(rest&&!big&&this.cam.mode==='map'&&used.some(q=>hypot(q[0]-x,q[1]-y)<34*s))continue
+   used.push([x,y]);const text=u.s.id+(l?'  '+wordOf(u.s):''),f=(big?15:13)*s;g.font=`650 ${f}px system-ui,"Segoe UI",sans-serif`;const w=g.measureText(text).width+26*s,h=(big?25:21)*s,Y=y-h-9*s;g.globalAlpha=rest&&!big?.75:1
+   g.strokeStyle=g.fillStyle='rgba(6,16,15,.86)';g.beginPath();g.moveTo(x-5*s,Y+h);g.lineTo(x,y);g.lineTo(x+5*s,Y+h);g.fill();g.beginPath();g.roundRect(x-w/2,Y,w,h,h/2);g.fill();g.lineWidth=1.6*s;g.strokeStyle=l>1?ink.bad:l?ink.warn:big?ink.teal:'rgba(150,200,190,.35)';g.stroke()
+   g.fillStyle=ink[u.kind];g.beginPath();g.arc(x-w/2+12*s,Y+h/2,4.6*s,0,7);g.fill();g.fillStyle='#f0f6f4';g.fillText(text,x-w/2+21*s,Y+h/2+.5*s);g.globalAlpha=1}
  }
 }

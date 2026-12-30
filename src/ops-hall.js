@@ -5,12 +5,14 @@
 import * as T from 'three'
 import {GLTFLoader} from '../vendor/GLTFLoader.js'
 import {people} from './riders.js'
-import {cast} from './people-cast.js'
-import {seats,incidentChairs,roundTable,DESK_CHAIR} from './ops-plan.js'
+import {byKey} from './people-cast.js'
+import {seats,incidentChairs,roundTable,DESK_CHAIR,X0,ROAD,PLAZA} from './ops-plan.js'
 import {History,TownMap,drawFleet,drawMap,drawCrew,drawLaw,drawTimeline,drawCauses,drawLibrary,drawReleases,drawReplay,drawTraining,drawDesk,drawIdle,DESK} from './ops-board.js'
 import {analyse} from './ops-incident.js'
 import {play,cases} from './ops-cases.js'
 import {sitting} from './ops-view.js'
+import {Mesher,groundAttributes} from './mesher.js'
+import {LAYER as COAT} from './site-materials.js'
 const {sin,cos,abs,max,min,PI,hypot,floor}=Math
 export const ROOM=1.25,LAYER=5,NEAR=420,LIFT=.036 // the floor lies just above the ground that the world draws
 const TOP=4
@@ -35,14 +37,24 @@ export function opsHall(k){
   m.fog=false;mats.add(m);const previous=m.onBeforeCompile,key=m.customProgramCacheKey
   m.onBeforeCompile=(s,r)=>{previous?.call(m,s,r);s.uniforms.roomGain=gain;s.uniforms.roomFill=fill;if(o.mirror){s.uniforms.mirrorTex=mirror.tex;s.uniforms.mirrorOn=mirror.on;s.uniforms.mirrorSize=mirror.size}
    s.fragmentShader='uniform float roomGain,roomFill;\n'+(o.mirror?'uniform sampler2D mirrorTex;uniform float mirrorOn;uniform vec2 mirrorSize;\n':'')+s.fragmentShader.replace('#include <lights_fragment_begin>',roomLoop()).replace('#include <lights_fragment_maps>',baked)
-    .replace('#include <opaque_fragment>',(o.mirror?`{vec2 q=gl_FragCoord.xy/mirrorSize;q.y=1.-q.y;float c=clamp(dot(normal,normalize(vViewPosition)),0.,1.),f=.055+.62*pow(1.-c,4.);vec3 r=textureLod(mirrorTex,q,1.2).rgb*.5+textureLod(mirrorTex,q,2.6).rgb*.5;outgoingLight=mix(outgoingLight,totalDiffuse+r*f,mirrorOn);}\n`:'')+'outgoingLight*=roomGain;\n#include <opaque_fragment>')}
+    .replace('#include <opaque_fragment>',(o.mirror?`{vec2 q=gl_FragCoord.xy/mirrorSize;q.y=1.-q.y;float c=clamp(dot(normal,normalize(vViewPosition)),0.,1.),f=.045+.42*pow(1.-c,4.);vec3 r=textureLod(mirrorTex,q,.8).rgb*.45+textureLod(mirrorTex,q,2.).rgb*.35+textureLod(mirrorTex,q,3.4).rgb*.2;r=min(r,vec3(2.2));outgoingLight=mix(outgoingLight,totalDiffuse+r*f,mirrorOn);}\n`:'')+'outgoingLight*=roomGain;\n#include <opaque_fragment>')}
   m.customProgramCacheKey=()=>'ops-room'+(o.mirror?'-m':'')+(key?key.call(m):'')
   return m
  }
  const layer=o=>o.traverse(m=>{m.layers.enable(LAYER)})
  const me={root,room,gain,state:'off',active:false,quality:'Balanced',live:null,data:{},boards:[],error:null,loads:0}
  let at=null,gen=0,parts=null,last=0,clock=performance.now(),turn=0
- me.load=(parent,w)=>{const was=at;at=w?.ops?.hall??null;me.world=w;if(!at){me.free();return}root.position.set(at.x,at.y,at.z);parent.add(root);if(was!==at)me.map=null}
+ me.load=(parent,w)=>{const was=at;at=w?.ops?.hall??null;me.world=w;if(!at){me.free();return}root.position.set(at.x,at.y,at.z);parent.add(root);way(parent,w);if(was!==at)me.map=null}
+ /** The paved footpath from the town to the hall, in the material of the pavements. On the access road and on the plaza the old surface stays. */
+ function way(parent,w){
+  const o=w.net.origin,P=w.ops.path.map(p=>new T.Vector3(p[0],p[2],p[1])),curve=new T.CatmullRomCurve3(P,false,'centripetal'),n=Math.ceil(curve.getLength()/1.5),q=new T.Vector3(),d=new T.Vector3(),g=new Mesher(groundAttributes);let last=null,s=0,old=null
+  for(let i=0;i<=n;i++){curve.getPointAt(i/n,q);curve.getTangentAt(i/n,d);const l=hypot(d.x,d.z)||1,rx=-d.z/l,rz=d.x/l,X=q.x-o.x-X0,Y=o.z-q.z;s+=old?hypot(q.x-old.x,q.z-old.z):0;old=q.clone()
+   if(Y>PLAZA.y0-.4&&X<PLAZA.x1-X0||Y>w.ops.edge+3.6&&Y<ROAD.y-2.2&&X>3&&X<6){last=null;continue}
+   const half=1.25,y=max(q.y,w.land.height(q.x,q.z)+.035),row=[],put=(t,dy,shade,layer,nx=0,ny=1,nz=0)=>row.push(g.v(q.x+rx*t,y+dy,q.z+rz*t,nx,ny,nz,{metre:[t,s],surf:[0,0,layer,0],cover:[0,0,0,0],shade}))
+   put(-half-.1,-.3,.7,COAT.granite,-rx,0,-rz);put(-half-.1,.012,.95,COAT.granite,-rx,0,-rz);put(-half-.1,.012,1,COAT.granite);put(-half,.012,1,COAT.granite);put(-half,.004,.9,COAT.paving);put(0,.012,1,COAT.paving);put(half,.004,.9,COAT.paving);put(half,.012,1,COAT.granite);put(half+.1,.012,1,COAT.granite);put(half+.1,.012,.95,COAT.granite,rx,0,rz);put(half+.1,-.3,.7,COAT.granite,rx,0,rz)
+   if(last)for(let k=0;k<row.length-1;k++)g.strip(last[k],last[k+1],row[k],row[k+1]);last=row}
+  const m=g.mesh(k.ground,{x:root.position.x,y:0,z:root.position.z},false);m.name='ops footpath';parent.add(m)
+ }
  me.setQuality=q=>{me.quality=q}
  me.free=()=>{gen++;root.traverse(o=>{if(o.geometry&&!o.geometry.userData.shared)o.geometry.dispose()});root.clear();for(const b of me.boards)b.tex.dispose();me.boards=[];me.desks=[];parts=null;me.state='off'}
  // ---------------------------------------------------------------- outside
@@ -106,7 +118,7 @@ export function opsHall(k){
   me.desks=seats.map((s,i)=>{const m=new T.Mesh(kind.screen[0].geometry,idleMat);m.position.set(s.x,s.y,s.z);m.rotation.y=s.a;m.userData.seat=s;g.add(m);return {i,s,mesh:m,idle:idleMat,b:null,person:null,last:-1e9}})
   kind.screen[0].geometry.userData.shared=true;return g
  }
- const adults=()=>cast.filter(c=>c.roles.includes('ped')&&c.age>=24&&c.age<=62)
+ const adults=()=>['female-adult-02','business-male-01','female-adult-15','male-adult-12','business-female-01','male-adult-17','female-adult-06','business-male-04','male-adult-10','female-adult-01','male-adult-09','business-female-02','male-adult-08','male-adult-04','female-adult-08'].map(k=>byKey.get(k))
  /** Clothes and skin of this person see the light of the room. */
  const dress=p=>p.traverse(m=>{if(!m.isMesh||m.userData.room)return;m.userData.room=1;m.castShadow=false;m.receiveShadow=false;if(m.material.isMeshStandardMaterial){const a=m.material.clone();a.onBeforeCompile=m.material.onBeforeCompile;a.customProgramCacheKey=m.material.customProgramCacheKey;a.envMap=env.value;m.material=room(a)}else if(m.material.transparent)m.visible=false})
  function operator(d,n){

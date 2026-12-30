@@ -6,12 +6,13 @@ import {chain,HOUR,DAY} from './ops-center.js'
 import {cases,play} from './ops-cases.js'
 import {study} from './ops-config.js'
 import {regressions} from './ops-release.js'
+const n=(k,w)=>`${k} ${w}${k===1?'':'s'}`
 const pct=v=>(100*v).toFixed(1)+' %'
 const rec=(c,code)=>c.systems.reduce((n,s)=>n+s.record.filter(e=>e[1].startsWith(code)).length,0)
 const some=(n,yes,no='Nothing of this kind happened yet')=>n?[true,yes]:[null,no]
 const moving=new Set(['toStart','trip','home'])
 const checks={
- 'ta-person':c=>[c.crew.every(o=>o.name),`${c.crew.length} operators at their desks, ${c.k.asked} requests answered by people`],
+ 'ta-person':c=>[c.crew.every(o=>o.name),`${n(c.crew.length,'operator')} at the desks, ${n(c.k.asked,'request')} answered by people`],
  'ta-skill':c=>{const bad=c.crew.filter(o=>!o.record.valid||o.record.points>3);return [!bad.length,bad.length?bad.map(o=>o.name).join(', ')+' may not work':'All records are valid: training, yearly exam, driving licence, points']},
  'ta-rooms':()=>['design','Hall with desks, incident room, scenario room, backup power, second data line'],
  'no-watch':c=>{const n=c.systems.filter(s=>moving.has(s.state)).length;return [true,`${n} systems drive now without a person who steers or watches all the time`]},
@@ -23,7 +24,7 @@ const checks={
  contact:c=>{const l=c.k.first.red;if(!l.length)return [null,'No safe stop with passengers yet'];const ok=l.filter(v=>v<=study.red.seconds).length/l.length;return [ok>=study.red.share,`First word within 10 s in ${pct(ok)} of ${l.length} calls (limit of this center: 95 %)`]},
  'mrc-check':c=>{const bad=c.systems.filter(s=>s.locked==='cause'&&moving.has(s.state)).length;return [!bad,`${rec(c,'cause written')} causes written down, ${c.systems.filter(s=>s.locked==='cause').length} systems locked now`]},
  'mrc-danger':c=>some(c.k.teams??0,`${c.k.teams} times a team helped on site`),
- defect:c=>[!c.systems.some(s=>s.state==='workshop'&&s.service),`${c.systems.filter(s=>s.state==='workshop').length} systems in the workshop, none of them in service`],
+ defect:c=>[!c.systems.some(s=>s.state==='workshop'&&s.service),`${c.systems.filter(s=>s.state==='workshop').length} in the workshop, none of them in service`],
  link:c=>some(c.k.events.link??0,`${c.k.events.link} short losses of the link; after 10 s the system stops safely by itself`),
  area:c=>[c.systems.every(s=>s.leg==null||s.leg.to<(s.kind==='taxi'?c.town.taxi:c.town.foot).stops.length),'All ways are inside the approved area'],
  'no-steer':c=>{const n=c.systems.reduce((n,s)=>n+(s.commands??[]).filter(q=>['steer','brake','accelerate'].includes(q.kind)).length,0);return [!n,'Commands are goals, releases and stops. Steering is refused']},
@@ -52,12 +53,12 @@ const checks={
  yearly:c=>[true,`Counters for ${c.k.hours.toFixed(0)} hours and ${c.k.km.toFixed(0)} km`],
  classes:c=>some(c.reports.length,`${c.reports.length} events in ${Object.keys(c.k.reports??{}).length} classes`),
  'thirty-seconds':c=>some(c.library.length,'Every case says if the system was active'),
- update:c=>c.versions.length>1?[c.versions.slice(1).every(v=>v.check&&v.notice),`${c.versions.length-1} updates with check sum and notice`]:[null,'No update yet'],
+ update:c=>c.versions.length>1?[c.versions.slice(1).every(v=>v.check&&v.notice),`${n(c.versions.length-1,'update')} with check sum and notice`]:[null,'No update yet'],
  regress:c=>{const v=c.versions.at(-1);if(!v.shadow)return [null,'No update yet'];return [v.shadow.worse===0,`${v.id}: ${v.shadow.cases} stored cases, ${v.shadow.worse} worse`]},
  cyber:c=>some(c.k.events.attack??c.k.refused,`${c.k.refused} commands refused`,'No attack yet; unsigned commands are refused'),
  rear:()=>['design','Rear field 0.3 m to 3.5 m over the full width, on the desk during a reverse move'],
  'rear-time':()=>['design','Rear picture after 0.4 s (limit 2 s)'],
- 'rear-detect':()=>{const p={v:5,d:1,run:0,y:0,view:3.5,grip:1},r=play('reverse',{...p,y:.2},{back:5});return [!r.hit,'Object 1 m behind the taxi: it stops '+(r.gap*100).toFixed(0)+' cm before']},
+ 'rear-detect':c=>{const R=c.versions[c.live].rules??{},v=R.back??5,r=play('reverse',{v:Math.min(5,v),d:1,run:0,y:.2,view:3.5,grip:1},R),g=r.gap*100;return [r.seen!=null&&r.seen<.2&&!r.hit,`Object 1 m behind the taxi is seen at once; at ${Math.min(5,v)} km/h the taxi stops ${g<5?'just':g.toFixed(0)+' cm'} before it`]},
  'rear-fail':()=>['design','A dead camera gives a black picture with a text and blocks reversing']
 }
 export function prove(c){return duties.map(d=>{const f=checks[d.id];const [ok,text]=f?f(c):[false,'no check'];return {...d,ok,text}})}

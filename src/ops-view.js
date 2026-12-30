@@ -3,7 +3,7 @@
 import * as T from 'three'
 import {GLTFLoader} from '../vendor/GLTFLoader.js'
 import {people,ride} from './riders.js'
-import {castFor} from './people-cast.js'
+import {castFor,byKey} from './people-cast.js'
 const {sin,cos,abs,max,min,PI,hypot}=Math
 const files=new Map(),load=n=>{if(!files.has(n))files.set(n,new GLTFLoader().loadAsync('public/'+n+'.glb').then(g=>g.scene));return files.get(n)}
 const FAR={taxi:42,bot:16}
@@ -68,7 +68,7 @@ export function opsView({maps,lightField,world}){
  function seats(g,a,k,distance){
   const u=g.userData,n=distance<60?min(4,a.seats??0):0
   if(u.guests.length!==n||u.ride!==a.rideId){while(u.guests.length>n)u.inner.remove(u.guests.pop())
-   while(u.guests.length<n){const i=u.guests.length,front=i%2===1,side=i<2?1:-1,p=sitting(a.id*10+i+(a.rideId??0)%997,castFor(a.id*31+i*7+(a.rideId??0),3,'eu','ped'),{seat:.44});p.position.set((front?1:-1)*1.16,.36,side*.40);p.rotation.y=front?PI/2:-PI/2;u.inner.add(p);const q=p.userData.ready.then(()=>{join(p,a.id)}).finally(()=>waiting.delete(q));waiting.add(q);u.guests.push(p)}
+   while(u.guests.length<n){const i=u.guests.length,front=i%2===1,side=i<2?1:-1,p=sitting(a.id*10+i+(a.rideId??0)%997,byKey.get(a.riders?.[i])??castFor(a.id*31+i*7+(a.rideId??0),3,'eu','ped'),{seat:.44});p.position.set((front?1:-1)*1.16,.36,side*.40);p.rotation.y=front?PI/2:-PI/2;u.inner.add(p);const q=p.userData.ready.then(()=>{join(p,a.id)}).finally(()=>waiting.delete(q));waiting.add(q);u.guests.push(p)}
    u.ride=a.rideId}
   for(const p of u.guests){p.userData.step({id:a.id,v:0,t:performance.now()/1000,mode:'wait'},0);p.userData.lod(distance)}
  }
