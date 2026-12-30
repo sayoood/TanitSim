@@ -1,7 +1,7 @@
 {
  "title": "TanitSim technical report",
  "build": "0.119.0",
- "tests": {"total": 916, "pass": 911, "skip": 5, "fail": 0},
+ "tests": {"total": 918, "pass": 913, "skip": 5, "fail": 0},
  "size": {
   "src": 384,
   "srcMB": 4.6
@@ -685,7 +685,7 @@
      "City: as filmed, side and rear cameras",
      "28 %",
      "94 %",
-     "25 %",
+     "26 %",
      "6.0",
      "1.17"
     ],
@@ -701,7 +701,7 @@
      "City: 1 m beside, side and rear cameras",
      "28 %",
      "98 %",
-     "25 %",
+     "26 %",
      "5.9",
      "1.18"
     ],
@@ -725,9 +725,9 @@
      "City: random changes, front cameras",
      "82 %",
      "92 %",
-     "11 %",
+     "10 %",
      "7.0",
-     "2.40"
+     "2.39"
     ],
     [
      "City: random changes, side and rear cameras",

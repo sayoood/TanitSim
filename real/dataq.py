@@ -1,5 +1,6 @@
 """Quality of virtual camera data, measured (pictures and labels from real/data.mjs).
 REF=<quality.json of an earlier run> python dataq.py <clip> <data folder> [scenario ...]
+   KNOWN=<data folder measured before> is optional: a picture that is the same as there (fewer than 0.05 % of its pixels differ by more than 8 of 255) keeps the boxes of the detector.
    REF is optional. The values of the real film do not change when only our pictures change: they are taken from there, and the film pictures are not needed.
                                                       ->  <data folder>/quality.json, quality.md, and "ok" / "check" / "reject" for every picture (verdict.jsonl)
 
@@ -49,14 +50,17 @@ def find(im):
         if (q[0][2]-q[0][0])*(q[0][3]-q[0][1])<.6*h*w and all(iou(q[0],k[0])<.7 for k in keep): keep.append(q)
     return keep
 def iou(a,b): x=max(0,min(a[2],b[2])-max(a[0],b[0]))*max(0,min(a[3],b[3])-max(a[1],b[1])); return x/((a[2]-a[0])*(a[3]-a[1])+(b[2]-b[0])*(b[3]-b[1])-x+1e-6)
-def judge(im,labels):
+def judge(im,labels,known=None):
     """labels: [box, type, large enough]; returns found, wanted, false alarms, alarms, overlaps"""
-    F_=find(im); judge.last=F_; used=set(); hit=0; want=0; ov=[]
+    F_=find(im) if known is None else known; judge.last=F_; used=set(); hit=0; want=0; ov=[]
     for b,t,big in labels:
         o=sorted(((iou(b,q[0]),i) for i,q in enumerate(F_) if i not in used),reverse=True)
         if o and o[0][0]>.5: used.add(o[0][1]); ov.append(o[0][0])
         if big: want+=1; hit+=bool(o and o[0][0]>.5)
     strong=[i for i,q in enumerate(F_) if q[0][3]-q[0][1]>40]; return hit,want,sum(i not in used for i in strong),len(strong),ov
+OLD=os.environ.get('KNOWN'); seen_={(q['scenario'],q['file']):[(b[:4],b[4],b[5]) for b in q['boxes']] for q in map(json.loads,open(OLD+'/detected.jsonl'))} if OLD else {}; kept=[0,0]
+def known(s,n,im):
+    a=cv2.imread(f'{OLD}/{s}/{n}.jpg') if (s,n) in seen_ else None; same=a is not None and a.shape==im.shape and (cv2.absdiff(a,im).max(2)>8).mean()<.0005; kept[not same]+=1; return seen_[s,n] if same else None
 fine=lambda im: float(np.abs(cv2.Laplacian(cv2.cvtColor(im,cv2.COLOR_BGR2GRAY).astype(np.float32),cv2.CV_32F)).mean())
 res={}; verdict=open(folder+'/verdict.jsonl','w'); boxes_=open(folder+'/detected.jsonl','w')   # what the detector saw, so that another counting rule needs no second look
 
@@ -113,7 +117,7 @@ for s in scen:
                 g=q['seen'].get(str(u['n']))
                 if not g: continue   # no visible pixel: hidden, nobody can find it
                 b=[g[0]*k,g[1]*k,(g[2]+1)*k,(g[3]+1)*k]; full=max(1,(u['box'][2]-u['box'][0])*(u['box'][3]-u['box'][1])); part=(b[2]-b[0])*(b[3]-b[1])/full; L.append((b,u['type'],b[3]-b[1]>40 and b[2]-b[0]>12 and part>.6 and g[4]*k*k>.3*(b[2]-b[0])*(b[3]-b[1])))
-            h,w,fa,n,o=judge(im[...,::-1].copy(),L); boxes_.write(json.dumps(dict(scenario=s,file=q['file'],boxes=[[round(v) for v in b]+[round(p,3),t_] for b,p,t_ in judge.last]))+'\n'); a['det']+=[h,w,fa,n]; a['fit']+=o; a['support'].append(sp); a['new'].append(nw); fs=fine(im)/film_sharp[round(q['k'][0])]; a['sharp'].append(fs); why=[r for r,bad in (('little film',sp<.35),('soft',fs<.45),('labels not found',w>=2 and h<w/2)) if bad]; verdict.write(json.dumps(dict(scenario=s,file=q['file'],support=round(sp,3),unseen=round(nw,3),sharp=round(fs,2),found=[h,w],verdict='ok' if not why else 'reject' if sp<.2 or len(why)>1 else 'check',why=why))+'\n')
+            h,w,fa,n,o=judge(im[...,::-1].copy(),L,known(s,q['file'],im)); boxes_.write(json.dumps(dict(scenario=s,file=q['file'],boxes=[[round(v) for v in b]+[round(p,3),t_] for b,p,t_ in judge.last]))+'\n'); a['det']+=[h,w,fa,n]; a['fit']+=o; a['support'].append(sp); a['new'].append(nw); fs=fine(im)/film_sharp[round(q['k'][0])]; a['sharp'].append(fs); why=[r for r,bad in (('little film',sp<.35),('soft',fs<.45),('labels not found',w>=2 and h<w/2)) if bad]; verdict.write(json.dumps(dict(scenario=s,file=q['file'],support=round(sp,3),unseen=round(nw,3),sharp=round(fs,2),found=[h,w],verdict='ok' if not why else 'reject' if sp<.2 or len(why)>1 else 'check',why=why))+'\n')
         for i,a in enumerate(qs):
             for b in qs[i+1:]:
                 r=compare(a,b)
@@ -123,7 +127,7 @@ for s in scen:
             if b['t']-a['t']<=1.1: r=compare(a,b); acc[k]['steady'].append(r[0]) if r else None
     m=lambda v: round(float(np.mean(v)),3) if len(v) else None
     res[s]={k:dict(pictures=len(by[k]),support=m(a['support']),unseen=m(a['new']),found=round(a['det'][0]/a['det'][1],3) if a['det'][1]>=5 else None,road_users=int(a['det'][1]),false_alarms=round(a['det'][2]/a['det'][3],3) if a['det'][3]>=5 else None,fit=m(a['fit']),cameras=m(a['cam']),same_distance=m(a['same']),steady=m(a['steady']),sharp=m(a['sharp'])) for k,a in acc.items()}; print(s,json.dumps(res[s]),flush=True)
-verdict.close(); V=[json.loads(q) for q in open(folder+'/verdict.jsonl')]; json.dump(dict(film=FILM,film_sharp=film_sharp,scenarios=res,verdicts={k:sum(v['verdict']==k for v in V) for k in ('ok','check','reject')}),open(folder+'/quality.json','w'),indent=1)
+print('boxes kept',kept[0],'new',kept[1]) if OLD else None; verdict.close(); V=[json.loads(q) for q in open(folder+'/verdict.jsonl')]; json.dump(dict(film=FILM,film_sharp=film_sharp,scenarios=res,verdicts={k:sum(v['verdict']==k for v in V) for k in ('ok','check','reject')}),open(folder+'/quality.json','w'),indent=1)
 md='| Scenario | Camera | Film support | Detector finds | False alarms | Box fit | Cameras agree (0-255) | Steady (0-255) | Sharpness |\n|---|---|---|---|---|---|---|---|---|\n| Real film | phone | 1 | '+f"{FILM['found']} | {FILM['false_alarms']} | {FILM['fit']} | – | {FILM['steady']} | 1 |\n"
 for s,a in res.items():
     for k,v in a.items(): md+=f"| {s} | {k} | "+' | '.join('–' if v[x] is None else str(v[x]) for x in ('support','found','false_alarms','fit','cameras','steady','sharp'))+' |\n'

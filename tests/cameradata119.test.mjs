@@ -58,7 +58,27 @@ test('every street lamp is one thing: light, head and mast together, never on th
    for(let i=0;i<shell.pos.length;i+=3)if(Math.hypot(shell.pos[i]-foot[0],shell.pos[i+2]-foot[2])<.25&&shell.pos[i+1]>foot[1]+3){met++;break}}
   assert.ok(masts>=14,`${id}: ${masts} lamps with mast`);assert.ok(met>=9,`${id}: the laser meets ${met} masts`)}
 })
+test('every traffic light hangs on its mast or on an arm that reaches a mast, and no mast hides it from the driver',{skip:!has('city','houses.bin')},async()=>{
+ const h=await parseHouses(bytes('city/houses.bin')),S=JSON.parse(new TextDecoder().decode(bytes('city/scene.json'))).signals,P=h.pos,n=P.length/3,up=Int32Array.from({length:n},(_,i)=>i),top=i=>{while(up[i]!==i)i=up[i]=up[up[i]];return i}
+ for(let t=0;t<h.index.length;t+=3)for(const k of [1,2])up[top(h.index[t+k])]=top(h.index[t])
+ const box=new Map();for(let i=0;i<n;i++){const r=top(i),b=box.get(r)??[1e9,1e9,1e9,-1e9,-1e9,-1e9];for(let a=0;a<3;a++){b[a]=Math.min(b[a],P[i*3+a]);b[a+3]=Math.max(b[a+3],P[i*3+a])}box.set(r,b)}
+ const B=[...box.values()].map(b=>({b,w:Math.max(b[3]-b[0],b[5]-b[2]),t:b[4]-b[1],x:(b[0]+b[3])/2,z:(b[2]+b[5])/2})),masts=B.filter(q=>q.t>3&&q.w<.4),arms=B.filter(q=>q.w>1&&q.w<9&&q.t<.5),off=(b,x,z)=>Math.hypot(Math.max(b[0]-x,0,x-b[3]),Math.max(b[2]-z,0,z-b[5]));let on=0,over=0
+ for(const s of S)if(!s.mast)for(const q of s.heads??[]){const face=[-Math.sin(q.h),Math.cos(q.h)],near=masts.filter(m=>Math.hypot(m.x-q.x,m.z-q.z)<.45&&m.b[1]<q.y-.5&&m.b[4]>q.y),arm=arms.find(a=>off(a.b,q.x,q.z)<.4&&Math.abs(a.b[1]-q.y)<.6&&masts.some(m=>off(a.b,m.x,m.z)<.1&&m.b[4]>a.b[1]))
+  assert.ok(near.length||arm,`the signal at ${q.x},${q.y},${q.z} hangs on nothing`);near.length?on++:over++
+  for(const m of near)assert.ok((m.x-q.x)*face[0]+(m.z-q.z)*face[1]<0,`a mast stands in front of the signal at ${q.x},${q.y},${q.z}`)}
+ assert.ok(on>=2&&over>=2,`${on} on masts, ${over} on arms`)
+ // the light pass repaints walls and masts a little nearer than they are (1.5 % and 4 cm): a signal has to count as nearer still
+ const light=/d\*\.985-\.04/,near=[...src('src/real-view.js').matchAll(/ahead\(\w+,(\.\d+)\)/g)].map(m=>+m[1]);assert.match(src('src/real-light.js'),light);assert.equal(near.length,3);for(const by of near)for(const d of [3,10,25,60])assert.ok(d*(1-by)-by*2.4<d*.985-.04)
+})
 test('no traffic sign floats: each has a post or a wall behind it',{skip:!has('village','houses.bin')||!has('city','houses.bin')},async()=>{
  for(const id of ['village','city']){const h=await parseHouses(bytes(id+'/houses.bin')),f=await parseStreet(bytes(id+'/street.bin'))
   for(const s of f.head.signs){let n=0;for(const P of [h.pos,f.pos])for(let i=0;i<P.length;i+=3)if(P[i+1]<s.p[1]-.6&&Math.hypot(P[i]-s.p[0],P[i+2]-s.p[2])<.45&&(P!==f.pos||f.kind[i/3]===11))n++;assert.ok(n>5,`${id}: the sign ${s.name} at ${s.p.map(v=>v.toFixed(1))} has nothing below it`)}}
+})
+test('a recording waits only for car models that are really made, and the loading sign waits for every part of the street',()=>{
+ // Models were made within 300 m and waited for within 330 m: one parked car in between held every picture for 4 seconds.
+ const text=f=>fs.readFileSync(new URL('../src/'+f,import.meta.url),'utf8'),page=text('view.js'),film=text('real-view.js')
+ assert.match(page,/const reach=stage\.reach=/);assert.match(page,/\(a\.x-e\.x\)\*\*2\+\(a\.z-e\.z\)\*\*2>reach\*\*2/)
+ assert.match(film.split('const lacking=')[1].split('\n')[0],/<api\.reach\*\*2/);assert.match(film,/reach:\d+/)
+ // Without its fine structure the road just in front of the car is white.
+ assert.match(page.split('function prepareSite')[1].split('siteLoading??=')[0],/stage\.whole\(\)/)
 })

@@ -232,6 +232,10 @@ The virtual camera data came from the time before the film review, so all 4,368 
 - **A sign on an island was a see-through disc**: `real/addsign.py` with the sign "pass on the right" in `src/site-signs.js`.
 - **Street lamps stood twice.** 23 modelled lamps were up to 4 m beside the filmed ones and up to 1.4 m too high or too low. When the model took over near the car, a second grey post grew out of the sky, also in the exact replay. The film shows the mast in 3 to 15 views; `real/lampposts.py` straightens a strip around the expected line in each view, and all views vote for one place. Height, arm and head were read from the lamp heads in up to five views. All new places lie on pavement or grass (a lamp of the village had stood on the road), which nobody had told the search. Light, signs and the surface for the laser move along.
 - **A no-stopping sign floated in the air** beside the junction of the city. It was invented together with a lamp that is really the upper part of the traffic light mast. It is gone, and a test now looks for a post or a wall behind every sign.
+- **Move a mast with everything that hangs on it.** When the traffic light mast of the city went to its measured place, the long arm stayed behind and ended in the air, and the lower light was behind the mast. `real/lampposts.py` now stretches an arm from the new mast to the old far end, where the light hangs; `signals` in the plan gives a light its place, `gone` names a bracket that is not needed any more. A test asks for every light: does it hang on a mast or on an arm that reaches one, and is it free to the driver.
+- **The mast was painted over its own signal.** The light pass repaints every surface 1.5 % and 4 cm nearer than it is, so that it wins against the picture below it. At 25 m that is 41 cm, and a signal hangs 5 cm in front of its mast. Seen from its front a signal now counts as nearer still (`ahead` in `src/real-view.js`). The same rule holds for every flat thing that will be put on a wall: a sign, a poster, a lamp.
+- **The recorder waited for models that nobody made.** Models of cars were made within 300 m of the eye, the recorder waited for them within 330 m. One parked car in between held every picture for 4 seconds. Both now use the same distance (`reach`).
+- **The first pictures after loading had a white road.** The loading sign went away before the fine structure of the street was there. It now waits for all parts (`stage.whole()`), 30 seconds at most.
 - **A violet tree** in the city was the wrong picture of a plant. The film shows a small forked tree with a few red leaves.
 
 What to take from it: a modelled thing beside the film must be compared with the film in the picture, from several views, not only by its distance to the points. And look at the pictures of every camera in every weather, not only at the front camera in the light of the film. A mirror picture must be tested with a lamp whose mirror image is known (`tests/cameradata119.test.mjs`).
@@ -241,7 +245,7 @@ Measured the same way as before (`real/dataq.py`, same detector, same questions,
 | | Village before | Village now | City before | City now | Real film (village / city) |
 |---|---|---|---|---|---|
 | Labelled road users found | 80 % | 91 % | 72 % | 84 % | 86 % / 64 % |
-| Boxes that fit no label | 6.7 % | 1.2 % | 20.3 % | 7.9 % | 5.8 % / 11.8 % |
+| Boxes that fit no label | 6.7 % | 1.2 % | 20.3 % | 7.4 % | 5.8 % / 11.8 % |
 | Colour difference between two cameras (of 255) | 9.4 | 7.2 | 10.7 | 7.0 | - |
 | The same between two cameras in rain | 23.8 | 13.3 | 20.4 | 14.2 | - |
 | Colour difference one second later | 12.4 | 10.9 | 14.9 | 13.1 | 12.6 / 16.7 |

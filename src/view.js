@@ -118,7 +118,8 @@ export async function makeView(canvas){
  function loadStandIns(sim){const {id}=sim.world.real;if(standInsOf===id)return;standInsOf=id;wanted.clear();stood.clear();stage.modelsReady=false;traffic.prepare(standIns(sim),regionOf(sim)).then(()=>{if(standInsOf===id)stage.modelsReady=true},()=>{})}
  function prepareSite(sim){
   if(!sim?.site)return Promise.resolve(false)
-  if(sim.world.real){loadStandIns(sim);return stage.prepare(sim).then(()=>{siteKey=sim.world;return true})}
+  // the loading sign stays until every part is there: without its fine structure the road just in front of the car is white. A part that never comes holds nobody for longer than 30 s
+  if(sim.world.real){loadStandIns(sim);return stage.prepare(sim).then(()=>Promise.race([stage.whole(),new Promise(r=>setTimeout(r,30000))])).then(()=>{siteKey=sim.world;return true})}
   siteLoading??=netWorld(scene,A,{illuminance:world.illuminance,lightField,trees:world.treeKit}).then(s=>{site=s;return s})
   return siteLoading.then(s=>{s.load(sim.world);world.illuminance.useSite(s.lamps());siteKey=sim.world;return true})
  }
@@ -434,9 +435,10 @@ export async function makeView(canvas){
   for(const obj of fleet.values())obj.visible=false
   // how fine a car or a person is drawn: by the distance to the car or to the eye of the picture, whichever is nearer
   const from=street&&stage.eyeAt.y>-1e5?stage.eyeAt:null,off=a=>{const d=Math.hypot(a.x-e.x,a.z-e.z);return from?Math.min(d,Math.hypot(a.x-from.x,a.z-from.z)):d}
+  const reach=stage.reach=Math.min(sim.site?340:190,far)
   for(const a of [...sim.cars,...sim.people,...(sim.objects||[]),...(sim.elevated||[])]){
    if(a.kerb&&parkedByID.has(a.id)&&!sim.site)continue
-   if((a.x-e.x)**2+(a.z-e.z)**2>Math.min(sim.site?340:190,far)**2)continue
+   if((a.x-e.x)**2+(a.z-e.z)**2>reach**2)continue
    const waits=street&&stage.natural(a)   // drawn from the film; a wanted stand-in is made in the background
    if(street&&(a.sides?.none||waits&&!wanted.has(a.realId)))continue
    const ped=a.kind==='person',alive=!!(photo||street)&&!a.object&&(a.kind==='robot'||a.kind==='rider'||a.kind==='cyclist'||ped||a.target)

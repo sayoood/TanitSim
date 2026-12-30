@@ -78,10 +78,24 @@ def move(F,file):
         for r in l: r['x'],r['y'],r['z']=(H1-[0,.08,0]).round(2).tolist()
         g0=np.hypot(X[:,0]-a[0],X[:,2]-a[1]); m=(g0<.13)&(X[:,1]>y0-.15)&(X[:,1]<hi[i,1]+.05); u=~m&(g0<n0+.6)&(X[:,1]>hi[i,1]-.5)&(X[:,1]<hi[i,1]+.7); c=int(m.sum()+u.sum()); f_=u&(np.hypot(X[:,0]-h0[0],X[:,2]-h0[2])<.4); X[m]=mast(X[m]); u&=~f_; X[u]=arm(X[u]); X[f_]=top(X[f_])
         done+=1; print('lamp',q['at'],'->',q['to'],'by',np.hypot(d[0],d[2]).round(2),'m, top',hi[i,1].round(2),'->',T1[1].round(2),'arm',n0.round(2),'->',np.hypot(*e1).round(2),'| parts on the mast',len(near),'signs',n,'' if keep else '(taken away)','lights',len(l),'corners for the laser',c)
-    for q in plan.get('masts',[]):   # a mast with long arms: what is on the mast moves, the arms get longer or shorter
+    for q in plan.get('masts',[]):   # a mast with long arms: what is on the mast moves, the arms get longer or shorter; signals: [{at,to}] places of signals, gone: [middle of a bracket]
         a,b=np.array(q['at']),np.array(q['to']); i=[i for i in np.where((s[:,1]>3)&(s[:,[0,2]].max(1)<.4))[0] if np.hypot(mid[i,0]-a[0],mid[i,2]-a[1])<.03]
         if not i: print('no mast at',q['at'],'(moved already?)'); continue
-        w=(np.hypot(P[:,0]-a[0],P[:,2]-a[1])<.3)&(P[:,1]>lo[i[0],1]-.05)&(P[:,1]<hi[i[0],1]+.3)&(np.abs(o['card']).max(1)<1e-4); d=np.array([b[0]-a[0],land(b)-land(a),b[1]-a[1]]); P[w]+=d.astype('<f4'); c=shell(a,d,lo[i[0],1],hi[i[0],1]); done+=1; print('mast',q['at'],'->',q['to'],int(w.sum()),'corners, for the laser',c)
+        w=(np.hypot(P[:,0]-a[0],P[:,2]-a[1])<.3)&(P[:,1]>lo[i[0],1]-.05)&(P[:,1]<hi[i[0],1]+.3)&(np.abs(o['card']).max(1)<1e-4); d=np.array([b[0]-a[0],land(b)-land(a),b[1]-a[1]]); arms=[]
+        # an arm keeps its far end, where the signal hangs, and reaches to the new place of the mast; a bracket that is not needed any more goes
+        for j in np.where((s[:,[0,2]].max(1)>1)&(s[:,1]<.5)&(lo[:,1]>lo[i[0],1]+2)&(np.hypot(mid[:,0]-a[0],mid[:,2]-a[1])<s[:,[0,2]].max(1)))[0]:
+            v=P[L==j].astype(float); r=np.hypot(v[:,0]-a[0],v[:,2]-a[1]); e,h=v[r<r.min()+.2].mean(0),v[r>r.max()-.2].mean(0)
+            if r.min()>.35 or np.abs(o['card'][L==j]).max()>1e-4: continue
+            line=(e-h)/((e-h)@(e-h)); near=lambda x: (np.linalg.norm(x-h-((x-h)@line)[:,None]*(e-h),axis=1)<.15)&(((x-h)@line)>-.05)&(((x-h)@line)<1.05)
+            m=near(X); gone=any(np.linalg.norm(mid[j]-g)<.3 for g in map(np.array,q.get('gone',[])))
+            if gone: P[L==j]=P[L==j][:1]; X[m]=[a[0],e[1],a[1]]
+            else: P[L==j]=v+((v-h)@line)[:,None]*(d*[1,0,1]); X[m]+=((X[m]-h)@line)[:,None]*(d*[1,0,1])
+            w&=L!=j; arms.append(('gone' if gone else 'arm',r.max().round(2),int(m.sum())))
+        P[w]+=d.astype('<f4'); c=shell(a,d,lo[i[0],1],hi[i[0],1]); done+=1; n=0
+        for g in q.get('signals',[]):
+            for r in (h for k in scene['signals'] for h in k.get('heads',[])):
+                if np.linalg.norm(np.array([r['x'],r['y'],r['z']])-g['at'])<.02: r['x'],r['y'],r['z']=g['to']; n+=1
+        print('mast',q['at'],'->',q['to'],int(w.sum()),'corners, for the laser',c,'| arms',arms,'signals',n)
     pg=o['head']['page']; C=o['card']; U=o['uv']
     for q in plan.get('cards',[]):
         v=np.where((np.hypot(P[:,0]-q['at'][0],P[:,2]-q['at'][1])<.05)&(np.abs(C).max(1)>1e-4))[0]; k,x0,y0,x1,y1=q['like']; u=U[v]; a,b=u[:,:2].min(0),u[:,:2].max(0); f=(u[:,:2]-a)/(b-a); assert len(v)==4,len(v); U[v]=np.c_[(x0+f[:,0]*(x1-x0))/pg,(y0+f[:,1]*(y1-y0))/pg,np.full(4,k)]; C[v]=np.c_[np.sign(C[v,0])*q['width']/2,np.where(f[:,1]<.5,q['height'],0)]; t=np.full((4,4),128,'u1'); t[:,3]=o['tone'][v,3]
