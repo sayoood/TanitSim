@@ -4,6 +4,7 @@ import {compile,crossSection,drivable} from './net.js'
 import {ring,trailRoads} from './ring.js'
 import {terrain,carve} from './land.js'
 import {decorate} from './decor.js'
+import {opsWorld} from './ops-site.js'
 import {signage} from './signage.js'
 import {clearSight} from './signal-plan.js'
 import {undergrowth,streetPlaces} from './nature-places.js'
@@ -55,6 +56,8 @@ export function siteWorld(key,source=null){
  for(const p of [...w.under,...w.street])if(p.solid)w.solids.push(p.solid)
  w.grid=index(w.solids)
  if(!source){w.line=racingLine(net,net.roads.find(r=>r.name==='Tanit Ring'));w.trail=net.byId.get(base.trail.id)}
+ // The operation center is added behind the finished old world: no old lane, tree or random number changes.
+ if(!source&&opsWorld(w))w.grid=index(w.solids)
  worlds.set(key,w)
  if(worlds.size>4)worlds.delete(worlds.keys().next().value)
  return w

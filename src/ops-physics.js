@@ -5,8 +5,8 @@ const {max,min,abs,sqrt,exp,hypot}=Math
 export const G=9.81
 // Reaction of the systems and of a careful human driver (performance model of UN R157, Annex 3: 0.4 s, 0.75 s, 0.774 g, 0.6 s ramp)
 export const driver={see:.4,delay:.75,dec:.774*G,ramp:.6}
-export const taxiBody={w:1.95,l:4.9,mass:2450,see:.25,delay:.12,dec:8.6,ramp:.3}
-export const botBody={w:.57,l:.70,mass:35,see:.20,delay:.08,dec:3.2,ramp:.12}
+export const taxiBody={w:1.96,l:4.7,mass:2450,see:.25,delay:.12,dec:8.6,ramp:.3}
+export const botBody={w:.57,l:.77,mass:35,see:.20,delay:.08,dec:3.2,ramp:.12}
 export const humanoidBody={w:.5,l:.35,mass:35,see:.2,delay:.1,dec:1.6,ramp:.2}
 /** Chance of death of a pedestrian (Rosén and Sander 2009) and of an injury that needs treatment (logistic, assumption with 50 % at 18 km/h). */
 export const deathRisk=kmh=>1/(1+exp(6.9-.090*kmh))
