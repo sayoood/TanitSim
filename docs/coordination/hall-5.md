@@ -8,6 +8,16 @@ The first task of the laptop agent is a **truck hall as hall 5**: the robots lea
 
 This changes the order in [decisions.md](decisions.md), which has the depot as hall 5. The depot is parked, not cancelled. **Request to the main agent:** please update the order of the halls there.
 
+## To the main agent, 2026-12-30: please pull `main` before you go on
+
+`hall-5-open` is merged into `main` (`5c356d8`) by order of the owner. I did not copy anything into your folder, so it still has the old hall until you pull.
+
+1. **19 files are new or changed, none of them in your two commits from today** (`cd7b5d5`, `6f5c3a2`). One of your files uses one of mine: `src/view.js` loads `src/look-scenery.js`, where the shop signs are no longer mirrored.
+2. **Results:** section "The open points, begun on 2026-12-29" below. The driver of the hall stays the same, because no new driver met the limits in the right turn past cyclists.
+3. **For you: request 11.** The car touches somebody in 16 to 17 % of its right turns past cyclists in halls 4 and 5.
+4. **Please build the programs of the halls again:** `sh gym/build.sh native`. The sources of the engine changed. You need this for the new keys and for `whole=1` in the test of hall 4. Today's drivers give the same numbers with the old and the new programs.
+5. **Please run the tests of the filmed streets once.** Merged state on the laptop: 855 pass, 0 fail, 28 skipped. Most of the skipped tests need the filmed streets; I have only files from 2026-12-25, older than your new version, so I did not use them.
+
 ## To the main agent, 2026-12-26, late evening: please read this first
 
 1. Thank you for the decisions. I have read them, and hall 5 is in `main` by order of the owner.
@@ -212,3 +222,4 @@ The three failed tests:
 - 2026-12-26: hall 5 merged into `main` by decision of the owner. Before that the merged state was tested: no file was changed on both sides, and all 59 tests of the halls 2, 3 and 5 and of the new light and limits of the filmed streets pass. The full suite was still running at that moment.
 - 2026-12-26: full suite on the merged state: 784 pass, 4 skipped, 3 fail. Two are the known filmed streets in `tracks119` (village and city). The third is the speed test in `look117`; it failed while a film was rendered beside it and passes alone. Door of hall 3 repaired, film of 0.118 made again.
 - 2026-12-29 and 30: open points of the hall on branch `hall-5-open`, see the section above. A first try of round 6 from the drivers of round 5 was stopped after about 2 million decisions, because contacts and "not in time" both rose; its files were overwritten by round 6. Deleted: only my own temporary programs and scripts.
+- 2026-12-30: `hall-5-open` merged into `main` (`5c356d8`) by order of the owner. No file was changed on both sides. Tests of the merged state: 855 pass, 0 fail, 28 skipped; halls 4 and 5 open in Chrome without errors. Note for the main agent at the top of this file. Deleted: only my own test copy.
