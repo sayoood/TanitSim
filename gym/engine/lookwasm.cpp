@@ -24,6 +24,8 @@ API int tg_size(int k) { static const int s[] = {NO, NC, NA, NS, NI, INFO, LOOK,
 API int tl_family(int k) { static const int s[] = {look::ND, look::FAMILY, look::VEHICLES}; return s[k]; }
 // the drivers that learn here get vehicles lo..hi; share "edge" of the tries goes to vehicle hi
 API void tl_range(int lo, int hi, float edge) { E->vlo = lo; E->vhi = hi; E->edge = edge; }
+// what this driver learned with at a right turn (SECOND_LOOK in truck.h). Its file says so, see longer() in src/truck-core.js
+API void tl_second(int on) { look::SECOND_LOOK = on; }
 #endif
 // ---- learning
 static int ownHead = 0;

@@ -51,9 +51,14 @@ struct Way { enum { N = 128 }; float x[N], y[N], h[N], k[N], ds, L;
   void at(float s, float &px, float &py, float &ph, float &pk) const { if (s <= 0) { px = s; py = ph = pk = 0; return; } float f = s / ds; if (f < N - 1) { int i = (int)f; float g = f - i; auto l = [&](const float *a) { return a[i] + (a[i + 1] - a[i]) * g; }; px = l(x); py = l(y); ph = l(h); pk = l(k); return; } float sn, cs, m = s - L; sc(h[N - 1], sn, cs); px = x[N - 1] + cs * m; py = y[N - 1] + sn * m; ph = h[N - 1]; pk = 0; } };
 struct Tables { Way right, left, ring[3]; float in[2][2], out[2][2], ringM[3]; bool ok = false;      // turns; ring: leaves one exit earlier (N to W), straight on, one later. in, out: metres on the way of a turn (0 right, 1 left) between which the own car stands in the first or second conflict zone
 #ifdef HALL5
+  // Right turn: which part of the cycle path tractor and trailer block, for every half metre of the way. back, front: metres after the start of the way; back > 1e8: nothing blocked
+  enum { SW_ = 84 }; float back[SW_], front[SW_];
   // the same for a vehicle with a trailer: it drives the way once, and the zones are where any part of it has been
   void make(Veh V = Veh()) { if (ok) return; const float q1 = 7 + V.EXT, q2 = 9 + V.EXT; { float k[1] = {-1 / q1}, l[1] = {q1 * PI / 2}; right.make(1, k, l, 4); } { float k[1] = {1 / q2}, l[1] = {q2 * PI / 2}; left.make(1, k, l, 4); } for (int q = 0; q < 3; q++) { float k[3] = {-1 / RE, 1 / RL, -1 / RE}, l[3] = {RE * RA, RL * (2 * RA + (q - 1) * PI / 2), RE * RA}; ring[q].make(3, k, l, 3); ringM[q] = 1.5f + RE * RA + RL * 7 * DEG; }
-    const float lo[2][2] = {{-3.6f, -6.6f - V.EXT}, {2.4f, 5.9f + V.EXT}}, hi[2][2] = {{-1.9f, -5.2f - V.EXT}, {4.6f, 7.3f + V.EXT}}; for (int w = 0; w < 2; w++) { for (int z = 0; z < 2; z++) in[w][z] = 1e9f, out[w][z] = 0; const Way &W_ = w ? left : right; V.straight(0, -8, 0); for (float s = -8; s < 64; s += .1f) { float px, py, ph, pk, sn, cs; W_.at(s, px, py, ph, pk); V.pull(1, pk, ph, px, py, .1f); for (int b = 0; b < 1 + V.trailer(); b++) { sc(b ? V.th : ph, sn, cs); float a = 1e9f, e = -1e9f; for (int i = 0; i < 4; i++) { float f = b ? (i & 1 ? V.half() : -V.half()) : i & 1 ? V.REAR + V.HL : V.REAR - V.HL, g = i & 2 ? V.HW : -V.HW, y = (b ? V.ty : py) + f * sn + g * cs; a = minf(a, y); e = maxf(e, y); } for (int z = 0; z < 2; z++) if (e > lo[w][z] && a < hi[w][z]) { in[w][z] = minf(in[w][z], s); out[w][z] = maxf(out[w][z], s); } } } } ok = true; } };
+    const float lo[2][2] = {{-3.6f, -6.6f - V.EXT}, {2.4f, 5.9f + V.EXT}}, hi[2][2] = {{-1.9f, -5.2f - V.EXT}, {4.6f, 7.3f + V.EXT}}; for (int w = 0; w < 2; w++) { for (int z = 0; z < 2; z++) in[w][z] = 1e9f, out[w][z] = 0; const Way &W_ = w ? left : right; V.straight(0, -8, 0); for (float s = -8; s < 64; s += .1f) { float px, py, ph, pk, sn, cs; W_.at(s, px, py, ph, pk); V.pull(1, pk, ph, px, py, .1f); const int at = !w && s > -2.05f ? (int)((s + 2.05f) * 10) : -1; const bool keep = at >= 0 && at % 5 == 0 && at / 5 < SW_; if (keep) back[at / 5] = 1e9f, front[at / 5] = -1e9f;
+      if (keep) for (int b = 0; b < 1 + V.trailer(); b++) { sc(b ? V.th : ph, sn, cs); float X[4], Y[4]; const float A_[4] = {1, 1, -1, -1}, B_[4] = {1, -1, -1, 1}; for (int i = 0; i < 4; i++) { const float f = b ? A_[i] * V.half() : V.REAR + A_[i] * V.HL, g = B_[i] * V.HW; X[i] = (b ? V.tx : px) + f * cs - g * sn; Y[i] = (b ? V.ty : py) + f * sn + g * cs; }
+        for (int i = 0; i < 4; i++) { const int j = (i + 1) % 4; const float d = Y[j] - Y[i]; float t0 = 0, t1 = 1; if (absf(d) < 1e-5f) { if (absf(Y[i] + 2.75f) > .6f) continue; } else { const float u = (-3.35f - Y[i]) / d, v_ = (-2.15f - Y[i]) / d; t0 = maxf(t0, minf(u, v_)); t1 = minf(t1, maxf(u, v_)); if (t0 > t1) continue; } const float x0 = X[i] + (X[j] - X[i]) * t0, x1 = X[i] + (X[j] - X[i]) * t1; back[at / 5] = minf(back[at / 5], minf(x0, x1)); front[at / 5] = maxf(front[at / 5], maxf(x0, x1)); } }
+      for (int b = 0; b < 1 + V.trailer(); b++) { sc(b ? V.th : ph, sn, cs); float a = 1e9f, e = -1e9f; for (int i = 0; i < 4; i++) { float f = b ? (i & 1 ? V.half() : -V.half()) : i & 1 ? V.REAR + V.HL : V.REAR - V.HL, g = i & 2 ? V.HW : -V.HW, y = (b ? V.ty : py) + f * sn + g * cs; a = minf(a, y); e = maxf(e, y); } for (int z = 0; z < 2; z++) if (e > lo[w][z] && a < hi[w][z]) { in[w][z] = minf(in[w][z], s); out[w][z] = maxf(out[w][z], s); } } } } ok = true; } };
 struct Fleet { Veh v[VEHICLES]; Tables tb[VEHICLES]; bool ok; void make() { if (ok) return; for (int k = 0; k < VEHICLES; k++) { v[k] = k < FAMILY ? vehicle(k / (FAMILY - 1.f)) : stranger(k); tb[k].ok = false; tb[k].make(v[k]); } ok = true; } };
 alignas(64) inline uint8_t FLEET[sizeof(Fleet)]; INL Fleet &fleet() { return *(Fleet *)FLEET; }
 #else
@@ -68,6 +73,12 @@ struct World VEHICLE {
   float s0, len, sp, gf, bf, gw, bw, pz, tauW, tauP, nw, ng, ob0, ob1; int path;             // path: start, length, progress; pedals: what the foot should do now (gf, bf), what the driving needs (gw, bw), time until the foot is over the other pedal (pz); delay and errors of the hands in the training; ob: rear and front end of the thing in the way
   // sky: 0 day, 1 dusk, 2 night, 3 rain, 4 fog. own_: the picture of a real detector is used instead of the model of its errors
 #ifdef HALL5
+  float crowd = 0;                                                              // only while practising: up to this share less room between the cyclists at a right turn
+  int who, second; float right_;      // who: the road user who had to brake hardest because of us; second: 1 after the line, when the driver has to decide again; right_: seconds that the eyes have spent on the right side lately, fading with a time constant of 6 s
+  float strict;            // only while practising a right turn: braking (m/s2) of a cyclist that already counts as a mistake; 0: 3.8 as in every test
+  float trapAt; int trapOn;      // only while practising, see trap()
+  float stood;                   // seconds that the truck has been standing on the cycle path
+  float haltAt, haltFor, haltTo;      // halt: only while hands and feet practise (carmain.cpp), a sudden stop in the middle of a turn: metres after its start, seconds, speed
   int which;                                                                    // number of the vehicle in the fleet; the one who starts a situation chooses it
   const Tables &mine(const Tables &) const { return fleet().tb[which]; } void take() { static_cast<Veh &>(*this) = fleet().v[which]; }
   bool plain(float a, float d) const { return !blocked(a) && over(a, d, 1.5f) > .5f; }
@@ -87,6 +98,15 @@ struct World VEHICLE {
   float ringTime(const Tables &tb, const Car &k) const { return (mine(tb).ringM[k.way % 3] + (k.way >= 3 ? RL * PI / 2 : 0) - k.s) / maxf(sv[RING], 1); }      // seconds until this car reaches the place where both ways into the ring have joined
   void ringPut(const Tables &tb, int i, float tm) { Car &k = put(i, 0, 0, sv[RING], 0, r.p(.12f) ? MOTO : r.p(.12f) ? TRUCK : CAR); if (k.kind == TRUCK) { k.col &= ~1; Size s = sizeOf(TRUCK, 0); k.hl = s.hl; k.hw = s.hw; k.top = s.top; } float q = r.u(); k.way = q < .30f ? 1 : q < .45f ? 2 : q < .68f ? 0 : q < .84f ? 4 : 5; k.st = RING; k.s = 0; k.s = ringTime(tb, k) * sv[RING] - tm * sv[RING]; ringPlace(tb, k); }      // ways: 0 to 2 from the left (leaves before us, straight on, later), 4 comes towards us and leaves before us, 5 towards us and to our right
   void ringPlace(const Tables &tb, Car &k) const { const Way &w = mine(tb).ring[k.way % 3]; float px, py, ph, pk, x0 = -mine(tb).ring[1].x[Way::N - 1] / 2; w.at(k.s, px, py, ph, pk); px += x0; py -= RCY; if (k.way < 3) { k.x = line + RCX + py; k.y = RCY - px; k.h = wrap(ph - PI / 2); } else { k.x = line + RCX - px; k.y = RCY - py; k.h = wrap(ph + PI); } float end = w.L - RE * RA - 5; k.sig = k.s > end - 6 && k.s < w.L ? -1 : 0; }
+#ifdef HALL5
+#define CROWD * (crowd > 0 ? 1 - crowd * r.u() : 1.f)
+#define HARD_ (strict > 0 && nav == TURN && lam > 0 ? strict : 3.8f)
+#define GOING (go || second)      // a truck that waits before the cycle path and stands too far forward is to blame, too
+#else
+#define CROWD
+#define HARD_ 3.8f
+#define GOING go
+#endif
   void reset(const Tables &tb, int want = -1, int wantRule = -1, int wantSky = -1) {
 #ifdef HALL5
     const float kh = T == 0 ? 0 : hand;
@@ -95,7 +115,11 @@ struct World VEHICLE {
     take(); zero(c, sizeof c); zero(mem, sizeof mem); float q = r.u(); static constexpr float SHARE[NAVS] = {.07f, .09f, .09f, .08f, .16f, .10f, .11f, .08f, .08f, .09f, .05f}; nav = 0; while (nav < NAVS - 1 && q > SHARE[nav]) q -= SHARE[nav++]; if (want >= 0) nav = want;      // the difficult ones more often
     q = r.u(); sky = q < .40f ? 0 : q < .55f ? 1 : q < .70f ? 2 : q < .85f ? 3 : 4; if (wantSky >= 0) sky = wantSky;
     rule = NONE; go = done = prog = why = goMask = path = glances = needless = 0; siren = 0; sirenAt = nav == RESCUE ? 1e9f : r.p(.12f) ? r.r(.5f, 8) : 1e9f; sirenFor = r.r(4, 8); t = held = off = body = away = 0; x = y = psi = 0; rx = -REAR; ry = 0; wh = 0; sp = 0; slow = 0; side = m0 = 0; line = laneEnd = light = 1e9f; wall = 0; still = 0; will = 0; signV = 0; signT = -99; ob0 = ob1 = 1e9f; if (begin) yaw = r.r(-.1f, .1f), yawv = 0;      // the head stays where it is, too
-    gzT = -1; if (begin) gz = 0; for (int i = 0; i < NZ; i++) gaze[i] = 0, zt[i] = -99; tauW = r.r(.03f, .12f); tauP = r.r(.03f, .15f); nw = ng = 0;
+    gzT = -1; if (begin) gz = 0; for (int i = 0; i < NZ; i++) gaze[i] = 0, zt[i] = -99;
+#ifdef HALL5
+    right_ = 0;
+#endif
+    tauW = r.r(.03f, .12f); tauP = r.r(.03f, .15f); nw = ng = 0;
     int n = 0; vref = town() ? r.r(8, 13) : free_() ? r.r(12, 28) : r.r(16, 30); if (sky == 4) vref = minf(vref, town() ? 10.f : 20.f); vref = minf(vref, VTOP); v = vref; cross0 = r.r(0, 2);
     if (!town()) {
       // the car ahead in the own lane; sometimes it brakes hard
@@ -111,7 +135,7 @@ struct World VEHICLE {
       if (nav == CROSS) for (int q3 = 0; q3 < 2; q3++) {                         // 0: from the left (nearer lane), 1: from the right
         bool stop = rule == PRIORITY || rule == GREEN || (rule == EQUAL && !q3); int st = q3 ? FROM_RIGHT : FROM_LEFT; float lx = line + 3 + LANE * (.5f + q3), dir = q3 ? 1.f : -1.f; sv[st] = r.r(8, 14); sm[st] = (rule == EQUAL ? r.r(.8f, 3.2f) : r.r(1.5f, 5.f)) * GAP; sl[st] = .9f; float at = stop ? r.r(5, 7) : r.r(-3, 4); int most = stop ? 2 : 5;
         for (int i = 0; i < most && n < NV; i++) { Car &a = put(n++, lx, -dir * sv[st] * at, sv[st], dir * PI / 2, kindOf()); if (stop) a.brakeAt = -1; else a.st = st; at += (a.hl + 4.5f) / sv[st] + gapTime(st); } }
-      if (nav == TURN) { sv[BIKES] = r.r(3.6f, 6.6f); sm[BIKES] = r.r(.7f, 4.f) * GAP; sl[BIKES] = .8f; if (!r.p(.15f)) { float px = x + r.r(-6 - CLR, 34 + ROOM); for (int i = 0; i < 6 && n < NV; i++) { put(n++, px, -2.75f, sv[BIKES] + r.r(-.15f, .15f), 0, BIKE).st = BIKES; px -= 1.8f + sv[BIKES] * gapTime(BIKES); } }
+      if (nav == TURN) { sv[BIKES] = r.r(3.6f, 6.6f); sm[BIKES] = r.r(.7f, 4.f) * GAP CROWD; sl[BIKES] = .8f; if (!r.p(.15f)) { float px = x + r.r(-6 - CLR, 34 + ROOM); for (int i = 0; i < 6 && n < NV; i++) { put(n++, px, -2.75f, sv[BIKES] + r.r(-.15f, .15f), 0, BIKE).st = BIKES; px -= 1.8f + sv[BIKES] * gapTime(BIKES); } }
         if (r.p(.55f)) for (int i = 1 + (int)(r.u() * 3); i > 0; i--) { bool fw = r.p(.5f); walker(n, EXT + (fw ? line + 2 - r.r(-3, 14) : line + 11 + r.r(-3, 14)), -5.9f - EXT + r.r(-.5f, .5f), fw ? 1.f : -1.f, true, 0); } }
       if (nav == TURNL) { sv[ONCOMING] = r.r(8, 14); sm[ONCOMING] = r.r(1.2f, 4.5f) * GAP; sl[ONCOMING] = .9f; float px = line + r.r(5, 40); for (int i = 0; i < 6 && n < NV - 4; i++) { put(n, px, LANE, sv[ONCOMING], PI, kindOf()).st = ONCOMING; px += c[n].hl + 4.5f + sv[ONCOMING] * gapTime(ONCOMING); n++; } if (r.p(.6f)) for (int i = 1 + (int)(r.u() * 3); i > 0; i--) { bool fw = r.p(.5f); walker(n, EXT + (fw ? line + 2 - r.r(-3, 16) : line + 11 + r.r(-3, 16)), 6.6f + EXT + r.r(-.4f, .4f), fw ? 1.f : -1.f, true, 0); } }
       if (nav == ZEBRA) { for (int i = 1 + (int)(r.u() * 4); i > 0; i--) { bool l = r.p(.5f); float in = r.r(-1, 9), w = r.p(.25f) ? r.p(.35f) ? 1e8f : r.r(1.5f, 6) : 0; int j = n; walker(n, line + r.r(.9f, 3.4f), 0, l ? -1.f : 1.f, false, w); if (j < n) c[j].y = (l ? 1 : -1) * ((l ? 5.9f : 4.4f) + (w > 0 ? 0 : maxf(0, in) * c[j].v0)); }
@@ -186,6 +210,16 @@ struct World VEHICLE {
   // remembered road users move on; in the roundabout they follow its curve
   void roll() { for (Mem &m : mem) if (m.on) { if (nav == ROUND) { float dx = m.x - line - RCX, dy = m.y - RCY, d = ssqrt(dx * dx + dy * dy); if (d > 7 && d < 14.2f) { float w = (dx * m.vy - dy * m.vx) / d, a = w * DT / d, sn, cs; if (w > 1) { sc(a, sn, cs); m.x = line + RCX + dx * cs - dy * sn; m.y = RCY + dx * sn + dy * cs; float vx = m.vx; m.vx = vx * cs - m.vy * sn; m.vy = vx * sn + m.vy * cs; } } else { m.x += m.vx * DT; m.y += m.vy * DT; } } else { m.x += m.vx * DT; m.y += m.vy * DT; } { float *P = m.P, *Q = m.Q, *V = m.V; P[0] += 2 * Q[0] * DT + V[0] * DT * DT + .01f; P[1] += (Q[1] + Q[2]) * DT + V[1] * DT * DT; P[2] += 2 * Q[3] * DT + V[2] * DT * DT + .01f; Q[0] += V[0] * DT; Q[1] += V[1] * DT; Q[2] += V[1] * DT; Q[3] += V[2] * DT; V[0] += AGIL; V[2] += AGIL; m.p = .5f * (P[0] + P[2]); m.q = .5f * (Q[0] + Q[3]); m.w = .5f * (V[0] + V[2]); } } }
   static int group(int k) { return k == PED ? 1 : k == BIKE || k == MOTO ? 2 : 3; }
+#ifdef HALL5
+  // The driver sees where the cycle path is and expects a cyclist near it to stay on it: two more measurements for the filter, the place across the road (0.35 m) and no speed across it (0.2 m/s).
+  // The direction to somebody in a mirror is known much better than the distance, so the place across the road also corrects the distance along it
+  static constexpr float CYCLE = -2.75f;
+  void onPath(Mem &m) const {
+    float *P = m.P, *Q = m.Q, *V = m.V, d = CYCLE - m.y; if (group(m.kind) != 2 || absf(m.vy) > absf(m.vx) + 1 || d * d > 1 + 6 * P[2]) return;
+    { const float s = 1 / (P[2] + .12f), a = P[1], b = P[2], c = Q[2], e = Q[3]; m.x += a * s * d; m.y += b * s * d; m.vx += c * s * d; m.vy += e * s * d; P[0] -= a * a * s; P[1] -= a * b * s; P[2] -= b * b * s; Q[0] -= a * c * s; Q[1] -= a * e * s; Q[2] -= b * c * s; Q[3] -= b * e * s; V[0] -= c * c * s; V[1] -= c * e * s; V[2] -= e * e * s; }
+    { const float s = 1 / (V[2] + .04f), a = Q[1], b = Q[3], c = V[1], e = V[2]; d = -m.vy; m.x += a * s * d; m.y += b * s * d; m.vx += c * s * d; m.vy += e * s * d; P[0] -= a * a * s; P[1] -= a * b * s; P[2] -= b * b * s; Q[0] -= a * c * s; Q[1] -= a * e * s; Q[2] -= b * c * s; Q[3] -= b * e * s; V[0] -= c * c * s; V[1] -= c * e * s; V[2] -= e * e * s; }
+    m.p = .5f * (P[0] + P[2]); m.q = .5f * (Q[0] + Q[3]); m.w = .5f * (V[0] + V[2]); }
+#endif
   // what one picture shows is joined with what the robot remembers. The same code is used with the real detector
   void sense(const Det *q, int n, float sign) {
     bool used[MT] = {}; if (sign) signV = sign, signT = t;
@@ -206,6 +240,9 @@ struct World VEHICLE {
       // the errors last (look_eye.h): some doubt always stays
       { float a = DOUBT * rr + .005f - (P[0] * ux * ux + 2 * P[1] * ux * uy + P[2] * uy * uy), b = DOUBT * rt + .005f - (P[0] * uy * uy - 2 * P[1] * ux * uy + P[2] * ux * ux), f = maxf(.02f, DOUBTV * d.sv * d.sv); a = maxf(a, 0); b = maxf(b, 0); P[0] += a * ux * ux + b * uy * uy; P[1] += (a - b) * ux * uy; P[2] += a * uy * uy + b * ux * ux; V[0] = maxf(V[0], f); V[2] = maxf(V[2], f); }
       m.p = .5f * (P[0] + P[2]); m.q = .5f * (Q[0] + Q[3]); m.w = .5f * (V[0] + V[2]); m.t = t; if (d.kind == m.kind || m.hits < 3 || d.kind == AMB) m.kind = d.kind; m.flag = d.flag; if (m.hits < 9) m.hits++; m.miss = 0; }
+#ifdef HALL5
+    if (SECOND_LOOK & 2 && lam > 0 && nav == TURN) for (int j = 0; j < MT; j++) if (mem[j].on && used[j]) onPath(mem[j]);
+#endif
     // what should be in plain view but is not found for a while was a ghost, or it has gone. Twins of the same thing are joined
     float sn, cs; sc(psi, sn, cs); for (int j = 0; j < MT; j++) if (mem[j].on && !used[j]) { Mem &m = mem[j]; if (t - m.t > 4.f) { m.on = 0; continue; } float dx = m.x - x - EYE[0] * cs + EYE[1] * sn, dy = m.y - y - EYE[0] * sn - EYE[1] * cs, a = wrap(atn2(dy, dx) - psi), d = ssqrt(dx * dx + dy * dy); if (absf(wrap(a - yaw)) < FOV * .85f && plain(a, d) && 1.6f / d * PXR > 14 && ++m.miss > PATIENCE[m.hits < 3 ? 0 : m.hits < 9 ? 1 : 2]) { m.on = 0; continue; } for (int i = 0; i < MT; i++) if (i != j && used[i] && mem[i].on && group(mem[i].kind) == group(m.kind)) { float ex = mem[i].x - m.x, ey = mem[i].y - m.y; if (ex * ex + ey * ey < (m.kind == PED ? .4f : 3.f)) { m.on = 0; break; } } } }
   static int zone(float a) { a /= DEG; return a > 70 ? 0 : a > 28 ? 1 : a > -16 ? 2 : a > -46 ? 3 : a > -81 ? 4 : 5; }
@@ -238,7 +275,14 @@ struct World VEHICLE {
 #ifdef HALL5
     hand = wheel; { float q[3]; want(tb, 0, q); wp = q[0] - handover(t); wheel -= handover(t); }
 #endif
-    wh = wheel; gas = throttle; brk = brake; float vt = vref; if (town() && !done && rx > line - 27 - ROOM) vt = minf(vt, turnSpeed()); float stop = go || done || free_() ? 1e9f : (nav == MERGE ? laneEnd - x - 6 : line - x - HL - .6f) - EASET * v; if (stop < 1e8f) vt = minf(vt, ssqrt(EASE2 * maxf(stop, 0)));
+    wh = wheel; gas = throttle; brk = brake; float vt = vref; if (town() && !done && rx > line - 27 - ROOM) vt = minf(vt, turnSpeed()); float stop = go || done || free_() ? 1e9f : (nav == MERGE ? laneEnd - x - 6 : line - x - HL - .6f) - EASET * v;
+#ifdef HALL5
+    if (SECOND_LOOK & 1 && path == 2 && lam > 0 && stop < 1e8f && v * v / STOP2 + STOPT * v >= line - x - HL - .4f) stop = ahead_() - .1f - EASET * v;      // too late for the line: the truck rolls on and waits before the cycle path
+#endif
+    if (stop < 1e8f) vt = minf(vt, ssqrt(EASE2 * maxf(stop, 0)));
+#ifdef HALL5
+    if (haltFor > 0 && go && !done && way_() && sp - s0 > haltAt) vt = minf(vt, haltTo), haltFor -= TICK;
+#endif
     vt *= 1 - slow; float want = clampf((vt - v) * 2.f, -CALM, PULL), d = drag(v), h = vt < .3f && v < .4f ? .25f : 0; float n = want + d; gw = n > .06f ? clampf(n / push(v), 0, 1) : 0; bw = n < -.22f ? clampf(-n / BMAX, 0, 1) : 0; if (h > 0) gw = 0, bw = maxf(bw, h); foot(gf, bf, pz, gw, bw);
 #ifdef HALL5
     bp += (brk - bp) * TICK / maxf(LAGB, TICK); eg += (gas - eg) * TICK / maxf(LAGE, TICK); float a = eg * push(v) - bp * BMAX - (v > .05f ? d : 0);      // air brakes and a big engine answer late
@@ -263,7 +307,10 @@ struct World VEHICLE {
   bool ask() const { return t >= cross0 && !done; }
 #ifdef HALL5
   // everything longer than the car needs so much time for a turn that its driver may also change the mind there, up to the line
-  bool open() const { return ask() && (!go || (town() && (!path || (lam > 0 && way_())) && v * v / STOP2 + STOPT * v < line - x - HL - .4f)); } bool way_() const { return path == 2 || path == 3 || path == 5; }
+  bool open() const { return ask() && (!go || (town() && (!path || (lam > 0 && way_())) && (v * v / STOP2 + STOPT * v < line - x - HL - .4f || before()))); }
+  // At a right turn a driver of a long vehicle looks into the right mirror again while turning in, and stops before the cycle path when somebody comes. So the decision stays open up to the last place where that is possible
+  float ahead_() const { return s0 + fleet().tb[which].in[0][0] - .5f - sp; }      // way of the front to the cycle path
+  bool before() const { return SECOND_LOOK & 1 && lam > 0 && path == 2 && v * v / STOP2 + STOPT * v < ahead_(); } bool way_() const { return path == 2 || path == 3 || path == 5; }
 #else
   bool open() const { return ask() && (!go || (town() && !path && v * v / STOP2 + STOPT * v < line - x - HL - .4f)); }
 #endif
@@ -271,9 +318,18 @@ struct World VEHICLE {
   void decide(const Tables &tb, const float *a) {
     if (t - gzT > HOLD - .01f) { int b = 0; for (int i = 1; i < NZ; i++) if (a[2 + i] > a[2 + b]) b = i; gz = PLACE[b]; gzT = t; }      // the eyes stay at one place for at least 0.4 s, as with people. This also makes trying out useful
     const bool op = open(); if (op) will += .35f * (clampf(a[0], -1.5f, 1.5f) - will); if (op && go && will < 0) go = 0;      // the wish to go has to last for about 0.3 s, so that chance alone does not start anything
+#ifdef HALL5
+    // Too late to stop at the line: from here the truck rolls to the cycle path, and its driver has to decide a second time. Without a new decision it waits there
+    if (!path) second = 0; else if (SECOND_LOOK & 1 && go && !second && path == 2 && lam > 0 && v * v / STOP2 + STOPT * v >= line - x - HL - .4f) second = 1, go = 0, will = minf(will, 0);
+#endif
     if (will > .5f && ask() && !go) { go = 1; m0 = t; goMask = 0; for (int i = 0; i < NZ; i++) if (t - zt[i] < 3.f) goMask |= 1 << i; if (nav == FOLLOW) needless = 1; if (!town()) { path = 1; s0 = rx; len = clampf(v * LCT, 16, 90 + 3 * ROOM); } }
     if (go && !path) { if (nav == TURN && rx < line - 4.2f) path = 2, s0 = line - 4.2f; if (nav == TURNL && rx < line + 8.25f + EXT - mine(tb).left.x[Way::N - 1]) path = 3, s0 = line + 8.25f + EXT - mine(tb).left.x[Way::N - 1]; if (nav == ROUND && rx < line + RCX - mine(tb).ring[1].x[Way::N - 1] / 2) path = 5, s0 = line + RCX - mine(tb).ring[1].x[Way::N - 1] / 2; if (nav == PASS && rx > line - 12) path = 4, s0 = maxf(rx, line - 4.3f), len = maxf(9.5f, ob0 - s0 - 3.1f); }
-    slow = clampf(a[1], 0, 1); }
+    slow = clampf(a[1], 0, 1);
+#ifdef HALL5
+    // While crossing the cycle path the wish "slower" counts from -.5 on. Everywhere else it rests at about -.5 and has no effect below 0, so trying out never showed what stopping is good for
+    if (SECOND_LOOK & 1 && second && go && !done) slow = clampf(a[1] + .5f, 0, 1);
+#endif
+  }
   // the looking of a driving school: before a lane change cabin mirror, outside mirror, window, road; at a crossing left, right, road when the car is near the line; before a turn right cabin mirror, right mirror, right window, road; from time to time into the cabin mirror
   float school() const { const float L = PLACE[0], ML_ = PLACE[1], F = PLACE[2], C = PLACE[3], MR_ = PLACE[4], RI = PLACE[5]; if (free_()) { int k = (int)(t / .7f) % 6; return k == 5 ? C : k == 2 && t > 1 ? MR_ : F; } if (done || (go && !open())) return F; float d = line - x; int k = (int)(t / .8f); if (nav == CROSS) { if (d > 15 || signV < -.5f) return F; const float q[3] = {L, RI, F}; return q[k % 3]; } if (nav == TURN) { const float q[4] = {C, MR_, RI, F}; return d > 30 ? F : q[k % 4]; } if (nav == TURNL) { const float q[4] = {F, ML_, F, L}; return d > 25 ? F : q[k % 4]; } if (nav == ZEBRA) { const float q[4] = {F, L, F, RI}; return d > 14 ? F : q[k % 4]; } if (nav == PASS) { const float q[4] = {C, ML_, F, F}; return d > 25 ? F : q[k % 4]; } if (nav == ROUND) { return d > 18 || k % 3 == 2 ? F : k % 3 ? L : ML_; } const float q[4] = {C, side > 0 ? ML_ : MR_, side > 0 ? L : RI, F}; return q[(int)(t / .7f) % 4]; }
   void neck(float f) { float want = f > -5 ? f : gz, sv_ = clampf((want - yaw) * 9, -NECKV, NECKV); yawv += clampf(sv_ - yawv, -NECKA * TICK, NECKA * TICK); yaw = clampf(yaw + yawv * TICK, -NECK, NECK); }
@@ -293,7 +349,15 @@ struct World VEHICLE {
   // the same in the roundabout: metres along the circle to the place where the outline of the body cuts the way of car k
   float flankRing(const Car &k, const Pose &B) const { const float cx = line + RCX, ax = k.x - cx, ay = k.y - RCY, d1 = ssqrt(ax * ax + ay * ay), w = k.hw + .3f; if (d1 > 16 || d1 < 4) return 1e9f; float lo = 1e9f; const int n = (int)(B.hl * 1.2f) + 1; for (int i = -n; i <= n; i++) for (int j = -1; j <= 1; j += 2) { const float u = B.hl * i / n, v_ = HW * j, px = B.x + u * B.c - v_ * B.s - cx, py = B.y + u * B.s + v_ * B.c - RCY, d = ssqrt(px * px + py * py); if (absf(d - d1) > w) continue; const float a = atn2(ax * py - ay * px, ax * px + ay * py); if (a > 0 && a < 1.8f) lo = minf(lo, a * d1); } return lo; }
 #endif
+#ifdef HALL5
+#define BLAME who = i;
+#else
+#define BLAME
+#endif
   void others(const Tables &tb, float &cut) {
+#ifdef HALL5
+    if (SECOND_LOOK & 1) stepBack(tb);
+#endif
     cut = 0; const int nb = bodies(); Pose B[2]; for (int b = 0; b < nb; b++) B[b] = pose(b); for (int i = 0; i < NV; i++) { Car &k = c[i]; if (!k.on || k.st == PARKED) continue; float ac = clampf((k.v0 - k.v) * .6f, -2, 1.5f); bool hard = false; float sh, ch; sc(k.h, sh, ch);
       if (k.kind == PED) { if (t < k.brakeAt) { k.v = 0; continue; } bool stop = false; for (int b = 0; b < nb; b++) { const float so = B[b].s, co = B[b].c, hl = B[b].hl; float dx = B[b].x - k.x, dy = B[b].y - k.y, lx = dx * ch + dy * sh, ly = -dx * sh + dy * ch, s = absf(so * ch - co * sh), z = absf(co * ch + so * sh), ahead = hl * z + HW * s, wide = hl * s + HW * z; stop |= lx > 0 && lx < ahead + 1.1f && absf(ly) < wide + .25f;
 #ifdef HALL5
@@ -311,8 +375,11 @@ struct World VEHICLE {
 #ifdef HALL5
         if (lam > 0 && k.st == RING && b == nb - 1 && lx > 0 && z > .9f && absf(ly) < wide && d < 40) { const float s_ = 2 + k.v * .5f + maxf(k.v * (k.v - v * z) / 6, 0); ac = clampf(minf(ac, 1.6f * (1 - s_ * s_ / maxf(maxf(d, .3f) * maxf(d, .3f), .5f))), -7, 1.6f); }      // whoever drives behind keeps a distance
         if (lam > 0 && absf(s) > .05f && k.v > .3f && absf(ly) < hl + 2) { const float at = k.st == RING ? flankRing(k, B[b]) : flank(lx, ly, z, s, hl, k.hw + .3f); if (at < 45) { const float d_ = at - k.hl, need = k.v * k.v / (2 * maxf(d_ - .3f, .2f)); worst = maxf(worst, need); } }
+        // Whoever has nearly stopped beside the truck stays there until it is gone. Without this line such a cyclist started again and again for half a second and crept into the side of the trailer
+        if (SECOND_LOOK & 1 && lam > 0 && k.st == BIKES && k.v < 1 && absf(s) > .05f && absf(ly) < hl + 2 && flank(lx, ly, z, s, hl, k.hw + .3f) - k.hl < .8f) ac = minf(ac, -3.f);
+        if (k.st == BIKES && k.way) ac = -3;      // see stepBack()
 #endif
-        } if (worst >= 0) { if (go && worst > cut) cut = worst; k.brakeFor += DT; if (k.brakeFor > .45f && worst > .3f) ac = minf(ac, -minf(worst * 1.15f, 7.5f)), hard = worst > 1.5f; } else k.brakeFor = 0; }
+        } if (worst >= 0) { if (GOING && worst > cut) { cut = worst; BLAME } k.brakeFor += DT; if (k.brakeFor > .45f && worst > .3f) ac = minf(ac, -minf(worst * 1.15f, 7.5f)), hard = worst > 1.5f; } else k.brakeFor = 0; }
       k.v = maxf(0, k.v + ac * DT); k.brake = ac < -1.2f || hard || (k.brakeAt == -1 && k.v < .5f); k.d += k.v * DT; if (k.st == RING) { k.s += k.v * DT; for (int j = 0; j < NV; j++) if (j != i && c[j].on && c[j].st == RING && c[j].way == k.way && c[j].s > k.s && c[j].s - k.s < c[j].hl + k.hl + 1.5f) k.v = minf(k.v, c[j].v * .8f); ringPlace(tb, k); } else { k.x += k.v * ch * DT; k.y += k.v * sh * DT; }
       if (rule == RED && t > light - 2.5f && (k.st == FROM_LEFT || k.st == FROM_RIGHT)) k.brakeAt = -1;              // before our light turns green, the others get red
       if (k.kind == AMB && absf(k.y - y) < 2 && k.x < x && x - k.x < 11 + CLR + k.v * .4f) held += DT;
@@ -329,7 +396,7 @@ struct World VEHICLE {
     const bool ask_ = ask(); if (go && !done) { if ((path == 1 && sp >= s0 + len) || (way(tb) && sp > s0 + way(tb)->L * .97f + CLR) || (path == 4 && rx > ob1 + PBACK) || (nav == CROSS && x > line + 3 + 2 * LANE + HL + CLR) || (nav == ZEBRA && x > line + 4 + HL + CLR)) done = 1; if (done && path == 1) path = 0; }
     // The robot hears a siren, louder when it is near, but not where it comes from. Now and then it belongs to an ambulance on another road: only a look into the mirror tells
     siren = 0; if (nav == RESCUE) { for (const Car &k : c) if (k.on && k.kind == AMB) siren = clampf(1 - absf(k.x - x) / 140, 0, 1); } else if (t > sirenAt && t < sirenAt + sirenFor) siren = .55f * (1 - absf(2 * (t - sirenAt) / sirenFor - 1));
-    if (rule == RED && t > light) rule = GREEN; if (rule == RED && x > line - HL && !why && !done) why = 3; t += DT; if (touch(.12f) && !why) why = 1; if (cut > 3.8f && go && !why) why = 2; if (nav == RESCUE && held > 5 && !done && !why) why = 5;
+    if (rule == RED && t > light) rule = GREEN; if (rule == RED && x > line - HL && !why && !done) why = 3; t += DT; if (touch(.12f) && !why) why = 1; if (cut > HARD_ && GOING && !why) why = 2; if (nav == RESCUE && held > 5 && !done && !why) why = 5;
     end = 0; rew = .008f * minf(v / (town() ? minf(8.f, turnSpeed()) : vref), 1.f); if (!free_() && ask_) rew -= town() ? (v < 1 ? .006f : .002f) : .010f;      // time costs a little, but driving up to a crossing slowly is not waiting
     if (nav == RESCUE && !done && held > 0) rew -= .03f; 
 #ifdef HALL5
@@ -339,6 +406,10 @@ struct World VEHICLE {
 #endif
     int z = zone(yaw); if (z != ROAD) { if (body == 0) glances++; body = .3f; off += DT; away += DT; rew -= price * DT * (1 + lasting * maxf(0, away - .8f)); } else body = maxf(0, body - DT); if (body < .05f) body = away = 0;      // away: length of this look. After .8 s every further second costs more than the one before
     rew -= .0008f * absf(yawv) + effort * absf(yaw); if (why) rew -= fine, end = 1; if (done && !prog) prog = 1, rew += nav == FOLLOW ? 0.f : 1.f, still = t; if (!end && done && nav != FOLLOW && t > still + .8f) end = 2; if (!end && t >= T) { end = 3; if (nav != FOLLOW && !done) rew -= 3.f, end = 4; }      // time over without having done it
+
+#ifdef HALL5
+    right_ += (z > 3 ? DT : 0) - right_ * (DT / 6);
+#endif
     gaze[z] += DT; if (absf(yawv) < 2.f) zt[z] = t; if (!end && !own_) see(tb); }
   // How much the robot does not know about the road users around it: the nearer one is, the more it counts; 0 when all of them are in its memory at the right place. The training may pay for the change of this number (Env::shape).
   // Because only the change counts, and not the state, the best way to drive stays the same (potential-based shaping, Ng, Harada and Russell 1999); only the way to it becomes shorter. It does not say where to look.
@@ -350,6 +421,8 @@ struct World VEHICLE {
     o += NP; Rel q[MT]; roles(tb, q, known(q), o);
     float *z = o + NR; for (int i = 0; i < NZ; i++) z[i] = clampf((t - zt[i]) / 2, 0, 2); for (int i = 0; i < 5; i++) z[NZ + i] = 0; if (signV) z[NZ + (signV > .9f ? 0 : signV > .5f ? 1 : signV > .2f ? 2 : signV > 0 ? 3 : 4)] = 1; z[NZ + 5] = clampf((t - signT) / 4, 0, 2);
 #ifdef HALL5
+    // In a right turn nobody asks when the driver last looked out of the left window. There this number says how much it has looked to the right lately: 2 nothing, 0 for 2 s and more. So it can learn to look long enough before it goes
+    if (SECOND_LOOK & 8 && lam > 0 && nav == TURN) z[0] = 2 - minf(2, right_);
     tell(z + NZ + 6);
 #endif
   }
@@ -363,6 +436,24 @@ struct World VEHICLE {
   float wrongIdea(const Tables &tb) const { if (knows == 3) return 0; Rel q[NV]; float a[NR], b[NR], s = 0; roles(tb, q, known(q), a); roles(tb, q, truth(q), b); for (int i = 0; i < NT; i++) s += .5f * absf(a[RS * RF + i] - b[RS * RF + i]); for (int i = 0; i < RS; i++) s += (a[i * RF] > .5f) != (b[i * RF] > .5f) ? .25f : 0; return s; }
   // how long the own car needs for this way when it goes now: a driver knows how fast the own car gets away
   float need(float s, float vm) const { if (s <= 0) return 0; const float a = ACC, w = maxf(v, .3f), t0 = v < 1 ? START : .15f; s -= v * t0; if (s <= 0) return t0; if (w >= vm) return t0 + s / w; float d = (vm * vm - v * v) / (2 * a); return t0 + (s < d ? (ssqrt(v * v + 2 * a * s) - v) / a : (vm - v) / a + (s - d) / vm); }
+#ifdef HALL5
+  // How hard (m/s2) does somebody on the cycle path have to brake when the truck goes on now? An experienced driver knows how the trailer cuts the corner. x: front of the cyclist, w: speed.
+  // The cyclist rides on until the truck blocks the path, needs 0.45 s to react, and then has to stop before the part that tractor or trailer cover
+  // Practice for a standoff: when the front is trapAt metres beyond the edge of the cycle path, a cyclist stands beside the truck where the trailer will pass in 2.5 to 6 m
+  void trap(const Tables &tb) {
+    if (trapAt <= 0 || trapOn || nav != TURN || !second || !go || done || ahead_() > -trapAt) return; const Tables &m = mine(tb); int i = (int)((sp - s0 + 2) * 2) + 5 + (int)(r.u() * 7); if (i >= Tables::SW_) i = Tables::SW_ - 1;
+    int j = -1; for (int n = 0; n < NV; n++) if (c[n].on && c[n].st == BIKES && (j < 0 || c[n].x < c[j].x)) j = n; trapOn = 1; if (j < 0 || m.back[i] > 1e8f) return; Car &k = put(j, s0 + m.back[i] - .6f, -2.75f, 0, 0, BIKE); k.st = BIKES; k.v0 = 0; }
+  // Truck and cyclist stand and wait for each other. After the truck has stood for two seconds, whoever stands where tractor or trailer will pass walks back until there are two metres of room, and waits there until the truck is through
+  void stepBack(const Tables &tb) {
+    stood = SECOND_LOOK & 1 && STEP_BACK && lam > 0 && nav == TURN && second && !done && v < .15f && ahead_() < 0 ? stood + DT : 0; if (nav != TURN || !(SECOND_LOOK & 1) || lam <= 0) return;
+    for (Car &k : c) if (k.on && k.st == BIKES && k.v < .3f) { if (stood > 2 && squeeze(tb, k.x + 2.9f, .1f, turnSpeed()) > 8.9f) k.x -= 1.2f * DT, k.v = 0, k.way = 1; if (k.way && (done || !second)) k.way = 0; }
+    // whoever comes from behind stops behind them and does not ride through them
+    for (Car &k : c) if (k.on && k.st == BIKES && !k.way && k.v > 0) for (const Car &o : c) if (o.on && o.st == BIKES && o.way && o.x > k.x + 1) k.v = minf(k.v, ssqrt(4 * maxf(o.x - k.x - 2.3f, 0))); }
+  float squeeze(const Tables &tb, float cx, float w, float vm) const {
+    const Tables &m = mine(tb); const float s0_ = line - 4.2f, to = s0_ - (path ? sp : rx), p = cx - s0_; float te = -1, worst = 0;
+    for (int i = 0; i < Tables::SW_; i++) { const float s = -2 + .5f * i + to; if (s < -.5f || m.back[i] > 1e8f) continue; const float at = need(s, vm); if (te < 0) { te = at; const float rear = p - 1.8f + w * at; if (rear > m.front[i] - .3f) return 0; if (p + w * at > m.back[i]) return 9; } const float d = m.back[i] - .3f - p - w * minf(at, te + .45f); worst = maxf(worst, d < .2f ? 9 : minf(w * w / (2 * d), 9)); }
+    return worst; }
+#endif
   void roles(const Tables &tb, const Rel *q, int n, float *o) const { zero(o, 4 * NR); float key[RS], tight[NT] = {2, 2, 2}; for (float &k : key) k = 1e9f; const bool tw = town(); const float base = done && !tw ? side * LANE : 0, vm = turnSpeed();
     auto put_ = [&](int first, int count, float k, const float *f) { int j = first + count; if (k >= key[j - 1]) return; for (j--; j > first && key[j - 1] > k; j--) { key[j] = key[j - 1]; for (int i = 0; i < RF; i++) o[j * RF + i] = o[(j - 1) * RF + i]; } key[j] = k; for (int i = 0; i < RF; i++) o[j * RF + i] = f[i]; };
     // two ways cross: d metres until its front reaches the zone, l metres until its end has left it, w its speed; the own car enters the zone after "in" metres and has left it after "out"
@@ -370,7 +461,11 @@ struct World VEHICLE {
     for (int i = 0; i < n; i++) { const Rel &c = q[i]; float dx = c.x - x, dy = c.y - (tw ? 0 : base), f[RF] = {1}, w = ssqrt(c.vx * c.vx + c.vy * c.vy); f[5] = c.age / 2; f[6] = c.flag & 2 ? -1.f : c.flag & 1 ? 1.f : 0.f;
       if (c.kind == PED) { bool l; float d, in, out; if (nav == ZEBRA) { l = c.vy < -.2f || (absf(c.vy) <= .2f && c.y > 0); d = (l ? c.y : -c.y) - 1.6f; if (d < -3.6f || absf(c.x - line - 2) > 5) continue; in = line + .2f - x - HL; out = line + 4 + HL + CLR - x; w = absf(c.vy); } else if (nav == TURN || nav == TURNL) { int k = nav == TURNL; float m = line + EXT + (k ? 8.25f : 4.75f); l = c.vx > 0; d = (l ? m - c.x : c.x - m) - 1.6f - (l ? 2 * SW : 0); if (d < -3.6f || (k ? c.y < 4 : c.y > -3.8f)) continue; float s1 = (k ? line + 8.25f + EXT - mine(tb).left.x[Way::N - 1] : line - 4.2f) - (path ? sp : rx); in = s1 + mine(tb).in[k][1]; out = s1 + mine(tb).out[k][1]; w = absf(c.vx); } else continue;
         f[6] = w < .3f; float g = meet(f, d, d + 3.7f + 2 * SW, w, in, out); if (f[6] > .5f) f[3] = f[4] = clampf(d / 4, -2, 2), g = 2; tight[2] = minf(tight[2], g); put_(l ? 19 : 21, 2, absf(d), f); continue; }
-      if (nav == TURN && (c.kind == BIKE || (c.kind == MOTO && c.y < -1.9f))) { float d = line + 1.5f - c.x; if (d < -4) continue; float s1 = line - 4.2f - (path ? sp : rx); float g = meet(f, d - 1.1f, d + 5.4f, maxf(c.vx, .5f), s1 + mine(tb).in[0][0], s1 + mine(tb).out[0][0]); f[1] = clampf(d / 15, -1, 3); f[2] = (c.vx - v) / 10; if (path && sp > s0 + mine(tb).out[0][0]) g = 2; tight[1] = minf(tight[1], g); put_(14, 3, absf(d), f); continue; }
+      if (nav == TURN && (c.kind == BIKE || (c.kind == MOTO && c.y < -1.9f))) { float d = line + 1.5f - c.x; if (d < -4) continue; float s1 = line - 4.2f - (path ? sp : rx); float g = meet(f, d - 1.1f, d + 5.4f, maxf(c.vx, .5f), s1 + mine(tb).in[0][0], s1 + mine(tb).out[0][0]); f[1] = clampf(d / 15, -1, 3); f[2] = (c.vx - v) / 10; if (path && sp > s0 + mine(tb).out[0][0]) g = 2;
+#ifdef HALL5
+        else if (SECOND_LOOK & 4 && lam > 0) g = (3 - squeeze(tb, c.x + .9f, maxf(c.vx, .5f), vm)) / 1.5f;      // 2: nobody has to brake, 0: 3 m/s2, -2: 6 m/s2 and more
+#endif
+        tight[1] = minf(tight[1], g); put_(14, 3, absf(d), f); continue; }
       if (nav == ROUND && c.x > line - 6) { float ax = c.x - line - RCX, ay = c.y - RCY, d1 = ssqrt(ax * ax + ay * ay), a = atn2(ay, ax), d; if (a < -100 * DEG) a += 2 * PI; if (d1 < 15.5f) { d = (188 * DEG - a) * RL; if (a < -25 * DEG) continue; } else if (ay > 12 && c.vy < 0) d = ay - 13 + (188 - 118) * DEG * RL; else continue; if (d < -9) continue; if ((c.flag & 2) && a > 75 * DEG && a < 175 * DEG) f[6] = -1; float s1 = line - 4.14f - (path ? sp : rx), g = meet(f, d - c.hl, d + c.hl + 4, maxf(w, 1), s1 + 3.5f, s1 + 15 + CLR); if (!path && f[6] > -.5f) tight[0] = minf(tight[0], g); put_(8, 3, absf(d), f); continue; }
       if (nav == CROSS && c.x > line && absf(c.x - line - 6.5f) < 6 && (absf(c.vy) > 1 || absf(c.y) > 4)) { bool l = absf(c.vy) > 1 ? c.vy < 0 : c.y > 0; float d = l ? c.y : -c.y; if (d + c.hl < -1.5f) continue; float g = meet(f, d - c.hl - 1.2f, d + c.hl + 1.2f, absf(c.vy), c.x - 1 - HL - x, c.x + 1 + HL + CLR - x); f[1] = clampf(d / 25, -1, 3); tight[!l] = minf(tight[!l], g); put_(l ? 8 : 11, 3, absf(d), f); continue; }
       if (tw && c.y > 1.9f && c.y < 5.3f && (c.vx < -.8f || (w < .8f && dx > 0))) { if (nav != TURNL && nav != PASS) continue; float in, out, d, l; if (nav == TURNL) { float s1 = line + 8.25f + EXT - mine(tb).left.x[Way::N - 1] - (path ? sp : rx); in = s1 + mine(tb).in[1][0]; out = s1 + mine(tb).out[1][0]; d = c.x - c.hl - line - 9.6f - .8f * EXT; l = c.x + c.hl - line - 3 - .1f * EXT; if (l < -3 || (path && sp > s0 + mine(tb).out[1][0])) continue; } else { if (dx + c.hl < -HL) continue; float back = ob1 + PBACK - 4 + .5f * CLR; in = maxf(0, line - 1 - x); out = back - x + HL; d = c.x - c.hl - back - HL; l = c.x + c.hl - maxf(x + HL, line + 1); if (path && x > ob1 + PBACK - 4 + .5f * CLR) continue; } tight[2] = minf(tight[2], meet(f, d, l, maxf(-c.vx, .8f), in, out)); put_(17, 2, absf(dx), f); continue; }
@@ -386,7 +481,10 @@ struct Env {
   #ifdef HALL5
   enum { FL = 2 * VEHICLES };                                                   // tries and right ones of every vehicle, at the end of the log
   // vlo, vhi: numbers of the vehicles for this group of drivers; edge: this share of the tries takes the last one of them (the frontier of the training)
-  int vlo = 0, vhi = 0; float edge = 0; int choose(Rnd &r) const { const float u = r.u(), q = r.u(); return u < edge ? vhi : vlo + (int)(q * .9999f * (vhi - vlo + 1)); }
+  // guide: help for the eyes, only while practising. In a right turn, from 15 m before the line until the front is 5 m beyond the edge of the cycle path, it pays for every moment that the eyes are on the right side and takes back what fades (right_, at most 2 s count). Waiting longer earns nothing. The detector often overlooks the same cyclist for three seconds, so one short look finds little
+  // harsh: a mistake in a right turn costs this many times as much as elsewhere
+  // drill: this share of the tries practises the right turn past cyclists; crowd: World::crowd there
+  int vlo = 0, vhi = 0; float edge = 0, drill = 0, crowd = 0, guide = 0, harsh = 1, hit = 1, yield = 0, strict = 0, stuck = 0, haste = 1; int choose(Rnd &r) const { const float u = r.u(), q = r.u(); return u < edge ? vhi : vlo + (int)(q * .9999f * (vhi - vlo + 1)); }
 #else
   enum { FL = 0 };
 #endif
@@ -401,14 +499,33 @@ struct Env {
     tb.make(); const float e = tb.ring[0].ds; (void)e; for (int q = 0; q < 3; q++) tb.ringM[q] = 1.5f + RE * RA + RL * 7 * DEG; if (!fine) fine = 4; if (!effort) effort = .001f; }
   void reset(Block &b, vi m, bool first) { for (int l = 0; l < W; l++) if (m[l]) { if (first) { b.w[l].r.s = b.rng.next()[l] | 1u; } b.w[l].knows = head == KNOWS ? 3 : 0; b.w[l].ease = ease * b.w[l].r.u(); int k = only; if (focus > 0 && only < 0 && b.w[l].r.p(focus)) { float u = b.w[l].r.u(); k = 0; while (k < NAVS - 1 && u > odds[k]) k++; }
 #ifdef HALL5
-      b.w[l].which = choose(b.w[l].r);
+      b.w[l].which = choose(b.w[l].r); if (drill > 0 && only < 0 && b.w[l].r.p(drill)) k = TURN; b.w[l].crowd = k == TURN ? crowd : 0; b.w[l].strict = strict;
 #endif
-      b.w[l].reset(tb, k, onlyRule, onlySky); b.w[l].pot = idea(b.w[l]); } b.ret = sel(m, (vf)0.f, b.ret); b.len = sel(m, (vf)0.f, b.len); }
+      b.w[l].reset(tb, k, onlyRule, onlySky);
+#ifdef HALL5
+      { World &w = b.w[l]; w.trapOn = 0; w.trapAt = stuck > 0 && w.nav == TURN && w.lam > 0 && w.r.p(stuck) ? w.r.r(.5f, 3.f) : 0; }
+#endif
+      b.w[l].pot = idea(b.w[l]); } b.ret = sel(m, (vf)0.f, b.ret); b.len = sel(m, (vf)0.f, b.len); }
   void observe(Block &b, vf *o) { float q[NC]; for (int l = 0; l < W; l++) { b.w[l].own(tb, q); b.w[l].all(tb, q + NO); for (int i = 0; i < NC; i++) o[i][l] = q[i]; } }
   float idea(const World &w) const { return (shape > 0 ? shape * w.unknown() : 0.f) + (know > 0 ? know * w.wrongIdea(tb) : 0.f); }
   float headTo(const World &w) const { return head == FREE || head == WANDER ? -9.f : head == FIXED || head == KNOWS ? 0.f : head == SCHOOL ? w.school() : ROUNDS[(int)(w.t / .6f) % 7]; }
   void step(Block &b, const vf *a, vf &reward, vi &done, vi &timeout) {
-    for (int l = 0; l < W; l++) { World &w = b.w[l]; float q[NA], h[3], cut, r; int e; for (int i = 0; i < NA; i++) q[i] = a[i][l]; if (head == WANDER) { const bool road = w.r.p(.45f); for (int i = 0; i < NZ; i++) q[PICK + i] = i == ROAD ? (road ? 2.f : -1.f) : w.r.u(); } w.decide(tb, q); for (int k = 0; k < 5; k++) { w.neck(headTo(w)); w.hands(tb, h); w.tick(tb, h[0], h[1], h[2]); } w.others(tb, cut); w.judge(tb, cut, r, e, fine, effort, price, lasting); if (shape + know > 0) { float u = e ? 0 : idea(w); r += w.pot - .99f * u; w.pot = u; } reward[l] = r; done[l] = e == 1 || e == 2 || e == 4 ? -1 : 0; timeout[l] = e == 3 ? -1 : 0; }
+    for (int l = 0; l < W; l++) { World &w = b.w[l]; float q[NA], h[3], cut, r; int e; for (int i = 0; i < NA; i++) q[i] = a[i][l]; if (head == WANDER) { const bool road = w.r.p(.45f); for (int i = 0; i < NZ; i++) q[PICK + i] = i == ROAD ? (road ? 2.f : -1.f) : w.r.u(); }
+#ifdef HALL5
+      auto looks = [&] { return guide > 0 && w.nav == TURN && w.lam > 0 && !w.done && w.line - w.x - w.HL < 15 && (!w.go || w.open() || (w.second && w.ahead_() > -5)); }; const bool early = looks(); const float had = w.right_;
+#endif
+      w.decide(tb, q); for (int k = 0; k < 5; k++) { w.neck(headTo(w)); w.hands(tb, h); w.tick(tb, h[0], h[1], h[2]); } w.others(tb, cut); 
+#ifdef HALL5
+      if (w.trapAt > 0) w.trap(tb);
+      w.judge(tb, cut, r, e, w.nav == TURN && w.lam > 0 ? fine * harsh : fine, effort, price, lasting); if (w.why == 1 && e == 1 && w.nav == TURN && w.lam > 0) r -= (hit - 1) * fine * harsh;
+      if (haste > 1 && w.nav == TURN && w.lam > 0 && !w.done && w.ask()) r -= (haste - 1) * (w.v < 1 ? .006f : .002f);      // haste: waiting costs this many times as much
+      // yield: only while practising. Every metre costs while a cyclist stands where tractor or trailer will pass. A contact alone is too rare to learn from
+      if (yield > 0 && w.nav == TURN && w.lam > 0 && w.second && w.go && !w.done) for (const Car &k : w.c) if (k.on && k.st == BIKES && k.v < 1 && w.squeeze(tb, k.x + .9f, .1f, w.turnSpeed()) > 8.9f) { r -= yield * w.v * DT; break; }
+      if (early && looks()) r += guide * .5f * (minf(2, w.right_) - minf(2, had));
+#else
+      w.judge(tb, cut, r, e, fine, effort, price, lasting);
+#endif
+      if (shape + know > 0) { float u = e ? 0 : idea(w); r += w.pot - .99f * u; w.pot = u; } reward[l] = r; done[l] = e == 1 || e == 2 || e == 4 ? -1 : 0; timeout[l] = e == 3 ? -1 : 0; }
     b.ret += reward; b.len += 1.f; }
   // which actions have an effect now: go only while something is to be started, the interest in the six places only when the eyes may jump again
   vi works(Block &b, int i) const { vi r; for (int l = 0; l < W; l++) { const World &w = b.w[l]; r[l] = i == 0 ? (w.open() ? -1 : 0) : i == 1 ? -1 : (head == FREE && w.t - w.gzT > HOLD - .01f ? -1 : 0); } return r; }

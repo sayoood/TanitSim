@@ -4,7 +4,7 @@ let e,x,o,np,shared
 const ops={
  async boot(m){
   e=await engine(m.module);x=e.x;o=m
-  if(m.kind==='learn'){np=x.tg_init(m.blocks,m.steps,m.h1,m.h2,m.c1,m.c2,m.seed,m.head??0,m.only??-1);if(!np)throw Error('Not enough memory for the robots.');shared=m.shared;x.tl_range(m.lo??0,m.hi??16,m.edge??0);ops.sync(m)}
+  if(m.kind==='learn'){np=x.tg_init(m.blocks,m.steps,m.h1,m.h2,m.c1,m.c2,m.seed,m.head??0,m.only??-1);if(!np)throw Error('Not enough memory for the robots.');shared=m.shared;x.tl_range(m.lo??0,m.hi??16,m.edge??0);x.tl_second(m.longer??0);ops.sync(m)}
   else{const {models,plans}=m.parts;o.nb=x.tg_show_init(e.put(models[0]),e.put(plans[0]),m.blocks,m.b1,m.b2,m.h1,m.h2,m.seed);for(let k=1;k<models.length;k++)if(x.tl_cab(e.put(models[k]),e.put(plans[k]))!==k)throw Error('A driver place does not fit.');m.fleet.forEach((v,k)=>x.tl_vehicle(k,v));o.n=m.blocks*x.tg_width();o.row=o.nb*8+ROW;o.pool=[]}
   postMessage({op:'ready',width:x.tg_width(),bodies:o.nb,bytes:e.bytes(),np})
  },
@@ -19,7 +19,7 @@ const ops={
  },
  // hall: "body" moves hands and feet, "policy" decides where to look and when to go, "vehicle" gives groups of four robots another vehicle
  body(m){e.f32(x.tg_show_params(),m.params.length).set(m.params);e.f32(x.tg_show_mean(),BODY.ALL).set(m.mean);e.f32(x.tg_show_scale(),BODY.ALL).set(m.scale)},
- policy(m){e.f32(x.tl_show_params(),m.params.length).set(m.params);e.f32(x.tl_show_mean(),ALL).set(m.mean);e.f32(x.tl_show_scale(),ALL).set(m.scale)},
+ policy(m){x.tl_second(m.longer??0);e.f32(x.tl_show_params(),m.params.length).set(m.params);e.f32(x.tl_show_mean(),ALL).set(m.mean);e.f32(x.tl_show_scale(),ALL).set(m.scale)},
  vehicle(m){for(const [k,v] of m.list)x.tl_vehicle(k,v)},
  head(m){x.tl_head(m.head)},
  only(m){for(const [i,nav,rule,sky,now] of m.list)x.tl_only(i,nav,rule,sky,now)},

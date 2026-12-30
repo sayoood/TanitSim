@@ -50,6 +50,104 @@ What does not work well, so that nobody finds it by surprise:
 
 Seed 1 is the driver in the hall. This was fixed before seeds 2 and 3 were finished.
 
+## The open points, begun on 2026-12-29, branch `hall-5-open`
+
+Order of your list: small things, requests 8 and 9, then the right turn past cyclists.
+
+**Result in short.** The small things and requests 8 and 9 are done. **The right turn past cyclists is not solved: no new driver met all limits, so the hall keeps the driver of 2026-12-26.** Somebody must still brake hard in 20 % of the right turns of the road train, and your text in `docs/report-119/8c-truck.html` stays true. The new rules, the practice and the measurements are in the engine, switched off for the driver of the hall, so the work can go on from here.
+
+| Point | Result |
+|---|---|
+| Last line of the box about the robot | Repaired. The content needed 273 px, the box had 252 and hung over the row of buttons. It now grows upwards with its text, also when the line about the situation needs two rows |
+| Message when `crossOriginIsolated` is false | Done, but the cause was different from the note. Without both headers the hall starts, only slowly on a weak computer, and the training copies its memory; the page now says so. When only the page gets the headers and not the scripts `src/truck-*.js`, Chrome blocks the threads; the message now names this cause. Tried in Chrome with all four mixtures |
+| Request 8 | `tanitlook eval ... whole=1` waits for every try. Without the key the program gives the same output as before, byte for byte. Driver of hall 4 (`look-policy.bin`, mean of the eleven situations): with `tries=1` 83.8 % (4,119 tries counted) without the key and 82.2 % (all 4,224) with it. With `tries=4` 81.1 % both ways, the same output byte for byte: 104 s are enough for four tries of every robot, so all 16,896 were counted. `docs/notes-117/gym.md` used `tries=4`, so the numbers measured with that command do not change. Only short tests with `tries=1` looked too good, by 1.6 points |
+| Request 9 | Repaired in `src/look-scenery.js`, two expressions in one line. Before, 12 of 96 places on the walls were mirrored: at the zebra crossing, when passing a van and at the roundabout. Now one rule holds for every wall: the picture runs to the right hand of whoever looks at it. Hall 5 no longer needs its own patch, which had missed the roundabout. Test: `tests/truck.test.mjs` |
+
+**Limits for the right turn, written down before the first training.** The new driver replaces the old one only if all of them hold in the road train, looking brain alone, 4224 tries for each of three trainings, mean of the three:
+
+| | Today | Limit |
+|---|---|---|
+| Somebody must brake hard | 20.1 % | at most 10 % |
+| Contact | 0.1 % | at most 0.2 % |
+| Did not turn in time | 4.7 % | at most 5 % |
+| All eleven situations, against today's driver in the same test | | road train at most 0.5 points worse, car 1 point, four unknown vehicles 1 point |
+
+Added on 2026-12-29, before the first training of hands and feet with the new rules, because the first test of both networks together showed contact in 19 of 245 turns: the foot never goes to the brake while the wheel is turned far. With **both networks together and full physics**, road train, mean of three pairs: contact in the right turn at most 0.5 %, somebody must brake hard at most 10 %, all eleven situations in the road train and in the car at most 1 point worse than today's pairs, lost wheels at most 0.5 per hour.
+
+**What is wrong in the right turn** (`truck-look eval` and `truck-look turns`, road train, 1056 to 2112 tries, one standard error is about 1 point):
+
+| Driver | Right | Somebody must brake hard | Not in time |
+|---|---|---|---|
+| Shipped driver | 74.4 % | 20.2 % | 5.2 % |
+| The same, told about everybody around it | 85.6 % | 9.1 % | 5.0 % |
+| Driver with written rules and the same eyes | 75.0 % | 15.7 % | 8.7 % |
+| More practice of this one situation (35 % of all tries, 8 million decisions), three recipes | 72.8 to 74.5 % | 20.2 to 21.4 % | 4.5 to 6.2 % |
+
+- More practice alone changes nothing. The driver has to decide before the line, 3.0 s before its front reaches the cycle path. 81 % of the cyclists who had to brake were in a right mirror at that moment, 17 % more came into it later, and it knew only 8 % of them.
+- So the rule was wrong, not only the skill: a real driver looks again while turning in and waits before the cycle path.
+- What the driver remembered of a cyclist drifted off the cycle path, because a small error in the speed across the road adds up: 0.3 m in the first second, 2.9 m on average after 3 to 4 s (1024 turns). With the second change below it is 0.3 m after 3 to 4 s.
+- Walking pace (German law asks for it above 3.5 t) was tried in a copy of the engine: 15.0 % to 13.5 % at 11 km/h, but 5 points more trucks do not get through in time. Not used. The truck turns at 14 km/h, this stays a written difference to the law.
+
+**What changed in the engine** (behind `HALL5`; the driver file says in its header which rules it learned with, so every older driver gives the same numbers as before):
+
+1. After the line the truck rolls to the cycle path, and the driver has to decide a second time. Without a new decision it stops gently before the cycle path.
+2. The memory knows where the cycle path is and expects cyclists near it to stay on it.
+3. The brain already had one number for the free room at the cycle path. It took the whole time in which any part of the vehicle stands there, about ten seconds for a road train, so it was below zero almost always and said nothing. It now says how hard the next cyclist would have to brake if the truck went on: the way of tractor and trailer over the cycle path is driven once when the program starts, and the cyclist rides on, reacts after 0.45 s and stops before the part that is covered.
+
+4. In a right turn the driver is told how long it has looked to the right lately (at most 2 s count, it fades with a time constant of 6 s). The number takes the place of "seconds since the last look out of the left window", which nobody needs there. The brain has no memory of its own. Before, it could not know that it had looked for a short time only, so it could not wait on purpose.
+5. Cyclists who had to stop beside the truck started again for half a second, again and again, and crept into the trailer at 0.4 m/s. With the new rules a cyclist waits until the truck is past. This was a fault of the traffic, not of the driver: some of the contacts in the first tests with both networks came from it.
+6. While the truck crosses the cycle path, the wish "slower" already counts from -0.5 and not from 0. The drivers rested at -0.47 there, and the noise of the training was only 0.15, so they had never once tried to stop. Four rounds of practice with dearer mistakes had changed nothing for this reason.
+7. When the truck has stood on the cycle path for two seconds, a cyclist who stands where the trailer will pass steps back until there is room, and waits. Cyclists who come later queue up behind. Before, truck and cyclist waited for each other until the time was over. This makes the traffic easier, so the numbers below are given with and without it (`back=0`).
+
+The first three changes, tried without any training (road train, 1056 tries, one standard error is about 1.2 points; somebody must brake hard / not in time):
+
+| Changes | Driver with written rules | Shipped driver | Shipped driver, told about everybody |
+|---|---|---|---|
+| 3 alone | 23.6 / 0.0 % | 24.0 / 0.2 % | 6.1 / 0.6 % |
+| 1 and 3 | 15.0 / 0.0 % | 15.6 / 0.5 % | 2.9 / 0.7 % |
+| 2 and 3 | 24.0 / 0.0 % | 21.2 / 0.1 % | 6.1 / 0.6 % |
+| 1, 2 and 3 | 13.3 / 0.0 % | 16.9 / 0.7 % | 2.9 / 0.7 % |
+
+So with the right judgement the situation can be solved, and what is left is looking: at the last moment the driver knows 38 % of the cyclists who then have to brake (before: 8 %), although 96 % of them are in a right mirror.
+
+**Why one look is not enough.** The detector is overlooking the same thing for about three seconds at a time (`MISS`, the same in all halls). In 75 to 82 % of the turns the last look into the right mirror was at most 1.2 s old, with and without hard braking. A driver that must follow a fixed plan (cabin mirror, right mirror, right window, road, 0.8 s each) gets from 13 to 7 % hard braking with the same brain. So the driver has to look longer, not at another time.
+
+**Six rounds of training** (road train, looking brain alone, three trainings each, 4224 tries for each, mean of the three; bold = limit missed). Every round was tested with the engine of its time: changes 6 and 7 came after round 4, change 7 after the test of round 5.
+
+| Round | What was new | Contact | Somebody must brake hard | Not in time |
+|---|---|---|---|---|
+| Limit | | 0.2 % | 10 % | 5 % |
+| Driver of the hall, old rules | | 0.1 % | **20.1 %** | 4.7 % |
+| 1 | changes 1 to 5, half of the practice is the right turn, looking to the right pays | **0.5 %** | 8.5 % | 1.6 % |
+| 2 | a contact costs 5 times as much | **0.4 %** | 10.0 % | 1.3 % |
+| 3 | driving on while a cyclist stands in the way costs | **0.4 %** | 9.0 % | 1.4 % |
+| 4 | stricter count of hard braking while practising | **0.4 %** | 8.6 % | 1.5 % |
+| 5 | change 6; in 30 % of the right turns a cyclist already stands beside the half-turned truck | 0.1 % | 8.8 % | **14.7 %** |
+| 6 | change 7, from round 4, that cyclist in 10 % of the turns, waiting costs 2.5 times as much | **0.4 %** | 9.9 % | 3.4 % |
+| 6, nobody steps back | the same drivers with `back=0` | **0.4 %** | 10.0 % | 4.8 % |
+
+Hard braking is halved in every round. What is missing is the driver that both stops for a standing cyclist and goes on when the way is free. Round 5 stops but waits too long, round 6 goes on but stops too seldom: with a cyclist set beside the truck on purpose, contact is 9 to 12 % (round 4: about 24 %).
+
+All eleven situations with the drivers of round 6, against the driver of the hall and its two sisters in the same test (2112 tries for each): road train 82.8 % against 82.3 %, car 80.9 % against 80.8 %. These limits hold. The four unknown vehicles were not tested, because the driver had already failed.
+
+**Both networks with full physics, right turn only:**
+
+| | Turns | Right | Contact | Somebody must brake hard | Not in time |
+|---|---|---|---|---|---|
+| Limit, road train | | | 0.5 % | 10 % | |
+| Pair of the hall, road train | 1311 | 75.1 % | 0.1 % | **19.9 %** | 5.0 % |
+| Round 6, road train, three drivers | 2083 | 87.2 % | **2.1 %** | **10.03 %** | 0.7 % |
+| Pair of the hall, car | 700 | 66.4 % | 17.3 % | 8.3 % | 8.0 % |
+| Round 6, car, three drivers | 2116 | 67.7 % | 17.2 % | 8.3 % | 6.7 % |
+
+- More right turns, but 25 times as many contacts. A contact weighs more than somebody who has to brake, so this pair does not go into the hall.
+- The feet are a part of it. They had two rounds of practice in braking with the wheel turned far, but with an earlier looking driver. When the brake is wanted with the wheel turned up to half a turn, the foot did not press it at all in 92 % of the cases with the body of the hall and still in 79 % after that practice. It stays about 9 cm too low. I did not go on with it, because the looking brain alone had already missed its limit.
+- **The car touches somebody in 17 % of its right turns in this hall, too.** That was so before this work and is the same as in hall 4 (request 11). The sentence for the public should not say that only the truck has trouble here.
+
+**What I would try next:** give the brain a memory (the looking driver decides from one moment), or show it how long it has already waited and whether the cyclist beside it is standing. Practise the foot with the wheel turned far before the looking brain learns to stop in the turn, not after it. The drivers and logs of all rounds are kept in `laptop/runs/turn` in the project folder.
+
+**Checked at the end.** With the driver of the hall, old and new page engine of hall 5 give the same 4.16 million numbers in ten vehicles over 40 s, bit by bit, both builds. Hall 4: a short training of the looking brain, one of hands and feet, and a test give the same bytes from the sources before and after; the engine built for the page is the same file from both. (It is 8 bytes longer than the shipped `look-engine.wasm`, also when built from the old sources, so this comes from my build tool. The shipped file is untouched, and both give the same 12.5 million numbers.) A training started in the page of hall 5 still uses the old rules. It was tried in Chrome, from zero and from the shown policy. In the built-in browser of the Claude app training in the page fails in halls 4 and 5 with "A learning thread stopped", because that browser does not load threads that are started by another thread; the halls themselves run there. Tests: 850 passed, none failed, 22 skipped (18 need the filmed streets, 4 the ASAM schema files, both not in my copy; nothing they test was changed).
+
 ## What I work on
 
 New files only: `truck.html`, `src/truck-*.js`, `src/truck.css`, `public/truck-*`, `gym/tools/truck-*`, `tests/truck*.test.mjs`, `docs/notes-truck/`, and this file.
@@ -96,6 +194,7 @@ The three failed tests:
 8. Hall 4, `tanitlook eval tries=1`: the test runs for a fixed time (`260 * tries + 10` steps of 0.1 s, so 27 s with `tries=1`), and a try that is still running then is not counted. Long tries are missing in the result. In the car this matters little; in the truck a try takes up to 58 s, so my own version (behind `HALL5`) waits longer. I did not change hall 4.
 9. Hall 4, `src/look-scenery.js` line 65: on some sides of the street the writing on the shops is mirrored. I did not change it.
 10. **Please tell me before you change the text of `src/look-scenery.js`.** Hall 5 takes the street of hall 4 from this file and replaces some lines in its own copy while the page loads (`src/truck-street.js`, function `swap`), because long vehicles need a larger crossing. If one of these lines is different, the page of hall 5 stops with the message "look-scenery.js has changed" and the beginning of the line. Hall 4 itself is not touched.
+11. **Hall 4, found on 2026-12-29 while testing: in the car the right turn past cyclists ends with contact in 16.4 % of the tries** (`tanitlook eval look-policy.bin only=5 envs=2112 tries=4`: 8,448 tries, right 68.8 %, contact 16.4 %, hard braking 9.8 %, not in time 5.0 %). I looked at 162 contacts with cyclists one by one (driver of hall 5 in the car, same rules): every cyclist was still riding at more than 2 m/s; 116 were beside the car, 40 just ahead of its bumper, 6 behind it. The driver of hall 4 knew 48 % of the cyclists of its mistakes when it decided. Cyclists of hall 4 do not brake for a car that comes from the side, so it is contact there and hard braking in the truck. I changed nothing: the car and hall 4 keep their rules. The second decision before the cycle path (`SECOND_LOOK` in `truck.h`) could help there, too.
 
 ## Log
 
@@ -112,3 +211,4 @@ The three failed tests:
 - 2026-12-26: final measurements, film (257 s, clip of 85 s), paper and pictures made again with the corrected truck. Deleted: my own temporary files in `C:\work\runs` (patch scripts, comparison builds, test pictures, 181 MB). All trainings and measurements are kept there. Four of the 40 allowed pictures of the image model were used.
 - 2026-12-26: hall 5 merged into `main` by decision of the owner. Before that the merged state was tested: no file was changed on both sides, and all 59 tests of the halls 2, 3 and 5 and of the new light and limits of the filmed streets pass. The full suite was still running at that moment.
 - 2026-12-26: full suite on the merged state: 784 pass, 4 skipped, 3 fail. Two are the known filmed streets in `tracks119` (village and city). The third is the speed test in `look117`; it failed while a film was rendered beside it and passes alone. Door of hall 3 repaired, film of 0.118 made again.
+- 2026-12-29 and 30: open points of the hall on branch `hall-5-open`, see the section above. A first try of round 6 from the drivers of round 5 was stopped after about 2 million decisions, because contacts and "not in time" both rose; its files were overwritten by round 6. Deleted: only my own temporary programs and scripts.
