@@ -28,7 +28,7 @@ async function run(key,to){
   scene.done=null;await scene.start(R.config,{hour:R.hour??10});if(old)adopt(scene.center,old);scene.hour=null;now={key,t:0,n:0,old}
   // The desks are filled and answered by the same operators as on the page.
   const me=scene.view.site?.ops;if(me)me.manual=true;await scene.view.actors.ready();R.begin?.(scene)}
- const n=Math.round(to*60);while(now.n<n){const e=R.at?.find(([s])=>Math.round(s*60)===now.n);if(e)e[1](scene);if(R.tick&&now.n%60===0)R.tick(scene,now.n/60);scene.step(1/60);watch?.(now.n);now.n++;if(now.n%1200===0)await new Promise(r=>setTimeout(r))}now.t=to;return scene
+ const n=Math.round(to*60);while(now.n<n){const e=R.at?.find(([s])=>Math.round(s*60)===now.n);if(e)e[1](scene);if(R.tick&&now.n%60===0)R.tick(scene,now.n/60);scene.step(1/60);if(now.n%60===0)scene.live.history?.take(scene.center);watch?.(now.n);now.n++;if(now.n%1200===0)await new Promise(r=>setTimeout(r))}now.t=to;return scene
 }
 /** Picture of a run at a moment. cam: what OpsScene.cam understands, or {eye:[x,y,z,h,tilt,fov]} in the hall, or {pose:(scene,q)=>eye} */
 async function world(key,at,cam,{hour=null,labels=null,quality}={}){

@@ -153,6 +153,8 @@ export function opsHall(k){
   const p=A.at[0]&&B.at[0]?A.at[0].map((v,j)=>v+(B.at[0][j]-v)*u):A.at[0],car=sc.victim==='car'||q.scenario==='brake'||q.scenario==='cutin'
   m.man.visible=!!p&&!car;m.box.visible=!!p&&car
   if(p){const e=car?m.box:m.man;e.position.set(X(p[0]),0,Z(p[1]));e.scale.setScalar(scale*(car?1:big));if(!car){const v=B.at[0]?hypot(B.at[0][0]-A.at[0][0],B.at[0][1]-A.at[0][1])/dt:0,h=B.at[0]?Math.atan2(B.at[0][0]-A.at[0][0],B.at[0][1]-A.at[0][1]):0;if(v>.05)e.rotation.y=-h;e.userData.step({id:2,v,walk:min(1,v),stride:t*max(.4,v)*1.4,t,mode:'walk'},0);e.userData.lod(3)}}
+  // who is still outside the round table is not shown: nothing small may stand in the air beside it
+  const on=(x,z)=>hypot(x,z)<roundTable.r*.96;if(!on(X(s),0))o.visible=false;if(p&&!on(X(p[0]+(car?2.2:0)),Z(p[1])))m[car?'box':'man'].visible=false
  }
  // ---------------------------------------------------------------- start
  async function boot(id){

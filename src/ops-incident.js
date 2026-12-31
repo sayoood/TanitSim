@@ -69,7 +69,9 @@ function measures(c,sc,causes,ways){
 function summary(c,sc,causes,human,q){
  const top=causes[0],kind={taxi:'taxi',bot:'delivery bot',humanoid:'humanoid'}[c.kind]
  const speed=q.speed!=null?` The ${kind} drove ${round(q.speed)} km/h${c.scenario==='door'?' (cyclist)':''}`:'',hit=q.hit?q.hit.own!=null&&q.hit.own<.15?` and stood still when the ${q.hit.actor} touched it.`:` and the contact came at ${c.kmh<1?'less than 1':round(c.kmh)} km/h.`:'.',two=causes[1]&&causes[1].id!=='rest'&&causes[1].share>.7*top.share
- return `${sc.name}.${speed}${speed?hit:''} ${two?'Two causes of similar weight':'Main cause'}: ${top?low(top.text)+` (${round(top.share*100)} %)`:'not clear'}${two?` and ${low(causes[1].text)} (${round(causes[1].share*100)} %)`:''}. ${human.hit?`A careful human driver would also have had a contact, at ${round(human.v)} km/h.`:'A careful human driver would have avoided it.'}`
+ // most of the harm stays with every known repair: then no cause may be called the main one
+ const rest=causes.find(q=>q.id==='rest'),pc=q=>round(q.share*100),stays=rest&&(top===rest||rest.share>top.share)?(pc(rest)>=99?'No known repair would have changed this contact':`Mostly not avoidable with the known repairs (${pc(rest)} %)`)+(top!==rest&&pc(top)>=1?`; ${low(top.text)} explains ${pc(top)} %`:''):null
+ return `${sc.name}.${speed}${speed?hit:''} ${stays??`${two?'Two causes of similar weight':'Main cause'}: ${top?low(top.text)+` (${pc(top)} %)`:'not clear'}${two?` and ${low(causes[1].text)} (${pc(causes[1])} %)`:''}`}. ${human.hit?`A careful human driver would also have had a contact, at ${round(human.v)} km/h.`:'A careful human driver would have avoided it.'}`
 }
 const low=t=>t[0].toLowerCase()+t.slice(1)
 /** Fields of the short-term report, UN R185 Annex 4. */

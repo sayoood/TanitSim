@@ -100,6 +100,10 @@ test('operator wall: every operator is on it, and the load is a number also in a
   for(let k=0;k<3;k++)h.take(c) // three pictures in a pause
   for(let m=0;m<12;m++){said.length=0;drawCrew(g,1360,800,c,h);for(const o of c.crew)assert(said.includes(o.name),n+' operators: '+o.name+' is missing');assert(!said.some(t=>/NaN|undefined/.test(t)),said.find(t=>/NaN|undefined/.test(t)));c.advance(c.t+60);h.take(c)}}
 })
+test('the sentence about the cause fits the shares: no "main cause" with 0 %',()=>{
+ let n=0,rest=0;for(const c of busy.cases){const a=analyse(c),m=a.summary.match(/Main cause: .*?\((\d+) %\)/),R=a.causes.find(q=>q.id==='rest');n++;assert(!/\(0 %\)|undefined|NaN/.test(a.summary),a.summary);if(m&&R)assert(+m[1]>=Math.round(R.share*100)-1,a.summary);for(const q of a.causes)assert(a.summary.toLowerCase().split(q.text.toLowerCase()).length<=2,'said twice: '+a.summary);if(/No known repair|Mostly not avoidable/.test(a.summary)){rest++;assert(!/Main cause|similar weight/.test(a.summary)&&!/(contact|%\)): /.test(a.summary),a.summary)}}
+ assert(n>10&&rest>0,n+' cases, '+rest+' without a main cause')
+})
 test('settings are checked',()=>{assert.throws(()=>readConfig({taxis:999}),/between/);assert.throws(()=>readConfig({nothing:1}),/Unknown/);assert.equal(readConfig({taxis:'7'}).taxis,7)})
 void release;void Rng;void WEEK
 // ------------------------------------------------------------ the study "how many systems for one operator"

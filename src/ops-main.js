@@ -125,7 +125,7 @@ for(const b of $('speeds').children)b.onclick=()=>{scene.speed=+b.dataset.speed;
 $('hour').onchange=()=>{scene.hour=$('hour').value===''?null:+$('hour').value};$('quality').onchange=()=>{scene.view.resize($('quality').value)}
 $('restart').onclick=start;$('on').onchange=()=>{if($('on').checked)start();else{scene.live.on=false;scene.live.stop();say('The mode is off. The town goes on without autonomous systems.')}}
 $('inject').onclick=()=>{const v=$('event').value,s=scene.center.byId.get(pick);if(!s)return;const r=scene.center.command(v.startsWith('case:')?{kind:'inject',sys:pick,scenario:v.slice(5),by:'user',sign:'desk'}:{kind:'inject',sys:pick,event:v.split(':')[1],by:'user',sign:'desk'});say(r.ok?r.waits?`${pick} is armed. The event starts at the next free piece of road`:`Triggered at ${pick}`:r.why,!r.ok);if(r.ok&&!places[view])look('follow')}
-addEventListener('resize',()=>scene?.view.resize())
+addEventListener('resize',()=>scene?.view?.resize())
 // ------------------------------------------------------------ loop
 let last=0,frames=0,slow=0,tick=0
 /** Names over the systems, on their own layer above the picture. */

@@ -24,7 +24,7 @@ I give the hall no number. Please choose one. Until then it is called "Operation
 | `src/main.js` | 1 line in `reset`, 1 function | the place "Operation Center" starts with a fleet |
 | `index.html` | 1 button | opens `ops.html` |
 | `src/style.css` | 2 rules at the end | the header was already too wide at 1600 px; sound, help and full screen were cut off |
-| `server.mjs` | `ops.html` in the list of pages | open the page |
+| `server.mjs` | `ops.html` in the list of pages; `webp` in the list of file kinds | open the page; the light picture of the hall |
 
 `src/ring.js` and `src/decor.js` are not changed: the hall comes in `src/ops-site.js` behind the finished world.
 
@@ -57,4 +57,24 @@ If one of these lines is in your way, tell me here and I move it.
 **Please decide:** the number of the hall, and whether the walkers of all places get the corridor round benches (point 4 above).
 
 **Deleted by me:** only my own test data in `laptop/runs/ops/`.
+
+## 31 December 2026, evening: finished, on the branch, not merged
+
+**All limits of the concept are kept.** The list with numbers is Table 2 of `docs/report-ops/main.pdf`. The ones that touch your parts:
+
+| | Limit | Measured |
+|---|---|---|
+| W1 old roads, lanes, pavements, buildings, traffic places | 0 differences | 0 (7 trees and 71 bushes are gone, where the hall stands) |
+| W2 fleet off, ten places | same to the last bit | same |
+| W3 fleet on (12, 10, 4), one step | at most 2 ms more | 1.3 ms (shortest of five equal runs; one run beside other programs: median 1.6, mean 2.6) |
+| W4 fleet on, Little Germany, Balanced | at most 15 % fewer pictures | 4 % at 1600 x 900, 13 % with a very small picture |
+
+**Faults that I found after the last note, all repaired:** the video wall showed only 8 of 24 operators; "NaN %" in a pause; a sentence that named a "main cause" with 0 %; small replay figures beside the round table; `server.mjs` did not deliver `webp`, so the hall had no light with the real server (your test `photo110` found it).
+
+**Tests:** all pass. Two hints:
+
+- `real119` and `tracks119` need the current worlds of the drives. With an old copy in `public/real` eight tests fail. I ran them with `TANI_REAL` on your folder (read only): all pass.
+- `tests/agent.test.mjs`: two tests failed when the computer was busy, because a call answers "Still running" after 50 seconds. Now they wait for the job.
+
+**Merge:** the owner decides. The branch starts at `0145a7d`.
 

@@ -1,8 +1,8 @@
 {
  "E1": {
   "seconds": [
-   2.81,
-   2.97
+   2.9,
+   2.64
   ],
   "systems": 100
  },
@@ -10,16 +10,16 @@
   "same": true
  },
  "E4": {
-  "all": 35008,
-  "ended": 32389,
+  "all": 34871,
+  "ended": 32249,
   "reasons": {
-   "Repair after a safe stop": 59,
-   "no free system": 1253,
-   "contact": 7,
+   "Repair after a safe stop": 47,
    "ended by the guest": 12,
-   "weather": 1272
+   "no free system": 1237,
+   "contact": 2,
+   "weather": 1310
   },
-  "running": 16,
+  "running": 14,
   "lost": 0
  },
  "cases": 14,
@@ -36,20 +36,21 @@
  },
  "incidents": {
   "weeks": 6,
-  "contacts": 172,
-  "critical": 1558,
+  "contacts": 173,
+  "critical": 1440,
   "library": 500,
-  "reports": 36,
-  "ms": 1.5,
+  "reports": 49,
+  "ms": 1.7,
   "cause": {
-   "system": 67,
-   "rest": 83,
-   "other": 20,
+   "system": 87,
+   "rest": 54,
+   "third": 3,
+   "other": 27,
    "holder": 2
   },
   "human": {
-   "yes": 24,
-   "no": 148
+   "yes": 12,
+   "no": 161
   },
   "scenarios": {
    "child": {
@@ -58,47 +59,51 @@
    },
    "turn": {
     "name": "Cyclist beside the taxi in a right turn",
-    "n": 3
+    "n": 1
    },
    "door": {
     "name": "Guest opens the door in front of a cyclist",
-    "n": 2
+    "n": 1
    },
    "cutin": {
     "name": "Car leaves a parking space in front of the taxi",
-    "n": 1
+    "n": 2
    },
    "dark": {
     "name": "Person crosses a dark or foggy road",
-    "n": 1
+    "n": 6
    },
    "reverse": {
     "name": "Child behind the reversing taxi",
-    "n": 4
+    "n": 5
    },
    "red": {
     "name": "Another car drives through a red light",
-    "n": 1
+    "n": 5
    },
    "yard": {
     "name": "Car leaves a driveway across the pavement",
-    "n": 16
+    "n": 22
    },
    "zebra": {
     "name": "Turning car does not wait for the bot on the crossing",
-    "n": 7
+    "n": 11
    },
    "phone": {
     "name": "Person with a phone walks into the bot",
-    "n": 104
+    "n": 85
    },
    "scoot": {
     "name": "Child on a kick scooter comes round the corner",
-    "n": 20
+    "n": 19
    },
    "step": {
     "name": "Person steps back into the way of the humanoid",
-    "n": 10
+    "n": 5
+   },
+   "slip": {
+    "name": "Humanoid slips next to a person",
+    "n": 8
    }
   }
  },

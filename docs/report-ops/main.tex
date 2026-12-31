@@ -70,10 +70,10 @@ The life of a taxi mission: reservation, assignment, confirmation by an operator
 
 \section{One engine, two speeds}
 \begin{figure}[t]\centering
-\begin{tikzpicture}[font=\sffamily\footnotesize,b/.style={draw=mut,rounded corners=2pt,fill=pale,align=center,minimum height=9mm,inner sep=4pt},>={Stealth[length=2mm]}]
+\begin{tikzpicture}[font=\sffamily\footnotesize,b/.style={draw=mut,rounded corners=2pt,fill=pale,align=center,minimum height=9mm,minimum width=43mm,inner sep=4pt},>={Stealth[length=2mm]}]
 \node[b](ev){Events\\random, systematic, hunting};\node[b,right=7mm of ev](c){Operation center\\missions, desks, records};\node[b,right=7mm of c](sys){Systems\\taxi, bot, humanoid};
 \node[b,below=9mm of sys](inc){Incident room\\replay, causes, liability};\node[b,below=9mm of c](lib){Scenario room\\stored cases};\node[b,below=9mm of ev](rel){Weekly release\\search, gate, rollout};
-\draw[->](ev)--(c);\draw[<->](c)--(sys);\draw[->](sys)--(inc);\draw[->](inc)--(lib);\draw[->](lib)--(rel);\draw[->](rel.north west)++(0,0)--++(-4mm,0)|-($(ev.north)+(0,4mm)$)-|(sys.north);
+\draw[->](ev)--(c);\draw[<->](c)--(sys);\draw[->](sys)--(inc);\draw[->](inc)--(lib);\draw[->](lib)--(rel);\draw[->](rel.west)--++(-5mm,0)|-($(ev.north)+(0,4mm)$)-|(sys.north);
 \end{tikzpicture}
 \caption{The circle of the center. New software goes to the systems, new events meet the new software.}\label{fig:circle}\end{figure}
 
