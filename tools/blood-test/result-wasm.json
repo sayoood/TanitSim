@@ -1,0 +1,380 @@
+{
+ "order": {
+  "cpp": {
+   "median": 2.591,
+   "low": 2.504,
+   "high": 4.187,
+   "sum": "165eae8f",
+   "off": 0
+  },
+  "cpp_lto": {
+   "median": 2.613,
+   "low": 2.486,
+   "high": 4.436,
+   "sum": "165eae8f",
+   "off": 0
+  },
+  "cppfast": {
+   "median": 2.639,
+   "low": 2.496,
+   "high": 4.3,
+   "sum": "165eae8f",
+   "off": 0
+  },
+  "cppchk": {
+   "median": 2.775,
+   "low": 2.551,
+   "high": 4.442,
+   "sum": "165eae8f",
+   "off": 0
+  },
+  "blood": {
+   "median": 2.669,
+   "low": 2.59,
+   "high": 2.972,
+   "sum": "165eae8f",
+   "off": 0
+  },
+  "blood_full": {
+   "median": 2.602,
+   "low": 2.544,
+   "high": 2.726,
+   "sum": "165eae8f",
+   "off": 0
+  },
+  "js": {
+   "median": 3.738,
+   "low": 3.58,
+   "high": 4.637,
+   "sum": "165eae8f",
+   "off": 0
+  }
+ },
+ "terrain": {
+  "cpp": {
+   "median": 22.694,
+   "low": 21.895,
+   "high": 30.748,
+   "sum": "2568ca9",
+   "off": 0
+  },
+  "cpp_lto": {
+   "median": 61.452,
+   "low": 58.966,
+   "high": 63.036,
+   "sum": "2568ca9",
+   "off": 0
+  },
+  "cppfast": {
+   "median": 32.278,
+   "low": 31.412,
+   "high": 36.589,
+   "sum": "2568ca9",
+   "off": 0
+  },
+  "cppchk": {
+   "median": 43.762,
+   "low": 36.697,
+   "high": 51.989,
+   "sum": "2568ca9",
+   "off": 0
+  },
+  "blood": {
+   "median": 56.425,
+   "low": 53.355,
+   "high": 58.239,
+   "sum": "2568ca9",
+   "off": 0
+  },
+  "blood_full": {
+   "median": 29.37,
+   "low": 28.155,
+   "high": 44.009,
+   "sum": "2568ca9",
+   "off": 0
+  },
+  "js": {
+   "median": 52.673,
+   "low": 42.219,
+   "high": 76.101,
+   "sum": "74bf573e",
+   "off": 0.000019073486328125
+  },
+  "cpp_tuned": {
+   "median": 8.123,
+   "low": 7.874,
+   "high": 11.702,
+   "sum": "2568ca9",
+   "off": 0
+  },
+  "blood_tuned": {
+   "median": 8.146,
+   "low": 7.954,
+   "high": 10.19,
+   "sum": "2568ca9",
+   "off": 0
+  }
+ },
+ "noise": {
+  "cpp": {
+   "median": 20.662,
+   "low": 19.64,
+   "high": 31.25,
+   "sum": "c50d2882",
+   "off": 0
+  },
+  "cpp_lto": {
+   "median": 58.541,
+   "low": 56.141,
+   "high": 59.696,
+   "sum": "c50d2882",
+   "off": 0
+  },
+  "cppfast": {
+   "median": 29.546,
+   "low": 29.244,
+   "high": 34.673,
+   "sum": "c50d2882",
+   "off": 0
+  },
+  "cppchk": {
+   "median": 26.268,
+   "low": 25.646,
+   "high": 33.636,
+   "sum": "c50d2882",
+   "off": 0
+  },
+  "blood": {
+   "median": 52.664,
+   "low": 50.799,
+   "high": 53.172,
+   "sum": "c50d2882",
+   "off": 0
+  },
+  "blood_full": {
+   "median": 26.525,
+   "low": 25.39,
+   "high": 32.739,
+   "sum": "c50d2882",
+   "off": 0
+  },
+  "js": {
+   "median": 26.24,
+   "low": 25.743,
+   "high": 29.138,
+   "sum": "5086ed8d",
+   "off": 0.0000247955322265625
+  },
+  "cpp_tuned": {
+   "median": 5.76,
+   "low": 5.678,
+   "high": 6.059,
+   "sum": "c50d2882",
+   "off": 0
+  },
+  "blood_tuned": {
+   "median": 5.814,
+   "low": 5.631,
+   "high": 6.042,
+   "sum": "c50d2882",
+   "off": 0
+  }
+ },
+ "cars": {
+  "cpp": {
+   "median": 14.763,
+   "low": 14.416,
+   "high": 15.38,
+   "sum": "22d6cce5",
+   "off": 0
+  },
+  "cpp_lto": {
+   "median": 9.929,
+   "low": 9.679,
+   "high": 11.125,
+   "sum": "22d6cce5",
+   "off": 0
+  },
+  "cppfast": {
+   "median": 11.973,
+   "low": 11.665,
+   "high": 12.368,
+   "sum": "136a03b9",
+   "off": 0.000030517578125
+  },
+  "cppchk": {
+   "median": 14.827,
+   "low": 14.398,
+   "high": 15.481,
+   "sum": "22d6cce5",
+   "off": 0
+  },
+  "blood": {
+   "median": 10.083,
+   "low": 9.673,
+   "high": 11.872,
+   "sum": "22d6cce5",
+   "off": 0
+  },
+  "blood_full": {
+   "median": 14.58,
+   "low": 14.333,
+   "high": 15.74,
+   "sum": "22d6cce5",
+   "off": 0
+  },
+  "js": {
+   "median": 14.325,
+   "low": 13.97,
+   "high": 19.615,
+   "sum": "5cc9cdb9",
+   "off": 0.00079345703125
+  }
+ },
+ "network": {
+  "cpp": {
+   "median": 7.964,
+   "low": 7.731,
+   "high": 15.686,
+   "sum": "54ac0cf3",
+   "off": 0
+  },
+  "cpp_lto": {
+   "median": 8.156,
+   "low": 7.688,
+   "high": 15.786,
+   "sum": "54ac0cf3",
+   "off": 0
+  },
+  "cppfast": {
+   "median": 2.304,
+   "low": 2.206,
+   "high": 6.653,
+   "sum": "47ca3bf2",
+   "off": 0.0000010728836059570312
+  },
+  "cppchk": {
+   "median": 7.951,
+   "low": 7.581,
+   "high": 12.335,
+   "sum": "54ac0cf3",
+   "off": 0
+  },
+  "blood": {
+   "median": 7.993,
+   "low": 7.523,
+   "high": 11.517,
+   "sum": "54ac0cf3",
+   "off": 0
+  },
+  "blood_full": {
+   "median": 8.084,
+   "low": 7.512,
+   "high": 16.075,
+   "sum": "54ac0cf3",
+   "off": 0
+  },
+  "js": {
+   "median": 24.753,
+   "low": 17.646,
+   "high": 29.511,
+   "sum": "7dbe8b71",
+   "off": 8.344650268554688e-7
+  }
+ },
+ "network4": {
+  "cpp": {
+   "median": 1.699,
+   "low": 1.638,
+   "high": 1.719,
+   "sum": "72d3b5ba",
+   "off": 0
+  },
+  "cpp_lto": {
+   "median": 1.683,
+   "low": 1.646,
+   "high": 1.717,
+   "sum": "72d3b5ba",
+   "off": 0
+  },
+  "cppfast": {
+   "median": 1.855,
+   "low": 1.813,
+   "high": 1.953,
+   "sum": "72d3b5ba",
+   "off": 0
+  },
+  "cppchk": {
+   "median": 1.669,
+   "low": 1.635,
+   "high": 1.715,
+   "sum": "72d3b5ba",
+   "off": 0
+  },
+  "blood": {
+   "median": 1.693,
+   "low": 1.657,
+   "high": 1.722,
+   "sum": "72d3b5ba",
+   "off": 0
+  },
+  "blood_full": {
+   "median": 1.781,
+   "low": 1.774,
+   "high": 1.836,
+   "sum": "72d3b5ba",
+   "off": 0
+  }
+ },
+ "contacts": {
+  "cpp": {
+   "median": 1.075,
+   "low": 1.029,
+   "high": 1.125,
+   "sum": "9c686973:284494786",
+   "off": 0
+  },
+  "cpp_lto": {
+   "median": 1.085,
+   "low": 1.044,
+   "high": 1.154,
+   "sum": "9c686973:284494786",
+   "off": 0
+  },
+  "cppfast": {
+   "median": 1.119,
+   "low": 1.054,
+   "high": 1.169,
+   "sum": "9c686973:284494786",
+   "off": 0
+  },
+  "cppchk": {
+   "median": 1.095,
+   "low": 1.057,
+   "high": 1.149,
+   "sum": "9c686973:284494786",
+   "off": 0
+  },
+  "blood": {
+   "median": 1.217,
+   "low": 1.165,
+   "high": 1.341,
+   "sum": "9c686973:284494786",
+   "off": 0
+  },
+  "blood_full": {
+   "median": 1.22,
+   "low": 1.159,
+   "high": 1.284,
+   "sum": "9c686973:284494786",
+   "off": 0
+  },
+  "js": {
+   "median": 1.619,
+   "low": 1.493,
+   "high": 2.331,
+   "sum": "9c686973:284494786",
+   "off": 0
+  }
+ }
+}

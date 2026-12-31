@@ -1,0 +1,29 @@
+namespace kern
+
+fn far_to_near(x: [f32], one: [u32], ex: f32) -> bool {
+    for i in 1..one.len() {
+        let a = x[one[i - 1].to_u64()] - ex
+        let b = x[one[i].to_u64()] - ex
+        if a * a + 0.02 * a * a + 1e-6 < b * b { return false }
+    }
+    true
+}
+
+test "points come from far to near" (seed: u64, mut t: std.Tape) {
+    let n = t.pick(30) + 1
+    let x: Vec<f32> = Vec.filled(n, 0.0)
+    for i in 0..n { x[i] = t.pick(1000).to_f32() * 0.1 }
+    let zero: Vec<f32> = Vec.filled(n, 0.0)
+    let k1: Vec<u16> = Vec.filled(n, 0)
+    let k2: Vec<u16> = Vec.filled(n, 0)
+    let one: Vec<u32> = Vec.filled(n, 0)
+    let two: Vec<u32> = Vec.filled(n, 0)
+    k_order(x, zero, zero, mut k1, mut k2, mut one, mut two, 50.0, 0.0, 0.0)
+    assert far_to_near(x, one, 50.0)
+}
+
+test "a car reaches the wanted speed" {
+    let s: Vec<f32> = [0.0, 0.0, 0.0, 5.0, 0.0, 0.0]
+    k_cars(mut s, 3000)
+    assert (s[3] - 12.0).abs() < 0.5
+}

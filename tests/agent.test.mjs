@@ -186,9 +186,15 @@ test('a file that is listed but cannot be read yet does not stop the server: a t
  for(const f of ['log.jsonl','pid','end.json'])mkdirSync(join(dir,f));const t=readTraining('train-cloud');assert.deepEqual([t.rows,t.state],[[],'interrupted']);rmSync(dir,{recursive:true});assert.equal(readTraining('train-cloud'),null)
 })
 test('progress is told only until the call is answered, also when it became a task',async()=>{
- const told=[],a=await server.handle({jsonrpc:'2.0',id:++n,method:'tools/call',params:{name:'test_stack',arguments:{stack:{assist:'aeb+elk',params:{'aeb.ttc':1.13}}},_meta:{...meta({[keys.can]:{extensions:{[keys.tasks]:{}}}}),progressToken:'p'}}},{notify:m=>told.push(m)});assert.equal(a.result.resultType,'task');const then=told.length
- const j=(await import('../agent/jobs.mjs')).lookup(a.result.taskId);let steps=0;j.waiters.add(()=>steps++);// Under load the steps come late, on a free computer the work may be over before the third one.
- for(let i=0;i<480&&steps<3&&j.state==='working';i++)await new Promise(r=>setTimeout(r,250));assert.ok(steps>=3||j.state==='completed','the work goes on: '+steps+' steps, '+j.state);assert.equal(told.length,then);await call('job',{do:'stop',id:j.id})
+ // The test holds the work back itself. The simulation is no measure for it: with warm helpers it is over before the server makes a task of it (3 s).
+ const {createServer}=await import('../agent/mcp.mjs'),{long}=await import('../agent/tools/shared.mjs'),J=await import('../agent/jobs.mjs');let go;const held=new Promise(r=>go=r)
+ const own=createServer({info:{name:'test',version:'1'},instructions:'',resources:{templates:[],list:()=>[],read:()=>null},prompts:[],jobs:{asTask:J.asTask,stop:J.stop},tools:[{name:'work',title:'Work',description:'Three steps',input:{type:'object',additionalProperties:false,properties:{hold:{type:'boolean'}}},
+  run:(a,ctx)=>long(ctx,{id:a.hold?'job-held':'job-quick',title:'three steps',recipe:{tool:'work'},async work(c){await null;c.progress(1,3);if(a.hold)await held;c.progress(2,3);c.progress(3,3);return {text:'All steps done'}}})}]})
+ const m=meta({[keys.can]:{extensions:{[keys.tasks]:{}}}}),ask=async hold=>{const told=[],a=await own.handle({jsonrpc:'2.0',id:++n,method:'tools/call',params:{name:'work',arguments:{hold},_meta:{...m,progressToken:'p'}}},{notify:x=>told.push(x.params.progress)});return {told,r:a.result}}
+ const quick=await ask(false);assert.equal(quick.r.resultType,'complete');assert.equal(quick.r.content[0].text,'All steps done');assert.deepEqual(quick.told,[1,2,3])
+ const slow=await ask(true);assert.equal(slow.r.resultType,'task');assert.equal(slow.r.status,'working');assert.deepEqual(slow.told,[1])
+ const j=J.lookup(slow.r.taskId);let steps=0;j.waiters.add(()=>steps++);go();await j.done;assert.equal(steps,2,'the work goes on');assert.deepEqual(slow.told,[1],'nothing is told after the answer')
+ const got=(await own.handle({jsonrpc:'2.0',id:++n,method:'tasks/get',params:{taskId:j.id,_meta:m}},{})).result;assert.equal(got.status,'completed');assert.equal(got.result.content[0].text,'All steps done')
 })
 test('the server of a copy computes, and its data go to the project folder',async()=>{
  // Started like Claude Code does it: nothing says where the data are, only the mark of the copy.

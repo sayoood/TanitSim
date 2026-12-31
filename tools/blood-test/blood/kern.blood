@@ -1,0 +1,348 @@
+namespace kern
+
+// Five tasks of TaniWorld, the same steps as kern.cpp. Written the plain way: every index and every sum is checked.
+
+@inline fn low(x: f32) -> f32 { std.f32.floor(x) }
+@inline fn absf(x: f32) -> f32 { x.abs() }
+@inline fn lim(x: f32, a: f32, b: f32) -> f32 { if x < a { a } else if x > b { b } else { x } }
+@inline fn sat(x: f32) -> f32 { let y = x * x; x * (27.0 + y) / (27.0 + 9.0 * y) }
+@inline fn sn(a: f32) -> f32 {
+    let k = low(a * 0.15915494 + 0.5)
+    let x = a - k * 6.2831855
+    let y = x * (1.2732395 - 0.40528473 * absf(x))
+    y * (0.775 + 0.225 * absf(y))
+}
+@inline fn cs(x: f32) -> f32 { sn(x + 1.5707964) }
+
+/// 1. Numbers of points from far to near: key from the bits of the squared distance, two passes of a radix sort.
+@export("k_order")
+pub fn k_order(x: [f32], y: [f32], z: [f32], mut key: [u16], mut key2: [u16], mut one: [u32], mut two: [u32], ex: f32, ey: f32, ez: f32) {
+    let c0: [u32; 256] = [0; 256]
+    let c1: [u32; 256] = [0; 256]
+    let n = x.len()
+    for i in 0..n {
+        let dx = x[i] - ex
+        let dy = y[i] - ey
+        let dz = z[i] - ez
+        let d = dx * dx + dy * dy + dz * dz + 1e-9
+        let q = (d.to_bits().to_i32() - 0x3DB851EC) >> 12
+        let r = if q < 0 { 0 } else if q > 65534 { 65534 } else { q }
+        let t = 65534 - r
+        key[i] = t.to_u16()
+        c0[(t & 255).to_u64()] += 1
+        c1[(t >> 8).to_u64()] += 1
+    }
+    let s: u32 = 0
+    let r: u32 = 0
+    for k in 0..256u64 {
+        let a = c0[k]
+        c0[k] = s
+        s += a
+        let b = c1[k]
+        c1[k] = r
+        r += b
+    }
+    for i in 0..n {
+        let t = key[i]
+        let b = (t & 255).to_u64()
+        let d = c0[b].to_u64()
+        c0[b] += 1
+        two[d] = i.to_u32()
+        key2[d] = t
+    }
+    for i in 0..n {
+        let b = (key2[i] >> 8).to_u64()
+        one[c1[b].to_u64()] = two[i]
+        c1[b] += 1
+    }
+}
+
+@inline @overflow(wrap) fn grain(x: i32, y: i32) -> f32 {
+    let a = x.to_u32() * 374761393 + y.to_u32() * 668265263
+    let b = (a ^ (a >> 13)) * 1274126177
+    let c = b ^ (b >> 16)
+    (c & 65535).to_f32() * (1.0 / 65535.0)
+}
+@inline fn noise(x: f32, y: f32) -> f32 {
+    let fx = low(x)
+    let fy = low(y)
+    let ix = fx.to_i32()
+    let iy = fy.to_i32()
+    let u0 = x - fx
+    let v0 = y - fy
+    let u = u0 * u0 * (3.0 - 2.0 * u0)
+    let v = v0 * v0 * (3.0 - 2.0 * v0)
+    let a = grain(ix, iy)
+    let b = grain(ix + 1, iy)
+    let c = grain(ix, iy + 1)
+    let d = grain(ix + 1, iy + 1)
+    let p = a + (b - a) * u
+    let q = c + (d - c) * u
+    p + (q - p) * v
+}
+
+/// 2. Terrain: five layers of value noise, then rounds of smoothing.
+@export("k_terrain")
+pub fn k_terrain(mut a: [f32], mut b: [f32], w32: u32, h32: u32, rounds: u32) {
+    let w = w32.to_u64()
+    let h = h32.to_u64()
+    for j in 0..h32 {
+        for i in 0..w32 {
+            let s: f32 = 0.0
+            let g: f32 = 16.0
+            let f: f32 = 0.01
+            for _ in 0..5u64 {
+                s += noise(i.to_f32() * f, j.to_f32() * f) * g
+                g *= 0.5
+                f *= 2.0
+            }
+            a[j.to_u64() * w + i.to_u64()] = s
+        }
+    }
+    for _ in 0..rounds {
+        for j in 1..h - 1 {
+            for i in 1..w - 1 {
+                let k = j * w + i
+                b[k] = a[k] * 0.5 + (a[k - 1] + a[k + 1] + a[k - w] + a[k + w]) * 0.125
+            }
+        }
+        for j in 1..h - 1 {
+            for i in 1..w - 1 {
+                a[j * w + i] = b[j * w + i]
+            }
+        }
+    }
+}
+
+/// 3. Many cars: bicycle model with slip angles, tyres that saturate, a simple driver. Six numbers per car.
+@export("k_cars")
+pub fn k_cars(mut s: [f32], steps: u32) {
+    let n = s.len() / 6
+    for i in 0..n {
+        let o = i * 6
+        let x = s[o]
+        let y = s[o + 1]
+        let h = s[o + 2]
+        let v = s[o + 3]
+        let u = s[o + 4]
+        let r = s[o + 5]
+        let want = 12.0 + (i % 17).to_f32()
+        for _ in 0..steps {
+            let goal = sn(x * 0.02) * 20.0
+            let steer = lim((goal - y) * 0.02 - h * 0.8 - r * 0.1, -0.5, 0.5)
+            let a = lim((want - v) * 0.8, -6.0, 3.0)
+            let vx = if v > 2.0 { v } else { 2.0 }
+            let af = steer - (u + 1.3 * r) / vx
+            let ar = (1.5 * r - u) / vx
+            let ff = 8000.0 * sat(lim(9.0 * af, -3.0, 3.0))
+            let fr = 8000.0 * sat(lim(9.0 * ar, -3.0, 3.0))
+            let c = cs(steer)
+            let t = sn(steer)
+            let ch = cs(h)
+            let sh = sn(h)
+            let du = (ff * c + fr) / 1600.0 - v * r
+            let dr = (1.3 * ff * c - 1.5 * fr) / 2600.0
+            let dv = a - ff * t / 1600.0 + u * r
+            x += (v * ch - u * sh) * 0.01
+            y += (v * sh + u * ch) * 0.01
+            h += r * 0.01
+            v += dv * 0.01
+            u += du * 0.01
+            r += dr * 0.01
+        }
+        s[o] = x
+        s[o + 1] = y
+        s[o + 2] = h
+        s[o + 3] = v
+        s[o + 4] = u
+        s[o + 5] = r
+    }
+}
+
+@inline fn layer(w: [f32], b: [f32], input: [f32], mut out: [f32], last: bool) {
+    let n = input.len()
+    for j in 0..out.len() {
+        let row = w[j * n..(j + 1) * n]
+        let s = b[j]
+        for i in 0..n { s += row[i] * input[i] }
+        out[j] = if last { s } else { sat(lim(s, -3.0, 3.0)) }
+    }
+}
+
+/// 4. Control network 48-128-128-8 for many robots, plain loops.
+@export("k_policy")
+pub fn k_policy(w: [f32], input: [f32], mut out: [f32]) {
+    let p: [f32; 128] = [0.0; 128]
+    let q: [f32; 128] = [0.0; 128]
+    for k in 0..input.len() / 48 {
+        layer(w[0..6144], w[6144..6272], input[k * 48..k * 48 + 48], mut p, false)
+        layer(w[6272..22656], w[22656..22784], p, mut q, false)
+        layer(w[22784..23808], w[23808..23816], q, mut out[k * 8..k * 8 + 8], true)
+    }
+}
+
+@inline fn layer4(w: [f32], b: [f32], input: [f32], mut out: [f32], last: bool) {
+    let n = input.len()
+    for j in 0..out.len() {
+        let row = w[j * n..(j + 1) * n]
+        let s = std.simd.f32x4.splat(0.0)
+        let t = std.simd.f32x4.splat(0.0)
+        let i: u64 = 0
+        while i < n {
+            s = std.simd.f32x4.add(s, std.simd.f32x4.mul(std.simd.f32x4.load_slice(row, i), std.simd.f32x4.load_slice(input, i)))
+            t = std.simd.f32x4.add(t, std.simd.f32x4.mul(std.simd.f32x4.load_slice(row, i + 4), std.simd.f32x4.load_slice(input, i + 4)))
+            i += 8
+        }
+        let e = std.simd.f32x4.to_array(std.simd.f32x4.add(s, t))
+        let z = e[0] + e[1] + e[2] + e[3] + b[j]
+        out[j] = if last { z } else { sat(lim(z, -3.0, 3.0)) }
+    }
+}
+
+/// 4b. The same by hand with SIMD, four sums side by side.
+@export("k_policy4")
+pub fn k_policy4(w: [f32], input: [f32], mut out: [f32]) {
+    let p: [f32; 128] = [0.0; 128]
+    let q: [f32; 128] = [0.0; 128]
+    for k in 0..input.len() / 48 {
+        layer4(w[0..6144], w[6144..6272], input[k * 48..k * 48 + 48], mut p, false)
+        layer4(w[6272..22656], w[22656..22784], p, mut q, false)
+        layer4(w[22784..23808], w[23808..23816], q, mut out[k * 8..k * 8 + 8], true)
+    }
+}
+
+@inline fn apart(dx: f32, dy: f32, a: [f32], b: [f32]) -> bool {
+    let c = absf(a[2] * b[2] + a[3] * b[3])
+    let s = absf(a[2] * b[3] - a[3] * b[2])
+    absf(dx * a[2] + dy * a[3]) > a[4] + b[4] * c + b[5] * s || absf(dy * a[2] - dx * a[3]) > a[5] + b[4] * s + b[5] * c
+}
+@inline fn cell(b: [f32], i: u64, side: u32) -> u64 { ((b[i * 6 + 1] * 0.125).to_u32() * side + (b[i * 6] * 0.125).to_u32()).to_u64() }
+@inline @overflow(wrap) fn blend(mix: u32, i: u32, j: u32) -> u32 { mix * 31 + i * 7 + j }
+
+/// 5. Contacts between turned boxes: cells of 8 m, then the separating axis test. Six numbers per box: x y cos sin half-length half-width.
+@export("k_contacts")
+pub fn k_contacts(b: [f32], mut head: [u32], mut list: [u32], side: u32) -> u32 {
+    let n = b.len() / 6
+    let cells = head.len()
+    for i in 0..cells { head[i] = 0 }
+    for i in 0..n { head[cell(b, i, side) + 1] += 1 }
+    for i in 1..cells { head[i] += head[i - 1] }
+    let left = n
+    while left > 0 {
+        left -= 1
+        let c = cell(b, left, side) + 1
+        head[c] -= 1
+        list[head[c].to_u64()] = left.to_u32()
+    }
+    let hits: u32 = 0
+    let mix: u32 = 0
+    let m = side.to_u64()
+    for cy in 0..m {
+        for cx in 0..m {
+            let c = cy * m + cx
+            let end = if c + 2 < cells { head[c + 2].to_u64() } else { n }
+            for p in head[c + 1].to_u64()..end {
+                let i = list[p].to_u64()
+                let a = b[i * 6..i * 6 + 6]
+                for ny in (if cy > 0 { cy - 1 } else { 0 })..std.num.min(cy + 2, m) {
+                    for nx in (if cx > 0 { cx - 1 } else { 0 })..std.num.min(cx + 2, m) {
+                        let d = ny * m + nx
+                        let stop = if d + 2 < cells { head[d + 2].to_u64() } else { n }
+                        for q in head[d + 1].to_u64()..stop {
+                            let j = list[q].to_u64()
+                            if j > i {
+                                let o = b[j * 6..j * 6 + 6]
+                                let dx = o[0] - a[0]
+                                let dy = o[1] - a[1]
+                                if !(dx * dx + dy * dy > 49.0) && !apart(dx, dy, a, o) && !apart(dx, dy, o, a) {
+                                    hits += 1
+                                    mix = blend(mix, i.to_u32(), j.to_u32())
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    hits * 65536 + (mix & 65535)
+}
+
+/// 2b. Terrain, tuned: rows as slices of one length, and wrapping sums where no overflow is possible.
+@export("k_terrain2") @overflow(wrap)
+pub fn k_terrain2(mut a: [f32], mut b: [f32], w32: u32, h32: u32, rounds: u32) {
+    let w = w32.to_u64()
+    for j in 0..h32 { noise_row(mut a[j.to_u64() * w..(j.to_u64() + 1) * w], j) }
+    for _ in 0..rounds {
+        for j in 1..h32.to_u64() - 1 { smooth_row(a[(j - 1) * w..j * w], a[j * w..(j + 1) * w], a[(j + 1) * w..(j + 2) * w], mut b[j * w..(j + 1) * w]) }
+        for j in 1..h32.to_u64() - 1 { copy_row(b[j * w + 1..(j + 1) * w - 1], mut a[j * w + 1..(j + 1) * w - 1]) }
+    }
+}
+@inline(never) @overflow(wrap) fn noise_row(mut row: [f32], j: u32) {
+    let y = j.to_f32()
+    for i in 0..row.len().to_u32() {
+        let x = i.to_f32()
+        let s = noise2(x * 0.01, y * 0.01) * 16.0
+        s += noise2(x * 0.02, y * 0.02) * 8.0
+        s += noise2(x * 0.04, y * 0.04) * 4.0
+        s += noise2(x * 0.08, y * 0.08) * 2.0
+        s += noise2(x * 0.16, y * 0.16)
+        row[i.to_u64()] = s
+    }
+}
+@inline(never) fn copy_row(from: [f32], mut to: [f32]) {
+    if from.len() != to.len() { return }
+    for i in 0..to.len() { to[i] = from[i] }
+}
+@inline(never) @overflow(wrap) fn smooth_row(up: [f32], mid: [f32], down: [f32], mut out: [f32]) {
+    let n = out.len()
+    if up.len() != n || mid.len() != n || down.len() != n { return }
+    for i in 1..n - 1 { out[i] = mid[i] * 0.5 + (mid[i - 1] + mid[i + 1] + up[i] + down[i]) * 0.125 }
+}
+@inline(always) @overflow(wrap) fn noise2(x: f32, y: f32) -> f32 {
+    let fx = low(x)
+    let fy = low(y)
+    let ix = fx.to_i32()
+    let iy = fy.to_i32()
+    let u0 = x - fx
+    let v0 = y - fy
+    let u = u0 * u0 * (3.0 - 2.0 * u0)
+    let v = v0 * v0 * (3.0 - 2.0 * v0)
+    let a = grain(ix, iy)
+    let b = grain(ix + 1, iy)
+    let c = grain(ix, iy + 1)
+    let d = grain(ix + 1, iy + 1)
+    let p = a + (b - a) * u
+    let q = c + (d - c) * u
+    p + (q - p) * v
+}
+
+@inline fn layer8(w: [f32], b: [f32], input: [f32], mut out: [f32], last: bool) {
+    let n = input.len()
+    for j in 0..out.len() {
+        let row = w[j * n..(j + 1) * n]
+        let s = std.simd.f32x8.splat(0.0)
+        let t = std.simd.f32x8.splat(0.0)
+        let i: u64 = 0
+        while i < n {
+            s = std.simd.f32x8.fma(std.simd.f32x8.load_slice(row, i), std.simd.f32x8.load_slice(input, i), s)
+            t = std.simd.f32x8.fma(std.simd.f32x8.load_slice(row, i + 8), std.simd.f32x8.load_slice(input, i + 8), t)
+            i += 16
+        }
+        let e = std.simd.f32x8.to_array(std.simd.f32x8.add(s, t))
+        let z = ((e[0] + e[1]) + (e[2] + e[3])) + ((e[4] + e[5]) + (e[6] + e[7])) + b[j]
+        out[j] = if last { z } else { sat(lim(z, -3.0, 3.0)) }
+    }
+}
+
+/// 4c. Eight numbers at a time with one rounding, as in the training program of the halls.
+@export("k_policy8")
+pub fn k_policy8(w: [f32], input: [f32], mut out: [f32]) {
+    let p: [f32; 128] = [0.0; 128]
+    let q: [f32; 128] = [0.0; 128]
+    for k in 0..input.len() / 48 {
+        layer8(w[0..6144], w[6144..6272], input[k * 48..k * 48 + 48], mut p, false)
+        layer8(w[6272..22656], w[22656..22784], p, mut q, false)
+        layer8(w[22784..23808], w[23808..23816], q, mut out[k * 8..k * 8 + 8], true)
+    }
+}
