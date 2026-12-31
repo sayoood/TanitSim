@@ -74,15 +74,20 @@ export class WorldMover{
  // ------------------------------------------------------------ orders of the operation center
  go(s){
   const u=this.units.get(s.id);if(!u)return;this.c.hazard(s)
-  u.jam=false;if(u.pull){u.pull=null;u.own=false;u.path=null}
+  u.jam=false;if(u.pull){u.pull=null;if(this.inBay(u))u.own=u.later=true;else{u.own=false;u.path=null}}
   if(u.leg===s.leg&&u.path){u.hold=null;u.hazard=false;return}
-  u.leg=s.leg;u.hold=null;u.path=null;u.own=false;u.retry=0
+  u.leg=s.leg;u.hold=null;u.retry=0
+  if(this.inBay(u)){u.hazard=false;u.own=u.later=true;return}
+  u.path=null;u.own=false
  }
+ /** In the curve between lane and parking bay there is no lane to plan from, and half in a parking space there is no room to turn out again: the taxi first ends this manoeuvre, then it takes the new order. */
+ inBay(u){return u.kind==='taxi'&&u.at==='road'&&!!u.path&&(u.part==null||!!u.to?.stop&&u.path.length-u.S<9)}
  stop(s){const u=this.units.get(s.id);if(u)u.hold='stop'}
  hold(s,why){const u=this.units.get(s.id);if(u){u.hazard=why==='mrc'||why==='contact';if(why==='blocked'&&u.jam){u.hold=null;u.since=u.S}else if(ASIDE.has(why)&&this.aside(u,why)){}else{u.hold=why;u.held=this.time}}}
  /** A taxi that must wait for long does not stay in the lane: it drives to the next free parking space, slowly and with hazard lights, and waits there (state of least risk, § 1d (4) StVG, R185 6.1.4). */
  aside(u,why){
   if(u.kind!=='taxi'||u.at!=='road'||u.pull||u.moment||u.part==null)return false
+  if(this.inBay(u)){u.pull=why;u.own=true;u.hold=null;u.hazard=true;return true} // it is parking already
   const k=this.free(u,null);if(k==null||!this.path(u,{stop:this.town.taxi.stops[k]},k))return false
   u.pull=why;u.own=true;u.hold=null;u.hazard=true;(this.stats.aside??={})[why]=(this.stats.aside[why]??0)+1;return true}
  /** The way is free again before a person answered: the system drives on and the request is closed (as Waymo reports it for most requests). */
@@ -161,13 +166,15 @@ export class WorldMover{
   if(s.state==='workshop'&&u.at!=='home'){ // the service team brings it back
    u.tow=(u.tow??0)+dt;u.hazard=true;if(u.tow>25){u.tow=0;this.home(u)}return}
   u.tow=0
-  if(!s.leg&&u.leg){u.leg=null;if(u.path&&!u.own){u.path=null}}
+  if(!s.leg&&u.leg){u.leg=null;if(u.path&&!u.own){if(this.inBay(u))u.own=u.later=true;else u.path=null}}
+  if(u.later&&!this.inBay(u)){u.later=false;if(u.at==='road'){u.path=null;u.own=false}}
   if(!s.event&&s.state!=='mrc'&&s.state!=='team'&&u.pull&&!s.leg){u.pull=null;u.hazard=false}
   // no answer for 40 s or a team is on the way: make the lane free
   if(u.hold&&u.kind==='taxi'&&u.at==='road'&&u.hold!=='contact'&&u.hold!=='stop'&&this.time-(u.held??0)>40){const why=u.hold;u.held=this.time;if(this.aside(u,why))return}
   // The trip ended early and somebody sits inside: first a parking space, then the door
   if(u.kind==='taxi'){if(s.leg&&s.stage==='trip')u.aboard=s.mission?.party??1;else if(s.stage!=='trip'&&s.mission)u.aboard=0
    if(u.aboard&&!s.leg&&!s.mission&&u.at==='stop'&&!u.path&&!u.letout)u.letout=this.time;if(u.letout)return}
+  if(u.seek&&s.leg&&u.path&&u.part!=null&&!u.hold&&this.w.net.lanes[u.part].junction==null){u.retry=(u.retry??0)-dt;if(u.retry<=0){u.retry=2;if(this.free(u,s.leg.to)!=null||this.makePlace(s.leg.to)){u.path=null;u.own=false;u.retry=0}}}
   if(s.leg&&!u.path&&!u.hold){u.retry-=dt;if(u.retry<=0){this.plan(u);if(!u.path)u.retry=3}}
   // A taxi without a mission does not stay in the lane: it looks for the next free parking space.
   // The same at a stop that lies in the lane. No free space: back to the hall.
@@ -180,11 +187,20 @@ export class WorldMover{
   const S=this.town.taxi.stops,ok=k=>k>0&&(want!=null||S[k].kind==='bay')&&(!this.spots.has('taxi'+k)||this.spots.get('taxi'+k)===u);if(want!=null&&ok(want))return want
   const p=want!=null?S[want]:u.body;let best=null,d=1e9;for(let k=1;k<S.length;k++){if(!ok(k))continue;const q=hypot(S[k].x-p.x,S[k].z-p.z);if(q<d){d=q;best=k}}return best
  }
+ /** All places are taken: the nearest taxi without a mission gives its place up and drives to the yard. */
+ makePlace(to){
+  const T=this.town.taxi.stops;let best=null,d=1e9
+  for(const v of this.units.values()){const s=v.s;if(v.kind!=='taxi'||v.at!=='stop'||v.path||v.spot==null||s.leg||s.mission||s.event||s.state!=='free'||v.hold||v.letout||v.aboard||v.body.door>.02||this.guests.get(s.id))continue;const q=hypot(T[v.spot].x-T[to].x,T[v.spot].z-T[to].z);if(q<d){d=q;best=v}}
+  if(!best||!this.path(best,{bay:best.home},null))return false
+  best.own=true;this.stats.gave=(this.stats.gave??0)+1;return true
+ }
  plan(u){
   const to=u.s.leg.to
   if(u.kind==='taxi'){
    if(to===this.town.taxi.depot){this.path(u,{bay:u.home},null);return}
-   const k=this.free(u,to);if(k!=null)this.path(u,{stop:this.town.taxi.stops[k]},k)
+   let k=this.free(u,to);if(k==null&&this.makePlace(to))k=this.free(u,to)
+   if(k!=null)this.path(u,{stop:this.town.taxi.stops[k]},k)
+   else if(u.at==='road'&&u.part!=null&&this.path(u,{bay:u.home},null))u.own=u.seek=true // every place is taken: keep moving towards the yard and look again, never stand in the lane
   }else this.footway(u,to)
  }
  path(u,to,k){
@@ -193,7 +209,7 @@ export class WorldMover{
   else if(u.at==='stop'){const q=this.town.taxi.stops[u.spot];from={lane:q.lane,m:q.m,d:q.d}}
   else{const l=u.part??b.lane;if(l==null)return false;const q=net.onLane(net.lanes[l],b.x,b.z);from={lane:l,m:q.m,d:q.d}}
   const P=taxiPath(this.w,from,to);if(!P)return false
-  this.leave(u);if(k!=null){u.spot=k;this.spots.set('taxi'+k,u)}
+  u.seek=false;this.leave(u);if(k!=null){u.spot=k;this.spots.set('taxi'+k,u)}
   u.path=P;u.S=0;u.cursor={};u.start=u.at;u.at='road';u.to=to;u.wait=0;u.began=this.time;u.next=0;u.walk=0;return true
  }
  footway(u,to){
@@ -249,12 +265,16 @@ export class WorldMover{
   if(u.hold){a=v>.05?-2.4:-3;if(u.hold!=='stop'&&u.hazard)a=min(a,-2.4)}
   else{
    const quiet=this.still(u,P),hit=nearestThreat(net,b,others,reach,.26,this.xs,this.zs,line);for(const o of quiet)o.ghost=false;u.hit=hit;if(quiet.length)v0=min(v0,1.2)
-   a=idm(v,max(.12,v0),hit.gap,v-hit.speed,1.25,A,B,hit.who?.kind==='person'||hit.who?.kind==='robot'?1.6:1.5)
+   a=idm(v,max(.12,v0),hit.gap,v-hit.speed,1.25,A,B,hit.who?.kind==='person'||hit.who?.kind==='robot'?1.6:P.cusp>=0&&u.S<P.S[P.cusp]+.5?.35:1.5)
    if(v>c.v+.05)a=min(a,-min(2.6,(v-c.v)*2.2))
-   const S=this.sweep(u,P,v);if(S<Infinity)a=min(a,S<.3?-5:idm(v,v0,S,v,.5,A,B,.3))
+   const S=min(this.sweep(u,P,v),u.start==='stop'&&u.S<9?this.merging(u,P,v):Infinity);if(S<Infinity)a=min(a,S<.3?-5:idm(v,v0,S,v,.5,A,B,.3))
    // a queue behind a crossing: wait before the crossing until there is room behind it
    while(u.walk<P.walks.length&&P.walks[u.walk].front<u.S+b.l/2-.3)u.walk++
    {const w=P.walks[u.walk];if(w&&hit.who&&hit.who.kind!=='person'&&hit.who.kind!=='robot'&&hit.speed<1.2&&hit.gap<40&&(w.lane<0||net.lanes[w.lane].junction==null)){const d=w.front-u.S-b.l/2;if(d<hit.gap&&hit.gap-(w.back-u.S-b.l/2)<b.l+1.6)a=min(a,d<.1?-4:idm(v,v0,max(.05,d+.3),v,.7,A,B,.4))}}
+   // In the junction, before the place where two ways meet: who is there earlier goes first, also when the guess at the entry was wrong (§ 9 (4) StVO).
+   const own=c.lane>=0?net.lanes[c.lane]:null;if(own?.junction!=null)for(const k of own.conflicts){const d=k.from-c.m-b.l/2;if(d<-.4)continue
+    for(const q of this.sim.site.use?.get(k.lane.index)??[]){const o=q.c,half=(o.l??4.6)/2;if(o===b||q.v<.3||!q.inside&&q.to-half>4||-q.to-half>k.otherTo+.3||k.merge&&-q.to>k.otherFrom+2)continue
+     const his=max(0,k.otherFrom+q.to-half)/max(1.5,q.v),mine=max(0,d)/max(1.5,v);if(o.ops==='taxi'?his<mine||his===mine&&o.id<b.id:his<mine+2)a=min(a,d<.3?-5:idm(v,v0,d,v,.5,A,B,.4))}}
    // junctions
    b.reason=null
    while(u.next<P.gates.length&&P.S[P.gates[u.next].i]<=u.S){u.next++;b.committed=null;b.halted=null}
@@ -335,7 +355,14 @@ export class WorldMover{
   return null
  }
  /** Is the lane beside a parked taxi free of traffic from behind? */
- lane(u){const b=u.body,fx=sin(b.h),fz=-cos(b.h);for(const o of this.list){if(o===b||o.kind==='person'||(o.v??0)<.5)continue;const dx=o.x-b.x,dz=o.z-b.z,f=dx*fx+dz*fz,r=dx*cos(b.h)+dz*sin(b.h);if(r>-4.4&&r<-.6&&f<4.5&&f>-(7+o.v*4.2)&&cos(o.h-b.h)>.3)return false}return true}
+ lane(u){const b=u.body,fx=sin(b.h),fz=-cos(b.h);for(const o of this.list){const slow=(o.v??0)<.5;if(o===b||o.kind==='person'||slow&&(o.kind==='robot'||o.parked))continue;const dx=o.x-b.x,dz=o.z-b.z,f=dx*fx+dz*fz,r=dx*cos(b.h)+dz*sin(b.h);if(r>-4.4&&r<-.6&&f<(slow?2.5:4.5)&&f>-(slow?(o.l??4.6)/2+b.l/2-.3:7+o.v*4.2)&&cos(o.h-b.h)>.3)return false}return true}
+ /** Free way of a taxi that leaves a parking space, against cars that drive beside it: both are moved on in time, and the taxi gives way (§ 10 StVO). A queue that starts beside it is the usual case. */
+ merging(u,P,v){
+  const b=u.body,mine=max(v,.8)
+  for(const o of this.list){if(o===b||o.kind==='person'||o.kind==='robot'||o.parked||o.fall||(o.v??0)<.05||abs(o.x-b.x)>13||abs(o.z-b.z)>13)continue
+   const now=boxGap(b.x,b.z,b.h,b.l,b.w,o),fx=sin(o.h),fz=-cos(o.h);for(let t=.3;t<2.6;t+=.3){const q=min(P.length,u.S+mine*t),p=at(P,q,scratch),g=boxGap(p.x,p.z,wrap(p.h),b.l,b.w,{x:o.x+fx*o.v*t,z:o.z+fz*o.v*t,h:o.h,l:o.l,w:o.w});if(g<.15&&g<now-.01)return max(0,mine*(t-.3))}}
+  return Infinity
+ }
  yardFree(u){
   if(this.yard===u)return true;if(this.yard)return false
   const net=this.w.net,L=this.O.loop,z=net.onLane(L,u.home.x,u.home.z).m
@@ -585,9 +612,9 @@ export class WorldMover{
    if(g&&(s.locked||st==='workshop')&&g.phase!=='out')drop()
   }else{
    if((st==='loading'||st==='handover')&&!g&&m){
-    // the guest stands beside the bot, where nobody else stands
-    const h=b.h,free=(x,z,r)=>this.walls.gap(x,z,h,.5,.5,b.ground)>.08&&!sim.people.some(o=>o!==b&&!o.ghost&&hypot(o.x-x,o.z-z)<r)&&!sim.cars.some(o=>abs(o.x-x)<8&&abs(o.z-z)<8&&boxGap(o.x,o.z,o.h??0,o.l??4.6,o.w??1.9,{x,z,h:0,l:.6,w:.6})<.15);let x,z,way=null;for(const [sd,q] of [[-1,0],[1,0],[-1,.5],[1,.5],[-1,-.5],[1,-.5],[-1,1],[1,1]]){x=b.x+cos(h)*sd*.95+sin(h)*q;z=b.z+sin(h)*sd*.95-cos(h)*q;if(free(x,z,.85)){way=sd;break}}
-    if(way!=null){let k=2.4;while(k>0&&(!free(x-sin(h)*k,z+cos(h)*k,.85)||this.walls.line(x-sin(h)*k,z+cos(h)*k,x,z,b.ground)<0))k-=.6;g=add(x-sin(h)*max(0,k),z+cos(h)*max(0,k),b.ground,h);if(!free(g.list[0].x,g.list[0].z,.6)){g.list[0].x=x;g.list[0].z=z}g.x=x;g.z=z}}
+    // the guest stands beside the bot, where nobody else stands, and never on the road
+    const h=b.h,road=(x,z)=>{const g=groundAt(this.w,x,z,b.ground).at;return !!g&&g.type!=='sidewalk'},free=(x,z,r)=>this.walls.gap(x,z,h,.5,.5,b.ground)>.08&&!sim.people.some(o=>o!==b&&!o.ghost&&hypot(o.x-x,o.z-z)<r)&&!sim.cars.some(o=>abs(o.x-x)<8&&abs(o.z-z)<8&&boxGap(o.x,o.z,o.h??0,o.l??4.6,o.w??1.9,{x,z,h:0,l:.6,w:.6})<.15);let x,z,way=null;for(const [sd,q] of [[-1,0],[1,0],[-1,.5],[1,.5],[-1,-.5],[1,-.5],[-1,1],[1,1]]){x=b.x+cos(h)*sd*.95+sin(h)*q;z=b.z+sin(h)*sd*.95-cos(h)*q;if(!road(x+cos(h)*sd*.2,z+sin(h)*sd*.2)&&free(x,z,.85)){way=sd;break}}
+    if(way!=null){let k=2.4;while(k>0&&(road(x-sin(h)*k,z+cos(h)*k)||!free(x-sin(h)*k,z+cos(h)*k,.85)||this.walls.line(x-sin(h)*k,z+cos(h)*k,x,z,b.ground)<0))k-=.6;g=add(x-sin(h)*max(0,k),z+cos(h)*max(0,k),b.ground,h);if(!free(g.list[0].x,g.list[0].z,.6)){g.list[0].x=x;g.list[0].z=z}g.x=x;g.z=z}}
    if(g){if(st==='loading'||st==='handover'){for(const a of g.list)if(to(a,g.x,g.z,b.ground,1)){const d=wrap(atan2(b.x-a.x,-(b.z-a.z))-a.h);turn(a,wrap(a.h+clamp(d,-2*dt,2*dt)))}}else walkers()}
   }
  }

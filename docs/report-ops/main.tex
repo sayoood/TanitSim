@@ -1,0 +1,153 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[a4paper,left=22mm,right=22mm,top=20mm,bottom=22mm]{geometry}
+\usepackage{newtxtext}
+\usepackage{amsmath,graphicx,booktabs,xcolor,microtype,array,tabularx,enumitem}
+\usepackage{newtxmath}
+\usepackage{fontspec}\setsansfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic,Scale=.9]\setmonofont{texgyrecursor}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,Scale=.82]
+\usepackage{placeins}
+\renewcommand{\topfraction}{.92}\renewcommand{\bottomfraction}{.6}\renewcommand{\textfraction}{.06}\renewcommand{\floatpagefraction}{.85}\setcounter{topnumber}{3}\setcounter{totalnumber}{4}
+\usepackage[hidelinks]{hyperref}
+\usepackage[font=small,labelfont={bf,sf},textfont=normalfont]{caption}
+\usepackage[nobottomtitles]{titlesec}\renewcommand{\bottomtitlespace}{.14\textheight}\usepackage{fancyhdr}
+\usepackage{tikz}\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{ink}{HTML}{1F2A30}\definecolor{mut}{HTML}{5F6E75}\definecolor{blu}{HTML}{2A78D6}\definecolor{ora}{HTML}{EB6834}\definecolor{grn}{HTML}{14875F}\definecolor{amb}{HTML}{B06F00}\definecolor{pale}{HTML}{EFF5F3}
+\color{ink}\graphicspath{{figures/}}
+\titleformat{\section}{\sffamily\bfseries\large\color{ink}}{\thesection}{.7em}{}\titleformat{\subsection}{\sffamily\bfseries\normalsize\color{ink}}{\thesubsection}{.7em}{}
+\titlespacing*{\section}{0pt}{12pt plus 2pt}{4pt}\titlespacing*{\subsection}{0pt}{8pt plus 2pt}{2pt}
+\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[L]{\sffamily\footnotesize\color{mut}Tanit Operation Center, technical report}\fancyfoot[R]{\sffamily\footnotesize\color{mut}\thepage}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt plus 1pt}\setlist{topsep=2pt,itemsep=2pt,parsep=0pt,leftmargin=1.3em}
+\newcommand{\val}[1]{\ifcsname v:#1\endcsname\csname v:#1\endcsname\else\textcolor{red}{[#1]}\fi}
+\newcommand{\yes}{\textcolor{grn}{\textbf{kept}}}\newcommand{\no}{\textcolor{ora}{\textbf{not kept}}}\newcommand{\partly}{\textcolor{amb}{\textbf{partly}}}
+\makeatletter\newcommand{\rows}[1]{\@@input #1 }\makeatother
+\input{values.tex}
+\begin{document}
+\begin{flushleft}
+{\sffamily\color{mut}\small TaniWorld \textbar{} Technical report \textbar{} December 2026}\\[6pt]
+{\sffamily\bfseries\LARGE Tanit Operation Center}\\[5pt]
+{\sffamily\large\color{mut} Robotaxis, delivery bots and humanoid robots under technical supervision}\\[8pt]
+{\small The TanitSim Project. Software, experiments and text were made with the help of an AI system (Claude, Anthropic). Not peer reviewed. The legal parts are an engineering reading of the texts, not legal advice.}
+\end{flushleft}
+\vspace{2pt}
+\colorbox{pale}{\parbox{\dimexpr\textwidth-2\fboxsep}{\vspace{3pt}
+{\sffamily\bfseries Summary.} TaniWorld has a new hall. From here people supervise three kinds of driverless systems that move through the simulated town: robotaxis that carry guests, small bots that bring goods on the pavement, and humanoid robots that walk from A to B. The operators confirm missions, answer requests and release manoeuvres. They never steer. Every critical moment is recorded, examined in the incident room, stored in the scenario room, and used for the next software of the fleet.
+
+\textbf{Main results.} \val{summary}
+\vspace{3pt}}}
+
+\begin{figure}[h]\centering\includegraphics[width=\textwidth]{pic-control.jpg}\caption{The control room. Wall and desks show the live state of the simulation, no stored pictures.}\label{fig:control}\end{figure}
+
+\section{Task}
+Driverless vehicles do not work without people. Somebody has to answer when a vehicle does not know what to do, talk to the guests, and switch a vehicle off. German law calls this the \emph{technical supervision}. The question behind this project is practical: \textbf{how many systems can one person supervise at the same time, and what decides this number?} A second question follows: how does a fleet learn from what went wrong, without becoming worse somewhere else?
+
+Published numbers give a first frame. Waymo reported about 70~agents on duty for more than 3\,000 vehicles in February 2026~\cite{waymoletter}, so about 43~vehicles for one agent. Pony.ai spoke of 20 and aimed at 30~\cite{pony}. Cruise needed help every 6 to 8\,km in 2023, and vehicles were in help for 2 to 4\,\% of the time~\cite{cruise}. In a laboratory, remote drivers managed two vehicles well and four clearly worse~\cite{ncstate}. The spread is large because the tasks differ: watching, answering and steering are three different jobs.
+
+\section{What the law asks for}
+\label{sec:law}
+\textbf{The right UN rule.} The order named UN Regulation No.~158. This rule is about reversing: what a driver must be able to see behind the car~\cite{r158}. The new rule for automated driving systems is UN Regulation No.~185, published in the Official Journal of the EU on 3~December 2026~\cite{r185}. The center follows R185, and also covers R158, because taxis reverse out of their parking spaces.
+
+\textbf{German law.} The Road Traffic Act (StVG, §§~1d to 1l)~\cite{stvg} and its ordinance AFGBV~\cite{afgbv} define the technical supervision: a natural person who can switch the vehicle off and release manoeuvres. The vehicle has to find a state of least risk by itself, propose manoeuvres and give enough time and data for a decision. The holder stores 13~kinds of data. Three points shape the design:
+\begin{itemize}
+\item \textbf{No number.} The law gives no maximum number of vehicles for one person. It asks for an answer \emph{without delay}. So the number must come from a study with own limits (Section~\ref{sec:study}).
+\item \textbf{No steering.} Driving from a distance is another activity with its own ordinance (StVFernLV, since 1~December 2025~\cite{fern}), one vehicle for one person. A command to steer is refused by the center.
+\item \textbf{Strict liability.} Slow vehicles up to 20\,km/h are normally free from the liability of the holder without fault. Vehicles with autonomous driving function are not (§~8 no.~1 StVG). This matters for delivery bots.
+\end{itemize}
+
+All \val{duties}~duties stand in one table in the code: duty, function, record, test. A wall in the entrance checks them against the running center. The document \texttt{docs/notes-ops/law.md} is made from the same table.
+
+\textbf{Not settled.} For delivery bots on pavements Germany has no general rule at the end of 2026, only single permits; we treat them like slow autonomous vehicles. For humanoid robots in public there is no special rule at all. The day on which R185 enters into force, and the final German text of the new product liability law, we could not verify.
+
+\section{The hall and the systems}
+\begin{figure}[t]\centering
+\begin{minipage}[t]{.495\textwidth}\includegraphics[width=\linewidth]{pic-taxi.jpg}\end{minipage}\hfill\begin{minipage}[t]{.495\textwidth}\includegraphics[width=\linewidth]{pic-bot.jpg}\end{minipage}
+\caption{Left: a guest gets into the TanitTaxi. Right: the TanitBot on the pavement. Both models are own work.}\label{fig:systems}\end{figure}
+
+The hall stands west of Little Germany on the Waldweg and is joined to the road and to the pavement. It has a control room for up to 24~desks, an incident room, a scenario room, an entrance with the law wall, and a yard with parking bays, chargers and docks. \textbf{Nothing old was changed}: roads, lanes, traffic places, pavements and buildings of the old world are the same to the last digit. Only seven trees and some bushes had to go where the hall stands.
+
+\textbf{TanitTaxi.} A small bus for four guests who sit face to face, with sliding doors, no steering wheel, and screens with the next stop. \textbf{TanitBot.} Six wheels on rockers for kerbs, a cargo box with a lid, lidar mast, cameras and a flag light; \val{botsize}, 10\,kg of goods, at most 6\,km/h. The numbers follow a delivery robot that is really in use~\cite{starship}. \textbf{Humanoid.} The Unitree G1~\cite{g1}, 1.32\,m and 35\,kg, with the walking motion of hall~1.
+
+The life of a taxi mission: reservation, assignment, confirmation by an operator, drive to the guest, door opens only at the kerb and when no bicycle comes, guest gets in, belts, drive, guest gets out, drive to a free parking space or a charger, next mission. Bots load at a shop, use pavements and crossings only, and open the lid at the recipient.
+
+\section{One engine, two speeds}
+\begin{figure}[t]\centering
+\begin{tikzpicture}[font=\sffamily\footnotesize,b/.style={draw=mut,rounded corners=2pt,fill=pale,align=center,minimum height=9mm,inner sep=4pt},>={Stealth[length=2mm]}]
+\node[b](ev){Events\\random, systematic, hunting};\node[b,right=7mm of ev](c){Operation center\\missions, desks, records};\node[b,right=7mm of c](sys){Systems\\taxi, bot, humanoid};
+\node[b,below=9mm of sys](inc){Incident room\\replay, causes, liability};\node[b,below=9mm of c](lib){Scenario room\\stored cases};\node[b,below=9mm of ev](rel){Weekly release\\search, gate, rollout};
+\draw[->](ev)--(c);\draw[<->](c)--(sys);\draw[->](sys)--(inc);\draw[->](inc)--(lib);\draw[->](lib)--(rel);\draw[->](rel.north west)++(0,0)--++(-4mm,0)|-($(ev.north)+(0,4mm)$)-|(sys.north);
+\end{tikzpicture}
+\caption{The circle of the center. New software goes to the systems, new events meet the new software.}\label{fig:circle}\end{figure}
+
+The same center runs in two speeds. In the \textbf{world mode} every system really moves on the lanes and pavements, with other cars, traffic lights and people. In the \textbf{fast mode} a way is only a time; a week with 100~systems takes \val{weektime}\,s on a laptop. The times for the fast mode come from the real ways between \val{stops}~stops in TaniWorld. Table~\ref{tab:engine} compares both.
+
+\textbf{Critical moments.} There are \val{cases}~kinds of critical moments, for example a child that runs out between parked cars or a cyclist beside a turning taxi. Each one has a few parameters with ranges: speed, distance, view, grip. \textbf{No result is written down in advance.} Speeds, reaction and brakes decide whether there is a contact. The same motion model is used on the road, in the incident room and in the tests of new software.
+
+\textbf{Where critical moments come from.} Three sources are mixed: \emph{random} (single events and bursts, for example when heavy rain hits the whole fleet at once), \emph{systematic} (a sequence that fills the space of parameters evenly, so that rare corners are tried too), and \emph{hunting} (new cases close to the last failures, which finds the border of what the software can do).
+
+\textbf{Streets are narrow.} The hardest part of the world mode were not the taxis but the corners of the pavement: robots and people blocked each other. Three rules solved it: people step aside or turn round; of two robots the one with lower priority drives back, or the other one when somebody stands behind it; and the center lets only two robots at a time into one corner. If a robot is still stuck after four answers, a team brings it back. Benches, bins, posts and house corners are the second difficulty. Every robot knows a corridor: for each half metre of its way, how far left and right it may stand and still get past everything that comes.
+
+\section{Operators}
+An operator has a group of systems, or shares a larger group with others. The model of a person has four parts: the time until they are free; the time to understand a situation, which grows with the time since the last look at this system~\cite{cummings}; the time to act; and mistakes, which grow with fatigue and time pressure. The vehicle checks every release again and can refuse it. An operator who finds nothing to do makes rounds over the systems, because some faults are silent: nobody reports them.
+
+\section{How many systems can one operator supervise?}
+\label{sec:study}
+Five limits were fixed before the first measurement: red requests (contact, passenger in danger, safe stop) get a first action within 10\,s in 95\,\% of the cases (L1); amber requests within 30\,s in 95\,\% (L2); at most 70\,\% of the shift with work (L3); at most 2\,\% wrong releases before the veto of the vehicle (L4); silent faults noticed within 120\,s in 90\,\% (L5). A number of systems counts only when the \emph{unfavourable} end of the 95\,\% range keeps all limits, for a shift of eight hours. Every size was measured with 80\,000~system hours.
+
+\input{results-study.tex}
+
+\section{Incident room}
+\begin{figure}[t]\centering
+\begin{minipage}[t]{.495\textwidth}\includegraphics[width=\linewidth]{pic-incident.jpg}\end{minipage}\hfill\begin{minipage}[t]{.495\textwidth}\includegraphics[width=\linewidth]{pic-scenario.jpg}\end{minipage}
+\caption{Incident room (left) and scenario room (right).}\label{fig:rooms}\end{figure}
+
+Every contact and every emergency manoeuvre is examined:
+\begin{enumerate}
+\item \textbf{Record.} 13~kinds of data after §~1g StVG, and the seconds around the moment as in Annex~8 of R185. All entries are joined by a chain of check sums, so that a later change is noticed.
+\item \textbf{A careful human driver} meets the same moment. The driver model is the one of UN Regulation No.~157: 0.4\,s to see the risk, 0.75\,s delay, 0.774\,$g$.
+\item \textbf{Causes.} Each breach of a duty is repaired alone and together with the others, and the moment is played again. The share of a cause is its mean effect over all orders (Shapley value~\cite{shapley}). So the shares add up to the whole harm, and two causes that only work together are treated fairly.
+\item \textbf{First legal view.} Who pays after which paragraph, own fault of the injured person, children under ten, limits of the liability, open questions.
+\item \textbf{Reports and consequences.} Deadlines of R185, lock of the vehicle, a new rule, training, notice to other operators.
+\end{enumerate}
+\input{results-incident.tex}
+
+\section{Scenario room and weekly software}
+All critical moments become stored tests. Once a week the rules of the software (\val{rules}~numbers such as the highest speed beside parked cars) are searched again. A new version has to pass a gate: \textbf{no stored case may get worse}. The gate plays every case of the library, which keeps the newest 900~cases and gives up old near misses before contacts. It then runs in the shadow of the old version, goes to 5\,\%, 25\,\% and 100\,\% of the fleet, and is withdrawn when it asks for help too often. Careful rules cost time, and this price is part of the search; otherwise the safest fleet would be the one that never moves.
+
+\input{results-learn.tex}
+
+\section{Limits and results}
+Table~\ref{tab:engine} lists all other limits that were fixed on 30~December 2026.
+\input{results-engine.tex}
+
+\section{Own ideas in the center}
+The order asked for own ideas. These are built in: a \textbf{weather plan} that reduces the fleet before the storm and not in it; \textbf{grounding a version}, one order that stops all systems with one software version; a \textbf{rescue line} with the state of a vehicle for fire brigade and police; an \textbf{attack drill} with commands without a valid signature, which must be refused; a \textbf{yearly exam} of the operators with simulated faults; the \textbf{law wall}; a \textbf{handover} between shifts; and a \textbf{desk for the user}, who can take the place of an operator and answer real requests.
+
+AI agents can use the center too. One new tool of the TanitSim server, \texttt{operate}, runs shifts and weeks, searches the capacity, examines incidents and explains a duty.
+
+\section{What this does not show}
+\begin{itemize}
+\item \textbf{The operators are a model.} Its times come from published studies and from assumptions. A real answer needs real people at real desks.
+\item \textbf{Event rates of real fleets are secret.} Ours are assumptions. This is why the study repeats everything with half, double and four times the rate.
+\item \textbf{The motion model of critical moments is simple:} one vehicle, one or two others, constant grip. It is good for comparing rules, not for the proof of a real accident.
+\item \textbf{The learning changes \val{rules} numbers,} not a neural network. That is what makes the gate possible.
+\item \textbf{Shown differently than calculated:} critical moments while turning, reversing or opening a door exist only as a replay in the incident room, not on the road. A vehicle with a defect is brought back by a team that is not shown. Buses and trucks do not drive in the town while the fleet is on. Taxis do not reach Little China.
+\item The legal view is a first sorting by software. It replaces no lawyer and no expert.
+\end{itemize}
+
+\begin{thebibliography}{99}\small
+\bibitem{stvg} Straßenverkehrsgesetz (StVG), §§ 1d--1l, 7--12. \url{https://www.gesetze-im-internet.de/stvg/}
+\bibitem{afgbv} Autonome-Fahrzeuge-Genehmigungs-und-Betriebs-Verordnung (AFGBV). \url{https://www.gesetze-im-internet.de/afgbv/}
+\bibitem{fern} Straßenverkehr-Fernlenk-Verordnung (StVFernLV). \url{https://www.gesetze-im-internet.de/stvfernlv/}
+\bibitem{r185} UN Regulation No.~185, automated driving systems, OJ L 2026/2601, 3 December 2026. \url{https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=OJ:L_202602601}
+\bibitem{r158} UN Regulation No.~158, reversing motion. \url{https://eur-lex.europa.eu/eli/reg/2021/828/oj/eng}
+\bibitem{waymoletter} Waymo, letter to Senator Markey, 17 February 2026.
+\bibitem{pony} Pony.ai, statements on remote assistance, press reports 2025.
+\bibitem{cruise} Cruise, numbers on remote assistance, NBC and press reports, November 2023.
+\bibitem{ncstate} North Carolina State University, Remote drivers of driverless cars, March 2026. \url{https://news.ncsu.edu/2026/03/remote-drivers-of-driverless-cars/}
+\bibitem{cummings} M.~L. Cummings, P.~J. Mitchell, Predicting controller capacity in supervisory control of multiple UAVs, IEEE Trans. SMC-A 38(2), 2008.
+\bibitem{starship} Starship Technologies, data of the delivery robot, data sheets and press.
+\bibitem{g1} Unitree Robotics, G1. \url{https://www.unitree.com/g1}
+\bibitem{shapley} L.~S. Shapley, A value for n-person games, 1953.
+\bibitem{rosen} E.~Rosén, U.~Sander, Pedestrian fatality risk as a function of car impact speed, Accident Analysis and Prevention 41(3), 2009.
+\bibitem{waymohub} Waymo, Safety impact hub. \url{https://waymo.com/safety/impact/}
+\end{thebibliography}
+\end{document}

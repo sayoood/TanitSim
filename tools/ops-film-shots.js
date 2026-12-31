@@ -58,7 +58,7 @@ const fleet=[
  {id:'control',secs:8,level:3,title:'The control room',note:'Up to 24 desks. The wall shows the fleet, the live map and the load of every operator',
   async draw(t,A,T){A.full(await A.world('town',640+t*2,room(A,P.back,P.high,t/T),{hour:11}))}},
  {id:'help',secs:9,level:3,build:1,title:'A system asks, a person decides',note:'The system waits in a safe place and proposes what it can do. The operator releases one proposal',
-  async draw(t,A,T){const m=pick(A,'m','town',r=>r[2]==='asks'&&['question','blocked','crowd','stuck'].includes(r[3])&&r[0]>700),s=await A.world('town',m.t-1.5+t*1.6,{mode:'follow',id:m.id,yaw:.5,tilt:-12,dist:12},{hour:11.5});A.full(s)
+  async draw(t,A,T){const ask=r=>r[2]==='asks'&&['question','blocked','crowd','stuck'].includes(r[3])&&r[0]>240,m=A.keep.m??=rows(A,'town',r=>ask(r)&&r[1][0]==='T')[0]??rows(A,'town',ask).at(-1),s=await A.world('town',m.t-1.5+t*1.6,{mode:'follow',id:m.id,yaw:.5,tilt:-12,dist:12},{hour:11.5});A.full(s)
    const c=center(A),e=c.byId.get(m.id),i=max(0,c.crew.findIndex(o=>o.group.includes(m.id)));c.crew[i].look_=m.id;A.g.save();A.g.globalAlpha=A.ease(t/.8);panel(A,1010,70,840,560,DESK[0],DESK[1],g=>drawDesk(g,c,i,live(A),live(A).history));A.g.restore();c.crew[i].look_=undefined}},
  {id:'night',secs:7,level:3,title:'Also at night and in the rain',note:'Rain lowers the speed. In a storm or on ice the operation stops, as the approval says',
   async draw(t,A,T){const m=pick(A,'m','night',r=>r[2]==='trip'&&r[1].startsWith('T')&&r[0]>30);A.full(await A.world('night',m.t+8+t,{pose:A.round(m.id,{yaw:PI-.5,dist:10,up:1.7,look:1.1,fov:44})}))}},

@@ -33,6 +33,14 @@ test('taxis leave their bays, missions are done, few systems get stuck',()=>{
  const n=T.c.numbers();assert.ok([...left].filter(k=>['T-01','T-03','T-04','T-06','T-07'].includes(k)).length>=2,'taxis on the road: '+[...left]);assert.ok(n.done.taxi>=3,JSON.stringify(n.done));assert.ok(T.M.stats.stuck<=3,'stuck '+T.M.stats.stuck+' '+T.M.stats.where?.join(' | '))
  assert.ok(T.M.stats.trips.length>=12,'trips '+T.M.stats.trips.length)
 })
+test('no free parking place, or a new order while it parks: a taxi never loses its way',()=>{
+ const M=T.M,lane=T.sim.world.net.lanes,on=u=>u.kind==='taxi'&&u.at==='road'&&u.path&&u.s.leg&&!u.moment&&!u.own&&u.part!=null&&lane[u.part].junction==null
+ let u=null;for(let i=0;i<7200&&!u;i++){T.step();u=[...M.units.values()].find(v=>on(v)&&v.to.stop&&v.path.length-v.S<7)}
+ assert.ok(u,'a taxi that parks');const P=u.path;u.leg={};M.go(u.s);assert.equal(u.path,P,'first it ends the parking');assert.ok(u.later)
+ let w=null;for(let i=0;i<7200&&!w;i++){T.step();w=[...M.units.values()].find(v=>on(v)&&v.path.length-v.S>30)}
+ assert.ok(w,'a taxi on the road');for(let k=1;k<M.town.taxi.stops.length;k++)if(!M.spots.has('taxi'+k))M.spots.set('taxi'+k,{})
+ w.path=null;M.plan(w);assert.ok(w.path,'every place is taken: it keeps moving');assert.ok(w.spot!=null||w.seek)
+})
 test('the table of the fast mode is the table of the world',()=>assert.deepEqual(JSON.parse(JSON.stringify(tableOf(T.sim.world))),table))
 test('same seed, same world: two short runs end at the same places',{timeout:120000},()=>{
  const run=()=>{const t=town({taxis:4,bots:4,humanoids:2,seed:9});for(let i=0;i<3600;i++)t.step();return [...t.M.units.values()].map(u=>[u.body.name,u.body.x,u.body.z,u.s.state]).concat([t.c.checksum()])}

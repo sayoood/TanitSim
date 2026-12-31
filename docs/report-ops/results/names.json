@@ -1,0 +1,16 @@
+{
+ "child": "Child runs out between parked cars",
+ "turn": "Cyclist beside the taxi in a right turn",
+ "door": "Guest opens the door in front of a cyclist",
+ "brake": "Car in front brakes hard",
+ "cutin": "Car leaves a parking space in front of the taxi",
+ "dark": "Person crosses a dark or foggy road",
+ "reverse": "Child behind the reversing taxi",
+ "red": "Another car drives through a red light",
+ "yard": "Car leaves a driveway across the pavement",
+ "zebra": "Turning car does not wait for the bot on the crossing",
+ "phone": "Person with a phone walks into the bot",
+ "scoot": "Child on a kick scooter comes round the corner",
+ "step": "Person steps back into the way of the humanoid",
+ "slip": "Humanoid slips next to a person"
+}

@@ -5,6 +5,7 @@ import {Center,DAY} from '/src/ops-center.js'
 import {ink,drawReplay} from '/src/ops-board.js'
 import {analyse,clock} from '/src/ops-incident.js'
 import {SHOTS,RUNS} from '/tools/ops-film-shots.js'
+import {filmList} from '/tools/ops-film-list.js'
 const mint='#3ff0c2',white='#f4faf8',grey='#c3d0cf',soft='#8fa6a2',red='#f2564a',amber='#f0b13c'
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),ease=x=>{x=clamp(x);return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t,turn=a=>Math.atan2(Math.sin(a),Math.cos(a))
 let W,H,u,out,g,enc,chunks=[],err,shot,k,fps,time,held,data={},scene,canvas,now=null,list=[]
@@ -20,13 +21,14 @@ const line=(p,c,lw,dash)=>{g.save();g.strokeStyle=c;g.lineWidth=lw*u;g.lineJoin=
 const dot=(x,y,r,c)=>{g.save();g.fillStyle=c;g.beginPath();g.arc(x*u,y*u,r*u,0,7);g.fill();g.restore()}
 const tag=(s,x,y,{c=white,px=25,align='left',a=1}={})=>{g.save();g.globalAlpha*=a;const w=width(s,px,600)+32,X=align==='right'?x-w:align==='center'?x-w/2:x;box(X,y,w,px*1.75,11,'rgba(5,14,13,.86)');text(s,X+16,y+px*1.2,px,{c,w:600});g.restore();return w}
 // ---- the running simulation. One world at a time; a run goes only forward, an earlier moment starts it again.
+let watch=null
 async function run(key,to){
  const R=RUNS[key];if(!now||now.key!==key||now.t>to+1e-6){now=null
   let old=null;if(R.weeks){old=new Center({...R.config,...R.old},{start:0});for(let i=0;i<R.weeks*7;i++){old.advance(old.t+DAY);if(i%7===6)await new Promise(r=>setTimeout(r))}}
   scene.done=null;await scene.start(R.config,{hour:R.hour??10});if(old)adopt(scene.center,old);scene.hour=null;now={key,t:0,n:0,old}
   // The desks are filled and answered by the same operators as on the page.
   const me=scene.view.site?.ops;if(me)me.manual=true;await scene.view.actors.ready();R.begin?.(scene)}
- const n=Math.round(to*60);while(now.n<n){const e=R.at?.find(([s])=>Math.round(s*60)===now.n);if(e)e[1](scene);if(R.tick&&now.n%60===0)R.tick(scene,now.n/60);scene.step(1/60);now.n++;if(now.n%1200===0)await new Promise(r=>setTimeout(r))}now.t=to;return scene
+ const n=Math.round(to*60);while(now.n<n){const e=R.at?.find(([s])=>Math.round(s*60)===now.n);if(e)e[1](scene);if(R.tick&&now.n%60===0)R.tick(scene,now.n/60);scene.step(1/60);watch?.(now.n);now.n++;if(now.n%1200===0)await new Promise(r=>setTimeout(r))}now.t=to;return scene
 }
 /** Picture of a run at a moment. cam: what OpsScene.cam understands, or {eye:[x,y,z,h,tilt,fov]} in the hall, or {pose:(scene,q)=>eye} */
 async function world(key,at,cam,{hour=null,labels=null,quality}={}){
@@ -55,6 +57,8 @@ async function draw(){
  const dark=s.fadeIn&&t<s.fadeIn?1-ease(t/s.fadeIn):s.fadeOut&&s.secs-t<s.fadeOut?1-ease((s.secs-t)/s.fadeOut):0;if(dark){g.fillStyle='rgba(0,0,0,'+dark+')';g.fillRect(0,0,W,H)}
 }
 globalThis.film={
+ /** The list of moments of a run, for ops-film-shots.js. */
+ async list(key,minutes){now=null;const s=await run(key,0),L=filmList(s);watch=L.look;try{await run(key,minutes*60)}finally{watch=null}return L.rows},
  async init(w,h,f,d,film='fleet',quality='Ultra'){
   list=SHOTS[film];
   W=w;H=h;u=W/1920;fps=f;data=d;out=new OffscreenCanvas(W,H);g=out.getContext('2d',{alpha:false});canvas=document.createElement('canvas');canvas.style.cssText=`position:fixed;left:0;top:0;width:${W}px;height:${H}px`;document.body.replaceChildren(canvas)

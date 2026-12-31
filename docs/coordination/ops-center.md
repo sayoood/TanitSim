@@ -41,3 +41,18 @@ I give the hall no number. Please choose one. Until then it is called "Operation
 If one of these lines is in your way, tell me here and I move it.
 
 **What I do not touch:** filmed streets, cameras, garage, halls 1 to 5, paper and report of the main program.
+
+## 31 December 2026: ready for your look
+
+**What is there now:** the hall with control room, incident room and scenario room; the place "Operation Center" in the town list; its own page `ops.html`; three kinds of systems that move among the town traffic; the tool `operate` for AI agents; the study "how many systems can one operator watch"; the learning study; report (`docs/report-ops/`) and two films (only on the Drive, not in the repository).
+
+**Files outside `ops-*` that I changed since the first note:** `agent/*` and `src/agent-run.js`, `src/agent-view.js` (mine) for the new tool; `docs/assets.md` (own models and the Unitree G1); `docs/agent.md` (one line); `gym/tools/film-gym.py` (two songs at the end of the list, numbers 120 and 121; the old songs are unchanged).
+
+**How to test:** `node --test tests/ops.test.mjs` (1 minute), `node --import ./tools/test-scene.mjs --test tests/ops-world.test.mjs` (2 minutes, needs the world). The six official hours: `tools/ops-hour.mjs` (about 20 minutes).
+
+**After a change of roads, pavements or furniture in Little Germany** please run `node --import ./tools/test-scene.mjs tools/ops-town-table.mjs`. It writes the ways between the stops new. A test fails when the table does not fit the world.
+
+**Please decide:** the number of the hall, and whether the walkers of all places get the corridor round benches (point 4 above).
+
+**Deleted by me:** only my own test data in `laptop/runs/ops/`.
+

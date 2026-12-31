@@ -1,6 +1,7 @@
 // The films about the operation center. Every picture is calculated for its exact time in the running simulation.
 //   node tools/ops-film.mjs <out folder> <data.json> [--film=fleet|learn] [--only=id,id] [--w=1920 --h=1080 --fps=30] [--still=.3/.8] [--quality=Ultra] [--plain=1: no text, for the report]
-// Cut and music: FILM_FPS=30 FILM_SONG=104 gym/tools/film-gym.py <out folder> <film.mp4>
+//   First, after every change of the simulation: --list=town:16,night:4,learned:4 writes the moments of the runs into data.json
+// Cut and music: FILM_FPS=30 FILM_SONG=120 (fleet) or 121 (learn) gym/tools/film-gym.py <out folder> <film.mp4>
 import {createServer} from 'node:http'
 import {createReadStream,existsSync,statSync,mkdirSync,readFileSync,writeFileSync,appendFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
@@ -21,10 +22,11 @@ try{
  await p.goto(`http://127.0.0.1:${server.address().port}/tools/ops-film.html`);await p.waitForFunction(()=>globalThis.film,null,{timeout:120000})
  const shots=await p.evaluate(a=>film.init(...a),[W,H,fps,JSON.parse(readFileSync(dataFile,'utf8')),film,arg('quality','Ultra')])
  if(arg('plain',''))await p.evaluate(()=>{globalThis.plain=true})
- for(const s of shots.filter(s=>!only||only.split(',').includes(s.id))){
+ if(arg('list','')){const D=JSON.parse(readFileSync(dataFile,'utf8'));D.scout={};for(const q of arg('list').split(',')){const [key,min]=q.split(':');D.scout[key]=await p.evaluate(a=>film.list(...a),[key,+min]);console.log(key,D.scout[key].length,'moments')}writeFileSync(dataFile,JSON.stringify(D))}
+ else for(const s of shots.filter(s=>!only||only.split(',').includes(s.id))){
   const t0=Date.now(),n=Math.round(s.secs*fps);await p.evaluate(id=>film.start(id),s.id)
   if(still){for(const t of still.split('/'))writeFileSync(path.join(out,s.id+'-'+t+'.jpg'),Buffer.from(await p.evaluate(t=>film.still(t),+t*s.secs),'base64'));console.log(s.id,'stills',((Date.now()-t0)/1000).toFixed(0)+' s');continue}
   const file=path.join(out,s.id+'.h264');writeFileSync(file,'');for(let k=0;k<n;k+=15)appendFileSync(file,Buffer.from(await p.evaluate(m=>film.frames(m),Math.min(15,n-k)),'base64'));console.log(s.id,n,'pictures',((Date.now()-t0)/1000).toFixed(0)+' s')
  }
- if(!still)writeFileSync(path.join(out,'order.json'),JSON.stringify(shots.filter(s=>existsSync(path.join(out,s.id+'.h264'))).map(s=>({id:s.id,seconds:s.secs,level:s.level,build:s.build}))))
+ if(!still&&!arg('list',''))writeFileSync(path.join(out,'order.json'),JSON.stringify(shots.filter(s=>existsSync(path.join(out,s.id+'.h264'))).map(s=>({id:s.id,seconds:s.secs,level:s.level,build:s.build}))))
 }finally{await b.close();server.close()}
