@@ -28,6 +28,8 @@ export const levelOf=s=>s.event&&(events[s.event.k]?.red||events[s.event.k]?.mrc
 const tint=l=>[ink.good,ink.warn,ink.bad][l]
 // ------------------------------------------------------------------ small parts
 const fit=(g,t,w)=>{t=String(t);if(g.measureText(t).width<=w)return t;while(t.length>1&&g.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…'}
+/** Up to n lines. */
+const rowsOf=(g,t,x,y,n,lead,o)=>{g.font=F(o.s??20,o.w??500);let row='',k=0;const words=t.split(' ');words.forEach((q,i)=>{if(k<n-1&&g.measureText(row+' '+q).width>o.m){say(g,row,x,y+k++*lead,o);row=q}else row=row?row+' '+q:q;void i});say(g,row,x,y+k*lead,o)}
 const say=(g,t,x,y,{s=20,w=500,c=ink.text,a='left',m=1e9}={})=>{g.font=F(s,w);g.fillStyle=c;g.textAlign=a;g.textBaseline='alphabetic';g.fillText(fit(g,t,m),x,y)}
 const lines=(g,t,x,y,w,o,n=3)=>{g.font=F(o.s,o.w??500);const out=[];let l='';for(const q of String(t).split(' ')){if(l&&g.measureText(l+' '+q).width>w){out.push(l);l=q}else l=l?l+' '+q:q}out.push(l);out.slice(0,n).forEach((q,i)=>say(g,q+(i===n-1&&out.length>n?' …':''),x,y+i*o.s*1.35,{...o,m:w}));return min(n,out.length)*o.s*1.35}
 const box=(g,x,y,w,h,r=10,f=ink.panel,l=null)=>{g.beginPath();g.roundRect(x,y,w,h,r);if(f){g.fillStyle=f;g.fill()}if(l){g.strokeStyle=l;g.lineWidth=1.5;g.stroke()}}
@@ -175,8 +177,9 @@ export function drawReplay(g,W,H,q,t,{ghost=true,text=true,x0=null,k=null,play_=
  const row=(S,t)=>{const i=min(S.length-1,max(0,t/(S[1].t-S[0].t))),f=floor(i),u=i-f,A=S[f],B=S[min(S.length-1,f+1)];return {s:A.s+(B.s-A.s)*u,v:A.v+(B.v-A.v)*u,at:A.at.map((p,n)=>p&&B.at[n]?p.map((v,j)=>v+(B.at[n][j]-v)*u):p),t:min(t,end.t)}}
  const own={taxi:[4.7,1.96],bot:[.77,.6],humanoid:[.4,.55]}[sc.who],big=sc.who==='taxi'?1:1.5
  const car=(s,c,al)=>{g.globalAlpha=al;g.fillStyle=c;g.beginPath();g.roundRect(x0+(s-own[0])*k,Y-own[1]*big/2*k,own[0]*k,own[1]*big*k,.35*k);g.fill();g.globalAlpha=1}
- if(ghost&&b?.series){const r=row(b.series,t);car(r.s,'#c9d6d2',.28)}
- const r=row(S,t);if(sc.actorOwn!==true)car(r.s,ink[sc.who],1)
+ const still=(p,t)=>p?.hit?min(t,p.hit.t):t // the picture stands still at the contact
+ if(ghost&&b?.series){const r=row(b.series,still(b,t));car(r.s,'#c9d6d2',.28)}
+ const r=row(S,still(a,t));if(sc.actorOwn!==true)car(r.s,ink[sc.who],1)
  r.at.forEach((p,n)=>{if(!p)return;const x=x0+p[0]*k,y=Y-p[1]*k,who=sc.victim;g.fillStyle=who==='car'?'#9fb4c8':'#f3c15b';if(who==='car'||q.scenario==='brake'||q.scenario==='cutin'){g.beginPath();g.roundRect(x,y-.9*k,4.4*k,1.8*k,.3*k);g.fill()}else{g.beginPath();g.arc(x,y,max(4,(who==='cyclist'?.5:.36)*k),0,2*PI);g.fill()}void n})
  const hit=a.hit;if(hit&&t>=hit.t){g.strokeStyle=ink.bad;g.lineWidth=max(2,.12*k);const x=x0+(r.s)*k,yy=Y-(r.at[hit.i??0]?.[1]??0)*k*.7;for(let i=0;i<8;i++){const a=i/8*2*PI,q=min(1,(t-hit.t)*3);g.beginPath();g.moveTo(x+cos(a)*.4*k,yy+sin(a)*.4*k);g.lineTo(x+cos(a)*(.6+.8*q)*k,yy+sin(a)*(.6+.8*q)*k);g.stroke()}}
  if(text){say(g,sc.name,16,30,{s:22,w:650,m:W-180});say(g,`${(r.v*3.6).toFixed(0)} km/h   ${r.t.toFixed(1)} s`,W-16,30,{s:20,a:'right',c:ink.teal})}
@@ -195,7 +198,7 @@ export const sideColour={system:'#3987e5',holder:'#c98500',operator:'#9085e9',ot
 export function drawCauses(g,W,H,q,A){
  clear(g,W,H);const m=52;if(!q){say(g,'Causes, liability and measures',m,90,{s:36,w:650});return}
  const half=W*.5;say(g,'Causes',m,62,{s:32,w:650});say(g,'Share of the harm that each cause explains',m,94,{s:19,c:ink.soft});let y=126;for(const r of A.causes.slice(0,5)){say(g,r.text,m,y+20,{s:21,w:550,m:half-m-120});say(g,round(r.share*100)+' %',half-40,y+20,{s:23,w:650,a:'right'});bar(g,m,y+32,half-m-40,12,r.share,sideColour[r.side]);say(g,`${sides[r.side]}    ${r.law}`,m,y+66,{s:17,c:ink.dim,m:half-m-40});y+=(H-150)/5}
- say(g,'First view on liability',half+20,62,{s:32,w:650});say(g,'Engineering estimate, no legal advice',half+20,94,{s:19,c:ink.soft});y=126;for(const [who,law,why,part] of A.liability.rows.slice(0,4)){say(g,who,half+20,y+20,{s:21,w:650,m:W-half-260});say(g,part,W-m,y+20,{s:21,w:650,a:'right',c:ink.teal});say(g,law,half+20,y+44,{s:17,c:ink.info,m:W-half-m-20});say(g,why,half+20,y+66,{s:17,c:ink.soft,m:W-half-m-20});y+=84}
+ const tall=H>=740;say(g,'First view on liability',half+20,62,{s:32,w:650});say(g,'Engineering estimate, no legal advice',half+20,94,{s:19,c:ink.soft});y=126;for(const [who,law,why,part] of A.liability.rows.slice(0,4)){say(g,who,half+20,y+20,{s:21,w:650,m:W-half-260});say(g,part,W-m,y+20,{s:21,w:650,a:'right',c:ink.teal});say(g,law,half+20,y+44,{s:17,c:ink.info,m:W-half-m-20});rowsOf(g,why,half+20,y+66,tall?2:1,22,{s:17,c:ink.soft,m:W-half-m-20});y+=tall?106:84}
  y+=14;say(g,'Next steps',half+20,y+14,{s:25,w:650});y+=30;for(const r of A.measures.slice(0,floor((H-y)/34))){g.strokeStyle=r.done?ink.good:ink.warn;g.lineWidth=3;g.beginPath();if(r.done){g.moveTo(half+22,y+12);g.lineTo(half+28,y+18);g.lineTo(half+40,y+4)}else g.rect(half+23,y+4,14,14);g.stroke();say(g,r.what,half+52,y+19,{s:18,m:W-half-m-60});y+=34}
 }
 // ------------------------------------------------------------------ scenario room
@@ -206,7 +209,7 @@ export function drawLibrary(g,W,H,c,sel=0){
 /** What each release changed and what it brought. */
 export function drawReleases(g,W,H,c){
  clear(g,W,H);const m=50;head(g,'Software of the fleet',`Now ${c.versions[c.live].id}`,m,60,W-2*m);const V=c.versions.slice(-6);let y=104;const rh=(H-120)/6
- V.forEach(v=>{const s=v.shadow;box(g,m,y,W-2*m,rh-12,9,ink.panel,v===c.versions[c.live]?ink.teal:null);say(g,v.id,m+20,y+36,{s:27,w:700});say(g,{full:'whole fleet',rollout:'rollout '+round((v.share??0)*100)+' %',withdrawn:'withdrawn',grounded:'grounded',ended:'replaced'}[v.state]??v.state,m+20,y+62,{s:18,c:v.state==='withdrawn'?ink.bad:ink.soft});const change=(v.changes??[]).map(q=>`${ruleTable[q.key].text}: ${q.from} → ${q.to} ${ruleTable[q.key].unit}`);(change.length?change:v.notes??[]).slice(0,2).forEach((t,i)=>say(g,typeof t==='string'?t:t.text??'',m+210,y+34+i*27,{s:19,m:W-2*m-560,c:i?ink.soft:ink.text}));if(s)say(g,`${s.cases} cases: ${s.better??0} better, ${s.worse} worse`,W-m-20,y+36,{s:19,a:'right',c:s.worse?ink.bad:ink.good});y+=rh})
+ V.forEach(v=>{const s=v.shadow;box(g,m,y,W-2*m,rh-12,9,ink.panel,v===c.versions[c.live]?ink.teal:null);say(g,v.id,m+20,y+rh*.40,{s:27,w:700});say(g,{full:'whole fleet',rollout:'rollout '+round((v.share??0)*100)+' %',withdrawn:'withdrawn',grounded:'grounded',ended:'replaced'}[v.state]??v.state,m+20,y+rh*.70,{s:18,c:v.state==='withdrawn'?ink.bad:ink.soft});const change=(v.changes??[]).map(q=>`${ruleTable[q.key].text}: ${q.from} → ${q.to} ${ruleTable[q.key].unit}`);(change.length?change:v.notes??[]).slice(0,2).forEach((t,i)=>say(g,typeof t==='string'?t:t.text??'',m+210,y+rh*(.38+.32*i),{s:19,m:W-2*m-560,c:i?ink.soft:ink.text}));if(s)say(g,`${s.cases} stored cases: ${s.better??0} better, ${s.worse} worse`,W-m-20,y+rh*.40,{s:19,a:'right',c:s.worse?ink.bad:ink.good});y+=rh})
 }
 /** Exams and training of the operators. */
 export function drawTraining(g,W,H,c){

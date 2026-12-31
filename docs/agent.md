@@ -39,6 +39,7 @@ Results and lessons stay in `agent-data/` of the project folder. The copy does n
 | Train networks in the learning lab and in the halls, judge them | `train`, `evaluate`, `job` |
 | Own controllers and scenarios; files for other programs | `save`, `export` |
 | Convert a real drive video to an automotive camera | `convert` |
+| Run the operation center: robotaxis, delivery bots, humanoid robots and their operators | `operate` |
 | See a moment | `look` |
 | Learn over sessions | `recall`, `remember` |
 

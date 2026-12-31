@@ -6,9 +6,10 @@ import {duties,dutyById} from '../src/ops-law.js'
 import {prove} from '../src/ops-proof.js'
 import {analyse,report30,periodic,shapley} from '../src/ops-incident.js'
 import {cases,caseIds,play,point,firstRules,ruleTable} from '../src/ops-cases.js'
-import {heldOut,release,rulesOf} from '../src/ops-release.js'
+import {heldOut,regressions,release,rulesOf} from '../src/ops-release.js'
 import {halton,Rng} from '../src/ops-random.js'
 import {readConfig} from '../src/ops-config.js'
+import {capacity,curve,fleetFor,shift,shiftsFor} from '../src/ops-study.js'
 const sign={by:'O-1',sign:'ok'}
 const busy=new Center({taxis:30,bots:20,humanoids:10,operators:4,group:15,stress:12,seed:5});busy.advance(busy.t+4*DAY)
 test('same seed, same result; another seed, another result',()=>{
@@ -79,6 +80,10 @@ test('release: no stored case gets worse (limit R1), rules only get more careful
  const hits=r=>heldOut(40,9000).filter(q=>play(q.scenario,q.p,r).hit).length;assert.ok(hits(v.rules)<hits(c.versions[0].rules))
  assert.equal(c.config.rollout,true);assert.equal(v.state,'approval');c.advance(c.t+3.5*DAY);assert.ok(['full','withdrawn'].includes(v.state))
 })
+test('the gate looks at every stored case, not only at the newest of a kind',()=>{
+ const c=new Center({taxis:4,bots:2,humanoids:1,operators:1,group:8,seed:3}),r0=c.versions[0].rules;for(const q of heldOut(70,20000)){const x=play(q.scenario,q.p,r0);if(x.hit||x.near)c.library.push({...q,t:0,hit:x.hit&&{t:x.hit.t,v:x.hit.v}})}
+ const most=Math.max(...Object.values(Object.groupBy(c.library,q=>q.scenario)).map(l=>l.length));assert.ok(most>45,'most '+most);const v=release(c);assert.ok(v);assert.equal(v.shadow.cases,c.library.length);assert.deepEqual(regressions(c.library,r0,v.rules),[])
+})
 test('a bad release is withdrawn during the rollout',()=>{
  let tried=0;for(let seed=1;seed<4;seed++){const c=new Center({taxis:40,bots:28,humanoids:12,operators:4,group:20,stress:12,seed,rounds:0});c.advance(c.t+7.1*DAY);const v=c.versions[1];if(!v)continue;v.asks=3;tried++;c.advance(c.t+3*DAY);assert.equal(v.state,'withdrawn');assert.ok(c.systems.every(s=>s.version===0||s.update===0||!s.service),'all systems go back')}
  assert.ok(tried)
@@ -90,3 +95,24 @@ test('reports: critical events have a first notice and a 30-day report',()=>{
 test('every rule belongs to a scenario, every scenario has causes on both sides',()=>{const used=new Set(caseIds.flatMap(rulesOf));assert.deepEqual(Object.keys(ruleTable).filter(k=>!used.has(k)),[]);for(const id of caseIds)assert.ok(cases[id].causes.length>=2)})
 test('settings are checked',()=>{assert.throws(()=>readConfig({taxis:999}),/between/);assert.throws(()=>readConfig({nothing:1}),/Unknown/);assert.equal(readConfig({taxis:'7'}).taxis,7)})
 void release;void Rng;void WEEK
+// ------------------------------------------------------------ the study "how many systems for one operator"
+test('study: the 95 % range of the fitted line contains the known share in about 95 % of 80 repetitions, without bias',()=>{
+ const t=n=>1/(1+Math.exp(-(4.2-n/12))),N=[4,10,20,30,45,60],R=80;let hit=0;const bias=N.map(()=>0)
+ for(let s=1;s<=R;s++){const r=new Rng(s*7919);curve(N.map(n=>({n,pairs:Array.from({length:40},()=>{let k=0;for(let i=0;i<25;i++)if(r.u()<t(n))k++;return [25,k]})})),s,120).forEach((c,i)=>{if(c.low<=t(N[i])&&c.high>=t(N[i]))hit++;bias[i]+=(c.p-t(N[i]))/R})}
+ assert.ok(hit/R/N.length>.9,`range right in ${hit/R/N.length}`);for(const b of bias)assert.ok(Math.abs(b)<.006,`bias ${b}`)
+})
+test('study: capacity is the longest run of sizes that keep all limits, not one lucky size',()=>{
+ const q=(n,...bad)=>({n,ok:{L1:!bad.includes(1),L2:!bad.includes(2),L3:!bad.includes(3),L4:!bad.includes(4),L5:!bad.includes(5)}})
+ assert.deepEqual(capacity([q(4),q(8),q(12),q(16,3),q(20),q(24,1,3)]),{n:12,from:4,k:3,stop:['L3']})
+ assert.equal(capacity([q(4,5),q(8,5)]).n,0);assert.deepEqual(capacity([q(4,5),q(8,5)]).stop,['L5']);assert.equal(capacity([q(4,5),q(8,5)],['L1','L2','L3','L4']).n,8)
+ // every size gets the same number of system hours
+ assert.equal(shiftsFor(10,8000),100);assert.equal(shiftsFor(100,8000),20);assert.ok(shiftsFor(4,1e6)<=600)
+ assert.deepEqual(fleetFor(26),{taxis:12,bots:10,humanoids:4});for(const n of [4,7,33,120]){const f=fleetFor(n);assert.equal(f.taxis+f.bots+f.humanoids,n)}
+})
+test('study: one shift is the same every time, a larger group keeps the operator more busy',()=>{
+ const one=n=>shift({...fleetFor(n),operators:1,group:n,seed:3},{hours:4}),a=one(8),b=one(60);assert.deepEqual(one(8),a);assert.ok(b.busy[0]>a.busy[0]+.1,`${a.busy[0]} ${b.busy[0]}`);assert.ok(b.asked>a.asked)
+})
+test('events that come in groups belong to one part of the town: twice the fleet, about twice the events, not four times',()=>{
+ const per=n=>{let k=0,h=0;for(let s=1;s<=3;s++){const c=new Center({...fleetFor(n),operators:Math.ceil(n/20),group:20,seed:s,stress:3},{big:true,record:'light'});c.advance(c.t+DAY);k+=c.k.asked;h+=c.k.hours}return k/h}
+ const a=per(26),b=per(104);assert.ok(b/a<1.35&&b/a>.7,`requests per system hour ${a} and ${b}`)
+})

@@ -346,3 +346,7 @@ main:has(#panel:not([hidden])) #storyCard{display:none}
 #imagerCompare .shot{position:relative}
 #imagerCompare figcaption{margin-top:7px;font-size:13px;color:#b4c4c8}
 #imagerCompare figcaption b{display:block;color:#e9f1f1;font-size:15px}
+
+/* Eleven buttons in the header: on narrower windows the special areas show their icon only, so that nothing is cut off on the right. */
+@media(max-width:1860px){#scenarios,#rl,#garageLaunch,#runGraph,#gymLaunch{font-size:0;gap:0}}
+@media(max-width:1640px){#convertLaunch,#fleetLaunch{font-size:0;gap:0}}

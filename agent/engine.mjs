@@ -24,7 +24,7 @@ const tools={egoSize,wheelbase,navigation,lane,pedals:(e,a)=>e.body?pedals(e,a):
 export const see=()=>observer(tools)
 let ring=null;const theRing=()=>ring??=ncap.ncapMap().net
 // ---------------------------------------------------------------- scenario cases
-const run=await import(src('agent-run.js')),{scene,openCase,tidy,pack}=run
+const run=await import(src('agent-run.js')),{scene,openCase,prepare,tell,tidy,pack}=run
 export {scene}
 export const {places,parkingTasks}=run
 const pose=a=>[r2(a.x),r2(a.z),Math.round((a.h??0)*1000)/1000]
@@ -100,7 +100,7 @@ export function watcher(sim){
 }
 const who=(sim,id)=>{for(const l of [sim.cars,sim.people,sim.objects??[]]){const a=l.find(x=>x.id===id);if(a)return a.kind+' #'+id}return '#'+id}
 export async function drive({o,stack,code,policy,trace}){
- const sim=begin(o),own=await driver(stack,{tools,code,policy}),w=watcher(sim),track=[],commands=[]
+ await prepare(o);const sim=begin(o),own=await driver(stack,{tools,code,policy}),w=watcher(sim),track=[],commands=[]
  for(let i=0;i<o.seconds*60;i++){
   const base=pilot(sim),now=tidy(own?await own.command(sim,base)??base:base);if(trace)commands.push(pack(now));step(sim,now);w.tick()
   if(trace&&i%30===0)track.push([r1(sim.time),...pose(sim.ego),r1(sim.ego.v*3.6)])
@@ -117,12 +117,17 @@ const where=sim=>{const e=sim.ego;return e.site?.road?e.site.road:e.parking?'gar
 export function describe(sim){
  const e=sim.ego,o=observer(tools)(sim),n=navigation(e.s,e)
  return {t:r1(sim.time),kmh:r1(e.v*3.6),limit_kmh:Math.round(e.site?e.site.limit*3.6:n?.limit??50),road:where(sim),lane:o.lane?{offset:r2(o.lane.offset),heading_deg:r1(o.lane.heading*57.3),width:r2(o.lane.width)}:null,next:n?.text?{text:n.text,metres:Math.round(n.distance??0)}:null,signal:signalAhead(sim),contacts:sim.contacts,off_road:!!sim.site?.off,
-  near:o.objects.filter(a=>a.x>-15&&!(abs(a.y)>9&&abs(a.vx)+abs(a.vy)<.3)&&abs(a.y)<30).slice(0,8).map(a=>({id:a.id,kind:a.kind,ahead:r1(a.x),left:r1(a.y),kmh:r1(hypot(a.vx,a.vy)*3.6),closing_kmh:r1((e.v-a.vx)*3.6)}))}
+  near:o.objects.filter(a=>a.x>-15&&!(abs(a.y)>9&&abs(a.vx)+abs(a.vy)<.3)&&abs(a.y)<30).slice(0,8).map(a=>({id:a.id,kind:a.kind,ahead:r1(a.x),left:r1(a.y),kmh:r1(hypot(a.vx,a.vy)*3.6),closing_kmh:r1((e.v-a.vx)*3.6)})),...(sim.ops?{fleet:fleetOf(sim)}:{})}
+}
+// The fleet of the operation center in few words: what the desks see, and the systems next to the car.
+function fleetOf(sim){
+ const c=sim.ops.center,states={};for(const s of c.systems)states[s.state]=(states[s.state]??0)+1
+ return {states,done:{...c.k.done},contacts:c.k.contacts,open:[...c.tasks.values()].filter(t=>t.rank<=4).slice(0,6).map(t=>({sys:t.sys,kind:t.kind,seconds:Math.round(c.t-t.t0)})),near:[...sim.ops.units.values()].map(u=>({id:u.s.id,state:u.s.state,metres:Math.round(hypot(u.body.x-sim.ego.x,u.body.z-sim.ego.z)),kmh:r1(u.body.v*3.6)})).sort((a,b)=>a.metres-b.metres).slice(0,5),news:c.feed.slice(-3).map(f=>(f.sys?f.sys+': ':'')+f.text)}
 }
 function signalAhead(sim){const e=sim.ego,net=sim.world?.net,L=e.site?.lane!=null&&net?net.lanes[e.site.lane]:null;if(!L||L.junction||!L.gate||!sim.site.path.length)return null;const via=net.lanes[sim.site.path[0]],c=via?.junction!=null?lightOf(L.gate,via.arm,sim.time):null;return c?{light:c,metres:Math.round(L.length-e.site.m)}:null}
 const TOWARD={left:-1,right:1}
 function act(sim,a,commands){
- const w=watcher(sim),n=Math.round((a.seconds??2)*60);let why='time'
+ const w=watcher(sim),n=Math.round((a.seconds??2)*60);let why='time',said=null
  if(TOWARD[a.lane]&&sim.site)sim.site.wish=TOWARD[a.lane]
  for(let i=0;i<n;i++){
   const base=pilot(sim),cmd={...base},v=sim.ego.v
@@ -131,14 +136,17 @@ function act(sim,a,commands){
   if(a.throttle!==undefined||a.brake!==undefined){cmd.throttle=a.throttle??0;cmd.brake=a.brake??0}
   if(a.steer!==undefined)cmd.steer=-a.steer
   if(a.reverse!==undefined)cmd.reverse=a.reverse
-  const c0=sim.contacts,now=tidy(cmd);commands?.push(pack(now));step(sim,now);w.tick()
+  if(a.fleet&&i===0)cmd.ops=a.fleet
+  const c0=sim.contacts,now=tidy(cmd);if(now.ops)said=tell(sim,now)
+  commands?.push(pack(now));step(sim,now);w.tick()
   if(sim.contacts>c0){why='contact';break}
   if(a.until==='stop'&&abs(sim.ego.v)<.05&&i>10){why='stopped';break}
  }
- return {why,...w.result()}
+ return {why,...(said?{fleet:said}:{}),...w.result()}
 }
 /** One call: opens the world or plays it again from its recipe when this process does not hold it, then acts. */
-export function world({key,o,acts,next,trace}){
+export async function world({key,o,acts,next,trace}){
+ await prepare(o)
  let w=open.get(key)
  if(!w||w.n!==acts.length){w={sim:begin(o),n:0,commands:[]};for(const a of acts){act(w.sim,a,w.commands);w.n++}open.set(key,w)}
  const did=next?act(w.sim,next,w.commands):null;if(next)w.n++

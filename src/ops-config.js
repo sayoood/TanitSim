@@ -13,6 +13,7 @@ export const settings=[
  S('teamwork','Who answers a request','crew','own',{options:{own:'Only the own operator',pool:'The first free operator'}}),
  S('confirm','Confirm each mission by hand','crew',true),
  S('rounds','Seconds between two looks at a system','crew',180,{min:0,max:1200,step:10,note:'0: no rounds. The law asks for no permanent watching'}),
+ S('selfcheck','Systems find hidden faults alone','crew',false,{note:'On: a self-check compares the sensors all the time. Then nobody has to look for hidden faults'}),
  S('skill','Skill of the operators','crew',1,{min:.6,max:1.4,step:.05,note:'1.2 is 20 % faster'}),
  S('tired','Operators get tired','crew',true),
  S('breaks','Break every … minutes','crew',120,{min:30,max:480,step:10,src:'assumption'}),
@@ -31,13 +32,14 @@ export const settings=[
  S('seed','Seed','world',1,{min:1,max:9999,step:1})
 ]
 export const defaults=Object.fromEntries(settings.map(s=>[s.key,s.value]))
-export function readConfig(o={}){
+/** big: studies in fast mode may use more systems than the yard of the hall has places for. */
+export function readConfig(o={},big=false){
  const c={...defaults}
  for(const s of settings){
   let v=o[s.key];if(v==null)continue
   if(s.options){if(!(v in s.options))throw Error(`${s.key} must be one of ${Object.keys(s.options).join(', ')}`)}
   else if(typeof s.value==='boolean')v=v===true||v==='true'||v===1
-  else{v=+v;if(!Number.isFinite(v))throw Error(`${s.key} must be a number`);if(v<s.min||v>s.max)throw Error(`${s.key} must be between ${s.min} and ${s.max}`)}
+  else{v=+v;if(!Number.isFinite(v))throw Error(`${s.key} must be a number`);const top=s.max*(big&&['taxis','bots','humanoids','operators','group'].includes(s.key)?20:1);if(v<s.min||v>top)throw Error(`${s.key} must be between ${s.min} and ${top}`)}
   c[s.key]=v
  }
  for(const k of Object.keys(o))if(!(k in defaults)&&!['start','mode'].includes(k))throw Error('Unknown setting '+k)

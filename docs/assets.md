@@ -178,3 +178,18 @@ No picture, model or video was downloaded.
 |---|---|---|
 | `docs/report-agent/figures/page.jpg` | **own rendering**: the page of the agents with a run in 3D. A plain grey stands for the texture `streetRough.png`, whose rights are not confirmed | `agent.html` |
 | `docs/report-agent/figures/fig-*.pdf` | own charts from `docs/notes-agent/data/` | `tools/agent-report.py` |
+
+## Operation center (`ops.html`, `docs/report-ops/`)
+
+No picture, model or video was downloaded for this hall. The taxi, the bot and the hall are our own designs. Their sizes follow published data of real systems; no real product was copied.
+
+| File | Made from | By |
+|---|---|---|
+| `public/ops-taxi.glb`, `ops-taxi-low.glb` | **own model**: TanitTaxi, a small bus for four guests | `tools/ops-taxi.py`, Blender |
+| `public/ops-bot.glb`, `ops-bot-low.glb` | **own model**: TanitBot, a delivery robot with six wheels | `tools/ops-bot.py`, Blender |
+| `public/ops-hall.glb`, `ops-desk.glb` | **own model**: building, rooms and desks | `tools/ops-hall.py`, `tools/ops-hall-pack.py`, Blender |
+| `public/ops-hall-light.webp` | **own calculation**: light of the hall | `tools/ops-hall-light.py`, Blender Cycles |
+| Humanoid robots in the fleet | Unitree G1 and H1, see robots above | `src/robots.js` |
+| `src/ops-town-table.js` | **own measurement**: ways and times between the stops in TaniWorld | `tools/ops-town-table.mjs` |
+| `docs/report-ops/figures/pic-*.jpg` | **own renderings** of the running page. A plain grey stands for the texture `streetRough.png`, whose rights are not confirmed | `tools/ops-film.mjs` |
+| `docs/report-ops/figures/fig-*.pdf` | own charts from `docs/report-ops/results/` | `tools/ops-report.py` |

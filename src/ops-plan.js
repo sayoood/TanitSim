@@ -10,6 +10,9 @@ export const bays=[]
 for(let i=0;i<24;i++){const x=X0+39-i*3.4+.1-(i>11?1.0:0);bays.push({x,y:1116.8,h:-PI/2,row:'B'})}
 for(let i=0;i<24;i++){const x=X0-39+i*3.4-.1+(i>11?1.0:0);if(x<X0-8.4||x>X0+14)bays.push({x,y:1105.2,h:PI/2,row:'A'})}   // the others lie behind the gate junction
 export const CANOPY={x0:X0-43,x1:X0+43,y0:1101.6,y1:1120.4,h:4.6}
+// Two places in each row have a column of the roof beside them, 1.1 m from the middle: too narrow for the taxi, they stay empty
+export const columns=[-42,-21,.0,21,42]
+for(const b of bays)b.tight=columns.some(x=>Math.abs(X0+x-b.x)<1.6)
 // Docks at the front of the hall: bots west of the door, humanoids east of it
 export const docks={bot:[],humanoid:[]}
 // The second row stands on the gaps of the first, so that everybody can drive out forwards
@@ -38,6 +41,6 @@ export function walls(){
  const {x0,x1,y0,y1}=hallBox,c=(x0+x1)/2,t=.5,d=DOOR.w/2,h=HALL.h
  const out=[[c,y1,HALL.w,t,h,'building'],[x0,(y0+y1)/2,t,HALL.d,h,'building'],[x1,(y0+y1)/2,t,HALL.d,h,'building'],[(x0+c-d)/2,y0,c-d-x0,t,h,'building'],[(x1+c+d)/2,y0,x1-c-d,t,h,'building'],[c,y0+.1,DOOR.w,.12,3,'building']]
  for(const b of bays)if(b.row==='B')out.push([b.x,1111,.55,.45,1.8,'pump'])
- for(const x of [-42,-21,.0,21,42])for(const y of [1103.4,1118.6])out.push([X0+x,y,.34,.34,CANOPY.h,'pole'])
+ for(const x of columns)for(const y of [1103.4,1118.6])out.push([X0+x,y,.34,.34,CANOPY.h,'pole'])
  return out
 }

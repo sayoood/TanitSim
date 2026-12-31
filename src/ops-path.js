@@ -47,7 +47,21 @@ export function taxiPath(w,from,to){
    pts.push([p.x,p.z,p.y,p.h+.35*atan(slope),i,m,near>.15?min(lim,2.6):lim,0])}
   done+=b-a})
  if(dock)for(const p of dock.line.slice(1))pts.push([p[0],p[1],p[2],p[3],-1,0,1.5,0])
- return finish(pts,{gates,seq,cusp,kind:'taxi',side:1.7,dec:1.35})
+ const P=finish(pts,{gates,seq,cusp,kind:'taxi',side:1.7,dec:1.35})
+ // Zebra crossings on the way: a taxi waits before them, never on them (§ 26 StVO). front: last place of the front bumper.
+ P.walks=crossings(O,P,pts);for(const g of gates){const S=P.S[g.i];for(const q of P.walks)if(q.s<S&&q.s>S-13)g.stop=max(g.stop,S-q.front)}
+ return P
+}
+function crossings(O,P,pts){
+ const F=O.foot,out=[],n=pts.length;let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const p of pts){x0=min(x0,p[0]);x1=max(x1,p[0]);z0=min(z0,p[1]);z1=max(z1,p[1])}
+ for(const e of F.edges){
+  if(!e.cross)continue;const a=onPath(e,0),b=onPath(e,e.length);if(max(a.x,b.x)<x0-2||min(a.x,b.x)>x1+2||max(a.z,b.z)<z0-2||min(a.z,b.z)>z1+2)continue
+  const dx=b.x-a.x,dz=b.z-a.z,L=hypot(dx,dz)||1;let was=null
+  for(let i=0;i<n;i++){const p=pts[i],t=((p[0]-a.x)*dx+(p[1]-a.z)*dz)/L,d=((p[0]-a.x)*dz-(p[1]-a.z)*dx)/L
+   if(was!=null&&was*d<=0&&t>-.5&&t<L+.5&&abs(was-d)<2){const s=P.S[i],w=(e.w??1.6)/2;if(!out.length||abs(out.at(-1).s-s)>1)out.push({s,front:s-w-.7,back:s+w+.4,lane:p[4]})}
+   was=d}
+ }
+ return out.sort((a,b)=>a.s-b.s)
 }
 function finish(pts,o){
  const n=pts.length,F=()=>new Float64Array(n),P={n,X:F(),Z:F(),Y:F(),H:F(),T:F(),K:F(),V:F(),S:F(),M:F(),L:new Int32Array(n),R:new Uint8Array(n),...o}
@@ -115,7 +129,7 @@ export function worldTown(w,area='de'){
  const list=[depot,...O.stops.filter(s=>inArea(s.region)&&laneRoute(w,loop,30,s.lane,s.m)&&laneRoute(w,s.lane,s.m,loop,60)).map(s=>({...s,name:s.label}))]
  const node=s=>s.bay?[loop,60]:[s.lane,s.m]
  const dist=list.map((a,i)=>list.map((b,j)=>i===j?0:Math.round(laneRoute(w,...node(a),...node(b)).cost)))
- const slow=(l,i,j)=>dist[i][j]/vTaxi+14+(list[i].bay||list[j].bay?22:0);void net
+ const slow=(l,i,j)=>dist[i][j]/vTaxi+22+(list[i].bay||list[j].bay?22:0);void net
  const taxi={stops:list,dist,time:dist.map((r,i)=>r.map((d,j)=>d?slow(null,i,j):0)),depot:0,charge:0}
  // pavements: 20 places far from each other
  const own=F.edges.at(-1),reach=new Set([F.home]),st=[F.home];while(st.length){const n=st.pop();for(const e of F.nodes[n].links){const q=F.edges[e],b=q.a===n?q.b:q.a;if(!reach.has(b)){reach.add(b);st.push(b)}}}
@@ -123,6 +137,11 @@ export function worldTown(w,area='de'){
  while(next&&pick.length<N){pick.push(next);let best=-1;next=null;for(const s of all){if(pick.includes(s))continue;const d=min(...pick.map(p=>hypot(p.x-s.x,p.z-s.z)));if(d>best){best=d;next=s}}}
  const fd={name:'Operation center',edge:own.i,m:own.length,x:F.nodes[F.home].x,z:F.nodes[F.home].z,y:F.nodes[F.home].y,region:'ops',home:true},fl=[fd,...pick.map(s=>({...s,name:s.label}))]
  const fdist=fl.map((a,i)=>fl.map((b,j)=>i===j?0:Math.round(footRoute(F,a.edge,a.m,b.edge,b.m).cost)))
- return {name:'TaniWorld',taxi,foot:{stops:fl,dist:fdist,time:fdist.map(r=>r.map(d=>d?d/1.22+12:0)),depot:0,charge:0}}
+ return {name:'TaniWorld',taxi,foot:{stops:fl,dist:fdist,time:fdist.map(r=>r.map(d=>d?d/1.22+12:0)),depot:0,charge:0,pace:{bot:.82}}}
+}
+/** The same as plain data: names, places, distances and seconds. */
+export function tableOf(w){
+ const t=worldTown(w),one=q=>({stops:q.stops.map(s=>({name:s.name,x:+s.x.toFixed(1),z:+s.z.toFixed(1),region:s.region})),dist:q.dist,time:q.time.map(r=>r.map(v=>+v.toFixed(1))),depot:q.depot,charge:q.charge,...(q.pace?{pace:q.pace}:{})})
+ return {name:t.name,taxi:one(t.taxi),foot:one(t.foot)}
 }
 void pointOn;void sign;void floor

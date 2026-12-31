@@ -14,6 +14,7 @@ How to get an answer with few calls.
 | drive in a town | `drive {"place": "Little Germany", "seeds": [1,2,3]}` |
 | act yourself | `world {"do": "open", "place": "Ring Motorway"}` |
 | train and judge a network | `train {"task": "ebrake"}`, `evaluate {"model": "model-..."}` |
+| run a fleet of robotaxis, bots and humanoids | `operate {"do": "run"}`, guide `operations` |
 | convert a real video | `convert {"source": "phone", "file": "..."}` |
 
 Rules that save work:

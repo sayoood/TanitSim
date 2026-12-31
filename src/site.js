@@ -29,7 +29,8 @@ export const siteZones=[
  {name:'Off-road Park',site:'ring',from:['Forest trail',1,24],tag:'Hills, mud and rock · Trail driving',scenario:true,region:'offroad',quiet:true},
  {name:'My Map',site:'map',tag:'OpenDRIVE map from the scenario editor',scenario:true,region:'map'},
  {name:'TanitRLGym',site:'ring',from:['Gym access',1,6],tag:'Robot hall · 320 learning drivers',scenario:true,region:'gym',speed:5},
- ...realZones
+ ...realZones,
+ {name:'Operation Center',site:'ring',from:['Waldweg',-1,12],tag:'Robotaxis, delivery bots and humanoid robots in town',scenario:true,region:'de',fleet:{taxis:12,bots:10,humanoids:4,taxiDemand:5,botDemand:4,walkDemand:6}}
 ]
 const worlds=new Map()
 // Compiled worlds are immutable and shared by all simulations of a process.

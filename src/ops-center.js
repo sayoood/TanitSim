@@ -5,7 +5,7 @@ import {Rng,halton,quantile,hash} from './ops-random.js'
 import {readConfig,tasks} from './ops-config.js'
 import {events,proposals} from './ops-events.js'
 import {cases,caseIds,play,point,unit,severity,firstRules} from './ops-cases.js'
-import {gridTown,kindTown,geo} from './ops-town.js'
+import {taniTown,kindTown,geo} from './ops-town.js'
 import {sha256} from './ops-sha.js'
 import {reportable} from './ops-law.js'
 import {release,versionName} from './ops-release.js'
@@ -34,22 +34,24 @@ export class FastMover{
 }
 export class Center{
  constructor(config={},o={}){
-  this.config=readConfig(config);const cfg=this.config
-  this.town=o.town??gridTown();this.full=o.record!=='light';this.t=o.start??6*HOUR;this.from=this.t
+  this.config=readConfig(config,o.big);const cfg=this.config
+  this.town=o.town??taniTown();this.full=o.record!=='light';this.t=o.start??6*HOUR;this.from=this.t
   const S=cfg.seed*7919
   this.rng={demand:new Rng(S+1),event:new Rng(S+2),crew:new Rng(S+3),travel:new Rng(S+4),weather:new Rng(S+5),release:new Rng(S+6)}
   this.heap=[];this.n=0;this.tasks=new Map();this.taskN=0;this.missionN=0;this.caseN=0
   this.waiting=[];this.cases=[];this.library=[];this.feed=[];this.reports=[];this.scenarioIndex=Object.fromEntries(caseIds.map(k=>[k,o.scenarioStart??17]));this.burst=0
   this.versions=[{id:versionName(0),rules:{...firstRules,...(o.rules??{})},t:this.t,state:'full',share:1,notes:['First version'],defect:null,asks:1,pace:1,stats:stat(),check:hash(JSON.stringify(firstRules))}]
   this.live=0;this.grounded=new Set()
-  this.k={first:{red:[],amber:[]},wait:[],orient:[],work:[],silent:[],wrong:0,veto:0,released:0,done:{taxi:0,bot:0,humanoid:0},cancelled:{},pickup:[],contacts:0,near:0,critical:0,events:{},severity:{},km:0,hours:0,mrc:0,refused:0,alone:0,asked:0,late:0,talkFirst:[]}
+  this.k={first:{red:[],amber:[]},wait:[],orient:[],work:[],silent:[],wrong:0,wrongP:0,veto:0,released:0,done:{taxi:0,bot:0,humanoid:0},cancelled:{},pickup:[],contacts:0,near:0,critical:0,events:{},severity:{},km:0,hours:0,mrc:0,refused:0,alone:0,asked:0,late:0,talkFirst:[]}
   this.weather={kind:cfg.weather==='auto'?'clear':cfg.weather,plan:null}
   this.systems=[];for(const kind in kinds)for(let i=0;i<cfg[kinds[kind].count];i++)this.systems.push(this.system(kind,i))
   this.byId=new Map(this.systems.map(s=>[s.id,s]))
+  // who is free, for each kind: big fleets would spend all their time looking for it
+  this.order=new Map(this.systems.map((s,i)=>[s,i]));this.idle={};this.ofKind={};for(const kind in kinds){this.ofKind[kind]=this.systems.filter(s=>s.kind===kind);this.idle[kind]=new Set(this.ofKind[kind].filter(s=>s.state==='free'||s.state==='parking'))}
   this.crew=Array.from({length:cfg.operators},(_,i)=>this.operator(i))
   this.group()
   this.mover=o.mover?.(this)??new FastMover(this)
-  for(const s of this.systems)this.begin(s,o.ready)
+  for(const s of this.systems)this.begin(s,o.ready,o.rolling)
   for(const kind in kinds)if(cfg[kinds[kind].count])this.at(this.rng.demand.exp(this.lambda(kind)||1/600),'reserve',null,kind)
   if(cfg.weather==='auto')this.at(HOUR*(1+3*this.rng.weather.u()),'forecast',null)
   this.at(300,'plan',null);this.at(cfg.releaseDays*DAY,'release',null);this.at(cfg.breaks*60,'relief',null)
@@ -92,9 +94,13 @@ export class Center{
   const dt=this.t-s.since
   if(s.moving){s.moving=0}
   if(s.service){s.hours+=dt/HOUR;this.k.hours+=dt/HOUR;s.soc=max(.02,s.soc-dt/HOUR*kinds[s.kind].idle/kinds[s.kind].battery)}
-  s.state=state;s.since=this.t;s.seq++
+  s.state=state;s.since=this.t;s.seq++;const idle=this.idle[s.kind];if(state==='free'||state==='parking')idle.add(s);else idle.delete(s)
  }
- begin(s,ready){s.seq++;if(ready){s.checked=this.t;s.sign={t:this.t,by:'Check team',ok:true};this.enter(s)}else{this.set(s,'check');this.at((s.index*1.5+kinds[s.kind].check)*60,'checked',s)}}
+ /** Out of service. The time until now still counts. */
+ out(s){if(s.service){this.set(s,s.state);s.service=false}}
+ // In the morning the check team signs one system after the other. A big fleet has more teams, so that all are ready within an hour.
+ // rolling: the center has been working for days, the daily checks are spread evenly over the day.
+ begin(s,ready,rolling){s.seq++;const many=this.config[kinds[s.kind].count];if(ready){s.checked=this.t-(rolling?(s.index+.5)/many*21*HOUR:0);s.sign={t:this.t,by:'Check team',ok:true};this.enter(s)}else{this.set(s,'check');this.at((s.index*min(1.5,45/many)+kinds[s.kind].check)*60,'checked',s)}}
  on_checked(s){
   s.checked=this.t;s.use++
   const bad=this.rng.event.u()<.006||!!s.silent
@@ -121,7 +127,7 @@ export class Center{
  // ------------------------------------------------------------ missions
  on_reserve(_,kind){
   this.at(this.rng.demand.exp(this.lambda(kind)||1/600),'reserve',null,kind)
-  if(!this.systems.some(s=>s.kind===kind&&s.service))return
+  if(!this.ofKind[kind].some(s=>s.service))return
   this.reserve(kind)
  }
  reserve(kind,from=null,to=null,who=null){
@@ -137,9 +143,10 @@ export class Center{
  assign(){
   for(let i=0;i<this.waiting.length;i++){
    const m=this.waiting[i],T=kindTown(this.town,m.kind);let best=null,cost=1e9
-   for(const s of this.systems){
-    if(s.kind!==m.kind||!s.service||s.mission||!['free','parking'].includes(s.state)||s.soc<kinds[s.kind].reserve+.08||s.locked)continue
-    const d=T.dist[s.place][m.from];if(d<cost){cost=d;best=s}
+   for(const s of this.idle[m.kind]){
+    if(!s.service||s.mission||s.soc<kinds[s.kind].reserve+.08||s.locked)continue
+    // equal distance: the one with the lower number
+    const d=T.dist[s.place][m.from];if(d<cost||d===cost&&best&&this.order.get(s)<this.order.get(best)){cost=d;best=s}
    }
    if(!best)continue
    this.waiting.splice(i--,1);this.give(best,m)
@@ -157,7 +164,7 @@ export class Center{
   const T=kindTown(this.town,s.kind);s.stage=stage;this.set(s,stage)
   const dist=T.dist[s.place][to],v=this.versions[s.version]
   if(!dist){this.on_arrive(s,true);return}
-  s.leg={from:s.place,to,dist,done:0,time:T.time[s.place][to]*this.slow(s)*this.rng.travel.lognormal(1,.1),start:this.t};this.travel(s);void v
+  s.leg={from:s.place,to,dist,done:0,time:T.time[s.place][to]*(T.pace?.[s.kind]??1)*this.slow(s)*this.rng.travel.lognormal(1,.1),start:this.t};this.travel(s);void v
  }
  slow(s){const w=this.weather.kind,r=this.versions[s.version].rules;return (w==='rain'?1+(1-r.wet)*.8+.05:w==='snow'?1.45:w==='fog'?1.25:1)*(s.degraded?1.25:1)*this.versions[s.version].pace}
  travel(s){s.moving=1;s.moved=this.t;this.mover.go(s)}
@@ -198,7 +205,7 @@ export class Center{
   const due=this.t-s.checked>22*HOUR||this.t-s.inspected>89*DAY,low=s.soc<.3||(s.soc<.55&&this.hour>1&&this.hour<5),update=s.update!=null&&s.update!==s.version,home=due||low||s.degraded||update||this.weather.hold
   if(home&&s.place!==T.depot){s.stage='home';this.stage(s,'home',T.depot);return}
   if(home){
-   s.service=s.service&&!due
+   if(due)this.out(s)
    if(update){this.set(s,'update');this.at(6*60,'updated',s);return}
    if(this.t-s.inspected>89*DAY){this.toWorkshop(s,3*HOUR,'Full inspection after 90 days');s.inspected=this.t;return}
    if(s.degraded){this.set(s,'cleaning');this.at(8*60,'cleaned',s);return}
@@ -214,7 +221,9 @@ export class Center{
  on_charged(s){s.soc=.95;this.set(s,'free');this.next(s)}
  on_cleaned(s){s.degraded=null;this.stamp(s,'sensors cleaned');this.set(s,'free');this.next(s)}
  on_updated(s){s.version=s.update;s.update=null;this.stamp(s,'software '+this.versions[s.version].id);this.set(s,'free');this.enter(s)}
- toWorkshop(s,time,why){s.seq++;s.service=false;s.home=true;const T=kindTown(this.town,s.kind);s.place=T.depot;s.x=T.stops[T.depot].x;s.z=T.stops[T.depot].z;s.leg=null;if(s.mission){this.lose(s,why)}this.set(s,'workshop');s.why=why;this.say('info',why,s);this.at(time*this.rng.travel.range(.7,1.5),'repaired',s)}
+ toWorkshop(s,time,why){s.seq++;this.out(s);s.home=true;const T=kindTown(this.town,s.kind);s.place=T.depot;s.x=T.stops[T.depot].x;s.z=T.stops[T.depot].z;s.leg=null;if(s.mission){this.lose(s,why)}this.set(s,'workshop');s.why=why;this.say('info',why,s);this.at(time*this.rng.travel.range(.7,1.5),'repaired',s)}
+ /** A system that cannot free itself after several answers of the operator: the service team brings it back. */
+ fetch(s,why){this.k.teams=(this.k.teams??0)+1;this.k.fetched=(this.k.fetched??0)+1;this.toWorkshop(s,.4*HOUR,why)}
  on_repaired(s){s.silent=null;s.degraded=null;s.locked=null;s.why=null;this.stamp(s,'repair signed');this.set(s,'check');this.at(kinds[s.kind].check*60,'checked',s)}
  lose(s,why){const m=s.mission;if(!m)return;m.state='ended early';this.refuse(m,why);s.mission=null}
  // ------------------------------------------------------------ hazards
@@ -229,7 +238,8 @@ export class Center{
   if(s.fateTrip&&s.stage==='trip'){k=s.fateTrip;s.fateTrip=null}else k=this.rng.event.weighted(s.w??(this.hazard(s),s.w),q=>q[1])[0]
   s.moving=0;s.resume='travel'
   if(events[k].critical)this.critical(s);else this.happen(s,k)
-  if(events[k].burst){this.burst=min(6,this.burst*exp(-(this.t-(this.burstT??this.t))/900)+1.5);this.burstT=this.t}
+  // One blocked road raises the risk only in its own part of town: a fleet above 26 systems drives in a larger town.
+  if(events[k].burst){this.burst=min(6,this.burst*exp(-(this.t-(this.burstT??this.t))/900)+1.5*min(1,26/this.systems.length));this.burstT=this.t}
  }
  go(s){ // continue after an event
   s.event=null;const r=s.resume;s.resume=null
@@ -280,7 +290,7 @@ export class Center{
   const {id,p,from}=forced??this.pickCase(s),v=this.versions[s.version],q=play(id,p,v.rules,{series:false});this.k.critical++;v.stats.critical++
   const sev=severity(id,q),c={id:'C-'+String(++this.caseN).padStart(4,'0'),t:this.t,sys:s.id,kind:s.kind,scenario:id,p,from,version:v.id,rules:v.rules,hit:q.hit&&{t:q.hit.t,v:q.hit.v,side:q.hit.side,place:q.hit.place},kmh:+q.v.toFixed(1),gap:+q.gap.toFixed(2),ttc:q.ttc===Infinity?null:+q.ttc.toFixed(2),dec:+q.dec.toFixed(1),harm:q.harm,severity:sev,near:q.near,active:true,stage:s.stage??s.state,mission:s.mission?.id??null,passengers:s.kind==='taxi'&&['trip','leaving'].includes(s.stage)?s.mission?.party??0:0,weather:this.weather.kind,light:this.light,x:s.x,z:s.z,silent:s.silent?.what??null,degraded:s.degraded}
   this.stamp(s,'emergency manoeuvre',c.id);s.resume??='travel'
-  if(q.hit||q.near){c.data=this.thirteen(s,c);this.library.push(c);if(this.library.length>(this.full?900:500))this.library.splice(0,1)}
+  if(q.hit||q.near){c.data=this.thirteen(s,c);this.library.push(c);if(this.library.length>(this.full?900:500))this.library.splice(max(0,this.library.findIndex(q=>!q.hit)),1)} // when it is full, the oldest case without contact goes first
   if(q.hit){
    this.k.contacts++;v.stats.contacts++;v.stats.harm+=q.harm;this.k.severity[sev]=(this.k.severity[sev]??0)+1
    this.cases.push(c);c.state='open';s.seq++;s.locked=c.id;this.set(s,'contact');this.mover.hold?.(s,'contact',c)
@@ -306,7 +316,7 @@ export class Center{
   this.at(dt,'plan',null)
   for(const s of this.systems){
    if(!s.service||s.locked)continue
-   if(!s.silent&&r.u()<events.silent.h[s.kind]*st*dt/HOUR){const what=r.pick(['camera slightly out of place','wheel sensor drifts','lidar loses points','clock of a sensor late']);s.silent={t:this.t,what};this.k.events.silent=(this.k.events.silent??0)+1;this.at(r.exp(1/(this.config.watch?35:2700)),'auto',null,s.id)}
+   if(!s.silent&&r.u()<events.silent.h[s.kind]*st*dt/HOUR){const what=r.pick(['camera slightly out of place','wheel sensor drifts','lidar loses points','clock of a sensor late']);s.silent={t:this.t,what};this.k.events.silent=(this.k.events.silent??0)+1;this.at(r.exp(1/(this.config.selfcheck?35:2700)),'auto',null,s.id)}
    if(r.u()<events.link.h[s.kind]*st*dt/HOUR*(1+12*(1-this.config.link)))this.linkLost(s)
    if(r.u()<events.attack.h[s.kind]*st*dt/HOUR){this.k.events.attack=(this.k.events.attack??0)+1;this.command({kind:'goal',sys:s.id,by:'unknown sender',sign:null})}
    if(this.weather.kind==='storm'&&s.kind!=='humanoid'&&s.moving&&!s.event&&r.u()<.5){s.seq++;s.resume='travel';this.mover.stop?.(s);if(this.mover instanceof FastMover)this.part(s);this.happen(s,'odd')}
@@ -328,7 +338,9 @@ export class Center{
  // ------------------------------------------------------------ weather
  on_forecast(){
   const r=this.rng.weather,w=weathers[this.weather.kind],list=Object.entries(w.next),next=r.weighted(list,q=>q[1])[0]
-  this.weather.plan={kind:next,t:this.t+30*60};if(next==='storm'){this.weather.hold=true;this.say('amber','Storm in 30 minutes: no new missions, systems drive home')}
+  this.weather.plan={kind:next,t:this.t+30*60};if(next==='storm'){this.weather.hold=true;
+   // also the missions that still wait: else half of a busy fleet is on the road when the storm comes, and all ask at once
+   for(const m of this.waiting.splice(0)){m.state='refused';this.refuse(m,'weather')}this.say('amber','Storm in 30 minutes: no new missions, systems drive home')}
   this.at(30*60,'weather',null,next)
  }
  on_weather(_,kind){this.weather={kind,plan:null,hold:kind==='storm'};if(kind==='storm'||kind==='snow')this.burst=max(this.burst,3),this.burstT=this.t;this.say('info','Weather: '+kind);const [a,b]=weathers[kind].h;this.at(max(600,this.rng.weather.range(a,b)*HOUR-30*60),'forecast',null);if(kind!=='storm')for(const s of this.systems)if(s.state==='free')this.next(s)}
@@ -344,7 +356,8 @@ export class Center{
   if(!o.human)this.work(o)
   return t
  }
- load(o,t){return (o.task&&o.task.rank<=t.rank+1?1:0)+o.queue.filter(q=>q.rank<=t.rank).length}
+ // How long is the line in front of this request? A task that it may interrupt does not count.
+ load(o,t){return (o.task&&!gives(o.task,t)?1:0)+o.queue.filter(q=>q.rank<=t.rank).length}
  drop(t){this.tasks.delete(t.id);const o=this.crew.find(c=>c.id===t.op);if(o.task===t){this.account(o);o.task=null;o.seq++;this.work(o)}else{const i=o.queue.indexOf(t);if(i>=0)o.queue.splice(i,1)}}
  account(o){const d=this.t-o.since;if(o.task){o.busy+=d;o.recent+=d}}
  tired(o){
@@ -360,7 +373,7 @@ export class Center{
   const top=o.queue[0]
   if(o.task){
    // An important request interrupts paper work and rounds, not another request.
-   if(!top||!(o.task.rank>=5&&top.rank<=4)&&!(top.red&&!o.task.red&&o.task.rank>=4))return
+   if(!top||!gives(o.task,top))return
    const t=o.task;this.account(o);o.task=null;o.seq++
    if(t.kind!=='round'){t.left=max(1,t.until-this.t);t.key=t.rank*1e9+t.t0;let i=o.queue.length;while(i>0&&o.queue[i-1].key>t.key)i--;o.queue.splice(i,0,t)}
   }
@@ -411,6 +424,8 @@ export class Center{
    const list=proposals[s.kind],n=choice??(r.u()<.62?0:r.u()<.6?2:1),safe=r.u()<list[n][1]
    // A person overlooks an unsafe proposal more often when tired, under pressure or bored.
    const miss=.05*(1+2.5*max(0,p-.6)/.4)*(p<.12?1.3:1)*this.tired(o)**2/this.config.skill,wrong=!safe&&(choice!=null||r.u()<miss*2)
+   // For studies: the exact probability of a wrong release here, over all choices, instead of the one that chance made.
+   if(choice==null)this.k.wrongP+=(.62*(1-list[0][1])+.152*(1-list[1][1])+.228*(1-list[2][1]))*min(1,miss*2)
    ev.choice=list[n][0];this.stamp(s,'remote intervention',ev.choice)
    if(wrong){o.wrong++;this.k.wrong++;if(r.u()<.97){this.k.veto++;ev.veto=true;this.stamp(s,'veto');this.say('amber','The system refuses the release: '+ev.choice,s);ev.state='open';ev.busy=false;s.event=ev;this.raise(s,'release',{ev});return}s.event=null;s.resume='travel';this.critical(s);return}
   }
@@ -496,6 +511,8 @@ export class Center{
  checksum(){return hash(JSON.stringify([this.t,this.n,this.missionN,this.k.km.toFixed(6),this.k.contacts,this.k.near,this.k.done,this.k.first.red.length,this.systems.map(s=>[s.state,s.km.toFixed(5),s.soc.toFixed(5),s.version]),this.crew.map(o=>o.busy.toFixed(3))]))}
 }
 const sticky=new Set(['team','armed'])
+// Does the running task give way? Paper work and rounds do for every request, finding a cause and talking only for a red one.
+const gives=(now,t)=>now.rank>=5&&t.rank<=4||!!t.red&&!now.red&&now.rank>=4
 const mean=l=>l.length?+(l.reduce((a,b)=>a+b,0)/l.length).toFixed(2):null
 export function stat(){return {km:0,events:0,critical:0,contacts:0,near:0,harm:0}}
 /** Chain of check sums over the stamps of a system: a later change of one entry breaks every following sum. */

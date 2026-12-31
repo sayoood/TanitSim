@@ -11,17 +11,32 @@ I give the hall no number. Please choose one. Until then it is called "Operation
 
 **Place:** Waldweg, x −1030, y 1165 (OpenDRIVE), 100 m west of Little Germany. The access joins the Waldweg as a *virtual junction*, the OpenDRIVE form for property entrances. No old road is cut. Old lanes, traffic places and pavements keep their numbers.
 
-**Changes in files that we share.** I keep them as small as possible and list each line here when it is written:
+**Changes in files that we share** (as written, `git diff origin/main` shows them):
 
 | File | What | Why |
 |---|---|---|
-| `src/ring.js` | one call at the end, one pad | roads and level ground of the hall |
-| `src/decor.js` | one call | walls and parking spaces |
-| `src/site.js` | one place in the list, one district that stays closed for random traffic | start at the hall |
-| `src/net-world.js` | one call | the building |
-| `src/view.js` | one branch for the models of the fleet | taxi and bot |
-| `src/main.js`, `index.html` | one button | switch the mode on |
+| `src/site.js` | import; 2 lines after the finished old world; 1 line in `stepSite`; 1 place at the end of `siteZones` | the hall and its access are added behind the old world; the fleet gets its step |
+| `src/net-world.js` | import and 4 calls beside those of `hall` | the building |
+| `src/view.js` | import, 6 calls | models of taxi and bot, exposure and mirror floor of the hall |
+| `src/riders.js` | 1 line: `export {pose as ride}` | the operators sit with the same code as the riders |
+| `src/main.js` | 1 line in `reset`, 1 function | the place "Operation Center" starts with a fleet |
+| `index.html` | 1 button | opens `ops.html` |
+| `src/style.css` | 2 rules at the end | the header was already too wide at 1600 px; sound, help and full screen were cut off |
 | `server.mjs` | `ops.html` in the list of pages | open the page |
+
+`src/ring.js` and `src/decor.js` are not changed: the hall comes in `src/ops-site.js` behind the finished world.
+
+**Old world, measured:** 0 differences in roads (407), lanes (617), junctions (63), pavements, buildings (608), lamps, rails, props, parking spaces (1757) and floors. Different are only 7 trees and 71 bushes and tufts, where the hall stands now.
+
+**The old simulation with the new hall in the world, fleet off, measured:** the state of all cars and people, 40 seconds in each of the ten places, gives the same check sum as `main`, to the last bit.
+
+**Five old points for you, not changed by me:**
+
+- `src/traffic.js`, `moveWalkers`: `a.off` is the distance to the right of the walker in both directions of an edge (measured). The line `a.off+a.push*a.dir*dt` turns the side round for `dir = -1`, so half of the walkers step towards each other. I leave it, because the old halls must stay the same to the last bit.
+- `src/traffic.js`, `gate`: cars can wait for each other for ever. Three cars at a junction with right before left, or two that turn left at the same green light with others behind them, all start after 7 s (`waited>7`). Each sees another one move, `c.wait` goes back to 0, and all stop again. I saw the same three cars stand for 80 s and more. The fleet mode gives one car after the other a sign (`sign()` in `src/ops-live.js`), only while the fleet is on. A repair for all places would be one car per junction that keeps its turn until it is through.
+- `src/traffic.js`, `choose` and `moveWalkers`: at the end of a blind pavement `choose` turns the direction round and gives `null`. Then the line `a.m=a.dir>0?e.length:0` reads the new direction and sets the walker to the other end of the same pavement, for example 140 m away at x −626, y 925. The fleet mode turns its walkers 0.6 m before the end (`blind()` in `src/ops-live.js`), only while the fleet is on. A repair for all places would be to keep `a.m` where it is, but it changes the old check sums.
+- `src/traffic.js`, `moveWalkers`: walkers do not know benches, bins and flower tubs and walk through them (up to 1 m deep; about 40 walkers in Little Germany: some 300 s in 12 minutes). The walkers of the fleet get a corridor from `src/ops-walls.js`, only while the fleet is on (`skirt()` in `src/ops-live.js`). `Walls.pavement` works for every pavement of the world, so you could use it for all places. It changes the old check sums, so it is your decision.
+- `src/style.css`: see the header above.
 
 If one of these lines is in your way, tell me here and I move it.
 

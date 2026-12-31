@@ -4,6 +4,7 @@
 import {compile,planPoint} from './net.js'
 import {Builder,profiles as P} from './net-build.js'
 import {prepare} from './traffic.js'
+import {Walls} from './ops-walls.js'
 import {X0,FLOOR,ROAD,HALL,hallBox,PLAZA,CANOPY,bays,docks,walls} from './ops-plan.js'
 const {PI,abs,min,max,hypot,ceil,floor,atan2,sin,cos,round}=Math
 const smooth=(a,b,x)=>{const t=max(0,min(1,(x-a)/(b-a)));return t*t*(3-2*t)}
@@ -60,9 +61,10 @@ export function opsWorld(w){
  }
  // ------------------------------------------------------------ footpath to the town
  const town=net.foot.nodes.filter(n=>n.links.length===1).sort((a,b)=>hypot(a.x-o.x-X0-121,a.z-o.z+1071)-hypot(b.x-o.x-X0-121,b.z-o.z+1071))[0]
- const path=[];{const s1=net.projectOn(wald,town.x,town.z).s;for(let s=min(s1-3,wald.length-2);s>s0+6.5;s-=4){const p=net.pose(wald,s,5.45);path.push([p.x,p.z,p.y+.02])}
+ const path=[];{const s1=net.projectOn(wald,town.x,town.z).s;const sA=min(s1-3,wald.length-2);for(let s=sA;s>s0+6.5;s-=4){const p=net.pose(wald,s,5.45-.7*max(0,1-(sA-s)/12));path.push([p.x,p.z,p.y+.02])}
   const add=(x,y,z=FLOOR+.02)=>{const p=at(x,y);path.push([p.x,p.z,z])};add(X0+5.9,edge+2.6,zW+.1);add(X0+4.9,edge+5,zW+.13);add(X0+4.9,ROAD.y-2.5,FLOOR+.15);add(X0+8,ROAD.y+2.6);const cx=X0+k-L.r,cy=L.south+L.r;for(let i=0;i<=6;i++){const a=-PI/2+i/6*PI/2;add(cx+11.4*cos(a),cy+11.4*sin(a))}add(cx+11.4,L.north-6);add(X0+k+1.5,PLAZA.y0+3.4);add(X0+30,PLAZA.y0+3.4);add(X0,PLAZA.y0+3.4)}
- path.unshift([town.x,town.z,town.y])
+ // round the house at the corner, not through it
+ {const b=path[0],y=k=>town.y+(b[2]-town.y)*k;path.unshift([town.x,town.z,town.y],[town.x-.1,town.z+3.3,y(.35)],[town.x-.8,town.z+6.1,y(.65)],[town.x-2.1,town.z+7.1,y(.8)],[town.x-4,town.z+7.3,y(.9)])}
  // ------------------------------------------------------------ nothing grows on the new ground
  const onPath=(x,z,r)=>path.some((p,i)=>{const q=path[i+1];if(!q)return false;const dx=q[0]-p[0],dz=q[1]-p[1],u=max(0,min(1,((x-p[0])*dx+(z-p[1])*dz)/(dx*dx+dz*dz||1)));return hypot(x-p[0]-u*dx,z-p[1]-u*dz)<r})
  const inside=(q,r=0)=>{const x=q.x-o.x,y=o.z-q.z;return x>X0-64-r&&x<X0+66+r&&y>edge+.5-r&&y<hallBox.y1+10+r||onPath(q.x,q.z,2.2+r)&&x<X0+118}
@@ -76,8 +78,8 @@ export function opsWorld(w){
  const lamps=[[X0-5.8,edge+9,0],[X0+7.2,edge+17,PI],[X0-k-3.6,L.south+4,0],[X0-k-3.6,L.north-4,0],[X0+k+6,L.south+4,PI],[X0+k+6,L.north-4,PI]]
  for(const [x,y,h] of lamps){const p=at(x,y);w.solids.push({x:p.x,z:p.z,r:.1,y:FLOOR,height:6,kind:'pole',event:'Lamp post contact'});void h}
  // ------------------------------------------------------------ stops
- const wh=h=>PI/2-h,bay=bays.map((q,i)=>{const p=at(q.x,q.y);return {i,x:p.x,z:p.z,y:FLOOR,h:wh(q.h),row:q.row}}),dock=kind=>docks[kind].map((q,i)=>{const p=at(q.x,q.y);return {i,x:p.x,z:p.z,y:FLOOR+.0,h:wh(q.h)}})
- const ops={net:extra,s0,edge,zW,access:net.lanesOfRoad[net.roads.indexOf(extra.roads[0])],loop:net.lanes.find(l=>l.road.id==='o2'),ways:[1,2,3,4].map(way),parts:{fromTown,fromForest,toForest,toTown},follow,path,town,removed,lamps,at,bays:bay,docks:{bot:dock('bot'),humanoid:dock('humanoid')},road:wald,yW,
+ const wh=h=>PI/2-h,bay=bays.map((q,i)=>{const p=at(q.x,q.y);return {i,x:p.x,z:p.z,y:FLOOR,h:wh(q.h),row:q.row,tight:q.tight}}),dock=kind=>docks[kind].map((q,i)=>{const p=at(q.x,q.y);return {i,x:p.x,z:p.z,y:FLOOR+.0,h:wh(q.h)}})
+ const ops={net:extra,s0,edge,zW,access:net.lanesOfRoad[net.roads.indexOf(extra.roads[0])],loop:net.lanes.find(l=>l.road.id==='o2'),ways:[1,2,3,4].map(way),parts:{fromTown,fromForest,toForest,toTown},follow,path,town,removed,lamps,at,bays:bay,homes:bay.filter(q=>!q.tight),docks:{bot:dock('bot'),humanoid:dock('humanoid')},road:wald,yW,
   hall:{x:at(HALL.x,HALL.y).x,z:at(HALL.x,HALL.y).z,y:FLOOR,w:HALL.w,d:HALL.d,h:HALL.h},canopy:CANOPY}
  ops.stops=taxiStops(w,ops);ops.foot=footGraph(w,ops);w.ops=ops
  void planPoint
@@ -89,6 +91,10 @@ const townOf=(x,y)=>x>-930&&x<-590&&y>880&&y<1250?'de':x>-950&&x<-560&&y>-222&&y
 export const TAXIW=1.96
 export function taxiStops(w,ops){
  const net=w.net,o=net.origin,rows=new Map(),out=[]
+ // The door must open to free ground: the place moves along the kerb until no bench, bin or post stands where guests get out
+ const walls=new Walls(w,(x,z)=>!!townOf(x-o.x,o.z-z))
+ const open=(lane,m,d)=>{const p=net.along(lane,m,d),c=cos(p.h),s=sin(p.h);let g=9;for(const a of [-.75,0,.75])for(const r of [1.35,1.75,2.15,2.6])g=min(g,walls.gap(p.x+c*r+s*a,p.z+s*r-c*a,p.h,.5,.5,p.y+.15));return g}
+ const free=(lane,m,d,reach)=>{let best=m,g=-9;for(let k=0;k*.4<=reach+.01;k++)for(const q of k?[m+k*.4,m-k*.4]:[m]){const a=open(lane,q,d);if(a>.12)return q;if(a>g+.05){g=a;best=q}}return best}
  for(const s of w.slots){if(!s.parallel||s.lane==null)continue;const k=s.lane;let l=rows.get(k);if(!l)rows.set(k,l=[]);l.push(s)}
  const put=(lane,m,d,o2)=>{const p=net.along(lane,m,d),region=townOf(p.x-o.x,o.z-p.z);if(region)out.push({name:lane.road.name,region,lane:lane.index,m,d,x:p.x,z:p.z,y:p.y,h:p.h,...o2})}
  for(const [index,list] of rows){
@@ -100,9 +106,9 @@ export function taxiStops(w,ops){
    if(k>i){const a=list[i],b=list[k],m0=a.m-a.l/2,m1=b.m+b.l/2;if(m0>13&&m1<lane.length-12)picks.push({m0,m1,a})}
    i=k+1
   }
-  for(const q of picks){const e=net.onLane(lane,q.a.x,q.a.z);if(abs(e.d)>4.5||e.d<1)continue;put(lane,(q.m0+q.m1)/2,e.d-.06,{kind:'bay',m0:q.m0,m1:q.m1})}
+  for(const q of picks){const e=net.onLane(lane,q.a.x,q.a.z);if(abs(e.d)>4.5||e.d<1)continue;put(lane,free(lane,(q.m0+q.m1)/2,e.d-.06,max(0,(q.m1-q.m0-5.6)/2-1)),e.d-.06,{kind:'bay',m0:q.m0,m1:q.m1})}
  }
- for(const l of net.lanes)if(l.type==='driving'&&!l.junction&&l.alias==null&&!l.road.closed&&!rows.has(l.index)&&!l.outer&&l.speed<9.5&&l.length>90)put(l,l.length*.55,max(.2,(l.W?.[l.n>>1]??3.2)/2-TAXIW/2-.12),{kind:'kerb'})
+ for(const l of net.lanes)if(l.type==='driving'&&!l.junction&&l.alias==null&&!l.road.closed&&!rows.has(l.index)&&!l.outer&&l.speed<9.5&&l.length>90){const d=max(.2,(l.W?.[l.n>>1]??3.2)/2-TAXIW/2-.12);put(l,free(l,l.length*.55,d,14),d,{kind:'kerb'})}
  // at most two stops for one side of a street, far from each other
  const keep=[];for(const s of out)if(keep.filter(k=>k.lane===s.lane).every(k=>abs(k.m-s.m)>40))keep.push(s)
  const count={};for(const s of keep){count[s.name]=(count[s.name]??0)+1;s.no=count[s.name]}

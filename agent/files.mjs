@@ -21,7 +21,7 @@ export function readScenario({text}){
 export function readCode({text,sample}){const drive=compileCode(text),memory={},out=drive(sample,memory);return {out}}
 /** A run once more, recorded as MCAP with the ROS 2 messages of the simulator (no camera pictures). */
 export async function mcap({model,o,seed,commands}){
- const sim=model?run.openCase(model,seed):run.begin(o),parts=[],rec=link.createRosLink({transport:link.loopbackPair()[0],mode:'realtime',period:1,rig:()=>[],lidars:()=>[],control:false,seed:seed??o?.seed})
+ await run.prepare(o);const sim=model?run.openCase(model,seed):run.begin(o),parts=[],rec=link.createRosLink({transport:link.loopbackPair()[0],mode:'realtime',period:1,rig:()=>[],lidars:()=>[],control:false,seed:seed??o?.seed})
  await rec.open(sim);rec.startRecording(b=>parts.push(Buffer.from(b)))
  for(const c of commands){core.step(sim,run.unpack(c));rec.afterStep(sim)}
  rec.stopRecording();const topics=Object.keys(rec.stats.perTopic);rec.close();return {base64:Buffer.concat(parts).toString('base64'),topics,seconds:+(commands.length/60).toFixed(2)}

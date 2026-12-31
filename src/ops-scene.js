@@ -2,7 +2,8 @@
 // The page (ops-main.js) and the film (tools/ops-film.mjs) use the same class.
 import {makeView,skies,droneDefault} from './view.js'
 import {createSite,stepSite,siteZones} from './site.js'
-import {opsLive} from './ops-live.js'
+import {opsLive,adopt} from './ops-live.js'
+export {adopt}
 import {History,TownMap,ink,levelOf,wordOf} from './ops-board.js'
 const {sin,cos,atan2,hypot,PI,max,min,exp}=Math
 const wrap=a=>atan2(sin(a),cos(a)),clamp=(v,a,b)=>max(a,min(b,v))

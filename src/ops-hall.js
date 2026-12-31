@@ -30,14 +30,14 @@ const baked=`#if defined( RE_IndirectDiffuse )
  radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*roomShade;
 #endif`
 export function opsHall(k){
- const gain={value:1},fill={value:1.15},env={value:null},mats=new Set(),root=new T.Group(),mirror={tex:{value:null},on:{value:0},size:{value:new T.Vector2(1,1)}};root.name='operation center'
+ const gain={value:1},top={value:1e6},fill={value:1.15},env={value:null},mats=new Set(),root=new T.Group(),mirror={tex:{value:null},on:{value:0},size:{value:new T.Vector2(1,1)}};root.name='operation center'
  const start=k.root&&k.hall?.env
  /** A material that sees only the room. */
  const room=(m,o={})=>{
   m.fog=false;mats.add(m);const previous=m.onBeforeCompile,key=m.customProgramCacheKey
-  m.onBeforeCompile=(s,r)=>{previous?.call(m,s,r);s.uniforms.roomGain=gain;s.uniforms.roomFill=fill;if(o.mirror){s.uniforms.mirrorTex=mirror.tex;s.uniforms.mirrorOn=mirror.on;s.uniforms.mirrorSize=mirror.size}
-   s.fragmentShader='uniform float roomGain,roomFill;\n'+(o.mirror?'uniform sampler2D mirrorTex;uniform float mirrorOn;uniform vec2 mirrorSize;\n':'')+s.fragmentShader.replace('#include <lights_fragment_begin>',roomLoop()).replace('#include <lights_fragment_maps>',baked)
-    .replace('#include <opaque_fragment>',(o.mirror?`{vec2 q=gl_FragCoord.xy/mirrorSize;q.y=1.-q.y;float c=clamp(dot(normal,normalize(vViewPosition)),0.,1.),f=.045+.42*pow(1.-c,4.);vec3 r=textureLod(mirrorTex,q,.8).rgb*.45+textureLod(mirrorTex,q,2.).rgb*.35+textureLod(mirrorTex,q,3.4).rgb*.2;r=min(r,vec3(2.2));outgoingLight=mix(outgoingLight,totalDiffuse+r*f,mirrorOn);}\n`:'')+'outgoingLight*=roomGain;\n#include <opaque_fragment>')}
+  m.onBeforeCompile=(s,r)=>{previous?.call(m,s,r);s.uniforms.roomGain=gain;s.uniforms.roomTop=top;s.uniforms.roomFill=fill;if(o.mirror){s.uniforms.mirrorTex=mirror.tex;s.uniforms.mirrorOn=mirror.on;s.uniforms.mirrorSize=mirror.size}
+   s.fragmentShader='uniform float roomGain,roomFill,roomTop;\n'+(o.mirror?'uniform sampler2D mirrorTex;uniform float mirrorOn;uniform vec2 mirrorSize;\n':'')+s.fragmentShader.replace('#include <lights_fragment_begin>',roomLoop()).replace('#include <lights_fragment_maps>',baked)
+    .replace('#include <opaque_fragment>',(o.mirror?`{vec2 q=gl_FragCoord.xy/mirrorSize;q.y=1.-q.y;float c=clamp(dot(normal,normalize(vViewPosition)),0.,1.),f=.045+.42*pow(1.-c,4.);vec3 r=textureLod(mirrorTex,q,.5).rgb*.3;vec2 px=1./vec2(textureSize(mirrorTex,0));for(int i=0;i<14;i++){float a=float(i)*2.39996,e=sqrt((float(i)+.5)/14.)*9.;r+=textureLod(mirrorTex,q+vec2(cos(a),sin(a))*e*px,1.7).rgb*.05;}outgoingLight=mix(outgoingLight,totalDiffuse+r*f,mirrorOn);}\n`:'')+'outgoingLight=min(outgoingLight*roomGain,vec3(roomTop));\n#include <opaque_fragment>')}
   m.customProgramCacheKey=()=>'ops-room'+(o.mirror?'-m':'')+(key?key.call(m):'')
   return m
  }
@@ -222,11 +222,11 @@ export function opsHall(k){
  const buffer=new T.Vector2()
  function reflect(cam,renderer,scene){
   lights(scene);const rt=renderer.getRenderTarget();if(rt)buffer.set(rt.width,rt.height);else renderer.getDrawingBufferSize(buffer);const s=me.quality==='Ultra'?.6:.42,W=max(64,floor(buffer.x*s)),H=max(36,floor(buffer.y*s))
-  if(!plate||plate.width!==W||plate.height!==H){plate?.dispose();plate=new T.WebGLRenderTarget(W,H,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});mirror.tex.value=plate.texture}
+  if(!plate||plate.width!==W||plate.height!==H){plate?.dispose();plate=new T.WebGLRenderTarget(W,H,{type:T.HalfFloatType,samples:me.quality==='Ultra'?4:2,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});mirror.tex.value=plate.texture}
   mirror.size.value.copy(me.picture??buffer);virtual.fov=cam.fov;virtual.aspect=cam.aspect;virtual.near=cam.near;virtual.far=160;virtual.updateProjectionMatrix();virtual.layers.set(LAYER)
   const plane=root.position.y+LIFT,p=new T.Vector3().setFromMatrixPosition(cam.matrixWorld),e=new T.Euler().setFromRotationMatrix(cam.matrixWorld,'YXZ');virtual.position.set(p.x,2*plane-p.y,p.z);virtual.rotation.set(-e.x,e.y,-e.z,'YXZ');virtual.updateMatrixWorld()
-  const auto=renderer.shadowMap.autoUpdate,need=renderer.shadowMap.needsUpdate,g=gain.value,tone=renderer.toneMapping;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false;gain.value=1;mirror.on.value=0;renderer.toneMapping=T.NoToneMapping
-  renderer.setRenderTarget(plate);renderer.clear();renderer.render(scene,virtual);renderer.setRenderTarget(rt);renderer.toneMapping=tone;gain.value=g;mirror.on.value=1;renderer.shadowMap.autoUpdate=auto;renderer.shadowMap.needsUpdate=need
+  const auto=renderer.shadowMap.autoUpdate,need=renderer.shadowMap.needsUpdate,g=gain.value,tone=renderer.toneMapping;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false;gain.value=1;top.value=2.2;mirror.on.value=0;renderer.toneMapping=T.NoToneMapping
+  renderer.setRenderTarget(plate);renderer.clear();renderer.render(scene,virtual);renderer.setRenderTarget(rt);renderer.toneMapping=tone;gain.value=g;top.value=1e6;mirror.on.value=1;renderer.shadowMap.autoUpdate=auto;renderer.shadowMap.needsUpdate=need
  }
  me.expose=E=>{gain.value=ROOM/max(.05,E)}
  /** 0 outside, 1 inside: sun and sky give way for the light of the room. Only for things that stand inside. */

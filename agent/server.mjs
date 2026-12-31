@@ -21,7 +21,7 @@ export const load=()=>loading??=(async()=>{
 })()
 let defs;try{defs=JSON.parse(readFileSync(own('tools.json'),'utf8'))}catch{defs=[];defs=(await load()).definitions()}
 export const tools=defs.map(d=>({...d,async run(args,ctx){const t=(await load()).tools.find(t=>t.name===d.name);if(!t)throw new ToolError('This tool is gone. Start the server again.');return t.run(args,ctx)}}))
-export const instructions=`TanitSim is a driving simulator: 58 NCAP scenarios with full vehicle physics, towns with traffic, reinforcement learning tasks and five robot halls, and a camera converter for real videos.
+export const instructions=`TanitSim is a driving simulator: 58 NCAP scenarios with full vehicle physics, towns with traffic, reinforcement learning tasks and five robot halls, a camera converter for real videos, and an operation center for robotaxis, delivery bots and humanoid robots (operate).
 Work in this order: recall what is known, find names, measure, change one thing, measure again on the same cases, confirm once on held-out cases, remember the lesson with a test.
 - Answers are short text. Every result has an id; pass ids on instead of repeating data. The same call gives the same numbers, known results come at once.
 - Choose with split "dev". Use split "held-out" only at the end. Compare with "against": it pairs the cases and gives a 95 % range; a difference whose range includes 0 is not proven.

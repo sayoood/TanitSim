@@ -14,7 +14,7 @@ import {all as lessons,line,recall} from '../lessons.mjs'
 import {lookup,readTraining} from '../jobs.mjs'
 import {TASKS,trainingText} from './learning.mjs'
 import {normal} from './driving.mjs'
-import {stackSchema} from './shared.mjs'
+import {stackShort} from './shared.mjs'
 import {fit,join,num,pct,rowText,signed} from '../say.mjs'
 const {places,parkingTasks}=await import('../../src/agent-run.js'),IM=await import('../../src/convert-imagers.js')
 export const guides=()=>readdirSync(path(repo,'agent','guides')).filter(f=>f.endsWith('.md')).map(f=>{const text=readFileSync(path(repo,'agent','guides',f),'utf8');return {name:f.slice(0,-3),title:text.split('\n')[0].replace(/^#\s*/,''),about:text.split('\n').find((l,i)=>i>0&&l.trim())??'',text}})
@@ -100,7 +100,7 @@ function differences(a,b){const f=(o,p='',out={})=>{for(const [k,v] of Object.en
 const inspect={
  name:'inspect',title:'Look into a result',reads:true,repeatable:true,
  description:'Explain one result: why a case failed (time line, braking, criteria), what is in a suite, search, tuning, drive, controller, model, job or lesson, or what differs between two ids.',
- input:{type:'object',additionalProperties:false,required:['id'],properties:{id:{type:'string',description:'An id from an earlier answer, or a case such as "CPNA-25 v=40 impact=25"'},stack:{...stackSchema,default:'assist',description:'For a case: who drives'},compare:{type:'string',description:'Second id: shows the difference in settings and results'}}},
+ input:{type:'object',additionalProperties:false,required:['id'],properties:{id:{type:'string',description:'An id from an earlier answer, or a case such as "CPNA-25 v=40 impact=25"'},stack:{...stackShort,default:'assist',description:'For a case: who drives'},compare:{type:'string',description:'Second id: shows the difference in settings and results'}}},
  example:{id:'CCFtap v=20',stack:'aeb+elk'},
  async run(a,ctx){
   const one=async id=>{const r=get(id);if(r)return recordText(r,ctx);const t=/^train-/.test(id)?readTraining(id):null;if(t)return trainingText(t,lookup(id));return shipped(id)}
@@ -147,7 +147,7 @@ function place(f,end){
 const giveOut={
  name:'export',title:'Export files',repeatable:true,
  description:'Write a file for other tools: a scenario as OpenSCENARIO XML or DSL, the map as OpenDRIVE, a run as CSV, JSON or MCAP (ROS 2 messages for Foxglove). Answers with the path.',
- input:{type:'object',additionalProperties:false,required:['id','format'],properties:{id:{type:'string',description:'A case ("CCRs v=50"), a scenario-, drive-, world- or model- id'},format:{type:'string',enum:Object.keys(FORMATS)},stack:{...stackSchema,default:'assist',description:'Who drives, for csv, json and mcap of a case'},version:{type:'string',enum:['1.2','1.3','1.4','1.7','1.8','1.9'],description:'OpenSCENARIO 1.2–1.4 (default 1.4), OpenDRIVE 1.7–1.9 (default 1.9)'},file:{type:'string',description:'Full path of a new file. Default: a name in the folder of the exports'}}},
+ input:{type:'object',additionalProperties:false,required:['id','format'],properties:{id:{type:'string',description:'A case ("CCRs v=50"), a scenario-, drive-, world- or model- id'},format:{type:'string',enum:Object.keys(FORMATS)},stack:{...stackShort,default:'assist',description:'Who drives, for csv, json and mcap of a case'},version:{type:'string',enum:['1.2','1.3','1.4','1.7','1.8','1.9'],description:'OpenSCENARIO 1.2–1.4 (default 1.4), OpenDRIVE 1.7–1.9 (default 1.9)'},file:{type:'string',description:'Full path of a new file. Default: a name in the folder of the exports'}}},
  example:{id:'CPNCO-50 v=40',format:'openscenario'},
  async run(a,ctx){
   if(a.file)place(a.file,FORMATS[a.format]);const file=a.file??path(folder('exports'),a.id.replace(/[^A-Za-z0-9.=-]+/g,'_')+'-'+fingerprint({a,v:version()},4)+'.'+FORMATS[a.format]),say=(b,x)=>{writeFileSync(file,b);return {text:join('Wrote '+file+' ('+(b.length/1000).toFixed(1)+' kB)',x),refs:[a.id],data:{file}}},r=get(a.id)

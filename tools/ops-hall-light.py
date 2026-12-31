@@ -1,5 +1,5 @@
-import bpy,numpy as np,sys,time
-src,dst=sys.argv[sys.argv.index('--')+1:][:2]
+import bpy,numpy as np,os,sys,time
+src,dst=[os.path.abspath(p) for p in sys.argv[sys.argv.index('--')+1:][:2]] # Blender writes a relative path to the root of drive C
 a=np.load(src).astype(np.float32);H,W=a.shape[:2]
 im=bpy.data.images.new('l',W,H,alpha=False,float_buffer=True);im.colorspace_settings.name='Non-Color'
 b=np.ones((H,W,4),np.float32);b[...,:3]=a;im.pixels.foreach_set(b.ravel());im.update()

@@ -46,12 +46,13 @@ export function release(c){
  if(!fresh.length){c.say('info','No new case this week: no release');return null}
  // All stored contacts, the newest near misses, at most 40 for each scenario.
  const pick={};for(const q of [...c.library].reverse()){const l=pick[q.scenario]??=[];if(l.length<(q.hit?40:24))l.push(q)}
- const stored=Object.values(pick).flat(),train=variants(stored,2,c.config.seed*31+n)
- const found=learn(base.rules,train),notes=[]
- const rules=found.rules,steps=found.steps,bad=regressions(stored,base.rules,rules)
+ const stored=c.library,notes=[];let list=Object.values(pick).flat(),found,bad
+ // The gate looks at every stored case. An older case that the search did not know and that gets worse joins the search, and it starts again.
+ for(let i=0;i<4;i++){found=learn(base.rules,variants(list,2,c.config.seed*31+n));bad=regressions(stored,base.rules,found.rules);if(!bad.length)break;list=[...list,...bad.map(({scenario,p,t,hit})=>({scenario,p,t,hit}))]}
+ const rules=found.rules,steps=found.steps
  for(const s of steps)notes.push(`${ruleTable[s.key].text}: ${+s.from.toFixed(2)} → ${+s.to.toFixed(2)} ${ruleTable[s.key].unit}`)
  if(!steps.length||bad.length){c.say('info','No better rules found this week');c.skipped=(c.skipped??0)+1;return null}
- const shadow={cases:stored.length,before:+total(stored,base.rules).toFixed(3),after:+total(stored,rules).toFixed(3),worse:bad.length}
+ const shadow={cases:stored.length,before:+total(stored,base.rules).toFixed(3),after:+total(stored,rules).toFixed(3),worse:bad.length,better:stored.filter(q=>{const a=play(q.scenario,q.p,base.rules),b=play(q.scenario,q.p,rules);return a.hit&&!b.hit||b.harm<a.harm-.0015}).length}
  // A release can carry a new mistake that no stored case shows. The rollout in steps has to find it. (assumption: 12 %)
  const defect=c.rng.release.u()<.12?{asks:c.rng.release.range(2,3.2)}:null
  const v={id:versionName(n),rules,t:c.t,state:'approval',share:0,notes,steps,shadow,defect,asks:defect?.asks??1,pace:1+(price(rules)-price(c.versions[0].rules))/900,stats:{km:0,events:0,critical:0,contacts:0,near:0,harm:0},check:hash(JSON.stringify(rules)),notice:c.t,learned:fresh.length}

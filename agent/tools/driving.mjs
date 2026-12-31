@@ -1,4 +1,5 @@
 // Tools for driving stacks: test, search, tune, free drives, worlds.
+import {checkCommand,checkConfig} from './fleet.mjs'
 import {ToolError} from '../mcp.mjs'
 import {fingerprint,version} from '../home.mjs'
 import {get,put} from '../store.mjs'
@@ -9,7 +10,7 @@ import {starts} from '../lessons.mjs'
 import {ask,holds,release} from '../pool.mjs'
 import {recall,line} from '../lessons.mjs'
 import {join,num,pct,rowText,signed} from '../say.mjs'
-import {long,stackSchema,scenariosSchema,seedSchema} from './shared.mjs'
+import {long,stackSchema,stackShort,scenariosSchema,seedSchema} from './shared.mjs'
 const totals=s=>s.set==='held'?'':(100*s.safety).toFixed(1)+' of 100 points on '+s.cases+' cases'+(s.quiet?', calm in '+(s.quiet-s.alarms)+' of '+s.quiet+' harmless ones, score '+(100*s.score).toFixed(1):'')+(s.errors?', '+s.errors+' ERRORS':'')
 function hint(scenarios,stack){const l=recall((scenarios??[]).join(' ')+' '+label(stack),{limit:3}).find(l=>l.state==='confirmed'&&l.test?.better&&label(l.test.better)!==label(stack));return l?'Known: '+line(l):null}
 const test={
@@ -17,7 +18,7 @@ const test={
  description:'Test, score or compare a driving stack (AEB, ACC, lane keeping, own controller, own program, trained network) in NCAP scenarios with full vehicle physics. Gives points, false alarms in harmless twins and the worst cases. Known cases come from the store at once.',
  input:{type:'object',additionalProperties:false,properties:{
   stack:{...stackSchema,default:'assist'},
-  against:{...stackSchema,description:'Second stack for a paired comparison on the same cases'},
+  against:{...stackShort,description:'Second stack for a paired comparison on the same cases'},
   scenarios:scenariosSchema,
   vary:{type:'object',description:'One number of the stack, several values: {"aeb.ttc":"0.8:1.4:0.1"} or {"aeb.ttc":[0.9,1.2]}. One result line per value'},
   set:{type:'string',enum:['nominal','grid'],default:'nominal',description:'nominal: one case per scenario, seconds. grid: all speeds and offsets of the protocols, about a minute'},
@@ -64,7 +65,7 @@ export const normal=s=>{try{return normalise(s)}catch(e){throw new ToolError(e.m
 const seek={
  name:'search_failures',title:'Search for failures',repeatable:true,
  description:'Search critical scenarios: find where a driving stack crashes. Spends a fixed number of runs in one scenario, also between the grid points, and tells the failure rate, the limit from which it fails, the worst and the mildest case.',
- input:{type:'object',additionalProperties:false,required:['scenario'],properties:{scenario:{type:'string',description:'One scenario id, e.g. CPNCO-50 (find {"what":"scenarios"})'},stack:{...stackSchema,default:'assist'},ranges:{type:'object',description:'Limits per parameter, e.g. {"v":[20,60],"side":"far"}. Default: the whole range'},budget:{type:'integer',minimum:8,maximum:400,default:60,description:'Number of runs'}}},
+ input:{type:'object',additionalProperties:false,required:['scenario'],properties:{scenario:{type:'string',description:'One scenario id, e.g. CPNCO-50 (find {"what":"scenarios"})'},stack:{...stackShort,default:'assist'},ranges:{type:'object',description:'Limits per parameter, e.g. {"v":[20,60],"side":"far"}. Default: the whole range'},budget:{type:'integer',minimum:8,maximum:400,default:60,description:'Number of runs'}}},
  example:{scenario:'CCFtap',stack:'aeb+elk',ranges:{v:[10,25]}},
  run:(a,ctx)=>{
   const s=normal(a.stack);if(!ncapScenarios.some(d=>d.id===a.scenario))throw new ToolError(wrongScenario(a.scenario))
@@ -79,7 +80,7 @@ const wrongScenario=id=>{const l=ncapScenarios.map(d=>d.id),hit=l.find(x=>x.toLo
 const tuner={
  name:'tune',title:'Tune numbers',repeatable:true,
  description:'Tune, optimise or calibrate numbers of a driving stack with few runs: many candidates on few cases, the best on all development cases, and a last check of the winner on held-out cases. For built-in functions ('+Object.keys(KNOBS).join(', ')+') and for params of an own controller.',
- input:{type:'object',additionalProperties:false,required:['ranges'],properties:{ranges:{type:'object',additionalProperties:{type:'array',items:{type:'number'},minItems:2,maxItems:2},description:'Name to [lowest, highest], e.g. {"aeb.ttc":[0.8,2.5]}'},stack:{...stackSchema,default:'assist'},scenarios:scenariosSchema,candidates:{type:'integer',minimum:4,maximum:60,default:18},starts:{type:'array',items:{type:'object'},maxItems:12,description:'Own guesses to try first, e.g. [{"aeb.ttc":1.1}]. Good guesses save runs. Settings from confirmed lessons are tried by themselves'},objective:{type:'string',enum:['score','safety','calm'],default:'score',description:'score = safety x calm'}}},
+ input:{type:'object',additionalProperties:false,required:['ranges'],properties:{ranges:{type:'object',additionalProperties:{type:'array',items:{type:'number'},minItems:2,maxItems:2},description:'Name to [lowest, highest], e.g. {"aeb.ttc":[0.8,2.5]}'},stack:{...stackShort,default:'assist'},scenarios:scenariosSchema,candidates:{type:'integer',minimum:4,maximum:60,default:18},starts:{type:'array',items:{type:'object'},maxItems:12,description:'Own guesses to try first, e.g. [{"aeb.ttc":1.1}]. Good guesses save runs. Settings from confirmed lessons are tried by themselves'},objective:{type:'string',enum:['score','safety','calm'],default:'score',description:'score = safety x calm'}}},
  example:{ranges:{'aeb.ttc':[.8,2.5]},scenarios:['pedestrian','bicyclist']},
  run:(a,ctx)=>{
   const s=normal(a.stack),known=starts(s,a.ranges);return long(ctx,{id:'job-'+fingerprint({t:'tune',s,a,known,v:version()}),title:'tune '+Object.keys(a.ranges).join(', '),recipe:{tool:'tune',...a},async work(c){
@@ -97,7 +98,7 @@ const eventLines=(e,n=8)=>e.length?['Events: '+e.slice(0,n).map(([t,x])=>t+' s '
 const drive={
  name:'drive',title:'Free drive',repeatable:true,
  description:'Run a free simulation drive in a town, country road, motorway, race track or car park with traffic, people and events, driven by the built-in pilot or by a stack. Gives distance, contacts, time to collision, comfort and events. Several seeds give a rate.',
- input:{type:'object',additionalProperties:false,required:['place'],properties:{...roadSchema,seconds:{type:'number',minimum:1,maximum:600,default:60},seeds:{type:'array',items:{type:'integer',minimum:1,maximum:999999},minItems:1,maxItems:40,default:[1],description:'One run per seed; equal seeds give equal traffic'},stack:{...stackSchema,default:'pilot'},parking:{type:'string',description:'A parking task of the Tanit Garage, e.g. "Reverse into bay"; "bay" parks at the roadside in a town'},style:{type:'string',enum:['race','drift','trail'],description:'Special pilots for Tanit Ring and Off-road Park'}}},
+ input:{type:'object',additionalProperties:false,required:['place'],properties:{...roadSchema,seconds:{type:'number',minimum:1,maximum:600,default:60},seeds:{type:'array',items:{type:'integer',minimum:1,maximum:999999},minItems:1,maxItems:40,default:[1],description:'One run per seed; equal seeds give equal traffic'},stack:{...stackShort,default:'pilot'},parking:{type:'string',description:'A parking task of the Tanit Garage, e.g. "Reverse into bay"; "bay" parks at the roadside in a town'},style:{type:'string',enum:['race','drift','trail'],description:'Special pilots for Tanit Ring and Off-road Park'}}},
  example:{place:'Street Life',seconds:60,seeds:[1,2,3]},
  run:(a,ctx)=>{
   const s=normal(a.stack);if(s.assist&&s.assist!=='pilot')throw new ToolError('Free drives need stack "pilot", a code- or model- id, or a program address. Assistance functions such as "'+label(s)+'" are tested with test_stack.')
@@ -114,21 +115,22 @@ const drive={
 const world={
  name:'world',title:'Act in a world',
  description:'Drive yourself, step by step: open a world, act for some seconds, read the scene. A car that follows the lane does the fine work; you set speed and lane, or pedals and steering. The id stays valid, also after a restart, because the world is played again from its actions.',
- input:{type:'object',additionalProperties:false,required:['do'],properties:{do:{type:'string',enum:['open','act','close']},id:{type:'string',description:'World to act in (from open)'},...roadSchema,seed:seedSchema,seconds:{type:'number',minimum:.1,maximum:30,default:3,description:'act: how long'},kmh:{type:'number',minimum:0,maximum:250,description:'act: wanted speed; 0 stops'},lane:{type:'string',enum:['keep','left','right'],description:'act: change lane once'},steer:{type:'number',minimum:-1,maximum:1,description:'act: own steering, left is positive'},throttle:{type:'number',minimum:0,maximum:1},brake:{type:'number',minimum:0,maximum:1},reverse:{type:'boolean'},care:{type:'boolean',default:true,description:'act: the car still brakes for others when kmh is used'},until:{type:'string',enum:['stop'],description:'act: end early when the car stands'}}},
+ input:{type:'object',additionalProperties:false,required:['do'],properties:{do:{type:'string',enum:['open','act','close']},id:{type:'string',description:'World to act in (from open)'},...roadSchema,seed:seedSchema,fleet:{type:'object',description:'open: autonomous fleet on, e.g. {"taxis":12,"bots":10}. act: command as in operate'},seconds:{type:'number',minimum:.1,maximum:30,default:3,description:'act: how long'},kmh:{type:'number',minimum:0,maximum:250,description:'act: wanted speed; 0 stops'},lane:{type:'string',enum:['keep','left','right'],description:'act: change lane once'},steer:{type:'number',minimum:-1,maximum:1,description:'act: own steering, left is positive'},throttle:{type:'number',minimum:0,maximum:1},brake:{type:'number',minimum:0,maximum:1},reverse:{type:'boolean'},care:{type:'boolean',default:true,description:'act: the car still brakes for others when kmh is used'},until:{type:'string',enum:['stop'],description:'act: end early when the car stands'}}},
  example:{do:'open',place:'Ring Motorway',traffic:'light'},
  async run(a,ctx){
   if(a.do==='open'){
+   if(a.fleet&&typeof a.fleet==='object')checkConfig(a.fleet)
    if(!a.place)throw new ToolError('Name a place, for example {"do":"open","place":"Little Germany"}')
-   const o={place:a.place,traffic:a.traffic,events:a.events,friction:a.friction,speed:a.speed,seed:a.seed??1},r=await ask('world',{key:'new',o,acts:[]},{signal:ctx.signal,pin:'new-'+fingerprint(o)}).finally(()=>release('new-'+fingerprint(o)))
+   const o={place:a.place,traffic:a.traffic,events:a.events,friction:a.friction,speed:a.speed,seed:a.seed??1,...(a.fleet?{fleet:a.fleet}:{})},r=await ask('world',{key:'new',o,acts:[]},{signal:ctx.signal,pin:'new-'+fingerprint(o)}).finally(()=>release('new-'+fingerprint(o)))
    const w=put('world',{o,acts:[],version:version(),head:'world '+a.place});return {text:join('World '+w.id+' in '+a.place+', seed '+o.seed,sceneText(r.scene),'Next: world {"do":"act","id":"'+w.id+'","seconds":3,"kmh":40}'),refs:[w.id],data:r}
   }
   const w=a.id?get(a.id):null;if(!w||w.kind!=='world')throw new ToolError('Unknown world '+(a.id??'')+'. Open one first: {"do":"open","place":"Little Germany"}')
   if(a.do==='close'){release(w.id);return {text:'Closed '+w.id+' after '+w.acts.length+' actions. It stays in the store and can be opened by its id again.',refs:[w.id]}}
   if(w.version!==version())throw new ToolError('The simulator changed since '+w.id+' was opened, so it would not play the same. Open a new world.')
-  const act={};for(const k of ['seconds','kmh','lane','steer','throttle','brake','reverse','until'])if(a[k]!==undefined)act[k]=a[k];if(a.care===false)act.care=false
+  const act={};for(const k of ['seconds','kmh','lane','steer','throttle','brake','reverse','until'])if(a[k]!==undefined)act[k]=a[k];if(a.fleet)act.fleet=checkCommand(a.fleet);if(a.care===false)act.care=false
   const fresh=!holds(w.id),r=await ask('world',{key:w.id,o:w.o,acts:w.acts,next:act},{signal:ctx.signal,pin:w.id});put('world',{o:w.o,acts:[...w.acts,act],version:w.version,head:w.head},w.id)
-  return {text:join((r.did.why==='contact'?'CONTACT. ':'')+r.did.metres+' m in '+r.did.seconds+' s'+(r.did.why==='stopped'?', car stands':''),eventLines(r.did.events,4),sceneText(r.scene),fresh&&w.acts.length>0&&'(played again from its '+w.acts.length+' actions)'),refs:[w.id],data:r}
+  return {text:join((r.did.why==='contact'?'CONTACT. ':'')+r.did.metres+' m in '+r.did.seconds+' s'+(r.did.why==='stopped'?', car stands':'')+(r.did.fleet?r.did.fleet.ok?' · operation center: done'+(r.did.fleet.waits?' (waits for a free piece of road)':''):' · operation center REFUSED: '+r.did.fleet.why:''),eventLines(r.did.events,4),sceneText(r.scene),fresh&&w.acts.length>0&&'(played again from its '+w.acts.length+' actions)'),refs:[w.id],data:r}
  }}
-export const sceneText=s=>['t='+s.t+' s · '+s.kmh+' km/h (limit '+s.limit_kmh+') · '+s.road+(s.lane?' · '+(Math.abs(s.lane.offset)<.15?'centred in the lane':Math.abs(s.lane.offset)+' m '+(s.lane.offset>0?'left':'right')+' of the lane centre'):'')+(s.off_road?' · OFF THE ROAD':'')+(s.contacts?' · '+s.contacts+' contact(s) so far':''),(s.signal||s.next)&&[s.signal&&'signal '+s.signal.light+' in '+s.signal.metres+' m',s.next&&s.next.text+(s.next.metres?' in '+s.next.metres+' m':'')].filter(Boolean).join(' · '),s.near.length?'Around: '+s.near.map(o=>o.kind+' #'+o.id+' '+(o.ahead>=0?o.ahead+' m ahead':-o.ahead+' m behind')+(Math.abs(o.left)>1.2?' '+Math.abs(o.left)+' m '+(o.left>0?'left':'right'):'')+' '+o.kmh+' km/h').join(' · '):'Nobody near']
+export const sceneText=s=>['t='+s.t+' s · '+s.kmh+' km/h (limit '+s.limit_kmh+') · '+s.road+(s.lane?' · '+(Math.abs(s.lane.offset)<.15?'centred in the lane':Math.abs(s.lane.offset)+' m '+(s.lane.offset>0?'left':'right')+' of the lane centre'):'')+(s.off_road?' · OFF THE ROAD':'')+(s.contacts?' · '+s.contacts+' contact(s) so far':''),(s.signal||s.next)&&[s.signal&&'signal '+s.signal.light+' in '+s.signal.metres+' m',s.next&&s.next.text+(s.next.metres?' in '+s.next.metres+' m':'')].filter(Boolean).join(' · '),s.near.length?'Around: '+s.near.map(o=>o.kind+' #'+o.id+' '+(o.ahead>=0?o.ahead+' m ahead':-o.ahead+' m behind')+(Math.abs(o.left)>1.2?' '+Math.abs(o.left)+' m '+(o.left>0?'left':'right'):'')+' '+o.kmh+' km/h').join(' · '):'Nobody near',s.fleet&&'Fleet: '+Object.entries(s.fleet.states).map(q=>q[1]+' '+q[0]).join(', ')+' · next to you: '+s.fleet.near.map(u=>u.id+' '+u.state+' '+u.metres+' m, '+u.kmh+' km/h').join('; '),s.fleet?.open.length&&'Operation center, open requests: '+s.fleet.open.map(t=>t.sys+' '+t.kind+' ('+t.seconds+' s)').join('; '),s.fleet?.news.length&&'News: '+s.fleet.news.join(' | ')].filter(Boolean)
 export default [test,seek,tuner,drive,world]
 

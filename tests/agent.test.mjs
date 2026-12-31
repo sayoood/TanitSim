@@ -45,6 +45,18 @@ test('single cases, lists of speeds and one number varied',async()=>{
  const v=await text('test_stack',{stack:'aeb',scenarios:['CPNA-25 v=60'],vary:{'aeb.ttc':'1.05:1.1:0.05'}});assert.match(v,/ttc=1\.05\): .*hit[^]*ttc=1\.1\): .*ok/);assert.match(await wrong('test_stack',{scenarios:['CCRs v=1:80:0.01']}),/more than 400|10 to 80/)
 })
 test('touching something beside the road is not braking',async()=>{const [r]=await ask('cases',{cases:[{id:'CBTAns',params:{v:25},twin:{shift:2}}],stack:{assist:'aeb+elk'},options:{}});assert.equal(r.points,1);assert.ok(r.wall>8&&r.brake<5)})
+test('operate: a fleet runs, takes commands, explains its contacts; the same call gives the same numbers',async()=>{
+ const o={do:'run',config:{taxis:6,bots:5,humanoids:2,operators:1,group:13,stress:20},hours:12},t=await text('operate',o),id=/fleet-\w+/.exec(t)[0];assert.match(t,/13 systems/);assert.match(t,/Operators busy/);assert.equal(await text('operate',o),t)
+ assert.match(await text('operate',{do:'act',id,command:{kind:'ground'}}),/systems stop safely/);assert.match(await text('operate',{do:'act',id,command:{kind:'on',sys:'T-01'}}),/REFUSED: /)
+ const l=await text('operate',{do:'report',id,what:'incidents'}),c=/C-\d+/.exec(l);if(c){const i=await text('operate',{do:'report',id,what:'incident',case:c[0]});assert.match(i,/Who pays, first view/);assert.match(i,/not legal advice/)}
+ assert.match(await text('operate',{do:'report',id,what:'law'}),/0 broken|broken \(✗\)/);assert.match(await wrong('operate',{do:'run',config:{taxi:3}}),/Did you mean taxis/);assert.match(await wrong('operate',{do:'act',id:'fleet-none'}),/Start one/)
+ assert.match(await text('operate',{do:'capacity',groups:[6,90],exposure:2000,config:{operators:1,rounds:0,selfcheck:true}}),/n \| L1 red[^]*\n {2}6 \| /)
+})
+test('a world with the fleet of the operation center can be played again',async()=>{
+ const id=/world-\w+/.exec(await text('world',{do:'open',place:'Operation Center',traffic:'light',fleet:{taxis:4,bots:3,humanoids:1}}))[0],t=await text('world',{do:'act',id,seconds:4,kmh:20});assert.match(t,/Fleet: /)
+ assert.match(await text('world',{do:'act',id,seconds:1,kmh:20,fleet:{kind:'off',sys:'T-01'}}),/operation center: done/);const {release}=await import('../agent/pool.mjs');release(id);assert.match(await text('world',{do:'act',id,seconds:1,kmh:20}),/1 off/)
+ const r=await recording(id),A=await import('../src/agent-run.js');await A.prepare(r.o);const sim=A.repeat(A.begin(r.o),r.commands);assert.equal(sim.ops.center.systems[0].state,'off');assert.match(await wrong('world',{do:'open',place:'Little Germany',fleet:{taxi:1}}),/Did you mean taxis/)
+})
 test('evaluate names its start seeds and takes others',async()=>{const t=await text('evaluate',{model:'brake-ship',episodes:4,seed:1000000});assert.match(t,/start seeds 1000000 to 1000003/);assert.match(await text('evaluate',{model:'policy-brake',episodes:4}),/start seeds 2000000/)})
 test('held-out cases answer with totals only and are counted',async()=>{
  const t=await text('test_stack',{stack:'aeb',scenarios:['CPNA-25','CCRs'],split:'held-out'});assert.match(t,/Look \d+ at the held-out cases/);assert.doesNotMatch(t,/→/);{const {select,caseName}=await import('../agent/cases.mjs'),c=select({scenarios:['CPNA-25','CCRs'],set:'grid',split:'held-out'}).danger[0];assert.match(await text('inspect',{id:caseName(c),stack:'aeb'}),/held-out case/);assert.match(await text('test_stack',{stack:'aeb',scenarios:['CPNA-25','CCRs'],split:'held-out'}),/[1-9] of these cases were already looked at/)}const id=/suite-\w+/.exec(t)[0];assert.match(await text('inspect',{id}),/stay closed/)

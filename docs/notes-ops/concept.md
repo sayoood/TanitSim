@@ -154,6 +154,34 @@ The result is a range over the assumptions, not one magic number.
 Everything that has no source is marked as an assumption in `src/ops-config.js` and can be changed.
 Real requests for help are answered by the vehicle or by a pool, not by a fixed group. The study compares both.
 
+## What was changed after the first measurements
+
+The limits above were not touched. The way of measuring had faults, and these were repaired. All results from before were thrown away.
+
+1. **Same amount of data for every size.** At first small groups were judged with fewer hours than big ones. Now every size gets 80 000 system hours.
+2. **Bursts.** A heavy rain hit big fleets with more events for each system than small ones. Now the rate for one system is the same.
+3. **Ways between the places** came from a small test grid. Now they are the real ways in TaniWorld, and the times come from the world mode.
+4. **The start of the shift.** One check team signed one system every 1.5 minutes. In a fleet of 480 taxis only 189 were in service after five hours, so big groups looked easy to watch. Now the whole fleet is in service at the start and the daily checks are spread over the day.
+5. **Wrong releases (L4)** are calculated from the exact probability of each release, not counted. Counting needed far more shifts.
+6. **L1 and L5** are rare events. They are judged with one smooth curve over all sizes, with whole shifts drawn again for the 95 % range.
+7. **Looking every 80 s** cannot keep L5 at any size. This result stays in the report. A second way with a look every 55 s was added.
+8. **The storm.** The center took no new missions 30 minutes before a storm, but still started those that waited. So half of a busy fleet was on the road when the storm came, and all asked at once. In the row "twice as many missions" this looked like a limit of the operator (8 systems). It was a fault of the center. Now waiting missions are refused as well, and the whole study was measured again.
+9. **Things that do not move (E3).** The first check compared the systems only with vehicles and people. A picture showed a customer half inside a shop front, so the check now also looks at houses, benches, bins, posts and trees. It found much: bots drove through benches, the path to the hall led through a corner house, two charging places had a roof column too close, some taxi stops had a bench at the door. All of this is repaired (see below), and every number that depends on the ways was measured again.
+10. **The gate of a release (R1).** The gate tested at most 40 stored contacts and 24 near misses of each kind. In one of twelve fleets two older cases got worse and nobody saw it. Now the gate tests every stored case; a case that would get worse joins the search, and the search starts again. The library keeps the newest 900 cases (500 in the study with big fleets); when it is full, the oldest case without contact goes first.
+11. **Robots that met in a narrow place (E4, E5).** In one hour of six the bots finished 9 missions instead of about 35. The robot with lower priority had to drive back, but a person stood behind it, so both waited. Now a robot that cannot drive back says so, and the other one does it. A person who stands between two robots turns round after a moment.
+
+Rules that the world mode needed so that nobody gets stuck:
+
+- Robots: at most two at a time in one street corner; the one with lower priority drives back, but never onto the crossing that it has left; people step aside or turn round.
+- Taxis wait before a zebra crossing, never on it. They pass slowly beside somebody who stands still next to the lane.
+- When all cars at a junction wait for each other, one after the other gets a sign and goes first, as real drivers do it.
+- Guests who got out walk to places that belong to the street. The taxi keeps the door open until nobody stands at it.
+- Walkers turn round shortly before the end of a blind pavement.
+- Robots know a corridor: for every half metre of the way, how far left and right they may stand and still get past everything solid that comes (`src/ops-walls.js`). Beside a bench they may also use the rest of the pavement. Walkers of the fleet's town use the same corridor.
+- A taxi stop moves along the kerb until its door opens to free ground. The two charging places beside a roof column stay empty.
+- After a critical moment the system comes to rest softly before the center takes over. Somebody who runs across the road stops on the other pavement.
+- A robot that is still stuck after four answers is brought back by a team.
+
 ## What it does not show
 
 - The operators are a model. A real study needs real people.

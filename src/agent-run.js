@@ -26,6 +26,10 @@ export function openCase(model,seed=1){
 export const places=zones.map((z,i)=>({i,name:z.name,tag:z.tag,region:z.region??(i===21?'garage':'town')})).filter(z=>z.region!=='map'&&!/real/i.test(zones[z.i].site??''))
 export const parkingTasks=bays.map(t=>t.name)
 export const placeOf=name=>{const w=String(name).toLowerCase();return places.find(p=>p.name.toLowerCase()===w)??places.find(p=>p.name.toLowerCase().includes(w))??(/^\d+$/.test(w)?places.find(p=>p.i===+w):null)??null}
+// The fleet of the operation center is loaded only when a world wants it.
+let live=null
+/** Call this before begin(). */
+export async function prepare(o){if(o?.fleet)live??=await import('./ops-live.js')}
 export const TRAFFIC={none:[0,0],light:[8,4],normal:[20,12],busy:[40,24]}
 /** A free drive: {place, seed, traffic, friction, events, car, parking, speed (km/h), pilot}. */
 export function begin(o){
@@ -40,12 +44,15 @@ export function begin(o){
  const sim=createSim(p.i,cfg)
  if(!t[0]&&sim.site){sim.site.quiet=true;sim.cars=sim.cars.filter(c=>c.slot!=null);sim.people=[]}
  if(o.pilot&&sim.site){if(o.pilot==='park')seekParking(sim);else{sim.site.pilot=o.pilot;if(o.pilot==='drift')toSkidPad(sim)}}
+ if(o.fleet){if(!sim.world?.ops)throw Error('The fleet drives in the second world, for example in Little Germany');live.opsLive(sim,{...o.fleet,seed:o.fleet.seed??o.seed??1})}
  return sim
 }
+/** A command to the operation center travels with the command of the driver, so that a run can be repeated. */
+export const tell=(sim,c)=>c.ops&&sim.ops?sim.ops.center.command({...c.ops,by:'agent',sign:'agent'}):null
 // A command is rounded before it is used, so that a short text holds it exactly.
 const r4=x=>round((x??0)*1e4)/1e4
 export const tidy=c=>({...c,steer:r4(c.steer),throttle:r4(c.throttle),brake:r4(c.brake)})
-export const pack=c=>[c.steer,c.throttle,c.brake,...(c.reverse===undefined&&c.indicator===undefined&&c.yieldTo==null&&!c.handbrake&&c.drive===undefined&&c.boost===undefined&&c.lock===undefined&&c.esc===undefined?[]:[Object.fromEntries(Object.entries(c).filter(([k,v])=>!['steer','throttle','brake','reason'].includes(k)&&v!=null))])]
+export const pack=c=>[c.steer,c.throttle,c.brake,...(c.reverse===undefined&&c.indicator===undefined&&c.yieldTo==null&&!c.handbrake&&c.drive===undefined&&c.boost===undefined&&c.lock===undefined&&c.esc===undefined&&!c.ops?[]:[Object.fromEntries(Object.entries(c).filter(([k,v])=>!['steer','throttle','brake','reason'].includes(k)&&v!=null))])]
 export const unpack=([steer,throttle,brake,rest])=>({steer,throttle,brake,...rest})
 /** Repeats a run up to step n. */
-export function repeat(sim,commands,n=commands.length){for(let i=sim.tick;i<n&&i<commands.length;i++)step(sim,unpack(commands[i]));return sim}
+export function repeat(sim,commands,n=commands.length){for(let i=sim.tick;i<n&&i<commands.length;i++){const c=unpack(commands[i]);if(c.ops)tell(sim,c);step(sim,c)}return sim}

@@ -1,5 +1,5 @@
 // Page of the operation center: start and settings, cameras, live panels, a desk that the user can take.
-import {OpsScene,places} from './ops-scene.js'
+import {OpsScene,places,adopt} from './ops-scene.js'
 import {settings,defaults,tasks,readConfig,study} from './ops-config.js'
 import {events} from './ops-events.js'
 import {cases,ruleTable} from './ops-cases.js'
@@ -34,10 +34,6 @@ const kindOf=v=>v.startsWith('case:')?cases[v.slice(5)].who:v.split(':')[2]
 /** The fleet lives some weeks in fast mode; what it learned goes into the world. */
 async function experience(weeks){
  const c=new Center({...cfg},{start:0});for(let i=0;i<weeks*7;i++){c.advance(c.t+DAY);$('loadText').textContent=`The fleet collects experience: week ${floor(i/7)+1} of ${weeks}`;await new Promise(r=>setTimeout(r))}return c
-}
-export function adopt(center,old){
- center.versions=old.versions;center.live=old.live;center.library.push(...old.library);center.cases.push(...old.cases);center.reports.push(...old.reports);center.caseN=old.caseN;center.scenarioIndex=old.scenarioIndex;for(const s of center.systems)s.version=old.live
- const v=center.versions[center.live];v.stats={...v.stats}
 }
 async function start(){
  if(busy)return;busy=true;$('loading').classList.remove('off');$('loadText').textContent='The town is being built …';await new Promise(r=>setTimeout(r,30))
