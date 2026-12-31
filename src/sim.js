@@ -146,8 +146,9 @@ export function medianContact(p,s){
 export const crosses=[60,186,length-92]
 export const phase=(s,t)=> (t+(s===186?3:s===60?0:10))%26
 export const signal=(s,t)=>phase(s,t)<13?'green':phase(s,t)<16?'amber':'red'
-export function navigation(s,e){
- if(e?.site)return siteNav(e)
+// sim: with it the guidance also tells what electronic signs and radio messages say. Without it only the way (recordings keep the messages on their own).
+export function navigation(s,e,sim){
+ if(e?.site)return siteNav(e,sim)
  if(e?.parking)return parkingNav(e.parking)
  return routeNav(e,localNavigation(s,e))
 }

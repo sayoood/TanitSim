@@ -11,8 +11,9 @@ const skyName=/(^|[ _-])(sky|clouds?|sun|moon|stars?|aurora)([ _-]|$)|skydome|sk
 // OpenDRIVE site ground: one mesh per chunk holds road, kerb, pavement and terrain, told apart per vertex by the
 // attribute surf = [lane offset, lane half width, LAYER, kind] (net-world.js, site-materials.js LAYER).
 const LAYER=['asphalt','concrete','slabs','paving','cobbles','gravel','dirt','mud','sand','rock','grass','racing','forest','granite','straw','brick']
-function surfaceClass(layer,half){
+function surfaceClass(layer,half,kind=0){
  const n=LAYER[layer]
+ if(kind===8)return n==='asphalt'||n==='concrete'||n==='cobbles'?C.road:C.terrain // mixed course
  if(n==='asphalt'||n==='racing')return C.road
  if(n==='concrete'||n==='cobbles')return half>0?C.road:C.sidewalk
  if(n==='slabs'||n==='paving'||n==='granite'||n==='brick')return C.sidewalk
@@ -75,7 +76,7 @@ export function makeSemantic(view){
    const g=o.geometry
    if(!g.attributes.semClass){
     const a=g.attributes.surf,out=new Float32Array(a.count)
-    for(let i=0;i<a.count;i++)out[i]=surfaceClass(Math.round(a.getZ(i)),a.getY(i))
+    for(let i=0;i<a.count;i++)out[i]=surfaceClass(Math.round(a.getZ(i)),a.getY(i),Math.round(a.getW(i)))
     g.setAttribute('semClass',new T.BufferAttribute(out,1));touched.add(g)
    }
    cls=C.road;rule='v:ground'

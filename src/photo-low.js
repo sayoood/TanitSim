@@ -54,7 +54,7 @@ export async function photoLow({illuminance,adopt}){
    const thick=max(0,noise(x*.055+3,z*.055)-.47)*3.4+max(0,patch-.70)*1.2;if(u>thick*(.45+wild))continue
    const road=land.clear(x,z);if(road<.9||road>75&&!w.trail)continue
    const soil=w.soil(x,z);if(soil==='sand'||soil==='rock'||soil==='mud')continue
-   if(road<9&&net.locate(x,z)||w.floors.some(f=>x>f.x0-.4&&x<f.x1+.4&&z>f.z0-.4&&z<f.z1+.4))continue
+   if(w.land.mouth?.(x,z)||road<9&&net.locate(x,z)||w.floors.some(f=>x>f.x0-.4&&x<f.x1+.4&&z>f.z0-.4&&z<f.z1+.4))continue
    if(boxes.some(b=>{const dx=x-b.x,dz=z-b.z,r=b.r??0;return abs(dx*cos(b.h??0)+dz*sin(b.h??0))<(b.w??2*r)/2+.5&&abs(dx*sin(b.h??0)-dz*cos(b.h??0))<(b.l??2*r)/2+.5}))continue
    if(w.trail&&road<30&&abs(net.projectOn(w.trail,x,z).t+2.1)<1.75)continue
    const wood=w.trail&&(soil==='dirt'||noise(x*.021+40,z*.021)>.62)

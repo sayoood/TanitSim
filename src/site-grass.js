@@ -1,6 +1,7 @@
 // Grass around the car: a dense lawn close by and a thinner ring behind it.
 // Cells fill slices of one instanced mesh, so a drive refills only the
 // cells that come into range.
+import {mixedAt,MID as BED} from './mixed.js'
 import * as T from 'three'
 import {noise} from './land.js'
 import {solidsNear} from './site.js'
@@ -61,10 +62,12 @@ export function siteGrass(root,lightField){
   for(let k=0;k<per;k++){
    const x=x0+side*hash(i,j,k*3+1+r),z=z0+side*hash(i,j,k*3+2+r),u=hash(i,j,k*3+3+r)
    const wild=noise(x*.13,z*.13),bare=w.soil(x,z);if(bare!=='grass'&&(bare!=='dirt'||wild<.5)||u>(bare==='dirt'?.5:.62)+.9*wild)continue
-   if(near&&net.locate(x,z)||w.floors.some(f=>x>f.x0-.2&&x<f.x1+.2&&z>f.z0-.2&&z<f.z1+.2))continue
+   // Between the wheel strips and ruts of the mixed course grass grows as well, kept low by the cars.
+   const bed=near?net.locate(x,z):null,mown=bed?.road?.mixed?mixedAt(bed.s,bed.t-BED):null
+   if(land.mouth?.(x,z)||bed&&!(mown&&mown.grass>.72&&mown.wet<.3)||w.floors.some(f=>x>f.x0-.2&&x<f.x1+.2&&z>f.z0-.2&&z<f.z1+.2))continue
    if(boxes.some(b=>{const dx=x-b.x,dz=z-b.z;return abs(dx*cos(b.h)+dz*sin(b.h))<b.w/2+.1&&abs(dx*sin(b.h)-dz*cos(b.h))<b.l/2+.1}))continue
    if(w.trail&&near){const q=abs(net.projectOn(w.trail,x,z).t+2.1);if(q>.40&&q<1.42||q<2.1&&u>.45)continue}
-   const h=((pad?.06:.075)+(pad?.05:.27)*wild*wild*wild+.05*u)*(r?1.25:1),s=.75+.6*u,a=u*40,q=(o+k)*16,y=land.height(x,z)-.015
+   const h=((pad?.06:.075)+(pad?.05:.27)*wild*wild*wild+.05*u)*(r?1.25:1)*(mown?.55:1),s=.75+.6*u,a=u*40,q=(o+k)*16,y=(mown?bed.y+mown.dy:land.height(x,z))-.015
    M[q]=cos(a)*s;M[q+2]=-sin(a)*s;M[q+5]=h;M[q+8]=sin(a)*s;M[q+10]=cos(a)*s;M[q+12]=x;M[q+13]=y;M[q+14]=z;M[q+15]=1
    const dry=min(1,max(0,(noise(x*.05+9,z*.05)-.42)*2.4+.35*(u-.5))),c=(o+k)*3
    C[c]=.075+.105*dry;C[c+1]=.098+.055*dry;C[c+2]=.032+.030*dry

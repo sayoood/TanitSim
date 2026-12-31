@@ -89,6 +89,8 @@ const kinds={
   town:o=>({w:1.4,h:.72,shape:'rrect',draw:(g,W,H)=>{const c=COL.de;g.fillStyle=c.yellow;rrect(g,0,0,W,H,W*.03);g.fill();g.strokeStyle=c.black;g.lineWidth=W*.007;rrect(g,W*.02,W*.02,W*.96,H-W*.04,W*.018);g.stroke();const rows=(o.text||'Tanitstadt').split('|');text(g,rows[0],W/2,H*(rows[1]?.40:.5),W*.14,c.black,'de',W*.88);if(rows[1]){g.fillStyle=c.black;g.fillRect(W*.1,H*.62,W*.8,W*.004);text(g,rows[1],W/2,H*.78,W*.066,c.black,'de',W*.8)}}}),
   townEnd:o=>({w:1.4,h:.72,shape:'rrect',draw:(g,W,H)=>{kinds.de.town(o).draw(g,W,H);const c=COL.de;g.fillStyle=c.black;g.beginPath();g.moveTo(W*.80,H*.04);g.lineTo(W*.90,H*.04);g.lineTo(W*.20,H*.96);g.lineTo(W*.10,H*.96);g.closePath();g.fill()}}),
   warn101:()=>({w:.9,h:.78,shape:'triUp',draw:warning((g,W,H,o,q,c)=>{text(g,'!',W/2,H*.64,H*.66,c.black,'de')})}),
+  // Uneven road (112): two humps on a base line.
+  warn112:()=>({w:.9,h:.78,shape:'triUp',draw:warning((g,W,H,o,q,c)=>{g.fillStyle=c.black;g.beginPath();g.moveTo(W*.27,H*.78);g.lineTo(W*.27,H*.70);for(const x of [.385,.615]){g.lineTo(W*(x-.115),H*.70);g.bezierCurveTo(W*(x-.06),H*.70,W*(x-.055),H*.53,W*x,H*.53);g.bezierCurveTo(W*(x+.055),H*.53,W*(x+.06),H*.70,W*(x+.115),H*.70)}g.lineTo(W*.73,H*.78);g.closePath();g.fill()})}),
   warn133:()=>({w:.9,h:.78,shape:'triUp',draw:warning((g,W,H,o,q,c)=>walker(g,W*.5,H*.58,H*.36,c.black))}),
   warn136:()=>({w:.9,h:.78,shape:'triUp',draw:warning((g,W,H,o,q,c)=>{walker(g,W*.4,H*.58,H*.37,c.black);walker(g,W*.62,H*.64,H*.26,c.black,-1)})}),
   warn123:()=>({w:.9,h:.78,shape:'triUp',draw:warning((g,W,H,o,q,c)=>{walker(g,W*.42,H*.56,H*.32,c.black);g.fillStyle=c.black;poly(g,[[W*.52,H*.78],[W*.72,H*.78],[W*.62,H*.62]]);g.fill()})}),
@@ -100,6 +102,19 @@ const kinds={
   keepRight:()=>({w:.6,h:.6,shape:'circle',draw:(g,W,H)=>{const c=COL.de;disc(g,W/2,H/2,W/2,c.white);disc(g,W/2,H/2,W*.485,c.blue);arrow(g,W*.505,H*.505,W*.72,W*.135,PI/4,c.white,2.3)}}),
   noOvertake:()=>({w:.6,h:.6,shape:'circle',draw:(g,W,H)=>{const c=COL.de;circleBase(g,W,H,c,.15);for(const [x,k] of [[.33,c.red],[.67,c.black]]){car(g,W*x,H*.52,W*.27,k);g.fillStyle=c.white;poly(g,[[W*(x-.055),H*.448],[W*(x+.05),H*.448],[W*(x+.075),H*.492],[W*(x-.075),H*.492]]);g.fill()}}}),
   hazard:o=>({w:.75,h:.75,shape:'rect',draw:(g,W,H)=>{const c=COL.de;g.save();rrect(g,0,0,W,H,W*.03);g.fillStyle=c.white;g.fill();g.clip();g.fillStyle=c.red;const s=o?.value===-1?-1:1,b=W*.355;for(let i=-3;i<4;i++){const x=W/2+i*b*2;poly(g,[[x-s*H/2-b/2,0],[x-s*H/2+b/2,0],[x+s*H/2+b/2,H],[x+s*H/2-b/2,H]]);g.fill()}g.restore()}}),
+  // Roundabout (215): three bent arrows, anticlockwise, on a blue disc.
+  roundabout:()=>({w:.6,h:.6,shape:'circle',draw:(g,W)=>{
+   const c=COL.de,R=W/2;disc(g,R,R,R,c.white);disc(g,R,R,R*.965,c.blue);g.strokeStyle=g.fillStyle=c.white;g.lineWidth=W*.10
+   for(let k=0;k<3;k++){const a=-PI/2+k*2*PI/3+.30,b=a-1.38,r=W*.255;g.beginPath();g.arc(R,R,r,a,b,true);g.stroke()
+    const x=R+cos(b)*r,y=R+sin(b)*r,t=b-PI/2,h=W*.135;g.beginPath();g.moveTo(x+cos(t)*h*1.25,y+sin(t)*h*1.25);g.lineTo(x+cos(b)*h,y+sin(b)*h);g.lineTo(x-cos(b)*h,y-sin(b)*h);g.closePath();g.fill()}
+  }}),
+  // The course of the priority road (1002): thick arms have priority. text: angle of each arm to the right of straight on, * for priority.
+  bendPlate:o=>({w:.6,h:.45,shape:'rrect',draw:(g,W,H)=>{
+   const c=COL.de;g.fillStyle=c.white;rrect(g,0,0,W,H,H*.07);g.fill();g.strokeStyle=c.black;g.lineWidth=H*.028;rrect(g,H*.04,H*.04,W-H*.08,H*.92,H*.06);g.stroke()
+   const arms=(o?.text??'180*,0*').split(',').map(t=>[parseFloat(t)*PI/180,t.endsWith('*')]),x=W/2,y=H*.52,R=H*.36;g.strokeStyle=c.black;g.lineCap='butt';g.lineJoin='round'
+   for(const [a,main] of arms)if(!main){g.lineWidth=H*.065;g.beginPath();g.moveTo(x+sin(a)*H*.10,y-cos(a)*H*.10);g.lineTo(x+sin(a)*R,y-cos(a)*R);g.stroke()}
+   const m=arms.filter(q=>q[1]);if(m.length===2){g.lineWidth=H*.17;g.beginPath();g.moveTo(x+sin(m[0][0])*R,y-cos(m[0][0])*R);g.quadraticCurveTo(x,y,x+sin(m[1][0])*R,y-cos(m[1][0])*R);g.stroke()}
+  }}),
   plate:o=>({w:.6,h:.33,shape:'rrect',draw:(g,W,H)=>{const c=COL.de;g.fillStyle=c.white;rrect(g,0,0,W,H,H*.09);g.fill();g.strokeStyle=c.black;g.lineWidth=H*.035;rrect(g,H*.05,H*.05,W-H*.1,H*.9,H*.07);g.stroke();const t=o?.text??'';if(t==='<bike>'){bike(g,W/2,H*.40,H*.72,c.black);arrow(g,W*.29,H*.83,W*.30,H*.07,PI,c.black,2.6);arrow(g,W*.71,H*.83,W*.30,H*.07,0,c.black,2.6)}else if(t==='<>'){arrow(g,W*.31,H*.5,W*.38,H*.13,PI,c.black,2.4);arrow(g,W*.69,H*.5,W*.38,H*.13,0,c.black,2.4)}else text(g,t,W/2,H*.53,H*.62,c.black,'de',W*.84)}}),
   bikePath:()=>({w:.63,h:.63,shape:'circle',draw:(g,W,H)=>{disc(g,W/2,H/2,W/2,COL.de.white);disc(g,W/2,H/2,W*.485,COL.de.blue);bike(g,W/2,H*.54,W*.62,COL.de.white)}}),
   motorwayStart:()=>({w:.9,h:.9,shape:'rrect',draw:(g,W,H)=>{const c=COL.de;g.fillStyle=c.white;rrect(g,0,0,W,H,W*.04);g.fill();g.fillStyle=c.blue;rrect(g,W*.02,H*.02,W*.96,H*.96,W*.03);g.fill();g.fillStyle=c.white;poly(g,[[W*.42,H*.12],[W*.58,H*.12],[W*.86,H*.88],[W*.14,H*.88]]);g.fill();g.fillStyle=c.blue;poly(g,[[W*.485,H*.12],[W*.515,H*.12],[W*.53,H*.88],[W*.47,H*.88]]);g.fill();g.fillRect(W*.2,H*.54,W*.6,H*.045);g.fillRect(W*.3,H*.32,W*.4,H*.04)}}),
@@ -150,33 +165,51 @@ const kindOf=(name,c,o)=>{
 }
 // ------------------------------------------------------------- face + mounts
 const cache=new Map(),shapes=new Map()
-function face(key,W,H,draw,o){
+function face(key,W,H,draw,o,size=0){
  if(cache.has(key))return cache.get(key)
  const cv=document.createElement('canvas');cv.width=W;cv.height=H
  const g=cv.getContext('2d'),map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
- const paint=()=>{g.clearRect(0,0,W,H);draw(g,W,H,o);weather(g,W,H,key);map.needsUpdate=true}
+ const paint=()=>{g.clearRect(0,0,W,H);draw(g,W,H,o);if(size)film(g,W,H,size);weather(g,W,H,key);map.needsUpdate=true}
  paint();if(!loaded)later.push(paint)
  // Retroreflective sheeting is a little glossy and takes light from the lamps.
- const m=new T.MeshStandardMaterial({map,alphaTest:.5,roughness:.38,metalness:0,side:T.FrontSide});m.userData={lidar:'sign'}
+ const m=new T.MeshStandardMaterial({map,alphaTest:.5,roughness:.38,metalness:0,side:T.FrontSide,vertexColors:!!size});m.userData={lidar:'sign'}
  cache.set(key,m);return m
 }
-function outline(shape,w,h){
- const s=new T.Shape(),R=w/2,hw=w/2,hh=h/2
- const P=pts=>{pts.forEach(([x,y],i)=>i?s.lineTo(x-hw,hh-y):s.moveTo(x-hw,hh-y));s.closePath()}
+// Silhouette of the sheet with its round corners. inset: metres to the inside.
+function outline(shape,w,h,inset=0){
+ const s=new T.Shape(),hw=w/2,hh=h/2,R=hw-inset
+ const P=(pts,r)=>{
+  const c=pts.reduce((o,p)=>[o[0]+p[0]/pts.length,o[1]+p[1]/pts.length],[0,0]),Q=pts.map(([x,y])=>{const d=hypot(x-c[0],y-c[1]),k=1-inset*(pts.length===3?2:pts.length===4?1.42:1.1)/d;return [c[0]+(x-c[0])*k-hw,hh-c[1]-(y-c[1])*k]})
+  Q.forEach((p,i)=>{const a=Q[(i+Q.length-1)%Q.length],b=Q[(i+1)%Q.length],to=q=>{const l=hypot(q[0]-p[0],q[1]-p[1]),k=min(.45,r/l);return [p[0]+(q[0]-p[0])*k,p[1]+(q[1]-p[1])*k]},u=to(a),v=to(b);i?s.lineTo(...u):s.moveTo(...u);s.quadraticCurveTo(...p,...v)});s.closePath()
+ }
  if(shape==='circle'){s.absarc(0,0,R,0,2*PI)}
- else if(shape==='octagon')P(ngon(8,w/2,w/2,w*.5,PI/8))
- else if(shape==='triUp')P([[w/2,0],[w,h],[0,h]])
- else if(shape==='triDown')P([[0,0],[w,0],[w/2,h]])
- else if(shape==='diamond')P([[w/2,0],[w,h/2],[w/2,h],[0,h/2]])
- else if(shape==='pent')P([[w*.5,0],[w,h*.34],[w,h],[0,h],[0,h*.34]])
+ else if(shape==='octagon')P(ngon(8,w/2,w/2,w*.5,PI/8),.008)
+ else if(shape==='triUp')P([[w/2,0],[w,h],[0,h]],w*.075)
+ else if(shape==='triDown')P([[0,0],[w,0],[w/2,h]],w*.075)
+ else if(shape==='diamond')P([[w/2,0],[w,h/2],[w/2,h],[0,h/2]],w*.05)
+ else if(shape==='pent')P([[w*.5,0],[w,h*.34],[w,h],[0,h],[0,h*.34]],w*.03)
  else{const r=shape==='rrect'?w*.04:0;s.moveTo(-hw+r,-hh);s.lineTo(hw-r,-hh);s.lineTo(hw,-hh+r);s.lineTo(hw,hh-r);s.lineTo(hw-r,hh);s.lineTo(-hw+r,hh);s.lineTo(-hw,hh-r);s.lineTo(-hw,-hh+r);s.closePath()}
  return s
 }
 let rear=null
+// Age of one sign: new, a few years, dusty, old with a green film where the water stays. Colours at the top and at the foot of the sheet.
+const ages=[[[1,1,1],[1,1,1]],[[.98,.98,.97],[.92,.91,.88]],[[.95,.94,.91],[.80,.77,.70]],[[.90,.90,.86],[.70,.74,.60]]]
+const hashOf=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);h^=h>>>13;h=Math.imul(h,0x5bd1e995);return (h^h>>>15)>>>0}
+function sheet(shape,w,h,age){
+ const g=new T.ShapeGeometry(outline(shape,w,h,min(w,h)*.009),16),p=g.attributes.position,n=p.count,uv=new Float32Array(n*2),c=new Float32Array(n*3),[top,foot]=ages[age]
+ for(let i=0;i<n;i++){const x=p.getX(i)/w+.5,y=p.getY(i)/h+.5;uv[2*i]=x;uv[2*i+1]=y;for(let k=0;k<3;k++)c[3*i+k]=foot[k]+(top[k]-foot[k])*min(1,y*1.7)}
+ g.setAttribute('uv',new T.BufferAttribute(uv,2));g.setAttribute('color',new T.BufferAttribute(c,3));g.userData.shared=true;return g
+}
+// Cells of the reflective film, 5 mm wide, as fine seams. Seen from near only.
+function film(g,W,H,w){
+ const a=W/w*.0052,b=a*.866;g.save();g.globalCompositeOperation='source-atop';g.strokeStyle='rgba(255,255,255,.085)';g.lineWidth=max(.8,W/w*.0006);g.beginPath()
+ for(let j=0,y=0;y<H+a;j++,y+=b)for(let x=(j%2)*a/2;x<W+a;x+=a){g.moveTo(x-a/2,y+b*.33);g.lineTo(x,y);g.lineTo(x+a/2,y+b*.33);g.moveTo(x,y);g.lineTo(x,y-b*.67)}
+ g.stroke();g.restore()
+}
 const pole=new Map()
 const countryOf=(s,district)=>{const c=String(s.country||'').toLowerCase();return ['de','us','cn'].includes(c)?c:['us','cn'].includes(district)?district:'de'}
 /** Draws one sign of the catalogue on a canvas, W wide; gives its shape. For streets that bring their own places for signs (real-street.js). */
-export function drawSign(g,name,W,H,o={},country='de'){const k=kinds[country][name](o);k.draw(g,W,H,o);return k.shape}
+export function drawSign(g,name,W,H,o={},country='de'){const k=kindOf(name,country,o);k.draw(g,W,H,o);return k.shape}
 export function signFace(s,{sun:district='de',plain,metal,illuminance}){
  const c=countryOf(s,district)
  const o={value:s.value,text:s.text}
@@ -186,9 +219,10 @@ export function signFace(s,{sun:district='de',plain,metal,illuminance}){
  const {w,h,shape,draw,plate}=k,big=w>1.2,q=new T.Group()
  const px=max(w,h)>1.3?1536:1024,W=Math.round(px*w/max(w,h)),H=Math.round(px*h/max(w,h))
  const key=[c,s.name,s.value,s.text].join('|'),fresh=!cache.has(key)
- const m=face(key,W,H,(g,W2,H2)=>draw(g,W2,H2,o))
+ const m=face(key,W,H,(g,W2,H2)=>draw(g,W2,H2,o),o,w)
+ const id=hashOf([s.id,s.name,s.s,s.t].join()),age=[0,1,1,1,2,2,3,0][id%8]
  if(fresh)illuminance.affect(m,'reflector')
- const y=(s.zOffset||2.1)+h/2,board=new T.Mesh(new T.PlaneGeometry(w,h),m);board.position.set(0,y,.062);board.receiveShadow=true;q.add(board)
+ const y=(s.zOffset||2.1)+h/2,ak=['sheet',shape,w,h,age].join(),board=new T.Mesh(shapes.get(ak)??(shapes.set(ak,sheet(shape,w,h,age)),shapes.get(ak)),m);board.position.set(0,y,.062);board.receiveShadow=true;q.add(board)
  // Pressed rear: a shallow tray in the shape of the sign, galvanised grey.
  if(!rear){rear=new T.MeshStandardMaterial({color:0x9aa1a3,roughness:.55,metalness:.55,side:T.DoubleSide});illuminance.affect(rear,'site-plain')}
  const gk=c+s.name+w+h+shape
@@ -198,11 +232,15 @@ export function signFace(s,{sun:district='de',plain,metal,illuminance}){
  const pk=w+'/'+y.toFixed(2)+(big?'b':'')
  if(!pole.has(pk)){
   const b=new Mesher(plainAttributes),top=y+h*.42,grey={color:[.46,.47,.47]},dk={color:[.30,.31,.31]}
-  for(const x of big?[-w*.36,w*.36]:[0]){b.tube([x,0,0],[x,top+.04,0],.034,.034,grey,10);b.tube([x,top+.04,0],[x,top+.05,0],.034,.0,grey,10)
+  for(const x of big?[-w*.36,w*.36]:[0]){b.tube([x,0,0],[x,top+.04,0],.034,.034,grey,10);b.tube([x,top+.03,0],[x,top+.055,0],.037,.030,dk,10);b.tube([x,top+.055,0],[x,top+.062,0],.030,.0,dk,10)
+   // Ground sleeve with its wedge, a collar of mortar around it.
+   b.tube([x,-.02,0],[x,.09,0],.047,.047,dk,12);b.tube([x,.09,0],[x,.10,0],.047,.034,dk,12);b.tube([x,-.03,0],[x,.014,0],.12,.10,{color:[.36,.35,.33]},12);b.tube([x,.014,0],[x,.016,0],.10,.0,{color:[.38,.37,.35]},12)
    for(const dy of [-h*.28,h*.28])b.box(x,y+dy,.0185,.09,.045,.04,0,dk)}
   const g=b.geometry();g.userData.shared=true;pole.set(pk,g)
  }
  const p=new T.Mesh(pole.get(pk),plain);p.castShadow=true;p.receiveShadow=true;q.add(p)
+ // No sign stands perfectly straight: turned by up to 3 degrees, leaning by up to 1.
+ const u=(id>>>4&255)/255-.5,v=(id>>>12&255)/255-.5,e=(id>>>20&255)/255-.5;q.userData.lean=[v*.030,u*.105,e*.030]
  return q
 }
 // -------------------------------------------------------------- overhead panels

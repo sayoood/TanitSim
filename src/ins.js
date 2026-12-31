@@ -59,11 +59,11 @@ export const origins={
  de:{lat:49.37890,lon:10.18620,alt:420,name:'Little Germany, Rothenburg ob der Tauber area'},
  us:{lat:39.76830,lon:-86.15800,alt:220,name:'Little America, Indianapolis area'},
  cn:{lat:31.23040,lon:121.47370,alt:6,name:'Little China, Shanghai area'},
- ring:{lat:48.76400,lon:11.42500,alt:370,name:'Ring, Ingolstadt area'},
+ ring:{lat:48.76400,lon:11.42500,alt:370,name:'Ring'},
  race:{lat:50.33560,lon:6.94750,alt:600,name:'Tanit Ring, Eifel area'},
  offroad:{lat:47.57000,lon:12.05000,alt:700,name:'Off-road Park, Tyrol area'},
- ncap:{lat:48.76400,lon:11.42500,alt:370,name:'NCAP City, Ingolstadt area'},
- service:{lat:48.76400,lon:11.42500,alt:370,name:'Service Area, Ingolstadt area'},
+ ncap:{lat:48.76400,lon:11.42500,alt:370,name:'NCAP City'},
+ service:{lat:48.76400,lon:11.42500,alt:370,name:'Service Area'},
  map:{lat:48.13740,lon:11.57550,alt:520,name:'My Map, Munich area'}
 }
 export function originFor(sim){

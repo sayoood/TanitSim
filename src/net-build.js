@@ -91,7 +91,7 @@ export class Builder{
  // arms: [[road,end],...]. options: signals, main (arm numbers with priority),
  // stop, speed, zebra (arm numbers or true), district.
  junction(name,arms,o={}){
-  const id=String(this.net.junctions.length+1),j={id,name,connections:[],...(o.district?{district:o.district}:{}),arms:arms.map(([r,e])=>[r.id,e])}
+  const id=String(this.net.junctions.length+1),j={id,name,connections:[],...(o.district?{district:o.district}:{}),...(o.material?{material:o.material}:{}),arms:arms.map(([r,e])=>[r.id,e])}
   const faces=arms.map(([road,end],i)=>{
    const p=this.pose(road,end),sec=end==='end'?road.sections.at(-1):road.sections[0],u=end==='end'?road.length-sec.s:0
    let t=polyAt(road.laneOffset,end==='end'?road.length:0);const off=t,table=[]
@@ -181,6 +181,7 @@ export class Builder{
    const {profile,speed,type,district,material}=o
    const r=this.road(o.name??a+' '+b,{id:o.id,start:s,plan:o.curve?[['H',...t]]:[['L',L]],profile,speed,type,district,material,elev:o.curve?elev.map(v=>v[0]===L?[1e9,...v.slice(1)]:v):elev})
    if(o.curve)r.elevation=elevation(elev.map(v=>v[0]===L?[r.length,...v.slice(1)]:v),r.length)
+   if(o.shape)o.shape(r)
    if(o.bridge)r.bridge=o.bridge.map(v=>v<0?r.length+v:v)
    out[a+'-'+b]=r
   }

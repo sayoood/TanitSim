@@ -1,5 +1,8 @@
 // Road users on any OpenDRIVE network: drivers, walkers and robots.
 // Deterministic. The only random source is sim.site.rng (a plain number).
+import {mixedAt,MID as BED} from './mixed.js'
+import {rideable,roomy,makeRig,makeBike,articulate,lean} from './heavies.js'
+import {legal,legalAhead,openFor,shut,jamSpeed,queuePlaces} from './matrix.js'
 import {crossSection,polyAt} from './net.js'
 import {dimensions,variant,egoSize} from './catalog.js'
 import {restRoll,advanceRoll} from './axles.js'
@@ -258,21 +261,40 @@ export function knock(a,vx,vz){
  a.fall={t:0,vx:vx*.8,vz:vz*.8,h:atan2(vx,-vz)};a.crossing=false;a.v=0
 }
 // ----------------------------------------------------------------- drivers
+const nimble=c=>c.kind==='car'||!!c.vehicle
 const CARS=40000
-export const massOf=a=>a.kind==='truck'?9000:a.kind==='bus'?12500:a.kind==='person'?75:a.kind==='robot'?45:a.kind==='cyclist'?90:1150+190*(a.w??1.9)*(a.l??4.4)/4*(a.height??1.5)/1.5
+export const massOf=a=>a.rig?31000:a.kind==='truck'?9000:a.vehicle==='motorcycle'?290:a.vehicle==='scooter'?210:a.kind==='bus'?12500:a.kind==='person'?75:a.kind==='robot'?45:a.kind==='cyclist'?90:1150+190*(a.w??1.9)*(a.l??4.4)/4*(a.height??1.5)/1.5
 export function size(a){
  const key=variant(a.kind,a.id),[w,h,l]=dimensions[a.body]??dimensions[key]
  a.w=w;a.height=h;a.l=l;return a
 }
+// Nobody starts in a narrow part that somebody drives through from the other side.
+function faces(sim,lane,m){
+ const part=narrows(lane).find(([a,b])=>m>a-12&&m<b+12);if(!part)return false
+ const other=(l,p)=>l&&l.road===lane.road&&!l.junction&&l.dir!==lane.dir&&(()=>{const q=narrows(l).find(n=>n[2]===part[2]);return q&&p>q[0]-14&&p<q[1]+8})()
+ return sim.cars.some(c=>c.lane!=null&&other(sim.world.net.lanes[c.lane],c.m))||sim.ego.site?.lane!=null&&other(sim.world.net.lanes[sim.ego.site.lane],sim.ego.site.m)
+}
 export function addCar(sim,lane,m,o={}){
+ if(lane.road.single&&faces(sim,lane,m))return null
  const site=sim.site,id=CARS+site.serial++,u=draw(site),u2=draw(site),highway=lane.speed>30
  let kind='car';const outer=!lane.outer||lane.outer.type!=='driving'
  if(highway&&outer&&lane.inner&&u<.34)kind='truck'
  else if(!highway&&lane.speed>9&&u<.045&&lane.length>60)kind=u<.028?'bus':'truck'
- if(lane.road.district==='race'||lane.road.district==='offroad')kind='car'
+ if(lane.road.district==='race'||lane.road.district==='offroad'||lane.road.single||lane.road.district==='de'&&lane.road.sections[0].right[0]?.type==='driving'&&!lane.inner&&lane.W[0]<2.7)kind='car'
  // Many keys added in one go leave an object with slow dictionary properties. Copying it gives the same keys with fast ones.
  const c={...Object.assign(size({id,kind,...(o.id?{id:o.id}:{})}),{lane:lane.index,m,off:0,path:[],v:0,dir:1,track:0,brake:false,indicator:0,s:0,d:0,style:u2,wait:0,since:0,...o})}
  c.v=o.v??wish(c,lane)*(.75+.2*u)
+ if(site.signs&&o.v==null){if(shut(sim,lane,m)&&openFor(sim,lane,m)===Infinity)return null;c.v=min(c.v,wish(c,lane,legal(sim,lane,m)),jamSpeed(sim,lane,m))}
+ // o.as: a certain vehicle for a scene: 'rig', 'motorcycle', 'scooter'.
+ if(o.as==='rig'){makeRig(c);kind='truck'}else if(o.as){makeBike(c,o.as);kind='cyclist'}
+ else if(sim.world.wide&&!o.kind){
+  // Semitrailers on motorways and country roads, motorcycles where the weather allows them.
+  const q=draw(site),ride=site.bikes??rideable(site.weather??{}),type=lane.road.type?.[0]?.type
+  if(kind==='truck'&&roomy(lane.road)&&lane.length>12&&q<(highway||type==='motorway'?.82:.5)){makeRig(c);c.pull=null}
+  else if(kind==='car'&&q<.075*ride&&lane.road.district!=='race'&&lane.road.district!=='offroad'){makeBike(c,!highway&&type==='town'&&q<.035*ride?'scooter':'motorcycle');kind='cyclist';if(!highway&&c.vehicle==='scooter')c.boost=min(1,12.5/lane.speed)}
+ }
+ // The mixed course is for cars with ground clearance.
+ if(lane.road.mixed&&!o.kind&&kind==='car'){c.look={scan:id%3?'f150':'sprinter'};Object.assign(c,id%3?{l:5.89,w:2.1,height:2.04}:{l:5.93,w:2.02,height:2.24});c.box=[c.w,c.height,c.l]}
  if(kind==='car')c.roll=restRoll()
  seat(sim,c)
  // Start at a speed that the traffic ahead and the next light allow.
@@ -283,14 +305,22 @@ export function addCar(sim,lane,m,o={}){
  if(lane.gate)c.v=min(c.v,sqrt(2*2.2*max(0,lane.length-m-(lane.stopBack??1)-c.l)))
  sim.cars.push(c);return c
 }
-const wish=(c,lane)=>{
- let v=lane.speed*(c.boost??(.88+.18*c.style))
+const wish=(c,lane,top=lane.speed)=>{
+ let v=top*(c.boost??(.88+.18*c.style))
  if(c.kind==='truck')v=min(v,23.2+1.6*c.style);if(c.kind==='bus')v=min(v,22)
  return v
 }
 function seat(sim,c){
- const net=sim.world.net,lane=net.lanes[c.lane],p=net.along(lane,c.m,c.off)
+ const net=sim.world.net,lane=net.lanes[c.lane],p=net.along(lane,c.m,c.side||c.offside?c.off+(c.side??0)+(c.offside??0):c.off)
  c.x=p.x;c.z=p.z;c.ground=p.y+.018;c.h=wrap(p.h+(c.slip??0));c.pitch=p.pitch;c.s=c.m;c.d=c.off;c.k=p.k
+ if(lane.road.mixed&&!lane.junction){const at=(d,u)=>mixedAt(p.s+d,u).dy,f=(at(1.4,-.8)+at(1.4,.8))/2,r=(at(-1.4,-.8)+at(-1.4,.8))/2;c.ground+=(f+r)/2;c.pitch+=(f-r)/2.8}
+ if(c.rig)articulate(c,(c,d)=>ahead(net,c,d))
+}
+// Point on the way of a driver, d metres before its middle. Behind it lies the lane it came from.
+function ahead(net,c,d){
+ let lane=net.lanes[c.lane],m=c.m+d,i=0;while(m>lane.length&&i<c.path.length){m-=lane.length;lane=net.lanes[c.path[i++]]}
+ for(let k=0;m<0&&c.past?.[k]!=null;k++){lane=net.lanes[c.past[k]];m+=lane.length}
+ return net.along(lane,m,c.off*(d>0?max(0,1-d/14):1))
 }
 const open=l=>!l.road.closed&&(!l.junction||l.next.some(n=>!n.road.closed))
 // Extend the lane sequence so that it covers the braking distance.
@@ -302,7 +332,8 @@ export function extend(site,net,c,metres,pickNext=null){
   if(!list.length)return
   let n=pickNext?.(list,last)??(c.ahead?list.reduce((a,b)=>abs(b.H[b.n-1]-b.H[0])<abs(a.H[a.n-1]-a.H[0])?b:a):null) // ahead: this car follows the main road
   if(!n){
-   const weight=l=>l.turn==='straight'?3:l.turn==='uturn'?.05:l.road.type?.[0]?.type==='motorway'&&l.sec?.index===0&&l.lane?.type==='exit'?.6:1
+   const tight=l=>{const r=l.next[0]?.road??l.road;return c.rig?!roomy(r):+r.id>=5000&&r.district==='de'&&(l.next[0]??l).W[0]<3.15}
+   const weight=l=>(l.next[0]?.road??l.road).tunnel&&!l.road.tunnel?(c.id==null?.002:.3):c.kind!=='car'&&!c.vehicle&&((l.next[0]?.road??l.road).single||tight(l))?.001:(l.next[0]?.road??l.road).single&&!l.road.single?.35:l.turn==='straight'?3:l.turn==='uturn'?.05:l.road.type?.[0]?.type==='motorway'&&l.sec?.index===0&&l.lane?.type==='exit'?.6:1
    let u=draw(site)*list.reduce((s,l)=>s+weight(l),0);n=list[0];for(const l of list){u-=weight(l);if(u<=0){n=l;break}}
   }
   c.path.push(n.index);last=n;sum+=n.length
@@ -317,7 +348,7 @@ function corridor(net,c,reach){
   while(q>lane.length&&i+1<c.path.length){done+=lane.length-(i<0?m:0);if(i<0){m=0}lane=net.lanes[c.path[++i]];q=s-done}
   if(q>lane.length+1)break
   const fade=c.off?c.off*max(0,1-s/max(abs(c.off)*3.7,c.v*abs(c.off)*.95)):0
-  out.push(pointOn(lane,min(q,lane.length),fade,s))
+  out.push(pointOn(lane,min(q,lane.length),c.side?fade+c.side:fade,s))
  }
  return out
 }
@@ -333,7 +364,7 @@ let px=new Float64Array(64),pz=new Float64Array(64)
 // xs, zs: optional copies of the positions of others (same order) so that the far ones are rejected without touching their objects.
 export function nearestThreat(net,c,others,reach,margin=.28,xs=null,zs=null,line=null){
  const pts=line??c.points??corridor(net,c,reach),half=(c.w??2)/2,front=(c.l??4.6)/2,first=pts[0]
- let gap=Infinity,speed=0,who=null
+ let gap=Infinity,speed=0,who=null,most=-1
  if(!first)return {gap,speed,who}
  const ends=pts.at(-1),mx=(first[0]+ends[0])/2,mz=(first[1]+ends[1])/2,rad=reach/2+12
  const lim=rad+reach/2
@@ -361,6 +392,9 @@ export function nearestThreat(net,c,others,reach,margin=.28,xs=null,zs=null,line
   if(at[3]+along<front*.4)continue
   const v=max(0,(o.vx!=null&&o.loose?o.vx*sh-o.vz*ch:(o.v??0)*tc))
   // Rank by the need to brake, not only by the distance.
+  // Large map: the one that asks for the most room in proportion to its distance. The older rule below, kept for the drives recorded on the old
+  // map, prefers the faster of two: a beacon at 20 m lost against a car at 40 m, and a lorry drove into the lorry ahead.
+  if(net.wide){const cv=c.v??0,need=(2.4+max(0,cv*1.3+cv*(cv-v)/4.5))/max(.15,s);if(need>most){most=need;gap=s;speed=v;who=o}continue}
   if(s-(v>0?v*v/9:0)<gap-(speed>0?speed*speed/9:0)){gap=s;speed=v;who=o}
  }
  return {gap,speed,who}
@@ -450,8 +484,73 @@ function priority(j,other,mine,lit){
  const turn=wrap(other.H[0]-mine.H[0])
  return turn<-.5&&turn>-2.4?1:turn>.5&&turn<2.4?-1:0
 }
+// ------------------------------------------------------- single-track roads
+// Narrow parts of a lane in its own metres, from the place to wait to the next place.
+const narrows=lane=>lane.narrow??=lane.road.single?lane.road.narrow.map(([a,b],i)=>{const k=lane.length/lane.road.length;return lane.dir>0?[a*k,b*k,i]:[lane.length-b*k,lane.length-a*k,i]}).sort((p,q)=>p[0]-q[0]):[]
+// Who is in a narrow part, on the way to it, or in the place behind it, per road and part.
+// A driver holds a part from the decision to enter until the car has left it (c.through).
+export function meetings(sim){
+ const net=sim.world.net,map=new Map()
+ if(!net.single)net.single=net.lanes.some(l=>l.road.single)?1:-1
+ if(net.single<0)return map
+ const put=(key,o)=>{const row=map.get(key);if(row)row.push(o);else map.set(key,[o])}
+ const add=(c,lane,m,v)=>{
+  if(!lane)return
+  const h=(c.l??4.6)/2
+  if(lane.junction){const next=net.lanes[(c.path??[])[0]];if(next?.road.single&&!next.junction)add(c,next,m-lane.length,v);else if(!lane.road.single)c.through=null;return}
+  if(!lane.road.single){c.through=null;return}
+  const parts=narrows(lane);let found=false
+  for(let k=0;k<parts.length;k++){
+   const [from,to,i]=parts[k],key=lane.road.index+':'+i
+   if(m-h>to)continue
+   found=true
+   const inside=m+h>from+.2;if(c.through!==key&&(c.through&&!inside||inside))c.through=inside?key:null
+   // In the place before this part: it is full for those who come behind.
+   if(!inside&&from-m<34)put((k?lane.road.index+':'+parts[k-1][2]:'')+'>'+lane.dir,{c})
+   if(inside||from-m<140)put(key,{c,dir:lane.dir,to:from-m-h})
+   break
+  }
+  if(!found){c.through=null;if(parts.length)put(lane.road.index+':'+parts.at(-1)[2]+'>'+lane.dir,{c})}
+ }
+ for(const c of sim.cars)if(c.lane!=null&&!c.loose&&!c.parked)add(c,net.lanes[c.lane],c.m,c.v)
+ const e=sim.ego.site;if(e?.lane!=null)add(Object.assign(sim.site.me??={kind:'ego',id:-1,wait:0,style:.6,l:4.6},{path:sim.site.path}),net.lanes[e.lane],e.m,max(0,sim.ego.v))
+ return map
+}
+/** Metres until this driver has to wait for somebody who comes through the narrow part, or null. */
+export function giveWay(sim,c,lane,m,v,map){
+ const h=(c.l??4.6)/2,net=sim.world.net
+ // The way ahead leads over a junction into such a road: decide before the junction ends.
+ if(lane.junction||!lane.road.single){
+  let gone=lane.length-m
+  for(const i of c.path??[]){if(gone>34)break;const next=net.lanes[i];if(!next.junction&&next.road.single)return giveWay(sim,c,next,-gone,v,map);if(!next.junction)break;gone+=next.length}
+  return null
+ }
+ for(const [a,b,i] of narrows(lane)){
+  if(m-h>b)continue
+  const key=lane.road.index+':'+i,to=a-m-h
+  if(to<-.2||c.through===key)return null
+  if(to>v*v/3+7)return null
+  const row=map.get(key)??[],holds=o=>o.c!==c&&o.c.through===key,other=o=>o.dir!==lane.dir
+  // One direction at a time. Nobody joins the line while someone has waited long on the other side,
+  // and nobody enters without room in the place behind.
+  let wait=row.some(o=>holds(o)&&other(o))
+  if(!wait)wait=row.some(o=>other(o)&&(o.c.wait??0)>7&&o.to<4&&(o.c.wait??0)>(c.wait??0))
+  if(!wait)wait=row.filter(o=>holds(o)&&!other(o)).length+(map.get(key+'>'+lane.dir)?.length??0)>=2
+  if(wait)return to
+  c.through=key
+  return null
+ }
+ return null
+}
+// Lanes of less than 2.8 m between footpaths of the large map, and people who walk close to the kerb there.
+export const slim=lane=>lane.slim??=!lane.junction&&!lane.road.single&&lane.road.type?.[0]?.type==='town'&&lane.W[lane.n>>1]<2.8
+export const onPath=(sim,p)=>{const e=sim.world.net.foot.edges[p.edge];return e&&!e.cross&&!p.crossing}
+export function beside(sim,x,z,h,v){
+ const s=sin(h),c=cos(h)
+ return sim.people.some(p=>{const dx=p.x-x,dz=p.z-z,f=dx*s-dz*c;return f>-2&&f<6+v*1.6&&abs(dx*c+dz*s)<1.95&&onPath(sim,p)})
+}
 export function moveCars(sim,dt){
- const net=sim.world.net,site=sim.site,use=site.use=usage(sim)
+ const net=sim.world.net,site=sim.site,use=site.use=usage(sim),meet=site.meet=meetings(sim)
  const solid=[...sim.cars,...sim.people,...(sim.objects??[]),{...sim.ego,kind:'ego',id:-1,w:egoSize(sim.ego)[0],l:egoSize(sim.ego)[2],ground:(sim.ego.body?.y??0)}]
  // The cars lead the list, so solid[i] is sim.cars[i]. Keep their positions in step with the moves below.
  const xs=Float64Array.from(solid,o=>o.x),zs=Float64Array.from(solid,o=>o.z)
@@ -462,14 +561,17 @@ export function moveCars(sim,dt){
   const reach=clamp(v*2.2+v*v/6+9,14,120)
   extend(site,net,c,reach+30)
   const hit=nearestThreat(net,c,solid,reach,.28,xs,zs,corridor(net,c,reach))
-  const T=.95+.75*(1-c.style)+(c.kind==='car'?0:.4),A=c.kind==='car'?1.5+.9*c.style:.8,B=2.6
+  const T=.95+.75*(1-c.style)+(nimble(c)?0:.4),A=nimble(c)?1.5+.9*c.style:c.rig?.62:.8,B=2.6
   let v0=wish(c,lane)
+  if(slim(lane)&&beside(sim,c.x,c.z,c.h,v))v0=min(v0,6.4)
+  // Electronic signs and stop-and-go traffic. Nobody brakes hard for a number.
+  if(site.signs){const here=wish(c,lane,legal(sim,lane,c.m)),next=legalAhead(sim,lane,c.m,reach),n=next?wish(c,lane,next.v):Infinity;v0=max(min(v0,here,n<v?sqrt(n*n+2*1.3*next.d):Infinity,jamSpeed(sim,lane,c.m)),min(v0,v/1.22))}
   // Slow down for bends and lower limits ahead.
   let ahead=lane.length-c.m
   v0=min(v0,bend(net,c,lane,c.m))
-  for(const i of c.path){const l=net.lanes[i];if(ahead>reach+10)break;const lim=min(wish(c,l),bend(net,c,l,0));if(lim<v)v0=min(v0,sqrt(lim*lim+2*1.9*max(0,ahead-4)));ahead+=l.length}
+  for(const i of c.path){const l=net.lanes[i];if(ahead>reach+10)break;const lim=min(wish(c,l,site.signs?legal(sim,l,0):l.speed),bend(net,c,l,0));if(lim<v)v0=min(v0,sqrt(lim*lim+2*1.9*max(0,ahead-4)));ahead+=l.length}
   // Leave room to steer around a wreck.
-  let a=idm(v,v0,hit.gap,v-hit.speed,T,A,B,(hit.who?.loose||hit.who?.still?7.5:1.9)+(c.kind==='car'?0:.8))
+  let a=idm(v,v0,hit.gap,v-hit.speed,T,A,B,(hit.who?.loose||hit.who?.still?7.5:1.9)+(nimble(c)?0:.8))
   // Junction ahead.
   let d=lane.length-c.m
   c.reason=null
@@ -485,6 +587,15 @@ export function moveCars(sim,dt){
    // The lane ends: stop before its end and look for a gap to the left.
    a=min(a,idm(v,v0,max(.1,d-6-(lane.length-usable(lane))),v,.8,A,B,2))
   }
+  if(sim.world.wide&&!lane.junction&&!c.off){const left=min(outlet(lane)-c.m,site.signs?openFor(sim,lane,c.m):Infinity)-c.l/2-5;if(left<Infinity){const need=v*v/(2*max(.5,left));if(need>1.7||left<1)a=min(a,left<1?-5:-need)}}
+  // Two who stand face to face in a narrow part: this one moves over onto the edge until the other is past.
+  if(c.side||lane.road.single&&c.wait>6){
+   const other=lane.road.single?solid.find(o=>o!==c&&(o.kind==='ego'||o.lane!=null&&!o.parked)&&hypot(o.x-c.x,o.z-c.z)<16&&cos((o.h??0)-c.h)<-.5&&(o.x-c.x)*sin(c.h)-(o.z-c.z)*cos(c.h)>-(c.l+(o.l??4.6))/2-1):null
+   const goal=other?other.kind==='ego'?2.5:1.5:0,now=c.side??0,step=.55*dt;c.side=abs(goal-now)<step?goal:now+sign(goal-now)*step
+   if(!c.side)delete c.side;else if(other&&now>.9)v0=min(v0,2.2)
+   if(other&&now>=goal-.05){const f=nearestThreat(net,c,solid.filter(o=>o!==other),reach,.28,null,null,corridor(net,c,reach));if(f.gap>3)a=max(a,v<1.8?.6:0)}else if(other)a=min(a,v>.4?-1:.35)
+  }
+  if(meet.size){const stop=giveWay(sim,c,lane,c.m,v,meet);if(stop!=null)a=min(a,stop<.25?-4:idm(v,v0,max(.05,stop),v,.6,A,B,.6))}
   if(lane.junction&&c.off===0&&c.indicator&&c.m>lane.length*.7)c.indicator=0
   // Two cars inside one junction: the one nearer to the shared area goes.
   if(lane.junction)for(const k of lane.conflicts)for(const u of use.get(k.lane.index)??[]){
@@ -504,7 +615,7 @@ export function moveCars(sim,dt){
   c.m+=c.v*dt
   while(c.m>net.lanes[c.lane].length){
    if(!c.path.length){c.m=net.lanes[c.lane].length;c.v=0;break}
-   c.m-=net.lanes[c.lane].length;c.lane=c.path.shift();c.committed=null
+   c.m-=net.lanes[c.lane].length;if(c.rig)c.past=[c.lane,...(c.past??[])].slice(0,3);c.lane=c.path.shift();c.committed=null
   }
   if(c.off){
    const rate=min(c.v*.34,1.25),next=abs(c.off)<rate*dt?0:c.off-sign(c.off)*rate*smooth(abs(c.off),c.span)*dt
@@ -513,7 +624,9 @@ export function moveCars(sim,dt){
   }
   seat(sim,c)
   xs[ci]=c.x;zs[ci]=c.z
-  if(c.kind!=='bus')advanceRoll?.(c,x,z,h,dt,sim.tick)
+  if(c.vehicle){lean(c,v,dt);continue}
+  if(c.rig)c.dist=(c.dist??0)+v*dt
+  if(c.kind!=='bus'&&!c.rig)advanceRoll?.(c,x,z,h,dt,sim.tick)
   response(sim,c,v,h,dt)
  }
 }
@@ -549,13 +662,15 @@ function change(sim,c,lane,hit,v0,dt,use){
  if(c.off||lane.junction||c.kind==='bus')return
  c.since+=dt
  const net=sim.world.net,left=lane.inner,right=lane.outer
- const ends=!continues(net,lane,c.path),rest=(ends?usable(lane):lane.length)-c.m
+ // On the large map a driver looks for a gap along the whole merging lane, not only on its last piece.
+ const shuts=sim.site.signs?openFor(sim,lane,c.m):Infinity,far=sim.world.wide?min(outlet(lane),c.m+shuts):Infinity,ends=far<Infinity||!continues(net,lane,c.path),rest=(far<Infinity?far:ends?usable(lane):lane.length)-c.m
  const drive=l=>l&&l.type==='driving'&&!l.road.closed
  const speed=c.v
  const test=(to,must)=>{
   if(!drive(to)&&to?.type!=='exit')return null
   const q=net.onLane(to,c.x,c.z)
   if(q.w<2.6||to.length-q.m<8)return null
+  if(sim.site.signs&&shuts===Infinity&&shut(sim,to,q.m))return null
   let front=Infinity,vf=0,back=Infinity,vb=0
   for(const o of [...sim.cars,sim.ego]){
    if(o===c)continue
@@ -568,15 +683,20 @@ function change(sim,c,lane,hit,v0,dt,use){
   return safe?{q,front,vf}:null
  }
  const go=(to,t,dir)=>{
-  c.off=t.q.d;c.span=abs(c.off)||3.5;c.lane=to.index;c.m=t.q.m;c.path=[];c.since=0;c.indicator=dir
+  c.off=t.q.d;c.span=abs(c.off)||3.5;c.lane=to.index;c.m=t.q.m;c.path=[];if(c.rig)c.past=null;c.since=0;c.indicator=dir
  }
- if(ends&&rest<260){
+ if(ends&&rest<(shuts<Infinity?1100:260)){
   if(c.since<.8)return
   const dir=left?-1:1,to=left??right,t=test(to,rest<110);if(t)return go(to,t,dir);c.indicator=dir;return
  }
  if(right?.type==='exit'){
   if(c.exit!==right.index){c.exit=right.index;c.leaves=draw(sim.site)<(c.kind==='truck'?.25:.4)}
   if(c.leaves&&c.since>.8){const t=test(right,rest<90);if(t)return go(right,t,1)}
+ }
+ if(left&&lane.road.turnLanes?.includes(left.id)){
+  if(c.aside!==left.index){c.aside=left.index;c.turns=draw(sim.site)<.35}
+  if(c.turns&&c.since>.8&&rest>12){const t=test(left,rest<50);if(t)return go(left,t,-1)}
+  return
  }
  if(lane.type==='exit'||lane.length<40||rest<35||c.since<3.2)return
  const highway=lane.speed>24
@@ -592,6 +712,11 @@ function change(sim,c,lane,hit,v0,dt,use){
 }
 const continues=(net,lane,path)=>lane.next.some(open)
 // Metres until a closing lane gets too narrow for a car.
+// The same over all pieces of a lane that closes further on. Infinity: it does not close.
+const outlet=lane=>{
+ if(lane.outlet==null){const n=lane.next.filter(open);lane.outlet=!n.length?usable(lane):!lane.junction&&n.length===1&&n[0].road===lane.road?lane.length+outlet(n[0]):Infinity}
+ return lane.outlet
+}
 const usable=lane=>{if(lane.usable==null){let i=lane.n-1;while(i>1&&lane.W[i]<2.9)i--;lane.usable=lane.M[i]}return lane.usable}
 // ---------------------------------------------------------------- populate
 // Keep a constant number of vehicles around the ego. New ones start beyond
@@ -601,14 +726,24 @@ export function populate(sim,first=false){
  const near=first?26:fast?240:150,far=fast?360:235,out=far+45
  const want=site.quiet?0:round(cfg.density*(site.traffic??1))
  for(let i=sim.cars.length-1;i>=0;i--){const c=sim.cars[i];if(c.pinned||c.scripted)continue;const q=hypot(c.x-ego.x,c.z-ego.z);if(q>out||c.stuck>40&&q>90)sim.cars.splice(i,1)}
+ // Who drives into a tunnel of Ingo City leaves the map in its dark.
+ if(sim.world.wide)for(let i=sim.cars.length-1;i>=0;i--){const c=sim.cars[i],l=c.lane!=null?net.lanes[c.lane]:null;if(l?.road.tunnel&&!l.next.length&&l.length-c.m<48&&!c.pinned)sim.cars.splice(i,1)}
  for(let i=sim.people.length-1;i>=0;i--){const p=sim.people[i];if(!p.pinned&&!p.scripted&&hypot(p.x-ego.x,p.z-ego.z)>175)sim.people.splice(i,1)}
- let alive=sim.cars.filter(c=>c.lane!=null&&!c.pinned).length
+ if(site.signs?.events.length&&sim.tick%20===0){
+  // A queue: cars close behind each other, each with a gap of about seven metres.
+  let room=52-sim.cars.filter(c=>c.queue).length
+  for(const [lane,m] of queuePlaces(sim)){if(room<=0)break;const p=net.along(lane,m);if(sim.cars.some(c=>abs(c.x-p.x)<40&&abs(c.z-p.z)<40&&(c.lane===lane.index||net.onLane(lane,c.x,c.z).dist<1.6)&&hypot(c.x-p.x,c.z-p.z)<(c.l??4.6)/2+8))continue
+   if(addCar(sim,lane,m,{v:min(4,jamSpeed(sim,lane,m)),queue:true}))room--}
+ }
+ let alive=sim.cars.filter(c=>c.lane!=null&&!c.pinned&&!c.queue).length
  const tries=first?want*5:4
  if(alive<want){
   const list=net.samples.filter(p=>{if(p.lane.road.quiet)return false;const q=hypot(p.x-ego.x,p.z-ego.z);return q>near&&q<far})
   if(list.length)for(let i=0;i<tries&&alive<want;i++){
    const p=list[floor(draw(site)*list.length)]
    if(p.lane.type!=='driving'||sim.cars.some(c=>hypot(c.x-p.x,c.z-p.z)<(p.lane.speed>24?26:10)+(c.lane===p.lane.index&&c.m<p.m?1.7*c.v:0)))continue
+   if(p.lane.road.mixed&&sim.cars.filter(c=>c.lane!=null&&net.lanes[c.lane].road.mixed).length>=4)continue
+   if(p.lane.road.single&&sim.cars.filter(c=>c.lane!=null&&net.lanes[c.lane].road.single).length>=5)continue // farm roads carry few cars
    if(addCar(sim,p.lane,p.m))alive++
   }
  }

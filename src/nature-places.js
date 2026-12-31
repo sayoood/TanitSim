@@ -2,6 +2,7 @@
 // Pure and deterministic (Node and browser): the same world always gives the same lists.
 // Results are plain records. Ground plants: {kind,x,z,y,h,size,seed,solid?}. Street props: {kind,x,z,y,h,district,road,side,solid}.
 // Solids use the schema of decor.js: {x,z,r|(h,w,l),y,height,kind,event}.
+import {COURSE,partAt} from './mixed.js'
 import {noise,fractal} from './land.js'
 import {edges} from './decor.js'
 import {PLANTS} from './nature-data.js'
@@ -63,6 +64,8 @@ export function undergrowth(world,opt={}){
    if(s.lengthAxis){const l=d[0]*sc,w=max(.2,d[1]*sc);if(height>=s.min)rec.solid={x:rec.x,z:rec.z,h:+(half-h).toFixed(3),w:+w.toFixed(2),l:+l.toFixed(2),y:+(y-.1).toFixed(2),height:+height.toFixed(2),kind:'log',event:'Log contact'}}
    else{const r=.5*sqrt(d[0]*d[1])*sc*(def.kind==='shrub'?.5:.82);if(height>=s.min)rec.solid={x:rec.x,z:rec.z,r:+r.toFixed(2),y:+(y-.1).toFixed(2),height:+height.toFixed(2),kind:def.kind==='stump'?'stump':'rock',event:def.kind==='stump'?'Stump contact':'Rock contact'}}
   }
+  // A trunk does not reach onto the way: its ends and sides are asked, not only its middle.
+  const t=rec.solid;if(world.wide&&t?.l){const c=cos(t.h),s=sin(t.h);for(const v of [-.5,0,.5])for(const u of [-.5,.5])if(net.locate(t.x+u*t.w*c-v*t.l*s,t.z+u*t.w*s+v*t.l*c))return null}
   out.push(rec);return rec
  }
  // ---- soil weights of the ground plants
@@ -136,6 +139,12 @@ export function undergrowth(world,opt={}){
     if(t>5&&hash(k+30+i)<.18&&nn>.7)kind=hash(k+31+i)<.5?'shrub':'lowshrub'
     if(blocked(p.x,p.z,.6))continue
     add(kind,p.x,p.z,(k*3+i)&0xffffff,{size:sizeOf(kind,k+i)})
+   }
+   if(road.mixed){
+    // The mixed course: rock beside the ridge, trunks along the mud, stones at the ford.
+    const what=COURSE[partAt(s)][1],rocky=what==='rock'?.5:what==='ford'?.8:what==='strips'?.06:.03
+    if(hash(k+50)<rocky){const p=net.pose(road,s,side*(e.out+1.1+hash(k+51)**2*7));if(free(p.x,p.z,.9,.4,true)&&!blocked(p.x,p.z,.7))add(['boulder','mossrock','mossstone','boulder'][floor(hash(k+52)*4)],p.x,p.z,(k*11)&0xffffff,{size:.45+.7*hash(k+53)})}
+    if(what==='mud'&&hash(k+54)<.34){const p=net.pose(road,s,side*(e.out+.9));if(free(p.x,p.z,.7,.5,true)&&!blocked(p.x,p.z,1.2))add('log',p.x,p.z,(k*13)&0xffffff,{h:p.h+half+(hash(k+55)-.5)*.25})}
    }
    // riprap and boulders where a cutting falls away
    if(hash(k+40)<.012){const p=net.pose(road,s,side*(e.out+3+hash(k+41)*6));if(free(p.x,p.z,2.4,.5,true)&&!blocked(p.x,p.z,1.2))add(hash(k+42)<.5?'boulder':'mossstone',p.x,p.z,(k*7)&0xffffff)}

@@ -50,9 +50,10 @@ function photograph(w){
  return canvas
 }
 // Fields, hedges and woods for the land outside, eighteen kilometres wide.
-const OUT=9000
+const RADIUS=9000
 const woodAt=(x,y)=>smooth(.0,.07,fractal(x/210+9,y/210,3)+.05*smooth(1800,5200,hypot(x,y))+.55*fractal(x/900+3,y/900,2))
-function countryside(){
+// middle, OUT: the large map lies further east than the old one, so its surroundings are centred on it.
+function countryside(cx=0,cy=0,OUT=9000){
  const N=2048,canvas=document.createElement('canvas');canvas.width=canvas.height=N
  const c=canvas.getContext('2d'),R=rng(41),M=34,cell=N/M,at=(i,j)=>{const n=rng(i*131+j*7919+5);n();return [(i+(n()-.5)*.55)*cell,(j+(n()-.5)*.55)*cell]}
  const crops=['#5f6b36','#74703f','#8d7f49','#516130','#97884f','#6b5a38','#5a6a35','#7c7844','#48592c','#715f3e']
@@ -67,7 +68,7 @@ function countryside(){
  }
  // Woods from the same formula that plants the trees inside.
  const n=N/3|0,mask=document.createElement('canvas');mask.width=mask.height=n;const m=mask.getContext('2d'),im=m.createImageData(n,n)
- for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=(i+.5)/n*2*OUT-OUT,y=OUT-(j+.5)/n*2*OUT,q=4*(j*n+i),g=.8+.4*noise(x/70,y/70);im.data[q]=44*g;im.data[q+1]=60*g;im.data[q+2]=32*g;im.data[q+3]=255*woodAt(x,y)}
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=cx+(i+.5)/n*2*OUT-OUT,y=cy+OUT-(j+.5)/n*2*OUT,q=4*(j*n+i),g=.8+.4*noise(x/70,y/70);im.data[q]=44*g;im.data[q+1]=60*g;im.data[q+2]=32*g;im.data[q+3]=255*woodAt(x,y)}
  m.putImageData(im,0,0);c.imageSmoothingQuality='high';c.drawImage(mask,0,0,N,N)
  return canvas
 }
@@ -80,7 +81,7 @@ export function backdrop(adopt){
   m.onBeforeCompile=s=>{
    Object.assign(s.uniforms,{tileEye:eye,tileReach:reach,farSnow:snow,farSeason:season})
    s.vertexShader='uniform vec3 tileEye;uniform float tileReach;attribute float crown;varying float crownP;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-    {vec2 g=(modelMatrix*vec4(position,1.)).xz-tileEye.xz;float o=smoothstep(tileReach-70.,tileReach-6.,length(g));crownP=crown*o;transformed.y+=crown*11.*o-mix(16.,.7,o);}`)
+    {vec2 g=(modelMatrix*vec4(position,1.)).xz-tileEye.xz;float o=smoothstep(tileReach-70.,tileReach-6.,length(g));crownP=crown*o;transformed.y+=crown*11.*o-mix(60.,.7,o);}`) // far below the ground near the eye: 16 m, as until 0.119, reached into the tunnels under a hill
    s.fragmentShader='uniform float farSnow;uniform vec3 farSeason;varying float crownP;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
     diffuseColor.rgb*=farSeason;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.81,.85),farSnow*(1.-.55*crownP));`)
   }
@@ -97,7 +98,7 @@ export function backdrop(adopt){
    float pane=(1.-smoothstep(.24-d.x,.24+d.x,f.x))*(1.-smoothstep(.27-d.y,.27+d.y,f.y));float side=step(wallP.y,sizeP.y*.998);diffuseColor.rgb*=1.-side*.62*mix(.26,pane,soft);}`)
  }
  adopt(block)
- let parts=[],outer=null
+ let parts=[];const outer={}
  const free=()=>{for(const o of parts){o.removeFromParent();o.geometry.dispose();if(!o.userData.keep){o.material.map?.dispose();if(o.material!==block)o.material.dispose()}}parts=[]}
  function mesh(P,U,C,I,material){
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setAttribute('crown',new T.Float32BufferAttribute(C,1));g.setIndex(I);g.computeVertexNormals()
@@ -114,15 +115,17 @@ export function backdrop(adopt){
    const map=picture(photograph(w)),o=mesh(P,U,C,I,field(map));o.name='Air photo';root.add(o);parts.push(o)
   }
   {
-   const S=110,n=ceil(2*OUT/S),P=[],U=[],C=[],I=[]
+   const S=110,wide=!!w.wide,OUT=wide?10500:RADIUS,cx=wide?round((x0+x1)/2/S)*S:0,cy=wide?round((y0+y1)/2/S)*S:0,n=ceil(2*OUT/S),P=[],U=[],C=[],I=[]
    // The border of the inner mesh is matched by its own row of points.
    const snap=(v,a,b)=>abs(v-a)<S/2?a:abs(v-b)<S/2?b:v
    for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
-    const x=snap(-OUT+i*S,x0,x1),y=snap(-OUT+j*S,y0,y1),r=hypot(x,y),rise=smooth(2600,7000,r)*(70+190*fractal(x/1500+2,y/1500,3)),inside=x>=x0&&x<=x1&&y>=y0&&y<=y1
-    P.push(origin.x+x,hills(x,y)+rise,origin.z-y);U.push((x+OUT)/(2*OUT),(y+OUT)/(2*OUT));C.push(inside?0:woodAt(x,y))
-    if(i&&j){const k=j*(n+1)+i,X=-OUT+(i-.5)*S,Y=-OUT+(j-.5)*S;if(!(X>x0&&X<x1&&Y>y0&&Y<y1))I.push(k-n-2,k-n-1,k,k-n-2,k,k-1)}
+    const x=snap(cx-OUT+i*S,x0,x1),y=snap(cy-OUT+j*S,y0,y1),r=hypot(x,y),
+     // The far mountains rise from the border of the map on, never at it: there both sheets must meet.
+     rise=(wide?smooth(250,4200,hypot(max(0,x0-x,x-x1),max(0,y0-y,y-y1))):smooth(2600,7000,r))*(70+190*fractal(x/1500+2,y/1500,3)),inside=x>=x0&&x<=x1&&y>=y0&&y<=y1
+    P.push(origin.x+x,hills(x,y,w.wide)+rise,origin.z-y);U.push((x-cx+OUT)/(2*OUT),(y-cy+OUT)/(2*OUT));C.push(inside?0:woodAt(x,y))
+    if(i&&j){const k=j*(n+1)+i,X=cx-OUT+(i-.5)*S,Y=cy-OUT+(j-.5)*S;if(!(X>x0&&X<x1&&Y>y0&&Y<y1))I.push(k-n-2,k-n-1,k,k-n-2,k,k-1)}
    }
-   outer??=field(picture(countryside()));const o=mesh(P,U,C,I,outer);o.userData.keep=true;o.name='Countryside';root.add(o);parts.push(o)
+   const o=mesh(P,U,C,I,outer[wide]??=field(picture(countryside(cx,cy,OUT))));o.userData.keep=true;o.name='Countryside';root.add(o);parts.push(o)
   }
   if(w.buildings.length){
    const g=new T.BoxGeometry(1,1,1),o=new T.InstancedMesh(g,block,w.buildings.length),m=new T.Matrix4(),q=new T.Quaternion(),up=new T.Vector3(0,1,0),col=new T.Color()

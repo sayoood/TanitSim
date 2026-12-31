@@ -1,3 +1,4 @@
+import {beacon} from './matrix-view.js'
 import * as T from 'three'
 import {mesh,block,mat,texture,contact} from './models.js'
 import {walker} from './fleet.js'
@@ -42,6 +43,7 @@ export function marchWalker(A,p){
  return obj
 }
 export function hazardMesh(A,a){
+ if(a.kind==='beacon')return beacon(a)
  if(a.kind==='fox'||a.kind==='carton'||a.kind==='triangle')return eventMesh(A,a)
  const obj=new T.Group(),body=new T.Group()
  obj.add(body)

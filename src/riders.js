@@ -13,15 +13,41 @@ const frames=[0xb3202a,0x1d4f91,0x14161a,0xe7e7e1,0x2f7d4f,0xe6a21a]
 // the crank and the pedals, and the empties seat, grip_l, grip_r, peg_l, peg_r that place the rider.
 const FILES={city:'bike-city',race:'bike-race',moto:'moto-naked',sport:'moto-sport',scooter:'moto-scooter',escooter:'moto-escooter'}
 const files=new Map()
-const vehicle=k=>{let p=files.get(k);if(!p)files.set(k,p=new GLTFLoader().loadAsync('public/'+FILES[k]+'.glb').then(g=>g.scene));return p}
+// The scans stand on their stands. Nobody rides like that: the parts of the stand are left out. [materials, box in metres: x, height, z]
+const STAND={moto:[/chrome|black_plastic/,[-.145,.145],[-.02,.262],[.155,.335]],sport:[/^frame$/,[-.36,-.066],[-.02,.228],[-.036,.086]]}
+function noStand(k,scene){
+ const s=STAND[k];if(!s)return scene
+ scene.updateMatrixWorld(true);const v=new T.Vector3()
+ scene.traverse(o=>{
+  if(!o.isMesh||!s[0].test(o.material.name)||/wheel|steering/.test(o.name+o.parent?.name))return
+  const p=o.geometry.attributes.position,ix=o.geometry.index;if(!ix)return
+  const inside=i=>{v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);return [v.x,v.y,v.z].every((c,j)=>c>s[j+1][0]&&c<s[j+1][1])},keep=[]
+  for(let i=0;i<ix.count;i+=3){const t=[ix.getX(i),ix.getX(i+1),ix.getX(i+2)];if(!t.every(inside))keep.push(...t)}
+  if(keep.length<ix.count){o.geometry=o.geometry.clone();o.geometry.setIndex(keep)}
+ })
+ return scene
+}
+const vehicle=k=>{let p=files.get(k);if(!p)files.set(k,p=new GLTFLoader().loadAsync('public/'+FILES[k]+'.glb').then(g=>noStand(k,g.scene)));return p}
+// Another colour for the painted parts of a scanned motorcycle: strong colours change, metal, rubber and lamps stay.
+const coats=[null,[.02,.09,.42],[.030,.031,.034],[.56,.56,.54],[.03,.20,.07],[.62,.20,.015]],coated=new Map()
+function coat(m,i){
+ const c=coats[i];if(!c||/light|glass|chrome|tire|tyre|rotor|brake/i.test(m.name))return m
+ const key=m.uuid+i;if(!coated.has(key)){
+  // The hook of the original is not taken over: once such a motorcycle has been drawn it holds the lamp light, and the copy gets that itself.
+  const o=m.clone();o.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   {float hi=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)),lo=min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${c.map(v=>v.toFixed(3))})*(.35+1.3*hi),smoothstep(.62,.86,(hi-lo)/max(hi,.02))*smoothstep(.05,.14,hi));}`)}
+  o.customProgramCacheKey=()=>'coat'+i;coated.set(key,o)
+ }
+ return coated.get(key)
+}
 const tints=new Map()
 function paint(material,color){
  const key=material.uuid+color;let m=tints.get(key);if(!m){m=material.clone();m.color.setHex(color);tints.set(key,m)}
  return m
 }
-async function build(k,color){
+async function build(k,color,look=0){
  const g=(await vehicle(k)).clone(true),n=x=>g.getObjectByName(x)
- g.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;if(o.material.name==='frame'&&color!=null)o.material=paint(o.material,color)})
+ g.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;if(o.material.name==='frame'&&color!=null)o.material=paint(o.material,color);if(look)o.material=coat(o.material,look)})
  g.updateMatrixWorld(true)
  // rider anchors straight from the empties, in vehicle metres (rear +Z, front -Z)
  const at=x=>{const e=n(x);return e?e.getWorldPosition(new T.Vector3()).toArray():null}
@@ -203,7 +229,7 @@ export function rider(kind,id=0,opts={}){
   feet:(side,a)=>{const s=sign(side),ph=a.pedal??0;return [s*.1,seat.BB[1]+sin(ph)*seat.r*s+.095,seat.BB[2]-cos(ph)*seat.r*s+.03]},
   footPitch:(side,a)=>-.15+.2*sin((a.pedal??0)+(side==='R'?0:PI))}
  const colour=kind==='bicycle'||form==='scooter'||form==='escooter'?frames[id%frames.length]:null
- const mounted=build(form,colour).catch(()=>build(motor?'moto':'city',colour)).then(v=>{veh.add(v.g);u=v;if(motor)for(const k of Object.keys(pts))if(v.pts[k])pts[k]=v.pts[k]})
+ const mounted=build(form,colour,kind==='motorcycle'&&!opts.dummy?(id*7+(id>>3))%coats.length:0).catch(()=>build(motor?'moto':'city',colour)).then(v=>{veh.add(v.g);u=v;if(motor)for(const k of Object.keys(pts))if(v.pts[k])pts[k]=v.pts[k]})
  const seated=Promise.all([person.userData.ready,mounted.catch(()=>0)]).then(()=>{
   const S=person.userData.S;spec.pelvis=motor?off(pts.seat,[seat.pelvis[0],seat.pelvis[1]-.1+.1*S,seat.pelvis[2]]):seat.pelvis(S);pose(person,spec)
   if(motor)return helmet(person,[0x15171b,0xd9d9d6,0x7d1a1c,0x1d4f91][id%4],true)

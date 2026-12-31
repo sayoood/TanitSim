@@ -5,6 +5,7 @@
 // repeated observation gives the same pixels.
 import * as T from 'three'
 import {HDRLoader} from '../vendor/HDRLoader.js'
+import {direction} from './daytime.js'
 import {captures,baseWidth,baseHeight,reduceBase,skyMix,lightState,harmonics,hazeColours,warpElevation,skyKey} from './atmosphere.js'
 
 const {PI,sin,cos,max,min}=Math
@@ -52,7 +53,7 @@ const skySource=`
 // veil that far geometry dissolves into evaluate this same function.
 const domeSource=`
  uniform vec3 sunDir,sunColour,hazeSun,hazeAway;
- uniform float rural,fogginess,daySky;
+ uniform float rural,fogginess,daySky,moonGlow,moonDisc; uniform vec3 moonDir,moonSun;
  float ridge(float a,float k){
   return .5+.22*sin(a*3.+k)+.15*sin(a*7.+2.3*k)+.09*sin(a*17.+k*5.1)+.045*sin(a*41.+k*1.7)+.02*sin(a*97.+k*9.);
  }
@@ -63,6 +64,18 @@ const domeSource=`
   float toward=pow(.5+.5*dot(flat2,normalize(sunDir.xz)),3.);
   vec3 haze=mix(hazeAway,hazeSun,toward);
   c+=sunColour*(disc*smoothstep(.9999855,.9999925,mu)*46.+.10*pow(max(mu,0.),900.)+.012*pow(max(mu,0.),60.));
+  if(moonGlow>0.&&dir.y>0.){
+   // Moon of half a degree, lit from where the sun really is, with its dark plains.
+   float mm=dot(dir,moonDir);c+=vec3(.62,.70,.86)*moonGlow*(.020*pow(max(mm,0.),1400.)+.0035*pow(max(mm,0.),70.));
+   if(disc>0.&&mm>.99997){
+    vec3 mx=normalize(cross(vec3(0.,1.,0.),moonDir)),my=cross(moonDir,mx);vec2 q=vec2(dot(dir,mx),dot(dir,my))/.0052;float r2=dot(q,q);
+    if(r2<1.){
+     vec3 n=normalize(mx*q.x+my*q.y-moonDir*sqrt(1.-r2));float lit=smoothstep(-.03,.10,dot(n,moonSun));
+     float sea=smoothstep(.42,.70,.5+.5*sin(q.x*4.1+1.3+1.7*sin(q.y*2.7))*sin(q.y*3.6-.6+1.4*sin(q.x*3.1)));
+     c=mix(c,c+vec3(1.,.97,.90)*moonDisc*(.05+.95*lit)*(1.-.42*sea),smoothstep(1.,.90,r2)*step(.02,lit+.02));
+    }
+   }
+  }
   c=mix(c,haze,fogginess*exp(-max(dir.y,0.)*mix(15.,2.6,fogginess)));
   // Remote hills a few kilometres away close the open countryside.
   float a=atan(dir.z,dir.x),e=degrees(asin(clamp(dir.y,-1.,1.)));
@@ -88,6 +101,7 @@ function pass(fragmentShader,uniforms,toneMapped=false,blending=T.NoBlending){
  return scene
 }
 const val=value=>({value})
+const smooth=(a,b,v)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t)}
 
 export async function skyAssets(){
  const loader=new T.TextureLoader()
@@ -122,7 +136,7 @@ export function photoSky(renderer,scene,sky){
   base0:val(black),base1:val(black),base2:val(black),base3:val(black)
  }
  const domeUniforms={...shared,skyWarp:val(new T.Vector4()),sunDir:val(new T.Vector3()),sunColour:val(new T.Vector3()),
-  hazeSun:val(new T.Vector3()),hazeAway:val(new T.Vector3()),rural:val(0),fogginess:val(0),daySky:val(0)}
+  hazeSun:val(new T.Vector3()),hazeAway:val(new T.Vector3()),rural:val(0),fogginess:val(0),daySky:val(0),moonDir:val(new T.Vector3(0,-1,0)),moonSun:val(new T.Vector3(0,-1,0)),moonGlow:val(0),moonDisc:val(0)}
  const dome=new T.Mesh(new T.SphereGeometry(3,40,28),new T.ShaderMaterial({
   uniforms:domeUniforms,depthTest:true,depthWrite:false,fog:false,side:T.BackSide,toneMapped:false,
   vertexShader:`varying vec3 skyDir; void main(){skyDir=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}`,
@@ -212,6 +226,9 @@ export function photoSky(renderer,scene,sky){
   domeUniforms.sunColour.value.fromArray(s.sun)
   domeUniforms.hazeSun.value.fromArray(s.hazeSun);domeUniforms.hazeAway.value.fromArray(s.hazeAway)
   domeUniforms.rural.value=1-urban
+  {const m=w.moon,open=(1-smooth(.35,.95,s.cover))*(1-.8*Math.min(1,(w.fog??0)*1.6)),up=m?smooth(-1,4,m.elevation):0,dark=1-smooth(-9,1,s.elevation)
+   domeUniforms.moonGlow.value=up*open*(m?.light??0)*dark;domeUniforms.moonDisc.value=up*open*(.16+1.5*dark)
+   if(m){domeUniforms.moonDir.value.fromArray(direction(m.elevation,m.azimuth));domeUniforms.moonSun.value.fromArray(direction(...w.sunTrue))}}
   {const t=min(1,max(0,(s.elevation-2)/14));domeUniforms.daySky.value=t*t*(3-2*t)*(1-.55*s.overcast)*(1-.6*(w.rain??0))}
   domeUniforms.fogginess.value=min(1,.05+.62*(w.fog??0)+.34*(w.rain??0)+.45*(w.snow??0))
   const previous=renderer.getRenderTarget(),shadows=renderer.shadowMap.needsUpdate

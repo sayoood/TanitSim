@@ -44,9 +44,14 @@ def tags(items):
     im=Image.new('RGBA',(W,H),(0,0,0,0)); d=ImageDraw.Draw(im)
     for s,x,y,right,size in items: tag(d,s,x,y,right,size)
     return np.asarray(im).astype(np.float32)
+bands={}
 def over(im,layer,a=1.):
+    """blends only the rows that have something on them: the rest of the picture stays as it is"""
     if a<=0: return im
-    k=layer[...,3:]/255*a; return (im*(1-k)+layer[...,2::-1]*k).astype(np.uint8)
+    if id(layer) not in bands: r=np.where(layer[...,3].any(1))[0]; bands[id(layer)]=(layer,int(r[0]),int(r[-1])+1) if len(r) else (layer,0,0)
+    _,u,v=bands[id(layer)]
+    if u==v: return im
+    l=layer[u:v]; k=l[...,3:]/255*a; im=im.copy(); im[u:v]=(im[u:v]*(1-k)+l[...,2::-1]*k).astype(np.uint8); return im
 @functools.lru_cache(None)
 def card(title,text,small,back):
     if back: b=cv2.resize(cv2.imread(back),(W,H)); b=cv2.GaussianBlur(b,(0,0),9)*.34; im=Image.fromarray(b[...,::-1].astype(np.uint8)).convert('RGBA')

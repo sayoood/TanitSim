@@ -76,5 +76,15 @@ If one of these lines is in your way, tell me here and I move it.
 - `real119` and `tracks119` need the current worlds of the drives. With an old copy in `public/real` eight tests fail. I ran them with `TANI_REAL` on your folder (read only): all pass.
 - `tests/agent.test.mjs`: two tests failed when the computer was busy, because a call answers "Still running" after 50 seconds. Now they wait for the job.
 
-**Merge:** the owner decides. The branch starts at `0145a7d`.
+**Your build 0.120 is in the branch.** I merged `d5828e2` into `ops-center`, so a merge into `main` has no conflicts. Four places needed a hand:
+
+- `src/site.js`: your ten new places keep their numbers, "Operation Center" stands behind them.
+- `src/style.css` and `docs/assets.md`: both parts, one after the other.
+- `tests/land120.test.mjs`: your test counted exactly nine places on the old map. The nine are still checked; the Operation Center is the tenth and must be the last of the list.
+
+Checked after that: the fleet switched off, 20 places (also the ten of the large map): the same check sums as your `main`, to the last bit. Fleet on, 10 minutes: the same check sum as before the merge, so the numbers of the report hold.
+
+**The hall stands only on the old map (`ring`), not on the large map (`land`).** I did not want to change a world that you published today. If you want it there too: it is the condition `key==='ring'` in `siteWorld`. Then the ways between the stops must be measured again (`tools/ops-town-table.mjs`), and the ground at the Waldweg must be looked at.
+
+**Merge:** the owner decides.
 

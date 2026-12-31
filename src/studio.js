@@ -21,7 +21,7 @@ export function storyConfig(cfg,model,map=null){
 }
 // The assistance that each protocol tests. null keeps the function named in the scenario.
 export const assistFor=id=>/^(ACC|SLA|Sbend)/.test(id)?null:id==='CBDA'?'cruise+door':/LKA|LDW/.test(id)?'aeb+lka':'aeb+elk'
-export const withoutStory=cfg=>{const next={...cfg};for(const k of ['story','start','speed','map','quietSite'])delete next[k];if(cfg.story?.environment?.friction)delete next.friction;return next}
+export const withoutStory=cfg=>{const next={...cfg};for(const k of ['story','start','speed','map','quietSite'])delete next[k];if(cfg.story?.environment?.friction)delete next.friction;if(cfg.real?.gate)delete next.real;return next}
 export function studio(ctx){
  const {$,on,toast,panel,add,fields,select,close,v}=ctx,canvas=$('world')
  const state={lidar:[],index:0,cloud:{mode:'height',size:1.2,rMax:80},surround:{enabled:false,auto:true},show:{cloud:false,overlay:false}}

@@ -39,13 +39,31 @@ void main(){vec3 e=normalize(d);float u=atan(e.x,-e.z)/6.2831853+.5,v=.5+asin(cl
  /** Reads looks.bin: rules of 12 numbers for every look. */
  function readRules(buf){const h=new Uint32Array(buf,0,2);if(h[0]!==0x534b4f4c)throw Error('No looks');const head=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,8,h[1])));return {...head,at:8+h[1],buf,tables:new Map()}}
  function table(look){
-  if(!rules?.looks.includes(look))return null;let t=rules.tables.get(look);if(t)return t;const n=rules.count,wd=1536,ht=ceil(n/512),a=new Uint16Array(wd*ht*4);a.set(new Uint16Array(rules.buf,rules.at+rules.looks.indexOf(look)*n*24,n*12));t=new T.DataTexture(a,wd,ht,T.RGBAFormat,T.HalfFloatType);t.internalFormat='RGBA16F';t.minFilter=t.magFilter=T.NearestFilter;t.needsUpdate=true;for(const [k,o] of rules.tables){o.dispose();rules.tables.delete(k)}rules.tables.set(look,t);return t
+  if(!rules?.looks.includes(look))return null;let t=rules.tables.get(look);if(t)return t;const n=rules.count,wd=1536,ht=ceil(n/512),a=new Uint16Array(wd*ht*4);a.set(new Uint16Array(rules.buf,rules.at+rules.looks.indexOf(look)*n*24,n*12));t=new T.DataTexture(a,wd,ht,T.RGBAFormat,T.HalfFloatType);t.internalFormat='RGBA16F';t.minFilter=t.magFilter=T.NearestFilter;t.needsUpdate=true;while(rules.tables.size>1){const [k,o]=rules.tables.entries().next().value;o.dispose();rules.tables.delete(k)}rules.tables.set(look,t);return t
+ }
+ // Two looks at once (evening into night, by the clock): rules and sky are mixed on the graphics card, only when the share changes.
+ const half={rules:null,sky:null},mixer=new T.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,uniforms:{a:{value:null},b:{value:null},f:{value:0},none:{value:false}},vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'uniform sampler2D a,b;uniform float f;uniform bool none;void main(){ivec2 p=ivec2(gl_FragCoord.xy);gl_FragColor=mix(none?vec4(1.,0.,0.,0.):texelFetch(a,p,0),texelFetch(b,p,0),f);}'})
+ const mixScene=new T.Scene();{const q=new T.Mesh(new T.PlaneGeometry(2,2),mixer);q.frustumCulled=false;mixScene.add(q)}const mixEye=new T.Camera()
+ // a: null = the rule that changes nothing.
+ function between(what,none,b,f,type,format){
+  const a=none??b,wd=a.image.width,ht=a.image.height,key=[none?.uuid,b.uuid,f].join();let t=half[what];if(t&&(t.width!==wd||t.height!==ht)){t.dispose();t=null}
+  if(!t){t=half[what]=new T.WebGLRenderTarget(wd,ht,{type,depthBuffer:false,generateMipmaps:false,minFilter:a.minFilter,magFilter:a.magFilter});if(format)t.texture.internalFormat=format;t.texture.colorSpace=T.NoColorSpace;t.texture.wrapS=a.wrapS;t.texture.wrapT=a.wrapT;t.key=''}
+  if(t.key!==key){t.key=key;mixer.uniforms.a.value=a;mixer.uniforms.b.value=b;mixer.uniforms.f.value=f;mixer.uniforms.none.value=!none;const old=renderer.getRenderTarget(),tone=renderer.toneMapping;renderer.toneMapping=T.NoToneMapping;renderer.setRenderTarget(t);renderer.render(mixScene,mixEye);renderer.setRenderTarget(old);renderer.toneMapping=tone}
+  return t.texture
+ }
+ const skyOf=L=>L.to&&skies[L.style]&&skies[L.to]?between('sky',skies[L.style],skies[L.to],L.f,T.UnsignedByteType):skies[L.style]??skies.filmed
+ /** The look with everything the clock adds: two looks, lamps, sun. */
+ function lookOf(R){
+  const L=LOOKS[R.look]??LOOKS.filmed;if(!R.follow)return L
+  const o={...L},n=LOOKS[R.to];if(n?.style&&R.f>0&&rules?.looks.includes(n.style)){Object.assign(o,{to:n.style,f:R.f,dark:R.f>.4?1:0,stones:(L.stones??1)+((n.stones??1)-(L.stones??1))*R.f})}
+  if(R.dusk>0&&rules?.looks.includes('evening'))Object.assign(o,{style:'evening',dusk:R.dusk,stones:(L.stones??1)+(.8-(L.stones??1))*R.dusk});else if(o.style&&o.at&&R.part<1)o.part=R.part
+  if(R.lamps)o.lamps=1;o.glow=R.lamps?.3+.7*(R.f??0):0;return o
  }
  const target=(t,w,h,o)=>{if(t&&t.width===w&&t.height===h)return t;t?.dispose();return new T.WebGLRenderTarget(w,h,o)}
  /** What is drawn next: 'plain' the street with its look, 'film' only as filmed (for the light pass), 'pass' the finished picture. */
  function show(what){
   const D=dome.material.uniforms,on=what==='pass';splat.mesh.visible=!on;if(houses)houses.mesh.visible=!on&&api.bodies;dome.visible=!on;relight.quad.visible=on;if(on&&detail)detail.group.visible=false;splat.mesh.userData.encoded=what==='film';if(detail)detail.group.userData.encoded=what==='film';D.k.value=what==='film'||!changed?0:now.k;heads.visible=what!=='film'&&headsOn;for(const g of [glows])g.visible=what!=='film'
-  const m=what!=='film'&&changed&&now.style?rules?.whole[now.style]:null;splat.rule(m,now.k)
+  let m=what!=='film'&&changed&&now.style?rules?.whole[now.style]:null;if(m&&now.to)m=m.map((v,i)=>v+(rules.whole[now.to][i]-v)*now.f);const share=now.dusk??now.part;if(m&&share!=null)m=m.map((v,i)=>(i%4?0:1)*(i<9?1:0)+(v-(i%4?0:1)*(i<9?1:0))*share);splat.rule(m,now.k)
  }
  let headsOn=false;const glows=new T.Group();root.add(glows)
  // ---- burning lamps: street lamps, head lamps and tail lamps, with the glow a camera sees around them
@@ -129,7 +147,7 @@ if(dot(cameraPosition-modelMatrix[3].xyz,modelMatrix[2].xyz)>0.){vec4 near=proje
   // the ground: as filmed through the lens of the film, clean for every other eye; after taking the wheel it changes within a second
   tidy=0;if(houses?.clean){const F=sim.site.real;tidy=api.ground??cleanShare(filming&&(data.follows||novel>0),air,F);houses.clean(tidy);houses.back=tidy>.5&&filming}relight.uniforms.neat.value=houses&&tidy>.5?1:0;
   splat.still=null;if(houses)splat.still=houses.still=filming&&data.follows&&eyes?{cam:eyes,up:data.scene.camera.up,frame:data.frame??=new T.Vector2(data.scene.camera.cx??960,data.scene.camera.cy??540).divideScalar(data.scene.camera.f)}:null
-  const U=splat.uniforms,R=w.real??{},L=LOOKS[R.look]??LOOKS.filmed,k=clamp(R.mix??1,0,1),e=sim.ego,pure=!!sim.site.real.replay&&!Object.values(sim.site.real.edits?.actors??{}).some(e=>e&&(e.hide||e.swap||e.kind));me=e;carrying=filming&&data.follows&&pure&&(L===LOOKS.filmed||k<=0)&&(R.neutral||!!detail&&R.detail!==false);now={...L,k};seen.clear();const actorsNow=new Map();for(const a of sim.cars)if(a.realId!=null)actorsNow.set(a.realId,a)
+  const U=splat.uniforms,R=w.real??{},L=lookOf(R),k=clamp(R.mix??1,0,1),e=sim.ego,pure=!!sim.site.real.replay&&!Object.values(sim.site.real.edits?.actors??{}).some(e=>e&&(e.hide||e.swap||e.kind));me=e;carrying=filming&&data.follows&&pure&&(!L.style&&!L.at&&!L.haze||k<=0)&&(R.neutral||!!detail&&R.detail!==false);now={...L,k};seen.clear();const actorsNow=new Map();for(const a of sim.cars)if(a.realId!=null)actorsNow.set(a.realId,a)
   for(const a of [...sim.cars,...sim.people]){if(!natural(a)||!(a.real>0)||carried(a))continue;E.set(a.pitch??0,-a.h,0);m.compose(v.set(a.x,a.ground,a.z),q.setFromEuler(E),one);splat.place(a.real,m);splat.paint(a.real,a.paint??null,a.paint?[a.l,a.w,a.height]:undefined,a.tone);const o=data.actorOf?.get(a.real),g=o?.lit,s=o?.swing,t=sim.site.real.t,x=s?again(s.t,t):0;splat.lit(a.real,g?valueAt(g,t):0,s?valueAt({t:s.t,v:s.a},x):0,s?valueAt({t:s.t,v:s.b},x):0);seen.add(a.real)}
   for(const a of data.scene.actors){if(a.n&&!seen.has(a.n))splat.place(a.n,null)
    // clean road where a parked vehicle stood
@@ -139,13 +157,13 @@ if(dot(cameraPosition-modelMatrix[3].xyz,modelMatrix[2].xyz)>0.){vec4 near=proje
   const list=[];api.users=list;for(const a of [...sim.cars,...sim.people]){if(!natural(a)||!(a.real>0))continue;const actor=data.actorOf?.get(a.real);if(actor)list.push({n:a.real,x:a.x,y:a.ground,z:a.z,h:a.h,pitch:a.pitch??0,actor,size:actor.size,plain:/person|bike/.test(actor.kind),painted:a.paint?{paint:a.paint,was:a.tone??[.4,.4,.4]}:null,soft:!!actor.swing,carry:carried(a),soon:carrying&&!a.paint&&(moment>a.sides?.after-1.7||passing(a,me,7))})}
   if(detail){detail.set({actors:list,t:min(sim.site.real.t,data.scene.duration),replay:!!sim.site.real.replay,pure:pure&&filming&&data.follows,style:0});detail.uniforms.amount.value=R.detail===false?0:1+((FINE[R.look]??1)-1)*k;detail.uniforms.calm.value=R.glass===false?1:L.style||L.at?k:0}
   bones.follow([...sim.cars,...sim.people].filter(natural));
-  const D=dome.material.uniforms;D.a.value=skies.filmed;D.b.value=L.at?relight.skyLook:skies[L.style]??skies.filmed
+  const D=dome.material.uniforms;D.a.value=skies.filmed;D.b.value=L.at?relight.skyLook:skyOf(L)
   // light of the camera: brighter or darker, warmer or cooler
   const ev=2**(R.light??0),warm=R.warm??0;for(const u of [U,D]){u.gain.value.set(ev*(1+.16*warm),ev,ev*(1-.18*warm));u.lift.value.set(0,0,0)}
   // exposure and white balance of the phone at this moment of the film; they fade out when somebody else drives, because the camera then looks at something else
   const F=sim.site.real,own=(L.style||L.at?1-k:1)*(F.replay?1:max(0,1-(F.t-(F.taken??-9))/2));if(filming&&film&&!R.neutral&&own>0){const t=F.t,g=[0,1,2,3,4,5].map(i=>own*valueAt({t:film.t,v:film.look.map(r=>r[i])},t));for(const u of [U,D]){u.gain.value.multiply(v.set(exp(g[0]),exp(g[1]),exp(g[2])));u.lift.value.set(g[3],g[4],g[5])}}
-  const haze=(L.haze??0)*k+(w.fog??0)*(R.follow?.05:0)+(R.haze??0)*.05,hue=L.hazeHue??(L.dark?[.06,.07,.09]:[.74,.77,.80]);U.haze.value.set(...hue,haze);D.haze.value.set(...hue,1-exp(-haze*160))
-  U.wetness.value=clamp((L.wet??0)*k+(R.wet??0),0,1);U.snow.value=clamp((R.snow??0),0,1);U.rime.value=1-k*({sun:1,autumn:.8,rain:1}[L.style]??0);U.lying.value=max(U.snow.value,clamp((L.cover??0)*k,0,1));U.ripple.value=(L.rain??0)*k+(R.rain??0)
+  const haze=(L.haze??0)*k+(w.fog??0)*(R.follow?.05:0)+(R.haze??0)*.05,hue=R.follow&&R.hue||L.hazeHue||(L.dark?[.06,.07,.09]:[.74,.77,.80]);U.haze.value.set(...hue,haze);D.haze.value.set(...hue,1-exp(-haze*160))
+  U.wetness.value=clamp((L.wet??0)*k+(R.wet??0),0,1);U.snow.value=clamp((R.snow??0),0,1);U.rime.value=1-k*({sun:1,autumn:.8,rain:1}[L.style]??0);U.lying.value=max(U.snow.value,clamp((L.cover??0)*k,0,1));U.ripple.value=R.follow?R.rain??0:(L.rain??0)*k+(R.rain??0)
   // dark places below everything that stands on the road
   let n=0;const floorOf=a=>tidy>.5&&a.stand2&&a.still?a.stand2[0]:tidy>.5&&a.kind==='person'&&a.realId!=null?floorFor(sim.world,a,true):a.ground??0,shade=(L.sun?.62:L.dark?.35:.5),poseOf=a=>{const g=a.realId!=null?eased(sim,a):null,q=g?{...g,floor:g.ground}:{x:a.x,z:a.z,h:a.h??0,l:a.l,w:a.w,floor:floorOf(a)},m=tidy>.5&&a.kind==='car'?api.lampsOf?.(a):null;if(m){const f=-m.front[0][2],b=m.rear[0][2];q.l=f+b+.15;q.x+=(f-b)/2*sin(q.h);q.z-=(f-b)/2*cos(q.h)}return q} /* as long as the model, not as its class */,add=(a,wd,ln,y)=>{if(n>=32||hypot(a.x-e.x,a.z-e.z)>far)return;U.cars.value[n].set(a.x,a.z,sin(a.h),cos(a.h));U.carSize.value[n].set(wd/2+.05,ln/2+.05,y,shade);n++}
   {under.set(e.x,e.body?.y??0,e.z);const land=sim.world.land,g=land?[12,-12].map(d=>land.height(e.x+sin(e.h)*d,e.z-cos(e.h)*d)):[],k=g.every(Number.isFinite)&&g.length?clamp((g[0]-g[1])/24,-.15,.15):0;upright.set(-k*sin(e.h),1,k*cos(e.h)).normalize()}if(api.ownShade)add(e,1.85,4.6,e.body?.y??0);for(const a of sim.cars.filter(a=>(!natural(a)||api.asFilmed&&tidy>.5&&!a.still)&&!a.sides?.none).sort((a,b)=>hypot(a.x-e.x,a.z-e.z)-hypot(b.x-e.x,b.z-e.z))){const q=poseOf(a);add(q,q.w??1.8,q.l??4.5,q.floor)}if(tidy>.5)for(const a of sim.people)if(!natural(a)&&!a.hidden){const q=poseOf(a);add(q,.34,.34,q.floor)}U.carCount.value=n
@@ -153,7 +171,7 @@ if(dot(cameraPosition-modelMatrix[3].xyz,modelMatrix[2].xyz)>0.){vec4 near=proje
   let l=0;const lamp=(x,y,z,reach,dx,dy,dz,cone,r,g,b)=>{if(l>=24)return;const s=1/(hypot(dx,dy,dz)||1);U.lights.value[l].set(x,y,z,reach);U.lightDir.value[l].set(dx*s,dy*s,dz*s,cone);U.lightHue.value[l].set(r,g,b);l++}
   if(R.lamps??(L.lamps?k>.4:false)){
    const front=(a,y,f,p)=>{for(const s of [-1,1]){const x=a.x+f*sin(a.h)+s*.62*cos(a.h),z=a.z-f*cos(a.h)+s*.62*sin(a.h);lamp(x,y+.68,z,62,sin(a.h)+s*.03*cos(a.h),-.055,-cos(a.h)+s*.03*sin(a.h),.86,p,p*.93,p*.80)}}
-   front(e,e.body?.y??0,2.9,4.5);const way=s=>hypot(s.x-e.x,s.z-e.z);for(const s of data.scene.lamps.filter(s=>way(s)<75).sort((a,b)=>way(a)-way(b)).slice(0,8))lamp(s.x,s.y,s.z,30,0,-1,0,.12,20,12,5)
+   front(e,e.body?.y??0,2.9,4.5);const way=s=>hypot(s.x-e.x,s.z-e.z);for(const s of data.scene.lamps.filter(s=>way(s)<75).sort((a,b)=>way(a)-way(b)).slice(0,8)){const g=L.glow??1;lamp(s.x,s.y,s.z,30,0,-1,0,.12,20*g,12*g,5*g)}
    for(const a of sim.cars)if(a.kind!=='cyclist'&&!a.parked&&hypot(a.x-e.x,a.z-e.z)<70)front(a,a.ground??0,(a.l??4.5)/2+.6,9)
   }
   shine(sim,(R.lamps??!!L.lamps)&&k>.4,e);api.dark=(R.lamps??!!L.lamps)&&k>.4?.5:0;api.burning=(R.lamps??!!L.lamps)&&k>.4||k>.4&&(/^(evening|rain|snow)$/.test(L.style??'')||L.haze>.01) // modelled cars switch their own lamps on (view.js)
@@ -164,7 +182,7 @@ if(dot(cameraPosition-modelMatrix[3].xyz,modelMatrix[2].xyz)>0.){vec4 near=proje
   now.fog=U.haze.value.clone();now.sunDir=null
   if(changed){
    P.haze.value.copy(U.haze.value);U.haze.value.w=0;D.haze.value.w=0;P.wet.value=U.wetness.value;U.wetness.value=0;P.lightCount.value=l;for(const q of ['lights','lightDir','lightHue'])P[q].value=U[q].value;U.lightCount.value=0;P.time.value=sim.time??0
-   P.gain.value=D.gain.value;P.lift.value=D.lift.value;P.skyA.value=skies.filmed;P.skyB.value=skies[L.style]??skies.filmed;P.cloudy.value=skies.clouds&&!P.wet.value?L.clouds??0:0;if(P.cloudy.value)P.mirror.value=skies.clouds;P.rough.value=grainPicture?.38*(R.grain??1)*(L.stones??1)*(rule||at?1:fresh):0;P.mild.value=R.mild??.15;P.crisp.value=(R.crisp??.5)*(rule||at?1:fresh);if(grainPicture)P.grain.value=grainPicture;P.snow.value=L.cover??0;U.glowing.value=L.lamps?1:0;P.mode.value.set(rule?1:0,at?1:0,k,rule&&at?.62:1);U.hasRule.value=rule?1:0;if(rule)U.rules.value=table(L.style)
+   P.gain.value=D.gain.value;P.lift.value=D.lift.value;P.skyA.value=skies.filmed;P.skyB.value=skyOf(L);P.cloudy.value=skies.clouds&&!P.wet.value?L.clouds??0:0;if(P.cloudy.value)P.mirror.value=skies.clouds;P.rough.value=grainPicture?.38*(R.grain??1)*(L.stones??1)*(rule||at?1:fresh):0;P.mild.value=R.mild??.15;P.crisp.value=(R.crisp??.5)*(rule||at?1:fresh);if(grainPicture)P.grain.value=grainPicture;P.snow.value=L.cover??0;U.glowing.value=L.lamps?1:0;P.mode.value.set(rule?1:0,at?1:0,k,L.dusk?1:rule&&at?1-.38*(L.part??1):1);P.dusk.value=at&&rule&&L.dusk||0;U.hasRule.value=rule?1:0;if(rule)U.rules.value=L.part!=null&&L.part<1&&!L.dusk?between('rules',null,table(L.style),L.part,T.HalfFloatType,'RGBA16F'):L.to?between('rules',table(L.style),table(L.to),L.f,T.HalfFloatType,'RGBA16F'):table(L.style)
    if(at){const s=relight.sun(at[0],at[1],at[2],tidy>.5);now.sunDir=s.sun;now.sunHue=s.light.map((v,i)=>v*s.wb[i]*s.e*PI*.6);}
    {let c=0;const long=now.sunDir?hypot(now.sunDir[0],now.sunDir[2])/max(.05,now.sunDir[1]):0,cast=(x,z,h,wd,ln,y,tall,who)=>{if(c>=32)return;P.cars.value[c].set(x,z,sin(h),cos(h));P.box.value[c].set(wd/2,ln/2,y,ln/2+1+tall*long);P.tall.value[c]=tall;P.who.value[c]=who;c++}
     cast(e.x,e.z,e.h,1.85,4.6,e.body?.y??0,1.5,api.ownShade?0:-1);for(const [,o] of [...sim.cars,...sim.people].map(a=>[hypot(a.x-e.x,a.z-e.z),a]).filter(a=>a[0]<min(far,130)).sort((a,b)=>a[0]-b[0]).slice(0,31)){const man=o.label==='person'||sim.people.includes(o);const q=poseOf(o);cast(q.x,q.z,q.h,man?.45:q.w??1.8,man?.35:q.l??4.5,q.floor,o.height??(man?1.75:1.5),natural(o)&&o.real>0?o.real:0)}P.count.value=c}

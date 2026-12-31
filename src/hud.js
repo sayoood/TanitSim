@@ -29,6 +29,8 @@ const paths={
  check:'<path d="m4 12 5 5L20 6"/>'
 }
 import {miniSite} from './site-map.js'
+import {symbol} from './matrix-view.js'
+import {clockText} from './daytime.js'
 export const $=id=>document.getElementById(id)
 export const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+paths[k]+'</svg>'
 export const icons=()=>document.querySelectorAll('i[data-icon]').forEach(i=>i.innerHTML=icon(i.dataset.icon))
@@ -113,8 +115,17 @@ function badge(e){
  c.fillStyle='#0a1116bb';c.beginPath();c.arc(0,0,25,0,Math.PI*2);c.fill()
  c.fillStyle='#fbfbfb';c.font='bold 23px Segoe UI';c.textAlign='center';c.fillText('N',0,8);c.restore()
 }
+let told=''
+// Card for a message of the road: sign, words, and how it arrived.
+function roadNews(n){
+ const box=$('roadNews');if(!box)return
+ const key=n?n.title+n.lane+n.sign+n.radio:'';if(key===told)return
+ told=key;box.hidden=!n;if(!n)return
+ const g=box.querySelector('canvas').getContext('2d');g.fillStyle='#000';g.fillRect(0,0,64,64);symbol(g,n.sign)
+ box.querySelector('strong').textContent=n.title;box.querySelector('span').textContent=n.lane||(n.radio?'Message by radio':'Shown on the sign')
+}
 export function instruments(sim,weather,replayRoute){
- const e=sim.ego,nav=sim.nav||navigation(e.s,e),v=Math.round(Math.abs(e.v)*3.6)
+ const e=sim.ego,nav=sim.nav||navigation(e.s,e,sim),v=Math.round(Math.abs(e.v)*3.6)
  const blink=$('blink')
  blink.hidden=!e.indicator
  blink.style.opacity=flash(sim.tick)?1:.38
@@ -124,8 +135,9 @@ export function instruments(sim,weather,replayRoute){
  $('speedBar').style.background=v>nav.limit?'#ff8b67':'var(--a)'
  $('odo').textContent=(sim.meters/1000).toFixed(2)+' km'
  $('clock').textContent=clock(sim.time)
- $('hour').textContent=pad(weather.hour)+':'+pad(Math.round(weather.hour*60)%60)
+ $('hour').textContent=weather.clock!=null?clockText(weather.clock):pad(weather.hour)+':'+pad(Math.round(weather.hour*60)%60)
  $('guidance').textContent=nav.text
+ roadNews(nav.news)
  const turn=$('turnIcon'),next=['left','right'].includes(nav.command)?nav.command:'straight'
  if(turn.dataset.icon!==next){turn.dataset.icon=next;turn.innerHTML=icon(next)}
  const summary=$('routeRemaining')

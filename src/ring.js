@@ -7,6 +7,7 @@ import {hills} from './land.js'
 import {planPoint} from './net.js'
 import {gymRoads} from './hall-net.js'
 import {FLOOR} from './hall-plan.js'
+import {country} from './country.js'
 const {PI,sin,cos,abs,min,max}=Math
 export const origin={x:0,z:-9000}
 const M=2.5,LANE=3.75,HALF=1100,R=600
@@ -14,7 +15,7 @@ const M=2.5,LANE=3.75,HALF=1100,R=600
 // A closed carriageway cut into roads at its exits and entries.
 function carriageway(b,name,start,plan,cuts,aux=250,taper=70){
  const total=plan.reduce((n,p)=>n+p[1],0),rows=[...cuts].sort((p,q)=>p.s-q.s),out=[]
- let pose=start
+ let pose=start,old=0,sub=0
  const slice=(a,c)=>{const list=[];let s=0;for(const p of plan){const lo=max(a,s),hi=min(c,s+p[1]);if(hi-lo>1e-6)list.push([p[0],hi-lo,...p.slice(2)]);s+=p[1]}return list}
  const lane=(w,kind)=>[kind,w,'solid/standard/bold',{paint:.15}]
  const [left,right,centre]=P.motorway(3)
@@ -31,13 +32,16 @@ function carriageway(b,name,start,plan,cuts,aux=250,taper=70){
    if(opens)parts.push([L-aux,with4([0,LANE],'exit')],[L-aux+taper,with4(LANE,'exit')])
   }
   const plan2=end<=total?slice(cut.s,end):[...slice(cut.s,total),...slice(0,end-total)]
-  const r=b.road(name+' '+(i+1),{start:pose,plan:plan2,sections:parts,speed:36.1,type:'motorway',district:'ring'})
+  // Pieces that only the large map has: 'Ring inner 4a'. Their numbers start at 5000, so all others keep theirs.
+  if(cut.fresh)sub++;else{old++;sub=0}
+  const r=b.road(name+' '+old+(sub?String.fromCharCode(96+sub):''),{id:cut.fresh?b.fresh++:undefined,start:pose,plan:plan2,sections:parts,speed:36.1,type:'motorway',district:'ring'})
   pose=r.end;out.push({road:r,from:cut,to:next})
  })
  return out
 }
-export function ring(){
- const b=new Builder('TaniWorld Ring',origin)
+// wide: the large map of build 0.120. Without it every road, lane and number is that of 0.111.
+export function ring({wide=false}={}){
+ const b=new Builder('TaniWorld Ring',origin),later=[];b.fresh=5000
  // Interchanges at these stations of the two straights. x along the road.
  const X1=-760,X2=760,X3=0,gore=330,reach=68
  const N=R,S=-R,turn=PI*(R+M),turnIn=PI*(R-M),straight=2*HALF
@@ -47,11 +51,19 @@ export function ring(){
  const outer=[['exit',oN(X2)-gore,'2N'],['merge',oN(X2)+gore,'2N'],['exit',oN(300),'service'],['merge',oN(-250),'service'],['exit',oN(X1)-gore+40,'1N'],['merge',oN(X1)+gore,'1N'],['exit',oS(X3)-gore,'3S'],['merge',oS(X3)+gore,'3S']]
  const iN=x=>x+HALF,iS=x=>straight+turnIn+(HALF-x)
  const inner=[['exit',iN(X1)-gore,'1S'],['merge',iN(X1)+gore,'1S'],['exit',iN(X2)-gore,'2S'],['merge',iN(X2)+gore,'2S'],['exit',iS(X3)-gore,'3N'],['merge',iS(X3)+gore,'3N']]
+ if(wide){
+  // Motorway junction in the east bend, see country.js. Angles from the centre of the bend, counter-clockwise from east.
+  const oE=a=>2*straight+turn+(a+90)*PI/180*(R+M),iE=a=>straight+(90-a)*PI/180*(R-M)
+  outer.push(['exit',oE(-38),'JE',1],['merge',oE(38),'JE',1]);inner.push(['exit',iE(-14),'JE',1],['merge',iE(-55),'JE',1])
+  // The same in the west bend, turned by half a circle.
+  const oW=a=>straight+(a-90)*PI/180*(R+M),iW=a=>2*straight+turnIn+(270-a)*PI/180*(R-M)
+  outer.push(['exit',oW(142),'JW',1],['merge',oW(218),'JW',1]);inner.push(['exit',iW(166),'JW',1],['merge',iW(125),'JW',1])
+ }
  const build=(name,rows,start,plan)=>{
   // Shift the stations so that the loop begins at its first cut.
   const s0=rows[0][1],L=plan.reduce((n,p)=>n+p[1],0),h=start[2]
   const head=plan[0],shifted=[[head[0],head[1]-s0],...plan.slice(1),[head[0],s0]]
-  return carriageway(b,name,[start[0]+cos(h)*s0,start[1]+sin(h)*s0,h],shifted,rows.map(([kind,s,id])=>({kind,s:(s-s0+L)%L,id})))
+  return carriageway(b,name,[start[0]+cos(h)*s0,start[1]+sin(h)*s0,h],shifted,rows.map(([kind,s,id,fresh])=>({kind,s:(s-s0+L)%L,id,fresh})))
  }
  const k=1/(R+M),ki=-1/(R-M)
  const out=build('Ring outer',outer,[HALF,N+M,PI],[['L',straight],['A',turn,k],['L',straight],['A',turn,k]])
@@ -61,6 +73,7 @@ export function ring(){
  for(const chain of [out,inn])chain.forEach((c,i)=>{
   const {road,to}=c,next=chain[(i+1)%chain.length].road,id=to.id,edge=-3*LANE
   const main=[[1,1],[-1,-1],[-2,-2],[-3,-3]]
+  if(to.fresh){later.push({kind:to.kind,road,next,id:to.id,main,loop:chain===out?'outer':'inner'});return}
   if(to.kind==='exit'){
    const a=b.pose(road,'end',edge)
    let r
@@ -166,7 +179,10 @@ export function ring(){
  b.join(track,'end',track,'start')
  const pit=b.road('Pit lane',{start:[800,975,0],district:'race',material:'asphalt',speed:16.7,plan:[['L',240]],profile:[[],[['driving',5,'solid'],['parking',9,'none',{material:'concrete'}]],'solid']})
  gymRoads(b,made.roads['GES-RP'])
- return {net:b.net,roads:made.roads,joints:made.joints,ramps,track,pit,trail,pads}
+ const more=wide?country(b,later):null
+ // New roads stand behind the old ones, so the old lanes keep their index as well.
+ if(wide)b.net.roads.sort((p,q)=>(+p.id>=5000)-(+q.id>=5000))
+ return {net:b.net,roads:made.roads,joints:made.joints,ramps,track,pit,trail,pads:more?[...pads,...more.pads]:pads,...(more?{more,bounds:more.bounds}:{})}
 }
 
 // Level plots (x east, y north). Buildings and yards stand on them.

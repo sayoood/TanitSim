@@ -2,6 +2,7 @@
 // the OpenDRIVE areas. Everything stays plain data.
 import {siteZones,attachWorld} from './site.js'
 import {signal} from './traffic.js'
+import {signRow} from './matrix.js'
 import {isFree} from './loop-physics.js'
 const finite=a=>Array.isArray(a)&&a.every(Number.isFinite)
 const first=25
@@ -25,6 +26,7 @@ export function worldRow(sim){
   const {kind,name,region,pilot,laps,park,left}=sim.site
   o.site={kind,name,region,left:+left||0,...(pilot?{pilot}:{}),...(laps?.length?{laps:laps.slice()}:{}),...(park?{park:{slot:park.slot,done:!!park.done}}:{})}
   o.lights=lightsNear(sim)
+  const signs=signRow(sim);if(signs)o.site.signs=signs
  }
  if(sim.story)o.story={t:sim.story.data.t,name:sim.story.data.model.name,done:!!sim.story.data.done}
  return o

@@ -181,7 +181,8 @@ test('a file that is listed but cannot be read yet does not stop the server: a t
 })
 test('progress is told only until the call is answered, also when it became a task',async()=>{
  const told=[],a=await server.handle({jsonrpc:'2.0',id:++n,method:'tools/call',params:{name:'test_stack',arguments:{stack:{assist:'aeb+elk',params:{'aeb.ttc':1.13}}},_meta:{...meta({[keys.can]:{extensions:{[keys.tasks]:{}}}}),progressToken:'p'}}},{notify:m=>told.push(m)});assert.equal(a.result.resultType,'task');const then=told.length
- const j=(await import('../agent/jobs.mjs')).lookup(a.result.taskId);let steps=0;j.waiters.add(()=>steps++);for(let i=0;i<120&&steps<3;i++)await new Promise(r=>setTimeout(r,250));assert.ok(steps>=3,'the work goes on');assert.equal(told.length,then);await call('job',{do:'stop',id:j.id})
+ const j=(await import('../agent/jobs.mjs')).lookup(a.result.taskId);let steps=0;j.waiters.add(()=>steps++);// Under load the steps come late, on a free computer the work may be over before the third one.
+ for(let i=0;i<480&&steps<3&&j.state==='working';i++)await new Promise(r=>setTimeout(r,250));assert.ok(steps>=3||j.state==='completed','the work goes on: '+steps+' steps, '+j.state);assert.equal(told.length,then);await call('job',{do:'stop',id:j.id})
 })
 test('the server of a copy computes, and its data go to the project folder',async()=>{
  // Started like Claude Code does it: nothing says where the data are, only the mark of the copy.

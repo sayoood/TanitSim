@@ -120,6 +120,7 @@ input[type=number]{width:115px}
 @media(max-width:820px){.switch button{padding:7px;gap:5px}}
 @media(max-width:730px){#monitor{top:calc(var(--pad) + 47px)}}
 
+#veil{position:absolute;inset:0;z-index:6;background:#030405;opacity:0;pointer-events:none;transition:opacity .3s}#veil.on{opacity:1}
 #indexing{position:absolute;inset:0;display:grid;place-items:center;z-index:7;background:#02060888}
 #indexing>div{display:flex;align-items:center;gap:24px;padding:12px 18px;font-size:15px;font-variant-numeric:tabular-nums}
 #indexing button,#inspect{color:var(--a);background:#27514c55}
@@ -346,6 +347,8 @@ main:has(#panel:not([hidden])) #storyCard{display:none}
 #imagerCompare .shot{position:relative}
 #imagerCompare figcaption{margin-top:7px;font-size:13px;color:#b4c4c8}
 #imagerCompare figcaption b{display:block;color:#e9f1f1;font-size:15px}
+#roadNews{position:absolute;left:50%;transform:translateX(-50%);top:72px;z-index:2;display:flex;align-items:center;gap:12px;padding:8px 18px 8px 9px}
+#roadNews[hidden]{display:none}#roadNews canvas{width:46px;height:46px;border-radius:7px}#roadNews strong{display:block;font-size:15px}#roadNews span{font-size:12px;opacity:.72}
 
 /* Eleven buttons in the header: on narrower windows the special areas show their icon only, so that nothing is cut off on the right. */
 @media(max-width:1860px){#scenarios,#rl,#garageLaunch,#runGraph,#gymLaunch{font-size:0;gap:0}}

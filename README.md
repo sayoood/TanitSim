@@ -4,6 +4,18 @@
 
 **Compared with other simulators** · [Overview page](docs/competitors112.html) · [Full report with sources and 20 proposals](reports/TaniWorld%20competitor%20analysis.md)
 
+**Build 0.120.0** · [What is new, with all measurements](docs/iteration-120.md) · [Technical report, PDF](reports/TaniWorld%200.120%20technical%20report.pdf)
+
+**Almost four times the motorway, and signs that react.** The second world now has 62 km of motorway carriageway with 33 exits, 33 entries and 5 service areas, 10 roundabouts, an old town, a business park and 8 km of single-track roads. Electronic signs watch traffic and weather, lower the limit before a jam, close lanes, and send the same message to the vehicles.
+
+**A day that runs.** Sun and moon stand where date and hour put them. Weather, wet roads, lamps and traffic follow the same clock, from real time to one day in 24 seconds. Rain and snow now reach the tyres.
+
+| To try | Open |
+|---|---|
+| Motorway with electronic signs | Place **Motorway A 90**, then **Weather & time → Traffic jam**, **Road works** or **Breakdown** |
+| Let the day run | **Weather & time → Clock**, for example 1 hour per second |
+| Asphalt, rock, mud and a ford on one course | Place **Mixed Off-road Course** |
+
 **Build 0.119.0** · [What is new and how it works](docs/iteration-119.md) · [Steps for your own drive](real/README.md) · [Which techniques we took over](docs/techniques-119.md)
 
 **For AI agents** · [Guide: tools for tests, training and driving over MCP](docs/agent.md) · start with `npm run agent`

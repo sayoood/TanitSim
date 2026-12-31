@@ -12,8 +12,8 @@ import {movePhase} from './footfall.js'
 const {sin,cos,abs,min,max,hypot,atan,atan2,floor,ceil,PI,sqrt,sign}=Math
 const clamp=(v,l,h)=>max(l,min(h,v)),wrap=a=>atan2(sin(a),cos(a))
 export const realZones=[
- {name:'Real Drive · City',site:'real:city',tag:'Filmed street · Follow, turn, or drive on alone',scenario:true,region:'real'},
- {name:'Real Drive · Winter Village',site:'real:village',tag:'Filmed street in white frost · Oncoming trucks',scenario:true,region:'real'}
+ {name:'Ingo City · Centre',site:'real:city',tag:'Filmed street · Follow, turn, or drive on alone',scenario:true,region:'real'},
+ {name:'Ingo City · Winter Village',site:'real:village',tag:'Filmed street in white frost · Oncoming trucks',scenario:true,region:'real'}
 ]
 export const SOIL=['none','asphalt','paving','grass','gravel']
 const store=new Map(),waiting=new Map()
@@ -323,7 +323,9 @@ export function realTraffic(sim,dt){
   if(ed?.hide||!q&&!(c&&c.late)){if(c)list.splice(list.indexOf(c),1);continue}
   if(!c){if(!q)continue;c=appear(sim,a);c.calm=a!==raw;Object.assign(c,{x:q.x,z:q.z,h:q.h,ground:q.y,v:q.v,way:q.s})
    // the film shows a car for the first time where a delayed or a new one stands now: it waits at the start of its way until there is room
-   if(!walker&&!a.still&&(late.length||foreign.length)){const w=a.on??a.path,busy=()=>[...foreign,...late].some(o=>overlap(c,o,1.5,.3))
+   if(!walker&&!a.still&&(late.length||foreign.length)){const w=a.on??a.path,busy=()=>[...foreign,...late].some(o=>overlap(c,o,1.5,.3))||R.apart&&sudden()
+    // It must not begin its life right before our car, which then has no chance to stop: also then it waits.
+    const sudden=()=>{const s=sin(e.h),k=cos(e.h);if(!near(c,e.x,e.z,60))return false;for(let d=0;d<c.v*4+4;d+=2){const r=atWay(w,min(w.length,(c.way??0)+d));for(let f=-3;f<=8+max(0,e.v)*2.5;f+=2.5)if((r.x-e.x-s*f)**2+(r.z-e.z+k*f)**2<7.5)return true}return false}
     if(R.held?.has(a.id)){const r=atWay(w,0);Object.assign(c,{x:r.x,z:r.z,h:r.h,ground:r.y,way:0,late:true})}
     if(busy()){(R.held??=new Set).add(a.id);continue}}
    R.held?.delete(a.id);list.push(c)}
@@ -336,6 +338,11 @@ export function realTraffic(sim,dt){
   let hit=others.length&&!walker?gapOn(p,c.way??0,c,others,clamp(v*2.4+v*v/7+8,12,70),c.pass):{gap:1/0}
   // the one ahead will not drive on: around it, when nobody comes
   if(hit.who&&!c.pass&&!halt&&!ed?.cut&&a.kind!=='bike'&&stuck(hit.who)&&hit.gap<45){const q=passing(sim,c,d=>atWay(p,(c.way??0)+d));if(q?.free){c.pass=shape(q,c.l,v,c.way??0);hit=gapOn(p,c.way??0,c,others,clamp(v*2.4+v*v/7+8,12,70),c.pass)}}
+  // Face to face with our car on a filmed way that takes some of our lane: after three seconds the filmed car gives way to its right, slowly.
+  if(hit.who?.kind==='ego'&&!c.pass&&!walker&&v<.05&&abs(e.v)<.2&&cos(c.h-e.h)<-.8&&hit.gap<14){
+   c.face=(c.face??0)+dt;const side=(e.x-c.x)*cos(c.h)+(e.z-c.z)*sin(c.h),need=(1.96+c.w)/2+.45+side,at=c.way??0,far=hypot(e.x-c.x,e.z-c.z)
+   if(c.face>3&&side<-.9&&need<1.2){c.pass={off:max(.3,need),a:at,b:at+max(2.5,min(far-1.5,7)),c:at+far+(c.l+4.93)/2,d:at+far+(c.l+4.93)/2+8};hit=gapOn(p,at,c,others,clamp(v*2.4+v*v/7+8,12,70),c.pass)}
+  }else c.face=0
   const red=walker?1/0:lightGap(sim,c,p);if(red<hit.gap){hit.gap=red;hit.who=null}
   c.gives=false;if(c.late&&!walker&&!c.pass&&a.kind!=='bike'){const come=oncoming(sim,c,d=>atWay(p,min(p.length,(c.way??0)+d)));c.gives=!!come.who;if(come.who&&come.gap<hit.gap){hit.gap=come.gap;hit.who=null}} // a delayed car turns left: oncoming traffic first, as for our own car
   const plan=q?q.v:p.V[p.V.length-1],free=hit.gap>max(6,v*2.6)&&!c.changed&&!halt&&!c.pass
@@ -359,6 +366,10 @@ export function realTraffic(sim,dt){
 function strides(p,h,made,x,z){p.stride??=p.id%7;if(!(p.walk<=1))p.walk=min(1,(p.v??0)/.8);movePhase(p,h,made,x,z);p.moving=p.walk>.05}
 // Traffic lights: as filmed (seconds and states per arm), or one state for the arm of the car chosen by the user; crossing arms then get the opposite.
 const WORD={red:'red',redYellow:'red-amber',yellow:'amber',green:'green',off:null}
+/** Traffic light of a free drive, seconds since its start. Group 0 begins with green. */
+export function phase(t,group){
+ const u=((t%50)+50)%50;return group===0?u<21?'green':u<24?'amber':u<49?'red':'red-amber':u<26?'red':u<27?'red-amber':u<44?'green':u<47?'amber':'red'
+}
 export function lights(sim){
  const R=sim.site.real,S=sim.world.real.scene.signals??[];if(!S.length)return
  for(const s of S)if(s.line){let v='red';for(const [t,q] of s.film)if(R.t>=t)v=q;s.now=v}
@@ -367,6 +378,8 @@ export function lights(sim){
  for(const s of S){
   const j=sim.world.net.junctions.find(j=>j.name===s.junction);if(!j)continue
   const pick=R.go!=null&&R.edits.release?'green':R.edits.lights,n=s.arms.length;if(pick==='off'){j.now=null;j.dark=true;continue}j.dark=false
+  // The film knows its lights only for its own time and way. After it, and for a car that came in through a passage, they go on switching.
+  if(!R.replay&&(!pick||pick==='film')&&(R.edits.gate||R.t>sim.world.real.scene.duration)){const t=R.edits.gate?R.t:R.t-sim.world.real.scene.duration;j.now=s.arms.map(a=>phase(t,a.group??0));continue}
   j.now=s.arms.map((a,i)=>{if(pick&&pick!=='film')return a.group===0?WORD[pick]:pick==='red'?'green':'red';let v='red';for(const [t,q] of a.film)if(R.t>=t)v=q;return v})
  }
 }

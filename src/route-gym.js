@@ -6,7 +6,7 @@ const {hypot,ceil,max,min}=Math
 export const firstSite=zones.length-siteZones.length
 export const gymZone=zones.findIndex(z=>z.name==='TanitRLGym')
 // Places that can start a drive to the hall
-export const gymOrigins=zones.map((z,i)=>i).filter(i=>i>=firstSite&&['de','service','gym'].includes(zones[i].region)&&i!==gymZone)
+export const gymOrigins=zones.map((z,i)=>i).filter(i=>i>=firstSite&&zones[i].site==='ring'&&['de','service','gym'].includes(zones[i].region)&&i!==gymZone)
 export const isSiteTrip=(from,to)=>zones[to]?.region==='gym'&&zones[from]?.site==='ring'
 // The pilot stops at the end of "Gym in", facing the big wall.
 export function gymGoal(net){

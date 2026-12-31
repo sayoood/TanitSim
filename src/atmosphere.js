@@ -164,4 +164,5 @@ export function hazeColours(maps,blend,sunAzimuth,light){
  return pair
 }
 // Identifies one lighting solution. Quantized finely enough to be invisible.
-export const skyKey=(w,urban)=>[w.hour*40,(w.clouds??0)*100,(w.rain??0)*100,(w.snow??0)*100,(w.fog??0)*50,(w.sun??1)*50,(w.azimuth??0)*2,urban*8].map(v=>Math.round(v)).join()
+// A running clock takes finer steps, so that dusk falls without visible jumps.
+export const skyKey=(w,urban)=>[w.hour*(w.clock!=null?160:40),(w.clouds??0)*100,(w.rain??0)*100,(w.snow??0)*100,(w.fog??0)*50,(w.sun??1)*50,(w.azimuth??0)*2,urban*8].map(v=>Math.round(v)).join()

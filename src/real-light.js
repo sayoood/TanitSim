@@ -52,12 +52,12 @@ void main(){vec2 s=gl_FragCoord.xy/vec2(768.,192.);float a=(s.x*2.-1.)*3.1415926
  let bodies=null;function more(b){if(bodies)shadeScene.remove(bodies.whole,bodies.leaves);bodies=b;if(b)shadeScene.add(b.whole,b.leaves);key=''}
  const U={film:{value:none},plate:{value:null},rule0:{value:null},rule1:{value:null},rule2:{value:null},rule3:{value:null},turn:{value:null},sees:{value:null},skyA:{value:none},skyB:{value:none},air:{value:skyMap.texture},shade:{value:none},solid:{value:none},mirror:{value:none},cloudy:{value:0},grain:{value:none},rough:{value:0},mild:{value:0},crisp:{value:0},neat:{value:0},snow:{value:0},road:{value:none},field:{value:new T.Vector4(0,0,1,0)},
   toWorld:{value:new T.Matrix4},open:{value:new T.Vector2},clip:{value:new T.Vector2},screen:{value:new T.Vector2},linear:{value:0},gain:{value:new T.Vector3(1,1,1)},lift:{value:new T.Vector3},
-  mode:{value:new T.Vector4},sunTo:{value:new T.Vector3(0,1,0)},sunLight:{value:new T.Vector3},skyLight:{value:new T.Vector3},wb:{value:new T.Vector3(1,1,1)},expose:{value:1},shadeOf:{value:new T.Matrix4},shadeSize:{value:new T.Vector4},
+  mode:{value:new T.Vector4},dusk:{value:0}/* share of the painted look over the look with a sun, for the time around sunset */,sunTo:{value:new T.Vector3(0,1,0)},sunLight:{value:new T.Vector3},skyLight:{value:new T.Vector3},wb:{value:new T.Vector3(1,1,1)},expose:{value:1},shadeOf:{value:new T.Matrix4},shadeSize:{value:new T.Vector4},
   cars:{value:Array.from({length:CARS},()=>new T.Vector4)},box:{value:Array.from({length:CARS},()=>new T.Vector4)},tall:{value:new Float32Array(CARS)},who:{value:new Int32Array(CARS)},count:{value:0},
   haze:{value:new T.Vector4},wet:{value:0},pond:{value:new T.Vector4(0,1,0,0)}/* the plane that mirrors: direction away from it, and its place */,time:{value:0},lights:{value:Array.from({length:LIGHTS},()=>new T.Vector4)},lightDir:{value:Array.from({length:LIGHTS},()=>new T.Vector4(0,-1,0,-2))},lightHue:{value:Array.from({length:LIGHTS},()=>new T.Vector3)},lightCount:{value:0}}
  const material=new T.ShaderMaterial({name:'real-light',glslVersion:T.GLSL3,uniforms:U,depthTest:true,depthWrite:true,transparent:true,blending:T.NoBlending,toneMapped:false,fog:false,vertexShader:FULL,fragmentShader:`precision highp float;precision highp int;
 #define SKY ${SKY}
-uniform sampler2D film,plate,rule0,rule1,rule2,rule3,turn,sees,skyA,skyB,air,shade,solid,mirror,road,grain;uniform vec4 field;uniform mat4 toWorld,shadeOf;uniform vec2 open,clip,screen;uniform vec3 gain,lift,sunTo,sunLight,skyLight,wb;uniform vec4 mode,shadeSize,haze,pond;uniform float linear,expose,wet,time,cloudy,snow,rough,mild,crisp,neat,tall[${CARS}];
+uniform sampler2D film,plate,rule0,rule1,rule2,rule3,turn,sees,skyA,skyB,air,shade,solid,mirror,road,grain;uniform vec4 field;uniform mat4 toWorld,shadeOf;uniform vec2 open,clip,screen;uniform vec3 gain,lift,sunTo,sunLight,skyLight,wb;uniform vec4 mode,shadeSize,haze,pond;uniform float dusk,linear,expose,wet,time,cloudy,snow,rough,mild,crisp,neat,tall[${CARS}];
 uniform vec4 cars[${CARS}],box[${CARS}],lights[${LIGHTS}],lightDir[${LIGHTS}];uniform vec3 lightHue[${LIGHTS}];uniform int who[${CARS}],count,lightCount;out vec4 result;
 ${CAMERA}
 ${MEET}
@@ -90,7 +90,7 @@ void main(){
  // the points of a filmed car lie loosely around it: its measured box says how near it can be
  if(id>0)for(int i=0;i<count;i++)if(who[i]==id){vec4 k=cars[i],b=box[i];vec2 o=E.xz-k.xy;vec3 l=vec3(o.x*k.w+o.y*k.z,E.y-b.z,o.x*k.z-o.y*k.w),q=1./(vec3(v.x*k.w+v.z*k.z,v.y,v.x*k.z-v.z*k.w)+1e-6),n=(vec3(-b.x,-.1,-b.y)-l)*q,f=(vec3(b.x,tall[i],b.y)-l)*q,lo=min(n,f),hi=max(n,f);float a=max(lo.x,max(lo.y,lo.z)),z=min(hi.x,min(hi.y,hi.z));if(a>0.&&z>a)d=clamp(d,a,z);}
  gl_FragDepth=d>9e3?1.:clamp((clip.x/max(.02,d*.985-.04)+clip.y)*.5+.5,0.,1.);
- vec3 filmSky=max(textureLod(skyA,around(e),0.).rgb*gain+lift,0.),newSky=mode.y>.5?enc(clearSky(e)):textureLod(skyB,around(e),0.).rgb;
+ vec3 filmSky=max(textureLod(skyA,around(e),0.).rgb*gain+lift,0.),newSky=mode.y>.5?enc(clearSky(e)):textureLod(skyB,around(e),0.).rgb;if(dusk>0.)newSky=mix(newSky,textureLod(skyB,around(e),0.).rgb,dusk);
  // edges against the sky: a pixel that has the colour of the filmed sky and lies next to it is sky
  float low=cov;for(int i=0;i<12;i++){float a=float(i)*2.39996323,r=i<6?5.:13.;low=min(low,textureLod(plate,s+vec2(cos(a),sin(a))*r*screen.y/1080./screen,0.).w);}
  // round a filmed vehicle its loose points carry more of the filmed sky
@@ -110,6 +110,7 @@ void main(){
  float grey=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));c=mix(c,vec3(dot(c,vec3(.3,.59,.11))),.85*mode.z*min(rough,1.)*clamp(tar,0.,1.)*(1.-smoothstep(.03,.075,grey)));L=c;
  // the rule of this place
  if(mode.x>.5){float w=max(D.w,.02);vec3 a=textureLod(rule0,s,0.).xyz/w,b=textureLod(rule1,s,0.).xyz/w,g=textureLod(rule2,s,0.).xyz/w,o=textureLod(rule3,s,0.).xyz/w;L=clamp(a*c.r+b*c.g+g*c.b+o,0.,1.);}
+ vec3 painted=L;if(dusk>0.)L=c;
  if(mode.y>.5){
   float nl=mix(.5,max(dot(N,sunTo),0.),sure),lit=nl>.001?sunny(Y,N*sure,id,tar,sure):0.;
   // between a tree and the house behind it a dot carries a mixture of both distances: a place in the air, where the sun would shine. It gets the darker one of its two neighbours
@@ -117,6 +118,7 @@ void main(){
    float gap=hi-lo;if(gap>.5+.07*d&&d-lo>.12*gap&&hi-d>.12*gap)lit=min(lit,min(sunny(E+v*lo,N*sure,id,tar,sure),sunny(E+v*hi,N*sure,id,tar,sure)));}
   if(lit>0.)for(int i=0;i<count;i++){if(who[i]==id&&id>0)continue;vec4 k=cars[i],b=box[i];vec2 o=X.xz-k.xy;if(dot(o,o)>b.w*b.w)continue;vec3 l=vec3(o.x*k.w+o.y*k.z,X.y-b.z,o.x*k.z-o.y*k.w),q=vec3(sunTo.x*k.w+sunTo.z*k.z,sunTo.y,sunTo.x*k.z-sunTo.z*k.w);lit*=1.-smoothstep(.02,.5,max(inside(l,q,vec3(b.xy,tall[i]*.62)),inside(l+vec3(0.,0.,b.y*.08),q,vec3(b.x*.86,b.y*.6,tall[i]))));}
   float back=max(cloud-.95*sky,0.)/.95;vec3 light=sunLight*(nl*lit)+skyLight*sky+back*(sunLight*(.5+.2*sunTo.y)+skyLight);L=enc(camera(lin(L)*light*wb*(expose*.95*mode.w)/cloud));}
+ if(dusk>0.)L=mix(L,painted,dusk);
  // lamps: on the filmed colour, so that a white line shines and tar stays dark
  if(lightCount>0){vec3 sum=vec3(0.);for(int i=0;i<lightCount;i++){vec3 o=lights[i].xyz-X;float d2=dot(o,o);if(d2>lights[i].w*lights[i].w)continue;vec3 l=o*inversesqrt(d2);float cone=lightDir[i].w<-1.?1.:smoothstep(lightDir[i].w,mix(lightDir[i].w,1.,.9),dot(-l,lightDir[i].xyz)),n2=mix(.45,max(dot(N,l),0.)+.06,sure),fade=1.-d2/(lights[i].w*lights[i].w);sum+=lightHue[i]*((lightDir[i].w>.5?cone*cone*9./(1.+l.y*l.y*494.)*2.2/(d2+30.)*mix(.35,1.,smoothstep(.006,-.016,-l.y)):cone/(d2+1.5))*n2*fade*fade);}vec3 back=lin(c)/cloud;back*=min(1.,mix(.14,.85,smoothstep(.5,.8,len))/max(max(back.r,back.g),max(back.b,.01)));L=enc(1.-exp(-(lin(L)+back*sum*1.15)*1.02));} // no surface sends back more light than fresh snow, and twigs and leaves (a short turn) much less
  // stones and tar of the road: the film of a moving car never shows them sharp. Fixed to the measured road (real/asphalt.py)

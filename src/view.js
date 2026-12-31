@@ -1,4 +1,5 @@
 import {campus} from './campus.js'
+import {direction} from './daytime.js'
 import {localPoint} from './ride.js'
 import {beams} from './deck-field.js'
 import {parkingWorld} from './garage-world.js'
@@ -381,6 +382,11 @@ export async function makeView(canvas){
    scene.fog.density=(.0024+.0185*Math.max(0,w.fog)**1.65+w.rain*.0017+w.snow*.0030)*(300/far)**.45
    scene.fog.color.setRGB(...photo.hazeAway.map((v,i)=>.6*v+.4*photo.hazeSun[i]))
   }
+  // Moonlight: when the sun is well below the horizon its lamp takes the place of the moon.
+  if(photo&&w.moon&&photo.elevation<-6&&w.moon.elevation>1.5){
+   const m=w.moon,s=Math.min(1,(-6-photo.elevation)/4)*Math.min(1,(m.elevation-1.5)/6),k=.115*s*m.light**1.6*(1-Math.min(1,photo.cover*1.15))*(1-.8*w.fog)
+   sun.position.copy(sun.target.position).add(new T.Vector3(...direction(m.elevation,m.azimuth)).multiplyScalar(110));sun.color.setRGB(.70*k,.84*k,1.12*k)
+  }
   optics.state.dark=1-day
   lightField.update(w,quality,day,haze)
   showSite(!!sim.site,sim)
@@ -388,7 +394,7 @@ export async function makeView(canvas){
   if(street){
    drawSky.dome.visible=false;hemi.intensity=0;sun.intensity=(street.sun??0)*street.k*2.6;sun.color.set(street.warm?0xffc58a:0xfff1dc)
    if(street.sunDir){sun.position.copy(sun.target.position).add(new T.Vector3(...street.sunDir).multiplyScalar(110));sun.color.setRGB(...street.sunHue);sun.intensity=street.k}
-   scene.environment=stage.light(sim,(w.real?.look??'filmed')+(w.real?.mix??1)+(w.real?.light??0)+(w.real?.sunHigh??'')+(w.real?.sunTurn??''),offscreenPicture);scene.environmentIntensity=1;scene.environmentRotation.y=0
+   scene.environment=stage.light(sim,(w.real?.look??'filmed')+(w.real?.mix??1)+(w.real?.light??0)+(w.real?.sunHigh??'')+(w.real?.sunTurn??'')+(w.real?.f??'')+(w.real?.dusk??'')+(w.real?.part??''),offscreenPicture);scene.environmentIntensity=1;scene.environmentRotation.y=0
    const h=street.fog??stage.splat.uniforms.haze.value;scene.fog.density=h.w*.75;scene.fog.color.setRGB(h.x,h.y,h.z,T.SRGBColorSpace)
    world.illuminance.update(e,w,day,sim.cars,false)
   }else if(sim.site){
@@ -444,7 +450,7 @@ export async function makeView(canvas){
    const waits=street&&stage.natural(a)   // drawn from the film; a wanted stand-in is made in the background
    if(street&&(a.sides?.none||waits&&!wanted.has(a.realId)))continue
    const ped=a.kind==='person',alive=!!(photo||street)&&!a.object&&(a.kind==='robot'||a.kind==='rider'||a.kind==='cyclist'||ped||a.target)
-   const scan=!!(photo||street)&&(a.kind==='car'||a.kind==='bus')&&!a.object
+   const scan=!!(photo||street)&&(a.kind==='car'||a.kind==='bus'||!!a.rig)&&!a.object
    const key=(alive?'p':scan?'g'+(sim.site?regionOf(sim):'fr'):'')+(sim.site?a.kind+(a.avatar??'')+a.id:a.appearance?a.id+'/'+a.appearance:a.id)+(a.look||a.avatar||a.vehicle||a.model?'|'+[a.kind,a.avatar,a.vehicle,a.model,a.look?.model,a.look?.paint?.join(',')].join():'')
    if(!fleet.has(key)){
     let m=a.ops==='taxi'||a.ops==='bot'?ops.make(a):scan?traffic.make(a,sim.site?regionOf(sim):'fr'):null
@@ -489,7 +495,7 @@ export async function makeView(canvas){
    }
   }
   renderer.shadowMap.needsUpdate=true
-  precip(e,sim.time,street?{rain:0,snow:0}:w)
+  precip(e,sim.time,street?w.real?.follow?{...w,rain:w.rain??0,snow:w.snow??0}:{rain:0,snow:0}:w)
   // A filmed street brings its own rain and snow with its look.
   weatherFX(e,sim.time,street?{...w,rain:(street.rain??0)*street.k,snow:(street.snow??0)*street.k,wind:w.wind||1.2,roadWeather:true,base:(e.body?.y??0)-1}:w,street?(street.dark?.25:.8):day)
   spray(sim,w,day)
@@ -502,7 +508,10 @@ export async function makeView(canvas){
   if(e.body&&preview&&inside==='drone'){
    // The follow camera keeps the height of the ground behind the car.
    cam.position.y+=e.body.y
-   const under=sim_.world?.land?.height(cam.position.x,cam.position.z)??-1e9;cam.position.y=Math.max(cam.position.y,under+.7)
+   const road=sim_.world?.net?.lanes?.[e.site?.lane]?.road
+   // In a tunnel it stays below the ceiling, not on the hill above.
+   if(road?.tunnel&&sim_.world.net.projectOn(road,cam.position.x,cam.position.z).s>road.tunnel[0]-7)cam.position.y=Math.min(cam.position.y,e.body.y+4.6)
+   else{const under=sim_.world?.land?.height(cam.position.x,cam.position.z)??-1e9;cam.position.y=Math.max(cam.position.y,under+.7)}
   }
   if((e.ride||e.parking||e.body)&&!(preview&&inside==='drone')){
    cam.position.set(...localPoint(e,x,y,-z))

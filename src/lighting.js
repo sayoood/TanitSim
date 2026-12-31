@@ -23,6 +23,8 @@ export function lighting(scene){
  const uniforms={
   lampOrigin:{value:new T.Vector4()},
   movers:{value:Array.from({length:6},()=>new T.Vector4())},
+  // Lamps from the middle: ahead or behind, to the side. A motorcycle has one in its middle, an articulated lorry is long.
+  moverForm:{value:Array.from({length:6},()=>new T.Vector2(2.03,.68))},
   sources:{value:Array.from({length:12},()=>new T.Vector4(0,0,0,0))},
   crossLight:{value:0},dark:{value:0},damp:{value:0},settledSnow:{value:0},orchardWear:{value:0},
   // The photographic mode replaces these three by measured lamp light.
@@ -73,7 +75,7 @@ export function lighting(scene){
     #include <project_vertex>`)
    shader.fragmentShader=common+`
     uniform vec4 sources[12];
-    uniform vec4 movers[6];
+    uniform vec4 movers[6];uniform vec2 moverForm[6];
     uniform vec4 lampOrigin;
     uniform float dark,crossLight,lampPower,photoLit;
     uniform vec3 lampWarm,lampCold;
@@ -103,7 +105,8 @@ export function lighting(scene){
       float range=smoothstep(0.,3.2,lead)/(1.+dot(r,r)*.00057);
       float beam=(1.-smoothstep(1.7+.17*abs(lead),4.4+.55*abs(lead),lateral))*
           (1.-smoothstep(.85+.07*abs(lead),3.7+.20*abs(lead),worldP.y-.69));
-      streetRadiance+=vec3(.95,.98,1.)*diffuseColor.rgb*(2.5*backscatter+.12)*grazing*range*beam;
+      // Black print and black film send nothing back.
+      streetRadiance+=vec3(.95,.98,1.)*diffuseColor.rgb*smoothstep(.012,.075,dot(diffuseColor.rgb,vec3(.2126,.7152,.0722)))*(2.5*backscatter+.12)*grazing*range*beam;
      `:''}
      for(int i=0;i<12;i++){
       vec4 source=sources[i];
@@ -144,14 +147,16 @@ export function lighting(scene){
       vec2 axis=vec2(sin(vehicle.z),-cos(vehicle.z));
       vec2 local=worldP.xz-vehicle.xy;
       float u=dot(axis,local),v=dot(vec2(-axis.y,axis.x),local);
-      if(u>33.||u< -12.||abs(v)>12.)continue;
+      vec2 form=moverForm[j];
+      if(u>46.+form.x||u< -9.97-form.x||abs(v)>18.)continue;
       float facing=step(0.,u);
-      float lead=abs(u)-2.03;
-      float lampX=abs(v)-.68;
+      float lead=abs(u)-form.x;
+      float lampX=abs(v)-form.y;
       float arc=max(.03,lead*mix(.83,.37,facing));
       float shape=smoothstep(-.4,.08,lead)*(1.-smoothstep(.2*arc,arc+.7,abs(lampX)));
       vec3 tint=mix(vec3(.8,.041,.013)*vehicle.w,vec3(.785,.9,1.),facing);
-      float rangeAtten=1./(1.+lead*lead*.042+lampX*lampX*.16);
+      // The light fades out. Until 0.119 it ended in a straight line on the road 31 m ahead.
+      float rangeAtten=(1.-smoothstep(mix(5.,24.,facing),mix(9.97,46.,facing),lead))/(1.+lead*lead*.042+lampX*lampX*.16);
       vec3 incident=normalize(vec3(-sign(u)*axis.x*lead+axis.y*sign(v)*lampX,.686,-sign(u)*axis.y*lead-axis.x*sign(v)*lampX));
       vec3 hv=normalize(incident+eyeDir);
       float glossy=pow(clamp(dot(nDir,hv),0.,1.),42.);
@@ -209,7 +214,7 @@ export function lighting(scene){
   const moving=cars.map(a=>[a,(a.x-e.x)**2+(a.z-e.z)**2]).filter(a=>a[1]<85**2).sort((a,b)=>a[1]-b[1])
   uniforms.movers.value.forEach((v,i)=>{
    const a=moving[i]?.[0]
-   if(a)v.set(a.x,a.z,a.h,rearIntensity(a,w))
+   if(a)v.set(a.x,a.z,a.h,rearIntensity(a,w)*(a.vehicle?.3:1)),uniforms.moverForm.value[i].set(...(a.rig?[8.2,.92]:a.vehicle?[.95,0]:[2.03,.68]))
    else v.w=0
   })
   burning.opacity=darkness*(photo?.02+.16*w.fog+.04*w.rain:.973+.21*w.rain+.55*w.fog)
