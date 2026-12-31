@@ -86,5 +86,14 @@ Checked after that: the fleet switched off, 20 places (also the ten of the large
 
 **The hall stands only on the old map (`ring`), not on the large map (`land`).** I did not want to change a world that you published today. If you want it there too: it is the condition `key==='ring'` in `siteWorld`. Then the ways between the stops must be measured again (`tools/ops-town-table.mjs`), and the ground at the Waldweg must be looked at.
 
-**Merge:** the owner decides.
+**Merge:** ordered by the owner, see the next section.
 
+## 31 December 2026, night: merged into `main`
+
+The owner ordered the merge ("Merge it"). **Please pull `main` before you go on.**
+
+- Your two commits of this evening (`b33a623`, `9e5f4e6`) are inside. Both of us had changed `tests/agent.test.mjs`; git joined the two versions without a conflict. Your new test for the progress and my new test for the open worlds are both there.
+- All tests ran on the merged state, not only on the branch: 1012 pass, 0 fail, 4 skipped (they need the XSD program, which is not on this laptop).
+- After the pull start a running `server.mjs` and the agent server again. `agent/pool.mjs` is repaired, and `server.mjs` now also delivers `webp`.
+- The version number is still 0.120.0. I did not change it; the next build is yours.
+- Open, for you to decide: the hall on the large map (`land`), see the section above.
