@@ -20,7 +20,7 @@ export const defaults={mode:'lockstep',period:1,control:true,timeoutMs:500,waitM
  topics:{clock:true,tf:true,odom:true,state:true,twist:true,imu:true,gps:true,objects:true,lights:true,route:true,status:true,camera:true,lidar:true}}
 const qos={reliable:'reliable',sensor:'sensor',latched:'latched'}
 const group=(name,type,q,key)=>({name,type,qos:q,key})
-export function topicTable(rig=[],lidars=[],wall=false){
+export function topicTable(rig=[],lidars=[],wall=false,signs=false){
  const t=[
   group('/clock','rosgraph_msgs/msg/Clock','reliable','clock'),
   group('/tf','tf2_msgs/msg/TFMessage','reliable','tf'),
@@ -35,6 +35,8 @@ export function topicTable(rig=[],lidars=[],wall=false){
   group('/tani/route','nav_msgs/msg/Path','latched','route'),
   group('/tani/status','std_msgs/msg/String','latched','status')
  ]
+ // Electronic signs and hazard messages of the large map, JSON with the fields of docs/iteration-120.md.
+ if(signs)t.push(group('/tani/road_messages','std_msgs/msg/String','reliable','messages'))
  if(wall)t.push(group('/tani/wall','std_msgs/msg/String','reliable','wall'))
  for(const c of rig){
   t.push(group('/camera/'+c.name+'/image_raw/compressed','sensor_msgs/msg/CompressedImage','sensor','camera'))
@@ -159,7 +161,7 @@ export function createRosLink(opt){
  })
  function setup(){
   rig=o.rig?.()??[];lidars=o.lidars?.()??[]
-  table=topicTable(rig,lidars,!!o.wallStamp);byName=new Map(table.map(t=>[t.name,t]))
+  table=topicTable(rig,lidars,!!o.wallStamp,!!sim?.site?.signs||!!sim?.world?.wide);byName=new Map(table.map(t=>[t.name,t]))
   transport.text({op:'setup',topics:table.map(({id,name,type,qos})=>({id,name,type,qos})),subs:subscriptions,mode:o.mode,period:o.period,version:1})
  }
  function statusJson(extra){
@@ -219,6 +221,7 @@ export function createRosLink(opt){
    if(o.topics.gps!==false&&s.gnss)p('/gps/fix',fixMessage(s.gnss,ns))
   }
   if(due('objects',rel,r.objects))p('/tani/objects',objectsMessage(sim,ns))
+  if(o.topics.messages!==false&&sim.site?.signs&&rel%60===0&&topic('/tani/road_messages'))p('/tani/road_messages',{data:JSON.stringify({tick,time:+(tick*DT).toFixed(3),limit_kmh:Math.round((sim.ego.site?.limit??0)*3.6),messages:sim.site.signs.messages.filter(q=>q.received||q.readable)})})
   if(due('lights',rel,r.lights)&&!sim.site&&!sim.garage)p('/tani/traffic_lights',lightsMessage(sim,ns,planOf))
   if(!first&&due('route',rel,r.route)&&topic('/tani/route'))p('/tani/route',routeMessage(ns,at,sim.ego.s??0,lane))
   if(o.topics.camera!==false&&o.cameras&&rig.length){

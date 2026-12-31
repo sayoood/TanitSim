@@ -84,7 +84,7 @@ Checked 2026-12-22: ZED-F9P RTK 0.01 m + 1 ppm CEP confirmed (https://www.mouser
 
 Environment (`skyView`, from world data, cheap): garage = indoor, no fix. First world: under one of the three motorway bridges `sky 0.1` (outage), town part `0.5` (house rows). Second world: from the buildings within 70 m, 12 sectors, `sky = mean(1 - sin(highest roof angle))`, cached until the car moved 3 m. Errors grow with `1 + (1 - sky)(mp - 1) 1.5` (white) and its square root (correlated); satellites `x (0.25 + 0.75 sky)`; below sky 0.12 no fix; 2.5 s (RTK 8 s) re-acquisition after an outage; RTK drops to float below 0.65 and to single below 0.3.
 
-Geographic origins (`origins`): the worlds are invented, the anchors are only plausible places: world 1 near Paris (48.85837, 2.29448, 35 m), Little Germany near Rothenburg, Little America near Indianapolis, Little China near Shanghai, Ring/NCAP/Service near Ingolstadt, Tanit Ring in the Eifel, Off-road Park in Tyrol, My Map near Munich. World coordinates (0,0) = the anchor. The conversion is exact (ECEF), tested by round trip below 1 micrometre.
+Geographic origins (`origins`): the worlds are invented, the anchors are only plausible places: world 1 near Paris (48.85837, 2.29448, 35 m), Little Germany near Rothenburg, Little America near Indianapolis, Little China near Shanghai, Ring/NCAP/Service in southern Germany, Tanit Ring in the Eifel, Off-road Park in Tyrol, My Map near Munich. World coordinates (0,0) = the anchor. The conversion is exact (ECEF), tested by round trip below 1 micrometre.
 
 ### Measured (Node, this machine, shared CPU)
 

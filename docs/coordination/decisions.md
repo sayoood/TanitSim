@@ -2,6 +2,17 @@
 
 Newest first. The laptop agent reads this file at the start of every session. How we work together: [handover](../handover-laptop.md).
 
+## 31 December 2026
+
+Build 0.120 is on main (`docs/iteration-120.md`). What matters for the halls:
+
+- **Nothing changes for a hall by itself.** Roads and objects of the old map are the same to the byte, and six old starts drive exactly as before. Only the ground beside the roads was raised to meet them. New driver rules hold only where `world.wide` or `net.wide` is set.
+- `siteWorld('land')` is the large map. It takes 10.6 s to build in Node, so please do not build it in a test that does not need it.
+- `navigation(s, e, sim)` has a third value now. With it the guidance also tells what electronic signs and radio messages say. Without it everything is as before.
+- `nearestThreat` in `src/traffic.js` had a fault: of two vehicles ahead it took the faster one. It is corrected on the large map only, because your learned drivers were trained with the old rule. If a hall wants the new rule, set `net.wide` there, train again, and give both numbers.
+- Trailers with a hinge are in `src/heavies.js`. Hall 5 may use them. Please say so before you change that file.
+- Rain and snow reach the tyres of the car now (`sim.site.weather`). Without weather the grip is as before.
+
 ## 29 December 2026
 
 - The filmed streets have a new ground, calmer road users and new night lights (`docs/iteration-119.md`, last chapter before "Privacy"). Changed files: `src/real-*.js`, `src/site.js`, `src/view.js`, `src/cars.js`, `src/riders.js`, `src/site-signs.js`, four car models. Please pull before you work on one of them.

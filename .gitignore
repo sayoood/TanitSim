@@ -37,6 +37,8 @@ docs/report-119/pictures/
 docs/paper-119/
 # report and paper with pictures of real drives
 reports/*.pdf
+# this one is built without pictures of the real drives (tools/report120.py without the word local)
+!reports/TaniWorld 0.120 technical report.pdf
 # derived from own driving footage, rights not confirmed
 public/streetRough.png
 # car model without a licence on record, and files that contain it

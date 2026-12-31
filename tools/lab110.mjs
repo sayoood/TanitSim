@@ -26,6 +26,8 @@ export function overlay(tree){
   const raw=decodeURIComponent(req.url.split('?')[0]),name=raw==='/'?'/index.html':raw
   // The photo button works here as well (film112-ui.mjs).
   if(req.method==='POST'&&raw==='/photo-pass')return (await import('../photo-pass.mjs')).photoPass(req,res)
+  // Filmed streets lie outside the project: TANI_REAL, as in server.mjs.
+  if(process.env.TANI_REAL&&/^\/public\/real\/[a-z0-9-]+\/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(name)){const file=path.join(process.env.TANI_REAL,name.slice('/public/real/'.length));if(!existsSync(file)){res.writeHead(404).end();return}res.writeHead(200,{'Cache-Control':'no-cache','Content-Type':types[name.split('.').at(-1)]??'application/octet-stream'});res.end(await readFile(file));return}
   // The same file types as server.mjs, so a missing type fails here too.
   if(!/^\/(?:index\.html|gym\.html|rig\.html|(?:src|public|vendor)\/[A-Za-z0-9_.-]+\.(?:png|jpg|hdr|css|js|svg|woff2|glb|wasm|bin|webm))$/.test(name)){res.writeHead(404).end();return}
   for(const root of roots){

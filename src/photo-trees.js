@@ -77,6 +77,9 @@ const frag=`
  uniform lowp sampler2DArray treeSet; uniform float treeSeasonP,treeSnowP,treeWetP,treeTime,treeWind;
  float treeNoise(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
  float treeThin=0.;
+ // Between two shapes the shadow thins out in patches of leaves, 10 to 40 cm wide. A pattern by pixels of the shadow map stood on the road as a grid of dashes.
+ float treePatch(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 h=fract(sin(vec4(dot(i,vec2(12.9898,78.233)),dot(i+vec2(1.,0.),vec2(12.9898,78.233)),dot(i+vec2(0.,1.),vec2(12.9898,78.233)),dot(i+1.,vec2(12.9898,78.233))))*43758.5453);return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}
+ float treeLeaves(vec2 p){return smoothstep(.14,.86,.55*treePatch(p*43.)+.45*treePatch(p*19.+7.3));}
  // Leaves rustle: the picture itself shimmers by a few centimetres.
  vec2 treeUv(){vec2 u=vTreeAt.xy;float k=treeWind*.0011*smoothstep(vTreeQ.w,vTreeQ.w+.2,vTreeQ.y);return u+k*vec2(sin(treeTime*3.3+u.y*61.+u.x*23.+vTreeQ.z*50.),sin(treeTime*2.7+u.x*71.-u.y*19.));}
  float treeLod(){vec2 a=dFdx(vTreeAt.xy)*1024.,b=dFdy(vTreeAt.xy)*1024.;return max(0.,.5*log2(max(dot(a,a),dot(b,b))));}
@@ -130,7 +133,7 @@ export function woodSet(set,{illuminance,adopt=()=>{},kind='site-plain'}){
  depth.onBeforeCompile=s=>{
   Object.assign(s.uniforms,U)
   s.vertexShader=head+s.vertexShader.replace('#include <begin_vertex>',place).replace('#include <project_vertex>',gone)
-  s.fragmentShader=frag+s.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nvec4 treeD=texture(treeSet,vec3(treeUv(),vTreeAt.z));if(treeNoise(gl_FragCoord.xy)>vTreeShow||treeD.a<mix(.5,.26,clamp(treeLod()/4.,0.,1.)))discard;diffuseColor.rgb=treeD.rgb;') // The lidar reads the colour.
+  s.fragmentShader=frag+s.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nvec4 treeD=texture(treeSet,vec3(treeUv(),vTreeAt.z));if(treeLeaves(vTreeAt.xy+vTreeQ.z*5.)>vTreeShow||treeD.a<mix(.5,.26,clamp(treeLod()/4.,0.,1.)))discard;diffuseColor.rgb=treeD.rgb;') // The lidar reads the colour.
  }
  depth.customProgramCacheKey=()=>'photo-tree-depth'
  const base=sheet(),simple=sheet(2,[0,.4,1]),by=k=>PHOTO_TREES.map((t,i)=>[t,i]).filter(([t])=>t.kind===k).map(([,i])=>i),cast={fir:by('fir'),leaf:by('leaf'),street:by('street'),shrub:by('shrub')},bare=by('bare')

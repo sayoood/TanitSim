@@ -1,5 +1,9 @@
 // Sites on an OpenDRIVE network: the TaniWorld ring and maps from the editor.
 // Own ground, traffic and pilots. Shares the clock and the ego with sim.js.
+import {beyond} from './ingo.js'
+import {makeRig,straight} from './heavies.js'
+import {mixedAt,groundOf,MID as BED} from './mixed.js'
+import {news,stepSigns,dress,legal,legalAhead,openFor,shut,advised} from './matrix.js'
 import {compile,crossSection,drivable} from './net.js'
 import {ring,trailRoads} from './ring.js'
 import {terrain,carve} from './land.js'
@@ -9,7 +13,7 @@ import {clearSight} from './signal-plan.js'
 import {undergrowth,streetPlaces} from './nature-places.js'
 import {startBody,stepBody,read,touch,strike,dent,slide,spec,G} from './body.js'
 import {egoSize,wheelbase,rearOffset} from './catalog.js'
-import {inLine,prepare,populate,moveCars,moveWalkers,extend,nearestThreat,gate,bend,massOf,knock,size,draw} from './traffic.js'
+import {giveWay,slim,onPath,beside,inLine,prepare,populate,moveCars,moveWalkers,extend,nearestThreat,gate,bend,massOf,knock,size,draw} from './traffic.js'
 import {racingLine,racePilot,driftPilot} from './race.js'
 import {trailPilot} from './offroad.js'
 import {parkPilot,approach} from './kerb-park.js'
@@ -28,7 +32,18 @@ export const siteZones=[
  {name:'Off-road Park',site:'ring',from:['Forest trail',1,24],tag:'Hills, mud and rock · Trail driving',scenario:true,region:'offroad',quiet:true},
  {name:'My Map',site:'map',tag:'OpenDRIVE map from the scenario editor',scenario:true,region:'map'},
  {name:'TanitRLGym',site:'ring',from:['Gym access',1,6],tag:'Robot hall · 320 learning drivers',scenario:true,region:'gym',speed:5},
- ...realZones
+ ...realZones,
+ // The large map of build 0.120. It contains the old one; the starts above keep the old one, so that recordings stay valid.
+ {name:'Motorway A 90',site:'land',from:['A 90 east 2',1,120,-1],tag:'New motorway · Junction, exits, service areas',scenario:true,region:'ring',speed:33},
+ {name:'Service Area East',site:'land',from:['Service exit Süd',1,20],tag:'Two sides · Fuel, lorries, coaches',scenario:true,region:'service',speed:12},
+ {name:'Altenau Old Town',site:'land',from:['Altenauer Straße',1,60,-1],tag:'Narrow one-way lanes · Square with five arms',scenario:true,region:'de',speed:8},
+ {name:'Single-Track Lanes',site:'land',from:['Rebweg',1,60,-1],tag:'3.2 m wide · Passing places · Oncoming traffic',scenario:true,region:'ring',speed:8},
+ {name:'Business Park',site:'land',from:['Gewerbestraße',1,40,-1],tag:'Large signal junction · Turning lanes · Lorries',scenario:true,region:'ring',speed:10},
+ {name:'Mixed Off-road Course',site:'land',from:['Geländestrecke',1,18],tag:'Asphalt, gravel, rock, mud, ford · 46 m climb',scenario:true,region:'offroad',speed:8},
+ {name:'Road to Ingo City',site:'land',from:['Ingo-City-Allee',1,12],tag:'Through the tunnel into the filmed city',scenario:true,region:'ring',speed:10},
+ {name:'Motorway Cross',site:'land',from:['A 90 east 8',1,60,-2],tag:'Cloverleaf of A 90 and A 91 · Eight ramps',scenario:true,region:'ring',speed:30},
+ {name:'Southern Motorway',site:'land',from:['A 91 north 2',1,400,-1],tag:'A 91 · Long bends, two exits, service area',scenario:true,region:'ring',speed:33},
+ {name:'Country Roads',site:'land',from:['Seestraße',1,60],tag:'Hills between the exits · Roundabouts',scenario:true,region:'ring',speed:20}
 ]
 const worlds=new Map()
 // Compiled worlds are immutable and shared by all simulations of a process.
@@ -36,17 +51,18 @@ export function siteWorld(key,source=null){
  if(source)key='map:'+fingerprint(source)
  if(worlds.has(key))return worlds.get(key)
  if(isReal(key)){const w=realWorld(key,index);worlds.set(key,w);return w}
- const base=source?{net:source}:ring(),bounds=source?extent(source):undefined
+ const wide=key==='land',base=source?{net:source}:ring({wide}),bounds=source?extent(source):base.bounds
  let net=compile(base.net)
  const plots=source?[]:base.pads
- const land=terrain(net,{pads:plots,bounds})
+ const land=terrain(net,{pads:plots,bounds,wide})
  if(!source&&base.trail){
   // The trail follows the hills. Its bed is cut into the finished ground.
   trailRoads(base,net,land);net=compile(base.net);carve(net,land,net.byId.get(base.trail.id))
  }
  for(const r of net.roads){r.closed=/^(Tanit Ring|Pit lane|Forest trail)$/.test(r.name)||r.district==='gym';r.quiet=r.district==='ncap'||r.closed}
+ net.wide=wide
  prepare(net)
- const w={key,net,land,source:base.net,pads:base.pads??[]}
+ const w={key,net,land,source:base.net,pads:base.pads??[],wide}
  Object.assign(w,decorate(w,base))
  if(!source){signage(net);clearSight(w)}
  w.grid=index(w.solids)
@@ -91,7 +107,12 @@ export function groundAt(w,x,z,y=null,hint=null){
   let rise=up
   if(up>0&&q.row){const inner=abs(q.row.t0)<abs(q.row.t1)?q.row.t0:q.row.t1;rise=up*clamp(abs(q.t-inner)/.22,0,1)}
   if(road){
-   const s=sin(q.h),c=cos(q.h),g=q.grade,b=tan(q.bank)
+   const s=sin(q.h),c=cos(q.h);let g=q.grade,b=tan(q.bank)
+   if(road.mixed){
+    // Holes, ruts, rock and water of the mixed course: the same shapes that are drawn.
+    const u=q.t-BED,at=(ds,du)=>mixedAt(q.s+ds,u+du).dy,o=mixedAt(q.s,u);rise+=o.dy;type=groundOf(o)
+    g+=(at(.14,0)-at(-.14,0))/.28;b+=(at(0,.1)-at(0,-.1))/.2
+   }
    // Height gradient along the heading and to the left.
    const gx=g*s-b*c,gz=-g*c-b*s,l=hypot(gx,1,gz)
    return {y:q.y+rise,n:[-gx/l,1/l,-gz/l],type,at:q}
@@ -124,7 +145,7 @@ export function laneFrom(net,name,dir=1,m=0,id=null){
 export function createSite(zone,def,cfg,ego){
  const source=def.site==='map'?cfg.map??starterMap():null,w=siteWorld(def.site,source),net=w.net
  let at=null
- if(cfg.start?.x!=null)at=cfg.start
+ if(cfg.start?.x!=null&&(cfg.start.zone??zone)===zone)at=cfg.start
  else if(def.from)at=laneFrom(net,...def.from)
  else{const lane=net.lanes.filter(l=>!l.junction&&l.type==='driving').sort((a,b)=>b.length-a.length)[0];if(!lane)throw Error('This map has no lane for cars');at={lane,m:min(25,lane.length/3)}}
  const p=at.lane?net.along(at.lane,at.m):at
@@ -136,13 +157,15 @@ export function createSite(zone,def,cfg,ego){
  startBody(ego,(x,z,y)=>groundAt(w,x,z,y))
  locateEgo(sim)
  parkCars(sim,true);populate(sim,true)
- if(cfg.speed??def.speed){const v=min(cfg.speed??def.speed,cfg.startSpeed??99);ego.v=v;startBody(ego,(x,z,y)=>groundAt(w,x,z,y))}
+ if(at===cfg.start&&at?.v!=null){ego.v=at.v;startBody(ego,(x,z,y)=>groundAt(w,x,z,y))}
+ else if(cfg.speed??def.speed){const v=min(cfg.speed??def.speed,cfg.startSpeed??99);ego.v=v;startBody(ego,(x,z,y)=>groundAt(w,x,z,y))}
  return sim
 }
 // A filmed street: the car starts where the recording starts and is moved by it until somebody takes the wheel.
 function openReal(sim){
- const w=sim.world,e=sim.ego,ground=(x,z,y)=>groundAt(w,x,z,y),p=startReal(sim),own=sim.cfg.start?.x!=null
+ const w=sim.world,e=sim.ego,ground=(x,z,y)=>groundAt(w,x,z,y),p=startReal(sim),own=sim.cfg.start?.x!=null&&(sim.cfg.start.zone??sim.zone)===sim.zone
  if(own)sim.site.real.replay=false;else Object.assign(e,p)
+ if(own&&sim.cfg.start.v)e.v=sim.cfg.start.v
  startBody(e,ground);sim.site.quiet=true;if(!sim.site.real.replay&&!own)e.v=p.v
  locateEgo(sim);realTraffic(sim,0);if(sim.site.real.replay)replayEgo(sim,0);return sim
 }
@@ -168,6 +191,7 @@ function parkCars(sim,first=false){
   if(!p.car||abs(p.x-ego.x)>180||abs(p.z-ego.z)>180||have.has(p.i)||site.cleared?.includes(p.i))continue
   const c={...Object.assign(size({id:45000+p.i,kind:p.car}),{slot:p.i,x:p.x,z:p.z,h:p.h+(p.flip?PI:0),v:0,s:0,d:0,dir:1,track:0,still:true,parked:true,brake:false,ground:p.y+.018,...(p.car==='car'?{roll:[0,0,0,0,0]}:{})})} // copy: fast properties
   if(hypot(c.x-ego.x,c.z-ego.z)<6.5&&first)continue
+  if(w.wide&&p.car==='truck'&&p.l>16)straight(makeRig(c),p.y+.018)
   sim.cars.push(c)
  }
 }
@@ -176,13 +200,14 @@ export function locateEgo(sim){
  let row=q
  // Prefer the lanes of the planned way inside a junction.
  if(sim.site.path.length)for(const i of sim.site.path.slice(0,2)){const l=net.lanes[i],p=net.onLane(l,e.x,e.z);if(l.junction&&p.dist<1.8&&(!q||q.lane.junction)){row={lane:l,...p};break}}
- e.site=row?{lane:row.lane.index,m:row.m,off:row.d,limit:row.lane.speed,road:row.lane.road.name,district:row.lane.road.district??null,key:row.lane.key,w:row.w}:{lane:null,m:old?.m??0,off:0,limit:old?.limit??13.9,road:old?.road??'',district:old?.district??null,key:null,w:3.5}
+ e.site=row?{lane:row.lane.index,m:row.m,off:row.d,limit:sim.site.signs?legal(sim,row.lane,row.m):row.lane.speed,road:row.lane.road.name,district:row.lane.road.district??null,key:row.lane.key,w:row.w}:{lane:null,m:old?.m??0,off:0,limit:old?.limit??13.9,road:old?.road??'',district:old?.district??null,key:null,w:3.5}
  e.s=e.site.m;e.d=e.site.off
  return e.site
 }
 // -------------------------------------------------------------------- step
 export function stepSite(sim,cmd,dt){
  const e=sim.ego,w=sim.world,site=sim.site,{net}=w
+ if(w.wide){stepSigns(sim);dress(sim)}
  if(site.real)realTraffic(sim,dt);else{populate(sim);parkCars(sim)}
  sim.story?.before?.(sim,dt)
  moveWalkers(sim,dt);moveCars(sim,dt);loose(sim,dt)
@@ -319,6 +344,8 @@ export function route(sim){
  if(goal&&!site.path.length){const r=net.route(net.lanes[p.lane],goal),here=net.lanes[p.lane];site.side=r&&r[1]?{lane:p.lane,dir:r[1]===here.inner?-1:r[1]===here.outer?1:0}:null;if(r)site.path=c.path=r.slice(1).map(l=>l.index).filter((v,i,a)=>net.lanes[i?a[i-1]:p.lane].next.some(n=>n.index===v)||i<0)}
  extend(site,net,c,130,(list,last)=>{
   const turn=site.turn;if(turn){const t=list.find(l=>l.turn===turn);if(t){site.turn=null;return t}}
+  // With open gates never into a street that ends without a passage.
+  if(site.gates&&list.length>1){const on=list.filter(l=>{let q=l;for(let i=0;i<12;i++){if(!q.next.length)return !!beyond(sim.world.key,q);q=q.next[0];if(q.junction&&i>1)return true}return true});if(on.length&&on.length<list.length)return on[floor(draw(site)*on.length)]}
   // Stay inside the district the visitor chose.
   const home=list.filter(l=>{const n=l.next[0]?.road.district??l.road.district;return n===site.region||site.region==='ring'&&(n==='ring'||n==null)})
   if(home.length&&home.length<list.length)return home[floor(draw(site)*home.length)]
@@ -349,22 +376,39 @@ export function sitePilot(sim){
  const way=site.real&&!lane.junction?steerAround(sim,me,film??(d=>{let q=e.site.m+d,at=lane,i=0;while(q>at.length&&i<site.path.length){q-=at.length;at=net.lanes[site.path[i++]]}return net.along(at,q)})):null
  if(way?.line)me.points=way.line
  else if(film){me.points=[];for(let d=0;d<=reach;d+=2.2){const q=film(d);me.points.push([q.x,q.z,q.h,d])}}
- const hit=nearestThreat(net,me,[...sim.cars,...sim.people,...(sim.objects??[]),...(site.real?redLines(sim).filter(s=>cos(s.h-e.h)>.5):[])],reach,.36)
+ // In a narrow old street people walk close to the kerb. Pass them slowly, wait only for those who step onto the road.
+ const near=slim(lane),out=near?sim.people.filter(p=>!onPath(sim,p)):sim.people
+ const hit=nearestThreat(net,me,[...sim.cars,...out,...(sim.objects??[]),...(site.real?redLines(sim).filter(s=>cos(s.h-e.h)>.5):[])],reach,.36)
  // A person who steps out behind a moving car ahead counts as well, not only the nearest hazard.
- const walker=hit.who?.kind==='person'?hit:nearestThreat(net,me,sim.people,reach,.36)
+ const walker=hit.who?.kind==='person'?hit:nearestThreat(net,me,out,reach,.36)
  let v0=min(lane.speed*(lane.speed>30?.97:.96),bend(net,me,lane,e.site.m,2.1)),ahead=lane.length-e.site.m,reason=null
- for(const i of site.path){const q=net.lanes[i];if(ahead>reach+20)break;const lim=min(q.speed*.96,bend(net,me,q,0,2.1));if(lim<v)v0=min(v0,sqrt(lim*lim+2*1.7*max(0,ahead-5)));ahead+=q.length}
+ if(site.signs){const here=legal(sim,lane,e.site.m)*.98,next=legalAhead(sim,lane,e.site.m,reach+60),n=next?next.v*.98:Infinity;v0=max(min(v0,here,n<v?sqrt(n*n+2*1.2*next.d):Infinity,advised(sim)),min(v0,v/1.2))}
+ for(const i of site.path){const q=net.lanes[i];if(ahead>reach+20)break;const lim=min((site.signs?legal(sim,q,0):q.speed)*.96,bend(net,me,q,0,2.1));if(lim<v)v0=min(v0,sqrt(lim*lim+2*1.7*max(0,ahead-5)));ahead+=q.length}
  // A planned drive ends with a stop; afterwards the car stays where it is until the trip is left.
  if(sim.trip?.status==='driving'&&sim.trip.driver==='pilot')v0=tripSpeed(sim,v0)
  else if(sim.trip&&sim.trip.status!=='driving')return {steer:0,throttle:0,brake:1,reverse:false}
  if(way?.slow)v0=min(v0,way.slow)
+ if(near&&beside(sim,e.x,e.z,e.h,v))v0=min(v0,5.6)
  let a=follow(v,v0,hit.gap,v-hit.speed)
+ // A car that cuts in makes the gap short at once. The rule for following would then brake as in an emergency (up to 8 m/s²) where two are enough:
+ // until the gap has recovered the braking is what the difference in speed needs, and what the car ahead brakes itself, plus a reserve.
+ if(w.wide){
+  const c=site.cut??={id:null,gap:0,on:false,v:0,acc:0},id=hit.who?.id??null
+  if(id!==c.id){c.on=id!=null&&hit.speed>3&&sim.cars.includes(hit.who)&&(c.id==null||hit.gap<c.gap-3);c.acc=0;c.v=hit.speed}
+  c.acc+=(clamp((hit.speed-c.v)*60,-9,3)-c.acc)*.2;c.id=id;c.gap=hit.gap===Infinity?0:hit.gap;c.v=hit.speed
+  if(a>-1.2||hit.speed<1.5)c.on=false // Beacons and standing cars: the full rule.
+  const calm=(gap,speed)=>{const dv=max(0,v-speed);return -1.3*dv*dv/(2*max(.6,gap-2.5))-1.2}
+  if(c.on&&a<-2)a=max(a,calm(hit.gap,hit.speed)+min(0,c.acc))
+  // While changing lanes the last vehicle on the new lane counts as well, not only when the change is over.
+  const to=site.shift&&net.lanes[site.shift.to];if(to&&to!==lane){let gap=Infinity,speed=0;for(const o of sim.cars){if(abs(o.x-e.x)>90||abs(o.z-e.z)>90||!inLine(net,to,o))continue;const g=(o.x-e.x)*sin(e.h)-(o.z-e.z)*cos(e.h)-(l+(o.l??4.6))/2;if(g>-1&&g<gap){gap=g;speed=o.v}}if(gap<Infinity)a=min(a,max(follow(v,v0,max(.15,gap),v-speed),calm(gap,speed)))}
+ }
  // Something that stands counts as well when another car drives between it and us (nearestThreat ranks the moving one first).
  if(site.real){const s=nearestThreat(net,me,[...sim.cars.filter(c=>(c.v??0)<.3),...(sim.objects??[])],reach,.36);if(s.who)a=min(a,follow(v,v0,max(.15,s.gap-(way?.wait??0)),v))}
  const come=site.real?oncoming(sim,me,film??(d=>{let q=e.site.m+d,at=lane,i=0;while(q>at.length&&i<site.path.length){q-=at.length;at=net.lanes[site.path[i++]]}return net.along(at,q)})):null;if(come?.who)a=min(a,follow(v,v0,come.gap,v,.7,.6))
  // and a fast car far ahead must not hide the slow one before it
  if(site.real&&hit.who){const s=nearestThreat(net,me,sim.cars.filter(c=>c!==hit.who),reach,.36);if(s.who)a=min(a,follow(v,v0,s.gap,v-s.speed))}
  if(walker.who&&walker!==hit)a=min(a,follow(v,v0,walker.gap,v-walker.speed))
+ if(site.meet?.size){const stop=giveWay(sim,me,lane,e.site.m,v,site.meet);if(stop!=null){reason='meeting';me.wait=v<.25?me.wait+1/60:0;a=min(a,stop<.25?-4:follow(v,v0,max(.05,stop),v,.7,.6))}}
  if(sim.trip?.status==='driving'&&sim.trip.driver==='pilot'&&sim.trip.distance-sim.trip.station<.6)a=min(a,v>.05?-2.2:-1)
  let ind=site.shiftDir??0
  if(!lane.junction&&site.path.length){
@@ -375,7 +419,7 @@ export function sitePilot(sim){
    if(reason)a=min(a,line<.15?-4:follow(v,v0,max(.05,line+.25),v,.7,.6));else me.halted=null
   }
   if(lane.length-e.site.m<52)ind=via.turn==='left'?-1:via.turn==='right'?1:ind
- }else if(!lane.junction&&!lane.next.length)a=min(a,follow(v,v0,max(.1,lane.length-e.site.m-6),v))
+ }else if(!lane.junction&&!lane.next.length&&!(site.gates&&beyond(w.key,lane)))a=min(a,follow(v,v0,max(.1,lane.length-e.site.m-6),v))
  // Lane change plan of the ego: merge, overtake, return.
  const plan=way?.aim||film?{off:0,dir:0}:laneChoice(sim,me,lane,hit,v0)
  const off=plan.off
@@ -410,9 +454,9 @@ function laneChoice(sim,me,lane,hit,v0){
   const u=clamp((sim.time-s.t)/s.T,0,1);return {off:centre*u*u*(3-2*u),dir:s.dir}
  }
  if(lane.junction||sim.time-(site.lastShift??-9)<4)return none
- const rest=lane.length-e.site.m,ends=!lane.next.length,left=lane.inner,right=lane.outer
+ const shuts=site.signs?openFor(sim,lane,e.site.m):Infinity,rest=min(lane.length-e.site.m,shuts),ends=!lane.next.length||shuts<Infinity,left=lane.inner,right=lane.outer
  const free=to=>{
-  let ok=true
+  let ok=!(site.signs&&shuts===Infinity&&shut(sim,to,net.onLane(to,e.x,e.z).m))
   for(const o of sim.cars){if(abs(o.x-e.x)>130||abs(o.z-e.z)>130||!inLine(net,to,o))continue;const d=(o.x-e.x)*sin(e.h)-(o.z-e.z)*cos(e.h),g=abs(d)-(me.l+(o.l??4.6))/2;if(d>0?g<2+max(0,e.v-o.v)*2.4+e.v*.35:g<2.5+max(0,o.v-e.v)*2.8+o.v*.6)ok=false}
   return ok
  }
@@ -422,8 +466,9 @@ function laneChoice(sim,me,lane,hit,v0){
  // The way to the goal needs the lane beside this one.
  const side=site.goal!=null&&site.side?.lane===lane.index?site.side.dir:0,beside=side<0?left:side>0?right:null
  if(beside&&e.v>1.5&&free(beside))return go(beside,side)
- if(ends&&rest<240&&(left||right)&&free(left??right))return go(left??right,left?-1:1)
+ if(ends&&rest<(shuts<Infinity?1100:240)&&(left||right)&&free(left??right))return go(left??right,left?-1:1)
  if(rest<120||e.v<4&&!hit.who?.loose)return none
+ if(left&&lane.road.turnLanes?.includes(left.id))return none
  if(left?.type==='driving'&&hit.who&&hit.who.kind!=='person'&&hit.gap<max(16,e.v*3)&&hit.speed<v0*.86&&free(left))return go(left,-1)
  if(right?.type==='driving'&&lane.speed>24&&sim.time-(site.lastShift??-9)>8&&hit.gap>e.v*3&&free(right)){
   const clear=!sim.cars.some(o=>{const q=net.onLane(right,o.x,o.z),d=(o.x-e.x)*sin(e.h)-(o.z-e.z)*cos(e.h);return q.dist<1.9&&d>0&&d<e.v*6&&o.v<v0*.93})
@@ -438,6 +483,7 @@ export function siteNav(e,sim){
   const turn=r.turn&&r.toTurn<250?r.turn:null
   return {next:turn?'Gym road':r.name,distance:turn?r.toTurn:r.remaining,destination:r.name,remaining:r.remaining,status:r.status,command:turn&&r.toTurn<120?turn:'straight',limit:Math.round(p.limit*3.6),text:turn&&r.toTurn<120?'Turn '+turn:'Continue to '+r.name}
  }
+ const q=sim?.site?.signs?news(sim):null;if(q)return {next:q.lane||q.title,distance:0,command:'straight',limit:Math.round(p.limit*3.6),text:q.title+(q.lane?' · '+q.lane:''),news:q}
  return {next:p.road||'Open ground',distance:0,command:'straight',limit:Math.round(p.limit*3.6),text:p.lane==null?'Off the road':'Follow '+(p.road||'the road')}
 }
 function lap(sim){

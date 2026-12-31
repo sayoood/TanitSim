@@ -5,6 +5,7 @@ import {signalPlan,signalScene} from './signals112.js'
 import {edges} from './decor.js'
 import {WALL} from './site-materials.js'
 import {signFace,gantryFace} from './site-signs.js'
+import {portal,show,setShine} from './matrix-view.js'
 import {cultivars} from './arbor.js'
 const {sin,cos,abs,min,max,hypot,floor,PI,atan2}=Math
 export function furniture(k){
@@ -24,7 +25,8 @@ export function furniture(k){
    pts.forEach((p,i)=>{
     const [nx,nz]=N[i],row=[]
     for(let j=0;j<profile.length-1;j++){const a=profile[j],b=profile[j+1],l=hypot(b[0]-a[0],b[1]-a[1])||1,u=(b[1]-a[1])/l,w=-(b[0]-a[0])/l;for(const q of [a,b])row.push(m.v(p[0]+nx*q[0],p[1]+q[1],p[2]+nz*q[0],nx*u,w,nz*u,at(q,M[i],j)))}
-    if(prior)for(let j=0;j<row.length;j+=2)m.i.push(prior[j],prior[j+1],row[j],prior[j+1],row[j+1],row[j])
+    // Counter-clockwise seen from outside. Until 0.119 it was the other way round, so one looked into the hollow barrier.
+    if(prior)for(let j=0;j<row.length;j+=2)m.i.push(prior[j],row[j],prior[j+1],prior[j+1],row[j],row[j+1])
     prior=row
    })
   }
@@ -68,7 +70,7 @@ export function furniture(k){
   const g=m.geometry();g.userData.shared=true;return kinds[key]=g
  }
  function lamps(group,list){
-  const by=new Map();for(const l of list){const q=l.style+'/'+l.high;if(!by.has(q))by.set(q,[]);by.get(q).push(l)}
+  const by=new Map();for(const l of list){if(l.style==='tube')continue/* drawn with the tunnel */;const q=l.style+'/'+l.high;if(!by.has(q))by.set(q,[]);by.get(q).push(l)}
   for(const rows of by.values()){
    const inst=new T.InstancedMesh(mast(rows[0].style,rows[0].high),plain,rows.length),m=new T.Matrix4()
    rows.forEach((l,i)=>{m.makeRotationY(PI/2-l.h);m.setPosition(l.x,l.y,l.z);inst.setMatrixAt(i,m)});inst.castShadow=inst.receiveShadow=true;group.add(inst)
@@ -91,16 +93,21 @@ export function furniture(k){
  // --------------------------------------------------------- traffic lights
  const lights=signalScene({root,plain,illuminance,adopt})
  function load(w){lights.load(w,signalPlan(w.net))}
- function update(sim,photo,day){lights.update(sim,photo,day)}
+ const portals=[]
+ function update(sim,photo,day){
+  lights.update(sim,photo,day)
+  if(portals.length){setShine(photo?day:1);const s=sim.site?.signs?.state??sim.site?.signs?.near;for(let i=portals.length-1;i>=0;i--){const q=portals[i];if(!q.parent)portals.splice(i,1);else show(q,s?.[q.userData.display])}}
+ }
  function signs(group,cell){
   for(const run of cell.runs){
    const r=run.road,a=r.stations[run.from],b=r.stations[run.to],{net}=k.W
    for(const s of r.signals??[]){
     if(s.dynamic||!(s.s>=a&&s.s<b))continue
     const q=signFace(s,{sun:r.district,plain,metal,illuminance});if(!q)continue
-    const p=net.pose(r,s.s,s.t);q.position.set(p.x,p.y,p.z);q.rotation.y=-(p.h+(s.orientation==='+'?0:PI));lightField.attach(q);group.add(q)
+    const p=net.pose(r,s.s,s.t);q.position.set(p.x,p.y,p.z);{const [lx,ly,lz]=q.userData.lean??[0,0,0];q.rotation.set(lx,-(p.h+(s.orientation==='+'?0:PI))+ly,lz,'YXZ')}lightField.attach(q);group.add(q)
    }
    for(const o of r.gantries??[])if(o.s>=a&&o.s<b){const p=net.pose(r,o.s),q=gantryFace(o,edges(r,o.s,-1).out,{plain,metal,illuminance});q.position.set(p.x,p.y,p.z);q.rotation.y=-p.h;lightField.attach(q);group.add(q)}
+   for(const d of k.W.signs?.displays??[])if(d.roadIndex===r.index&&d.s>=a&&d.s<b){const p=net.pose(r,d.s),q=portal(d,edges(r,d.s,-1).out,{plain,metal});q.position.set(p.x,p.y,p.z);q.rotation.y=-p.h;group.add(q);portals.push(q)}
   }
  }
  return {rail,lamps,plant,load,signs,update}

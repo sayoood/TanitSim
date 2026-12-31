@@ -4,6 +4,7 @@ import * as T from 'three'
 import {surfaceUniforms,roadHistory,landGLSL} from './photo-surface.js'
 import {townUniforms} from './paris.js'
 import {glyphTexture} from './road-glyphs.js'
+import {lookGLSL} from './road-look.js'
 export const LAYER={asphalt:0,concrete:1,slabs:2,paving:3,cobbles:4,gravel:5,dirt:6,mud:7,sand:8,rock:9,grass:10,racing:11,forest:12,granite:13,straw:14,brick:15}
 const S=1024
 async function strip(name,n){
@@ -67,7 +68,7 @@ export function groundMaterial(sets,illuminance){
   shader.fragmentShader=`varying vec2 vMetre; varying vec4 vSurf; varying vec4 vCover; varying float vShade; varying vec3 vEdge;
    uniform sampler2DArray groundMap,groundNormal; uniform sampler2DArray surfaceSet,landSet; uniform sampler2D reflection; uniform vec2 resolution;
    uniform float siteWet,siteSnow,siteTime,photoSurface,rainFall;
-   vec2 slopeG=vec2(0.); float roughG=.9,waterG=0.,aoG=1.,distG=0.,poreG=0.;
+   vec2 slopeG=vec2(0.); float roughG=.9,waterG=0.,aoG=1.,distG=0.,poreG=0.,wetG=0.;
    ${glslTable('tileG','float',looks.map(l=>f(1/l[0])))}${glslTable('toneG','vec3',looks.map(l=>'vec3('+l[1].map(f)+')'))}${glslTable('bumpG','float',looks.map(l=>f(l[2])))}${glslTable('mattG','float',looks.map(l=>f(l[3])))}
    struct Ground{vec3 tone;float height;vec2 slope;float rough;float ao;};
    float valueG(vec2 p){vec2 i=floor(p),w=fract(p);w=w*w*(3.-2.*w);return mix(mix(pickLight(i),pickLight(i+vec2(1.,0.)),w.x),mix(pickLight(i+vec2(0.,1.)),pickLight(i+1.),w.x),w.y);}
@@ -87,6 +88,7 @@ export function groundMaterial(sets,illuminance){
     g.slope*=bumpG[k];g.rough=clamp(g.rough+mattG[k],.12,1.);return g;
    }
    ${roadHistory}
+   ${lookGLSL}
    bool laidG(int k){return k==1||k==2||k==3||k==4||k==13||k==15;}
    // Open land: living and dry grass, then worn ground by weight. The noise
    // breaks up the four-metre grid of the weights.
@@ -129,17 +131,50 @@ export function groundMaterial(sets,illuminance){
    Ground g=sampleG(A,vMetre,laidG(A));
    float broad=valueG(worldP.xz*.021+3.7),mid=valueG(worldP.xz*.11+9.1);
    bool used=photoSurface>.5&&kind>=1&&kind<=3&&vEdge.z>-.5;
+   int road=max(0,int(vEdge.z+.5)),look=photoSurface>.5&&A==0?road>>4:0;road&=15;
    if((A==0||A==11)&&photoSurface>.5){
     // Photographed wearing course: aggregate and its normals.
     vec2 ua=vMetre*.5,ub=mat2(.799,.602,-.602,.799)*vMetre*.437+vec2(.37,.71);float sel=smoothstep(.4,.6,mid);
     vec3 sa=texture(surfaceSet,vec3(ua,0.)).rgb,sb=texture(surfaceSet,vec3(ub,0.)).rgb,sc=mix(sa,sb,sel);
     vec2 na=texture(surfaceSet,vec3(ua,1.)).xy*2.-1.,nb=(texture(surfaceSet,vec3(ub,1.)).xy*2.-1.)*mat2(.799,.602,-.602,.799);
-    float big=texture(surfaceSet,vec3(vMetre*.0171+.41,0.)).g,mott=texture(surfaceSet,vec3(vMetre*.083+.17,0.)).g;
+    float big=texture(surfaceSet,vec3(vMetre*.0171+.41,0.)).g,mott=mix(texture(surfaceSet,vec3(vMetre*.083+.17,0.)).g,texture(surfaceSet,vec3(ub*.139+.53,0.)).g,smoothstep(.3,.7,valueG(vMetre*.057+2.)));
     g.tone=(A==11?vec3(.061,.0598,.0580):toneG[0]*vec3(.905,.885,.855))*mix(1.,pow(4.*sc.r*sc.r,1.25),.95)*(1.+.42*(4.*big*big-1.))*(1.+.42*(4.*mott*mott-1.));g.slope=mix(na,nb,sel)*1.25;g.rough=.78+.2*sc.b;g.ao=1.;
+    if(look>0){
+     // One of eight wearing courses, 1 mm per texel, two turned copies.
+     int q=look-1;float la=roadL(ua,q),lb=roadL(ub,q),l=mix(la,lb,sel),far=smoothstep(3.,28.,distG);
+     g.tone=roadTone[q]*pow(max(4.*l*l,.02),roadGain[q])*mix(1.,roadFar[q],far)*(1.+.30*(4.*big*big-1.))*(1.+.30*(4.*mott*mott-1.));g.rough=roadRough[q]+.10*(l-.5);g.height=l;
+     if(distG<24.){float e=1./2048.;vec2 da=vec2(roadL(ua+vec2(e,0.),q),roadL(ua+vec2(0.,e),q))-la,db=(vec2(roadL(ub+vec2(e,0.),q),roadL(ub+vec2(0.,e),q))-lb)*mat2(.799,.602,-.602,.799);g.slope=clamp(-mix(da,db,sel)*2.6*roadBump[q],-.8,.8)*(1.-distG/24.);}else g.slope=vec2(0.);
+    }
    }
-   vec3 tone=g.tone;
+   vec3 tone=g.tone;float pool=0.;
    if(kind==9){
     g=landG(vMetre,vCover,broad,mid);tone=g.tone;
+   }else if(kind==8){
+    // Mixed course: a hard or loose bed with covers that have ragged borders. x earth, y gravel (+) or sand (-), z rock, w grass.
+    vec2 wp=worldP.xz*vec2(1.,-1.);bool shot=photoSurface>.5;float pick=smoothstep(.3,.7,valueG(wp*.19+5.));
+    float fray=(valueG(wp*1.7)-.5)*.34+(valueG(wp*6.7+3.)-.5)*.34;
+    if(A==0&&shot)g.tone*=mix(1.,wearG(vMetre,road),.9);
+    if(A==6&&shot)g=photoG(wp,3.,pick);
+    if(A==5)g.tone*=vec3(.70,.66,.60);
+    if(A==8)g.tone*=vec3(.86,.88,.90);
+    if(A==1){
+     // Old wheel strips of a farm road: grey, worn, a joint every five metres.
+     float jo=(.5-abs(fract(vMetre.y/5.)-.5))*5.,jw=fwidth(vMetre.y);
+     g.tone=mix(vec3(dot(g.tone,vec3(.333))),g.tone,.6)*(.46+.16*broad+.10*(mid-.5))*(1.-.35*smoothstep(.55,.85,valueG(wp*.9+11.)));g.tone*=1.-.65*(1.-smoothstep(.006,.012+jw,jo))*min(1.,.02/max(jw,.01));
+    }
+    int B=6;float w=vCover.x;if(abs(vCover.y)>w){B=vCover.y<0.?8:5;w=abs(vCover.y);}if(vCover.z>w){B=9;w=vCover.z;}
+    if(w>.01){
+     Ground o;if(shot&&B==6)o=photoG(wp,3.,pick);else o=sampleG(B,wp,laidG(B));if(B==5)o.tone*=vec3(.70,.66,.60);
+     float q=clamp((w-.5)*3.+.5+fray+(o.height-g.height)*.4,0.,1.)*smoothstep(0.,.1,w),e=smoothstep(.3,.7,q);
+     // The broken rim of a layer of asphalt lies in its own shadow.
+     if(A==0)g.tone*=1.-.6*smoothstep(.08,.42,q)*(1.-e);
+     g.tone=mix(g.tone,o.tone,e);g.slope=mix(g.slope,o.slope,e);g.rough=mix(g.rough,o.rough,e);g.ao=mix(g.ao,o.ao,e);g.height=mix(g.height,o.height,e);
+    }
+    if(vCover.w>.01){
+     Ground o=landG(wp,vec4(0.),broad,mid);float e=smoothstep(.2,.8,clamp((vCover.w-.5)*2.4+.5+fray+(o.height-g.height)*.6,0.,1.)*smoothstep(0.,.1,vCover.w));
+     g.tone=mix(g.tone,o.tone,e);g.slope=mix(g.slope,o.slope,e);g.rough=mix(g.rough,o.rough,e);g.ao=mix(g.ao,o.ao,e);
+    }
+    pool=smoothstep(.40,.74,vSurf.y+.75*fray*(1.-.6*smoothstep(.8,1.,vSurf.y)));tone=g.tone;
    }else if(kind==4&&photoSurface>.5){
     Ground t=trackG(vec2(vSurf.x+.10*(valueG(vec2(vMetre.y*.13,3.))-.5),vMetre.y)),o=landG(worldP.xz*vec2(1.,-1.),vCover,broad,mid);
     float e=smoothstep(1.35,2.35,abs(vSurf.x)+.9*(valueG(worldP.xz*1.1)-.5)+.35*(o.height-t.height));
@@ -156,7 +191,8 @@ export function groundMaterial(sets,illuminance){
     // Resurfaced lengths, repairs, bitumen-sealed cracks and tyre polish.
     float stretch=vMetre.y/${'71.'}+floor(vMetre.x/7.)*.37,age=pickLight(vec2(floor(stretch),floor(vMetre.x/7.)+5.));
     tone*=used?mix(.93,1.07,age):mix(.82,1.17,age);
-    if(lane)tone*=1.-(used?.13:.085)*track-(used?.20:.15)*oil*(.4+.6*mid);
+    if(lane&&look>0)tone*=(1.+roadTrack[look-1]*track*(.55+.45*mid))*(1.-(look==4?.13:.17)*oil*(.4+.6*mid));
+    else if(lane)tone*=1.-(used?.13:.085)*track-(used?.20:.15)*oil*(.4+.6*mid);
     if(kind==1&&!used){
      vec2 cell=floor(vec2(vMetre.x/2.3,vMetre.y/8.7));float pick=pickLight(cell+31.);vec2 in_=fract(vec2(vMetre.x/2.3,vMetre.y/8.7));
      vec2 rim=smoothstep(vec2(0.),vec2(.02,.008),min(in_-vec2(.12,.2*pick),vec2(.9,.55+.35*pick)-in_));
@@ -167,10 +203,16 @@ export function groundMaterial(sets,illuminance){
      tone*=1.-.62*sealed;
     }
     if(used){
-     float old=wearG(vMetre,int(vEdge.z+.5));tone*=old;sealed=smoothstep(.36,.20,old);
+     float old=wearG(vMetre,road);if(look>0)old=mix(1.,old,roadOld[look-1]);tone*=old;sealed=smoothstep(.36,.20,old);
      g.rough=mix(g.rough,.42,sealed);g.slope*=1.-.7*sealed;
     }
-    if(kind==2){float joint=1.-smoothstep(.015,.05+fwidth(vMetre.x),abs(halfL-abs(lo)));tone*=1.-.22*joint;}
+    if(look==4){
+     // Concrete: slabs of 5 m with a sealed joint across and one beside each line.
+     float across=(.5-abs(fract(vMetre.y/5.)-.5))*5.,along=lane?abs(halfL-lo-.09):9.,wy=fwidth(vMetre.y),wx=fwidth(vMetre.x);
+     float cut=max((1.-smoothstep(.005,.007+wy,across))*min(1.,.012/max(wy,.004)),(1.-smoothstep(.004,.006+wx,along))*min(1.,.010/max(wx,.004)));
+     tone*=(1.-.72*cut)*(.95+.10*pickLight(vec2(floor(vMetre.y/5.),floor(vMetre.x/3.75)+3.)))*(1.-.10*exp(-across*across*30.)*mid);g.slope*=1.-.6*cut;
+    }
+    if(kind==2&&look!=4){float joint=1.-smoothstep(.015,.05+fwidth(vMetre.x),abs(halfL-abs(lo)));tone*=1.-.22*joint;}
     if(kind==3&&!used){tone*=1.-.35*smoothstep(.45,.9,valueG(vec2(vMetre.x*.33,vMetre.y*.012)+11.));}
    }
    if(used){
@@ -208,11 +250,14 @@ export function groundMaterial(sets,illuminance){
    }
    tone*=vShade*mix(1.,g.ao,.6);
    float hollow=1.3*(1.-broad)+1.2*(1.-mid)+.6*(.5-g.height)+(kind>=1&&kind<=3?.14*(1.-smoothstep(.12,.55,abs(abs(vSurf.x)-.80))):0.);
-   waterG=smoothstep(1.05,1.55,siteWet*1.05+hollow*.62)*smoothstep(.1,.35,siteWet)*(kind==9?.08:kind==4?.10+.5*(1.-smoothstep(.18,.5,abs(abs(vSurf.x)-.82))):1.);
-   tone*=mix(1.,mix(kind==9||kind==4?.58:.47,.38,waterG),smoothstep(0.,.45,siteWet));
+   // Puddles, mud and the ford are wet in dry weather too.
+   wetG=max(siteWet,max(pool*.95,kind==8&&A==7?.30+.4*vSurf.y:0.));
+   waterG=smoothstep(1.05,1.55,siteWet*1.05+hollow*.62)*smoothstep(.1,.35,siteWet)*(look==3?.35:1.)*(kind==9?.08:kind==4?.10+.5*(1.-smoothstep(.18,.5,abs(abs(vSurf.x)-.82))):1.);
+   waterG=max(waterG,pool);
+   tone*=mix(1.,mix(kind==9||kind==4||kind==8&&A>4?.58:.47,.38,waterG),smoothstep(0.,.45,wetG));tone=mix(tone,vec3(.074,.061,.043),.72*pool);
    // Soil and grass soak the rain up, only standing water mirrors.
-   poreG=kind==9||kind==4?1.-waterG:0.;
-   roughG=mix(g.rough,mix(mix(max(.30,g.rough*.5),.80,poreG),.05,waterG),smoothstep(.05,.6,siteWet));
+   poreG=kind==9||kind==4||kind==8&&A>4?1.-waterG:0.;
+   roughG=mix(g.rough,mix(mix(max(.30,g.rough*.5),.80,poreG),.05,waterG),smoothstep(.05,.6,wetG));
    slopeG=g.slope*(1.-.92*waterG);aoG=g.ao;
    if(siteSnow>.003){
     float bare=kind>=1&&kind<=4?(1.-smoothstep(.10,.50,abs(abs(vSurf.x)-.80)))*step(.5,vSurf.y):0.;
@@ -221,6 +266,10 @@ export function groundMaterial(sets,illuminance){
    }
    diffuseColor.rgb=tone;
   `).replace('#include <roughnessmap_fragment>','float roughnessFactor=roughG;')
+  .replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
+   // Grass and soil shade themselves. Without this the meadow turns white towards a low sun.
+   {float soft=poreG*(1.-.7*smoothstep(.05,.4,siteSnow));material.specularF90=mix(1.,.06,soft);material.specularColor*=mix(1.,.35,soft);}
+  `)
   .replace('#include <normal_fragment_maps>',`
    {
     // Tangent frame from the metre coordinates and the surface normal.
@@ -239,9 +288,10 @@ export function groundMaterial(sets,illuminance){
     }
    }
   `).replace('#include <opaque_fragment>',`
+   // The mirror picture exists only in the wet. On a dry day a puddle mirrors the environment.
    if(siteWet>.02&&photoSurface>.5){
     vec2 q=vec2(gl_FragCoord.x/resolution.x,1.-gl_FragCoord.y/resolution.y);
-    float cosP=clamp(dot(normal,normalize(vViewPosition)),0.,1.),fresnel=.02+.98*pow(1.-sqrt(min(1.,cosP*cosP+.034*(1.-waterG))),5.),film=smoothstep(.05,.6,siteWet)*(1.-smoothstep(.05,.4,siteSnow));
+    float cosP=clamp(dot(normal,normalize(vViewPosition)),0.,1.),fresnel=.02+.98*pow(1.-sqrt(min(1.,cosP*cosP+.034*(1.-waterG))),5.),film=smoothstep(.05,.6,wetG)*(1.-smoothstep(.05,.4,siteSnow));
     float start=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))*.3-.15,spread=mix(.17,.008,waterG),lod=clamp(log2(spread*108.),.3,3.7);vec3 mirror=vec3(0.);float sum=0.;
     for(int i=0;i<7;i++){float t=(float(i)-3.+start)/3.5,w=exp(-2.2*t*t);mirror+=min(textureLod(reflection,clamp(q+vec2(slopeG.x*.02,t*spread+slopeG.y*.05),vec2(.002),vec2(.998)),lod).rgb,vec3(14.))*w;sum+=w;}
     float k=fresnel*film*mix(.62,1.,waterG)*(1.-.88*poreG);

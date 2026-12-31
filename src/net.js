@@ -188,6 +188,8 @@ export function compile(source){
     const u=i/(n-1)*L,s=dir>0?sec.s+u:sec.end-u,safe=clamp(s,sec.s+1e-6,sec.end-1e-6)
     const row=crossSection(road,safe).rows.find(r=>r.lane===l),p=pose(road,s,(row.t0+row.t1)/2)
     lane.X[i]=p.x;lane.Z[i]=p.z;lane.Y[i]=p.y;lane.W[i]=row.w;lane.S[i]=s
+    // Single track: both directions drive in the middle, and apart where the road is wide enough.
+    if(road.single){const t=(row.t0+row.t1)/2,u=max(0,min(1,(row.w-1.6)/1.0)),k=u*u*(3-2*u),q=pose(road,s,t*k);lane.X[i]=q.x;lane.Z[i]=q.z;lane.W[i]=row.w*(2-k)}
     lane.M[i]=i?lane.M[i-1]+hypot(p.x-lane.X[i-1],p.z-lane.Z[i-1]):0
    }
    for(let i=0;i<n;i++){

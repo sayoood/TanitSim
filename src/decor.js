@@ -17,6 +17,7 @@ export const edges=(road,s,side)=>{
 const styles={
  de:{front:[8.5,14],depth:[10,13],floors:[2,3],gap:[0,0,0,1.6,3.4],setback:[.2,.2,1.4],floorHeight:2.95},
  us:{front:[14,27],depth:[18,24],floors:[2,5],gap:[0,0,2.5],setback:[.1],floorHeight:3.7},
+ works:{front:[30,62],depth:[22,36],floors:[1,1],gap:[9,14,24],setback:[7,10,14],floorHeight:9},
  cn:{front:[20,38],depth:[17,22],floors:[6,19],gap:[4,7,11],setback:[4,6],floorHeight:3.15}
 }
 // The proving ground has a real town at its crossing: one arm per country.
@@ -47,14 +48,17 @@ export function decorate(w,base){
      // l runs across the street, w along the front. h points at the street.
      const b={x:p.x+over*sin(p.h),z:p.z-over*cos(p.h),h:Math.atan2(sin(p.h+side*half),cos(p.h+side*half)),w:front,l:deep,y:p.y}
      const floorsN=S.floors[0]+floor(R()*(S.floors[1]-S.floors[0]+1)),seed=floor(R()*1e6)
-     if(free(b)){building(skin,b,{floors:floorsN,height:floorsN*S.floorHeight+(skin==='us'?1.1:.4),seed,shop:R()<(skin==='de'?.42:.85),road:road.id});s+=front+S.gap[floor(R()*S.gap.length)]}
+     if(free(b)){building(skin==='works'?'hall':skin,b,{floors:floorsN,height:skin==='works'?6.5+(seed%50)/10:floorsN*S.floorHeight+(skin==='us'?1.1:.4),seed,shop:skin!=='works'&&R()<(skin==='de'?.42:.85),road:road.id});s+=front+S.gap[floor(R()*S.gap.length)]}
      else s+=3
     }
    }
    // -------------------------------------------------------------- lamps
+   if(road.tunnel&&side>0)for(let s=road.tunnel[0]+5;s<road.tunnel[1]-3;s+=10){const c=edges(road,s,1),d=edges(road,s,-1),p=net.pose(road,s,0);for(const t of [c.kerb-1.4,1.4-d.kerb]){const q=net.pose(road,s,t);lamps.push({x:q.x,z:q.z,y:q.y,h:p.h,style:'tube',high:5.3})}}
    if(town||road.district==='ncap'){
     for(let s=side>0?14:28;s<road.length-9;s+=28){
-     const e=edges(road,s,side),p=net.pose(road,s,side*(e.kerb+(town?.55:1.6)))
+     if(road.tunnel&&s>road.tunnel[0]-3)break
+     // On narrow footpaths the lamps stand at the walls.
+     const e=edges(road,s,side),slim=town&&e.out-e.kerb>.5&&e.out-e.kerb<1.7&&!road.district?.startsWith('works'),p=net.pose(road,s,side*(slim?e.out-.13:e.kerb+(town?.55:1.6)))
      lamps.push({x:p.x,z:p.z,y:p.y+(town?.15:0),h:p.h+(side>0?half:-half),style:road.district,high:road.district==='cn'?9.5:road.district==='us'?8:road.district==='ncap'?9:5.2})
      solid({x:p.x,z:p.z,r:.10,y:p.y,height:6,kind:'pole',event:'Lamp post contact'})
     }
@@ -64,7 +68,8 @@ export function decorate(w,base){
     const step=skin==='cn'?9:skin==='us'?14:19,clear=arm?27:9
     for(let s=clear;s<road.length-clear;s+=step){
      if(skin==='de'&&R()<.45)continue
-     const e=edges(road,s,side),p=net.pose(road,s,side*(e.kerb+(skin==='de'?.7:.95)))
+     const e=edges(road,s,side);if(e.out-e.kerb<1.7||e.out-e.kerb===0)continue
+     const p=net.pose(road,s,side*(e.kerb+(skin==='de'?.7:.95)))
      if(lamps.some(l=>hypot(l.x-p.x,l.z-p.z)<3.2))continue
      trees.push({x:p.x,z:p.z,y:p.y+.12,kind:'street',size:.75+R()*.35,seed:floor(R()*999)})
      solid({x:p.x,z:p.z,r:.16,y:p.y,height:5,kind:'tree',event:'Tree contact'})
@@ -85,11 +90,13 @@ export function decorate(w,base){
     }
    }
    // -------------------------------------------------------- guard rails
-   if(road.type?.[0]?.type==='motorway'&&road.district==='ring'&&side<0||road.bridge||(/Paddock road|Landstraße|Test gate|Interstate|环城/.test(road.name))){
-    const pts=[];const flush=()=>{if(pts.length>2)rail(pts.splice(0),road.bridge?'parapet':'guard');pts.length=0}
+   const span=s=>road.piers?s>road.bridge[0]-8&&s<road.bridge[1]+8:!!road.bridge // only the bridge itself on the long roads of the large map
+   if(road.type?.[0]?.type==='motorway'&&road.district==='ring'&&side<0||road.bridge||road.name.startsWith('Kreisstra')||(/Paddock road|Landstraße|Test gate|Interstate|环城/.test(road.name))){
+    const pts=[];let over=span(0);const flush=()=>{if(pts.length>2)rail(pts.splice(0),over?'parapet':'guard');pts.length=0}
     for(let s=0;s<=road.length;s+=4){
+     if(span(s)!==over){flush();over=span(s)}
      const e=edges(road,s,side),p=net.pose(road,s,side*(e.out+.55)),drop=p.y-land.height(net.pose(road,s,side*(e.out+7)).x,net.pose(road,s,side*(e.out+7)).z)
-     const clear=!net.locate(p.x,p.z,p.y),need=road.bridge||drop>1.4||road.district==='ring'&&/^Ring/.test(road.name)
+     const clear=!net.locate(p.x,p.z,p.y),need=over||drop>1.4||road.district==='ring'&&(side<0&&!!road.motorway||/^Ring/.test(road.name))
      if(clear&&need)pts.push([p.x,p.y,p.z]);else flush()
     }
     flush()
@@ -102,9 +109,11 @@ export function decorate(w,base){
   for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],L=hypot(b[0]-a[0],b[2]-a[2]);solid({x:(a[0]+b[0])/2,z:(a[2]+b[2])/2,h:atan2(b[0]-a[0],a[2]-b[2]),w:kind==='jersey'?.6:.32,l:L+.02,y:min(a[1],b[1])-.05,height,kind,mu:kind==='jersey'?.25:.32,event:kind==='fence'?'Fence contact':kind==='tyres'?'Tyre wall contact':'Barrier contact',bounce:kind==='tyres'?.12:null})}
  }
  // Median barrier of the motorway between both carriageways.
- for(const road of net.roads)if(/^Ring outer/.test(road.name)){
-  const pts=[];for(let s=0;s<=road.length+.01;s+=4){const p=net.pose(road,min(s,road.length),2.5);pts.push([p.x,p.y,p.z])}
-  rail(pts,'jersey')
+ for(const road of net.roads)if(/^Ring outer|^A 90 east|^A 91 north/.test(road.name)){
+  // The two decks of a bridge stand apart, there the parapets take over.
+  let pts=[];const flush=()=>{if(pts.length>2)rail(pts,'jersey');pts=[]}
+  for(let s=0;s<=road.length+.01;s+=4){if(road.piers&&s>road.bridge[0]-8&&s<road.bridge[1]+8){flush();continue}const p=net.pose(road,min(s,road.length),2.5);pts.push([p.x,p.y,p.z])}
+  flush()
  }
  const poly=(list,kind,step=4)=>{
   const pts=[];for(let i=1;i<list.length;i++){const a=list[i-1],b=list[i],L=hypot(b[0]-a[0],b[1]-a[1]),n=max(1,round(L/step));for(let k=i===1?0:1;k<=n;k++){const x=a[0]+(b[0]-a[0])*k/n,y=a[1]+(b[1]-a[1])*k/n,p=at(x,y);pts.push([p.x,land.height(p.x,p.z),p.z])}}
@@ -136,7 +145,7 @@ export function decorate(w,base){
    for(const [a,b] of [[-140,185]])row(a,722,b,722,0,1)
   }
   // ------------------------------------------------------------- service
-  const Y=644,road=net.roads.find(r=>r.name==='Service road')
+  for(const road of net.roads.filter(r=>/^Service road/.test(r.name))){
   const mid=net.pose(road,road.length*.5,0)
   areas.push({kind:'forecourt',name:'service',x:mid.x,z:mid.z})
   const cx=net.pose(road,road.length-58,-30)
@@ -145,6 +154,7 @@ export function decorate(w,base){
   for(const i of [-1,0,1]){const p=net.pose(road,road.length-58,-30+i*7.6);props.push({kind:'pump',x:p.x,z:p.z,y:0,h:p.h});solid({x:p.x,z:p.z,h:p.h,w:.9,l:4.6,y:0,height:1.8,kind:'pump',event:'Pump contact'})}
   {const p=net.pose(road,road.length-62,-62);building('shop',{x:p.x,z:p.z,h:p.h-half,w:34,l:13,y:0},{floors:1,height:4.6,seed:9,shop:true,text:'TANIT · Shop · Café'})}
   props.push({kind:'pylon',...(({x,z})=>({x,z}))(net.pose(road,8,-6.5-49)),y:0,h:mid.h})
+  }
   // ---------------------------------------------------------- race track
   const track=net.roads.find(r=>r.name==='Tanit Ring')
   for(const side of [1,-1]){
@@ -187,9 +197,9 @@ export function decorate(w,base){
  }
  // Rows of trees beside the country roads.
  if(base.trail)for(const road of net.roads){
-  if(road.junction!=='-1'||road.trail||!/Feldstraße|Waldweg|Paddock road|Landstraße|Interstate|环城|Test gate/.test(road.name))continue
+  if(road.junction!=='-1'||road.trail||!/Feldstraße|Waldweg|Paddock road|Landstraße|Interstate|环城|Test gate|Altenauer/.test(road.name)&&!road.way)continue
   const R=rng(hashText(road.name))
-  for(const side of [1,-1])for(let s=20+(side>0?0:9);s<road.length-20;s+=15+R()*7){
+  for(const side of [1,-1])for(let s=20+(side>0?0:9);s<road.length-20;s+=road.way?8+R()*34:15+R()*7){
    const e=edges(road,s,side),p=net.pose(road,s,side*(e.out+4.6+R()*1.2)),g=land.height(p.x,p.z)
    if(R()<.22||abs(g-p.y)>1.6||net.locate(p.x,p.z)||land.clear(p.x,p.z)<1)continue
    trees.push({x:p.x,z:p.z,y:g-.1,kind:'leaf',size:.75+R()*.4,seed:floor(R()*999)});solid({x:p.x,z:p.z,r:.24,y:g-.5,height:6,kind:'tree',event:'Tree contact'})
@@ -198,10 +208,10 @@ export function decorate(w,base){
  // -------------------------------------------------------------- forests
  {
   const R=rng(1234),b=land.bounds,step=base.trail?13:16
-  const park=base.trail?at(-1545,1075):null
+  const park=base.trail?at(-1545,1075):null,tubes=net.roads.filter(r=>r.tunnel)
   for(let y=b[1]+10;y<b[3]-10;y+=step)for(let x=b[0]+10;x<b[2]-10;x+=step){
    const u=R(),v=R(),t=R(),p=at(x+u*step,y+v*step),clear=land.clear(p.x,p.z)
-   if(clear<9)continue
+   if(clear<9||tubes.some(r=>{const q=net.projectOn(r,p.x,p.z);return abs(q.t)<14&&q.s>r.tunnel[0]-6&&q.s<r.tunnel[0]+26}))continue
    const inPark=park&&hypot(p.x-park.x,p.z-park.z)<285,edge=max(abs(x)-1500,abs(y)-1050)
    const wood=fractal(x/210+9,y/210,3);let dense=smooth(.05,.13,wood)*(edge>0?1:.92)+(inPark?.42:0)+.012
    if(base.pads?.some(q=>x>q.x0-14&&x<q.x1+14&&y>q.y0-14&&y<q.y1+14))dense=0

@@ -13,8 +13,8 @@ export const surfaceUniforms={
 // that a road needs shares it. Alpha of the asphalt: how long road paint
 // survives there. Layers 3 and 4: eight aerial pictures of used asphalt.
 export async function surfaceAssets(){
- const files=['tarmac.jpg','tarmac-n.jpg','turf.jpg'],size=2048,layers=5
- const [paint,wear,...images]=await Promise.all(['site-paint.jpg','site-wear.jpg',...files].map(f=>new T.ImageLoader().loadAsync('public/'+f)))
+ const files=['tarmac.jpg','tarmac-n.jpg','turf.jpg'],size=2048,layers=7
+ const [paint,wear,road,...images]=await Promise.all(['site-paint.jpg','site-wear.jpg','site-road.jpg',...files].map(f=>new T.ImageLoader().loadAsync('public/'+f)))
  const data=new Uint8Array(size*size*4*layers),c=document.createElement('canvas')
  c.width=c.height=size
  const g=c.getContext('2d',{willReadFrequently:true})
@@ -25,6 +25,9 @@ export async function surfaceAssets(){
  const lay=(source,layer,channel)=>{for(let k=0,o=layer*size*size*4+channel;k<size*size*4;k+=4)data[o+k]=source[k]}
  lay(pixels(paint,0,0,size,size),0,3)
  const tile=wear.width;for(let i=0;i<8;i++)lay(pixels(wear,0,i*tile,tile,tile,0,0,size,size),3+(i>>2),i&3)
+ // Eight wearing courses of 1 m x 1 m, four times on a layer, brightness only.
+ const metre=road.width,four=i=>{for(const [x,y] of [[0,0],[1,0],[0,1]])g.drawImage(road,0,i*metre,metre,metre,x*size/2,y*size/2,size/2,size/2);return pixels(road,0,i*metre,metre,metre,size/2,size/2,size/2,size/2)}
+ for(let i=0;i<8;i++)lay(four(i),5+(i>>2),i&3)
  const t=new T.DataArrayTexture(data,size,size,layers)
  t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter
  t.generateMipmaps=true;t.anisotropy=8;t.needsUpdate=true

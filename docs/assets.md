@@ -178,3 +178,15 @@ No picture, model or video was downloaded.
 |---|---|---|
 | `docs/report-agent/figures/page.jpg` | **own rendering**: the page of the agents with a run in 3D. A plain grey stands for the texture `streetRough.png`, whose rights are not confirmed | `agent.html` |
 | `docs/report-agent/figures/fig-*.pdf` | own charts from `docs/notes-agent/data/` | `tools/agent-report.py` |
+
+## Build 0.120, large map
+
+No model, picture or video was downloaded.
+
+| File | Made from | By |
+|---|---|---|
+| `public/site-road.jpg` | eight road surfaces, pictures of the image model of the project from neutral text only; light and shade taken out, edges closed | `tools/nano112.py`, own script |
+| `public/trailer-curtain.glb`, `-reefer`, `-tank`, `-box`, `-tipper` | **own models** in three levels of detail | `tools/rigs120.py` (Blender 5.2) |
+| `public/trailer-prints.jpg` | prints of six invented companies: three pictures of the image model, lettering drawn by a program | `tools/nano112.py`, own script |
+
+11 pictures of the image model were made for this build. None shows a real place, and none was made from the filmed streets.

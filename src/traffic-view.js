@@ -5,11 +5,12 @@ import {garage} from './cars.js'
 import {byKey,fits,modelFor} from './cars-catalog.js'
 import {kindIndex,vehicles} from './catalog.js'
 import {crumple} from './crumple.js'
+import {rigKit} from './rigs-view.js'
 const hash=n=>{let x=(n|0)^0x51ab37e9;x=Math.imul(x^x>>>16,0x45d9f3b);x=Math.imul(x^x>>>16,0x45d9f3b);return ((x^x>>>16)>>>0)/4294967296}
 // Services on duty: [share, livery] per region. The same id always gets the same job.
 const duty={eu:[[.05,'taxi-eu'],[.065,'police-de']],us:[[.09,'taxi-us'],[.12,'police-us']],cn:[],fr:[[.05,'taxi-eu']]}
 export function trafficKit({maps,lightField}){
- const g=garage(),seen=new WeakSet(),stats=g.stats,waiting=new Set()
+ const g=garage(),rigs=rigKit(g),seen=new WeakSet(),stats=g.stats,waiting=new Set()
  // Materials arrive with the file and change with the distance level.
  const join=(o,id)=>o.traverse(m=>{
   if(!m.isMesh)return
@@ -25,6 +26,7 @@ export function trafficKit({maps,lightField}){
   return {classIndex:index,livery:index===5?undefined:a.model==='gvt'?undefined:job?.[1]}
  }
  function make(a,region,parked=false){
+  if(a.rig){const o=rigs.make(a,region);maps.mark(o,a.id);join(o,a.id);const p=o.userData.ready().then(()=>{maps.mark(o,a.id);join(o,a.id)},()=>{}).finally(()=>waiting.delete(p));waiting.add(p);return o}
   const pick=choose(a,region);if(!pick)return null
   const o=g.vehicle(a.id,{...pick,region,parked:parked||!!a.parked});o.userData.garage=true
   if(a.model==='gvt')o.userData.paint(0xd9d9d6)
@@ -32,6 +34,7 @@ export function trafficKit({maps,lightField}){
   return o
  }
  function pose(o,a,distance,time=0){
+  if(o.userData.rig){const u=o.userData;if(!a)return;const l=u.pose(a,distance);if(l!==u.joined||u.fresh!==u.stats().loaded){u.joined=l;u.fresh=u.stats().loaded;join(o,a.id)}return}
   const u=o.userData,level=u.lod(distance)
   if(level!==u.joined||u.fresh!==u.stats().loaded){u.joined=level;u.fresh=u.stats().loaded;join(o,a?.id??0)}
   if(!a)return

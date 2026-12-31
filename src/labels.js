@@ -120,7 +120,7 @@ function snapshot(run,f,r){
   strategic:{context:env,mission:{start:run.meta.route?.start??null,destination:nav.destination??run.meta.route?.destination??null,
    via:run.meta.route?.via??[],remaining_m:nav.remaining??e.route?.remaining??null,status:nav.status??e.route?.status??null}},
   tactical:{...(nav.lanes?{lanes:nav.lanes}:{}),...(f.encounter?{encounter:f.encounter}:{}),...(f.incidents?{street_events:f.incidents}:{}),command:nav.command??null,instruction:nav.text??null,next:nav.next??null,distance_m:nav.distance??null,intent,
-   speed_limit_kmh:nav.limit??null,signal:phase,yield_to:e.yieldTo??null,lead,oncoming:actors.oncoming,crossing:actors.crossing,
+   speed_limit_kmh:nav.limit??null,...(f.site?.signs?{road_messages:f.site.signs.messages.map(({id,type,reason,distance_m,holds,lanes})=>({id,type,cause:reason?.cause??null,distance_m,holds,lanes}))}:{}),signal:phase,yield_to:e.yieldTo??null,lead,oncoming:actors.oncoming,crossing:actors.crossing,
    risk:{nearest:r.nearest,clearance_m:r.clearance,ttc_4s:r.ttc,threat:r.threat,centre_margin_m:r.middle,route_error_m:r.routeError??null},
    cycle_docks:f.cycleDocks?stations.filter(a=>hypot(a.x-e.x,a.z-e.z)<100).map(a=>({id:a.id,xy:point(e.x,e.z,e.h,a.x,a.z),occupied:a.occupied})):[],
    tracks:actors.tracks,guard_count:r.guardCount,guard_events:f.guards??[]},

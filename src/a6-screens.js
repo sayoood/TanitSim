@@ -56,16 +56,16 @@ export function instruments(){
  let previous=''
  const material=new T.MeshBasicMaterial({map:panel,toneMapped:false,side:T.DoubleSide})
  function update(sim,w,blink){
-  const e=sim.ego,k=Math.round(abs(e.v)*3.6),nav=navigation(e.s,e)
+  const e=sim.ego,k=Math.round(abs(e.v)*3.6),nav=navigation(e.s,e,sim)
   const flash=blink?e.indicator||0:0
   const p=e.parking
-  const key=[p?.index,p?.level,p?.parked,p?.clearance.toFixed(1),p?.distance.toFixed(1),sim.zone,e.route?.to,e.route?.status,k,flash,e.gear,Math.round(sim.tick/9),w.hour,e.s.toFixed(0),nav.command,e.braking>.04].join('/')
+  const key=[p?.index,p?.level,p?.parked,p?.clearance.toFixed(1),p?.distance.toFixed(1),sim.zone,e.route?.to,e.route?.status,k,flash,e.gear,Math.round(sim.tick/9),w.clock??w.hour,e.s.toFixed(0),nav.command,e.braking>.04].join('/')
   if(previous===key)return
   previous=key
   rect(0,0,2048,496,'#050608')
   const bg=g.createLinearGradient(0,96,0,410);bg.addColorStop(0,'#2b323a');bg.addColorStop(.55,'#1a1f25');bg.addColorStop(1,'#0d1013')
   rect(196,88,716,276,bg,26)
-  const stamp=String(Math.floor(w.hour)).padStart(2,'0')+':'+String(Math.floor(w.hour*60)%60).padStart(2,'0')
+  const now=w.clock??w.hour,stamp=String(Math.floor(now)).padStart(2,'0')+':'+String(Math.floor(now*60)%60).padStart(2,'0')
   const metric=m=>m<1?Math.round(m*100)+' cm':m.toFixed(1)+' m'
   // ---- instruments: trip on the left, round dial, traffic sign and next road on the right
   rect(216,124,204,164,'#ffffff12',16);rect(690,124,204,164,'#ffffff12',16)

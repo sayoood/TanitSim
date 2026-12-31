@@ -12,9 +12,13 @@ export function noise(x,y){
 }
 export const fractal=(x,y,n=4)=>{let s=0,a=.5;for(let i=0;i<n;i++){s+=a*(noise(x,y)-.5);x=x*2.03+17.1;y=y*2.03-9.7;a*=.5}return s}
 // x east, y north in the frame of the network.
-export function hills(x,y){
- const far=hypot(max(0,abs(x)-1500)*1.0,max(0,abs(y)-1050)*1.15),rim=smooth(120,900,far)
+// wide: the large map of build 0.120. The mountains begin behind its eastern end, and low hills lie between its roads.
+export function hills(x,y,wide=false){
+ let X=x,Y=y
+ if(wide){X=x>0?max(0,x-7300):min(0,x+1900*smooth(700,250,y));if(y<0)Y=min(0,y+1650)}
+ const far=hypot(max(0,abs(X)-1500)*1.0,max(0,abs(Y)-1050)*1.15),rim=smooth(120,900,far)
  let h=5*fractal(x/230,y/230,3)+rim*(34+120*fractal(x/520+4,y/520,5)+46*rim)
+ if(wide){const low=max(smooth(1900,2500,x),smooth(-1420,-1800,y));if(low>0)h+=low*(6+26*fractal(x/410+9,y/410-3,3))}
  // Off-road park: steep knolls, a ridge and a hollow with water.
  const px=x+1545,py=y-1075,park=1-smooth(170,330,hypot(px,py*1.15))
  if(park>0){
@@ -22,7 +26,7 @@ export function hills(x,y){
  }
  return h
 }
-export function terrain(net,{pads=[],bounds=[-2140,-1700,1960,1760]}={}){
+export function terrain(net,{pads=[],bounds=[-2140,-1700,1960,1760],wide=false}={}){
  const {origin}=net,[x0,y0,x1,y1]=bounds,W=ceil((x1-x0)/CELL)+1,H=ceil((y1-y0)/CELL)+1
  const near=new Float32Array(W*H).fill(1e9),sw=new Float32Array(W*H),se=new Float32Array(W*H)
  const mark=(x,y,half,level,reach)=>{
@@ -40,14 +44,14 @@ export function terrain(net,{pads=[],bounds=[-2140,-1700,1960,1760]}={}){
   const stride=max(1,floor(3/road.d))
   for(let i=0;i<road.n;i+=stride){
    const s=min(road.length,i*road.d)
-   if(road.bridge&&s>road.bridge[0]&&s<road.bridge[1])continue
+   if(road.bridge&&s>road.bridge[0]&&s<road.bridge[1]||road.tunnel&&s>road.tunnel[0]-7)continue
    const c=crossSection(road,clamp(s,1e-6,road.length-1e-6)),mid=(c.tMax+c.tMin)/2,half=(c.tMax-c.tMin)/2,p=net.pose(road,s,mid)
    mark(p.x-origin.x,origin.z-p.z,half+1.5,p.y,half+44)
   }
  }
  const field=new Float32Array(W*H)
  const settle=(x,y,k)=>{
-  let h=hills(x,y),d=near[k],e=sw[k]?se[k]/sw[k]:0
+  let h=hills(x,y,wide),d=near[k],e=sw[k]?se[k]/sw[k]:0
   for(const p of pads){
    const q=hypot(max(0,p.x0-x,x-p.x1),max(0,p.y0-y,y-p.y1))
    if(q<60&&q<d+.01){const t=d>1e8?1:smooth(0,14,d);e=e*(1-t)+(p.z??0)*t;d=min(d,q)}
@@ -56,7 +60,20 @@ export function terrain(net,{pads=[],bounds=[-2140,-1700,1960,1760]}={}){
   return h
  }
  for(let j=0;j<H;j++)for(let i=0;i<W;i++)field[j*W+i]=settle(x0+i*CELL,y0+j*CELL,j*W+i)
+ // The hill goes on over a tunnel: behind the portal it rises within some metres, and never lies below the roof.
+ for(const road of net.roads)if(road.tunnel){
+  const T0=road.tunnel[0],p=net.pose(road,T0,0),px=p.x-origin.x,py=origin.z-p.z,sh=sin(p.h),ch=cos(p.h),c=crossSection(road,T0-.01),mid=(c.tMax+c.tMin)/2,wide2=(c.tMax-c.tMin)/2+2.4,R=70+road.tunnel[1]-T0
+  for(let j=max(0,floor((py-R-y0)/CELL));j<=min(H-1,ceil((py+R-y0)/CELL));j++)for(let i=max(0,floor((px-R-x0)/CELL));i<=min(W-1,ceil((px+R-x0)/CELL));i++){
+   const x=x0+i*CELL,y=y0+j*CELL,u=(x-px)*sh+(y-py)*ch,t=-(x-px)*ch+(y-py)*sh-mid,k=j*W+i,d=near[k];if(u<-14||u>R-10||abs(t)>58)continue
+   const h=hills(x,y,wide),e=(sw[k]?se[k]/sw[k]:p.y)-.07,w=smooth(-12,8,u)*(1-smooth(16,52,abs(t)))
+   if(w>0&&d<46)field[k]+=(e+(h-e)*smooth(1.5,28,d)-field[k])*w
+   if(u>4&&u<R-60)field[k]=max(field[k],p.y+7.3-max(0,abs(t)-wide2)*.5-max(0,8-u)*1.3)
+  }
+ }
  const land={W,H,x0,y0,field,near,bounds}
+ // The first metres of a tunnel, where the ground of the hill would stand in the tube.
+ const tubes=net.roads.filter(r=>r.tunnel).map(r=>{const T0=r.tunnel[0],p=net.pose(r,T0,0),c=crossSection(r,T0-.01);return {x:p.x,z:p.z,s:sin(p.h),c:cos(p.h),mid:(c.tMax+c.tMin)/2,half:(c.tMax-c.tMin)/2+.9}})
+ land.mouth=(x,z)=>{for(const q of tubes){const dx=x-q.x,dz=z-q.z,u=dx*q.s-dz*q.c;if(u>-.6&&u<24&&abs(-dx*q.c-dz*q.s-q.mid)<q.half)return true}return false}
  // Bilinear height at a world position.
  land.height=(x,z)=>{
   const u=clamp((x-origin.x-x0)/CELL,0,W-1.001),v=clamp((origin.z-z-y0)/CELL,0,H-1.001),i=floor(u),j=floor(v),a=u-i,b=v-j,k=j*W+i

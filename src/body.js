@@ -11,10 +11,11 @@ export const G=9.81
 export const grounds={
  asphalt:[1.02,.74,.012,.0016,.3],concrete:[.98,.70,.012,.0014,.3],cobbles:[.86,.55,.018,.0065,.2],paving:[.88,.62,.014,.003,.3],
  grass:[.56,.33,.075,.022,.8],gravel:[.63,.55,.050,.012,.6],dirt:[.70,.42,.036,.020,.8],sand:[.55,.58,.170,.024,.9],mud:[.42,.30,.150,.030,.9],
- rock:[.85,.62,.030,.060,.5],curb:[.86,.6,.02,.004,.3],racing:[1.18,.80,.012,.0010,.3],water:[.35,.35,.4,.02,.9]
+ rock:[.85,.62,.030,.060,.5],curb:[.86,.6,.02,.004,.3],racing:[1.18,.80,.012,.0010,.3],water:[.35,.35,.4,.02,.9],
+ ford:[.52,.50,.17,.018,.6] // gravel bed under shallow water
 }
 export function grip(ground,w={}){
- const g=grounds[ground]??grounds.asphalt,wet=clamp((w.rain??0)*1.6,0,1),snow=clamp((w.snow??0)*1.5,0,1)
+ const g=grounds[ground]??grounds.asphalt,wet=clamp(max((w.rain??0)*1.6,w.wet??0),0,1),snow=clamp((w.snow??0)*1.5,0,1)
  return (g[0]+(g[1]-g[0])*wet)*(1-snow)+min(g[1],.30)*snow
 }
 // Fixed in the world, so both axles meet the same bump.

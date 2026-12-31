@@ -1,4 +1,6 @@
 import {graphUI} from './flow-ui.js'
+import {dayAt,trafficAt,crowdAt,sunTimes,clockText,dateText,SPEEDS} from './daytime.js'
+import {eventAhead} from './matrix.js'
 import {garagePanel,parkingHud} from './garage-ui.js'
 import {garageZone} from './garage.js'
 import {atlas} from './atlas.js'
@@ -46,7 +48,9 @@ import {imagerRig,Recording,db,download,Controller,observation,calibrate,camera,
 import {reviveFrame} from './site-record.js'
 import {studio,firstSite,withoutStory} from './studio.js'
 import {isReal,hasReal,loadReal,blocked} from './real-world.js'
-import {takeWheel} from './site.js'
+import {takeWheel,siteWorld} from './site.js'
+import {leaving,ahead,arrival,beyond,ingoLook,streetWeather} from './ingo.js'
+import {solarElevation} from './atmosphere.js'
 import {realUI} from './real-ui.js'
 icons()
 const modeNames=['Manual','Route pilot','Manual + shadow','External · live','External · sync']
@@ -347,7 +351,27 @@ on('full',full)
 function weatherPanel(){
  if(replay)return toast('Replay uses recorded weather')
  panel('Weather & time','<div class="split"><button id="clear">Day</button><button id="dusk">Dusk</button><button id="rain">Rain</button><button id="snow">Snow</button></div>')
- for(const [id,p] of Object.entries({clear:{},dusk:{hour:17.8,clouds:.1},rain:{clouds:.89,rain:.84,wind:6,fog:.25,hour:16},snow:{season:'winter',snow:.85,clouds:.8,fog:.3}}))on(id,()=>{w={...skies,...p,photo:w.photo,sodium:w.sodium,roadWeather:w.roadWeather,tyreSpray:w.tyreSpray,rearOptics:w.rearOptics,roadFilm:w.roadFilm,coachwork:w.coachwork,amberSignals:w.amberSignals,unmarked:w.unmarked,orchardWear:w.orchardWear,streetReflections:w.streetReflections,lensGlare:w.lensGlare,windscreen:w.windscreen,crossLight:w.crossLight,sideLighting:w.sideLighting};weatherPanel()})
+ for(const [id,p] of Object.entries({clear:{},dusk:{hour:17.8,clouds:.1},rain:{clouds:.89,rain:.84,wind:6,fog:.25,hour:16},snow:{season:'winter',snow:.85,clouds:.8,fog:.3}}))on(id,()=>{dayPlan=null;if(sim.site){delete sim.site.traffic;delete sim.site.crowd}w={...skies,...p,photo:w.photo,sodium:w.sodium,roadWeather:w.roadWeather,tyreSpray:w.tyreSpray,rearOptics:w.rearOptics,roadFilm:w.roadFilm,coachwork:w.coachwork,amberSignals:w.amberSignals,unmarked:w.unmarked,orchardWear:w.orchardWear,streetReflections:w.streetReflections,lensGlare:w.lensGlare,windscreen:w.windscreen,crossLight:w.crossLight,sideLighting:w.sideLighting};weatherPanel()})
+ // Clock and calendar
+ {
+  const words=['Set by hand','Stands still','Real time','10 times as fast','1 minute per second','5 minutes per second','30 minutes per second','1 hour per second']
+  const pace=select('Clock',words,dayPlan?1+SPEEDS.indexOf(dayPlan.speed):0,i=>{setDay(i?{speed:SPEEDS[i-1]}:null);weatherPanel()});pace.id='dayPace';pace.disabled=!!recording||sim.trip?.status==='driving'
+  if(dayPlan){
+   const now={clock:+(w.clock??12).toFixed(1),date:w.date??172},{rise,set}=sunTimes(now.date)
+   fields(now,[['clock','Time of day',0,23.9,.1,' h'],['date','Day of the year',1,365,1]],()=>{setDay({clock:now.clock,date:now.date});$('sunTimes').textContent=sunText()})
+   const sunText=()=>{const t=sunTimes(now.date);return dateText(now.date)+': sunrise '+clockText(t.rise)+', sunset '+clockText(t.set)+', moon '+Math.round(w.moon.light*100)+' % lit'}
+   add('<p id="sunTimes"></p>');$('sunTimes').textContent=sunText()
+   const live=select('Weather',['As set below','Changes over the day'],dayPlan.weather?1:0,i=>{setDay({weather:!!i});if(!i)delete w.wet;weatherPanel()});live.id='dayWeather';live.disabled=pace.disabled
+  }
+ }
+ if(sim.world?.wide){
+  // Events on the motorway of the large map. The electronic signs and messages follow by themselves.
+  add('<div class="split"><button id="jamAhead">Traffic jam</button><button id="worksAhead">Road works</button><button id="stopAhead">Breakdown</button><button id="roadFree">Clear road</button></div><p>Two kilometres ahead on the motorway. The electronic signs and the messages to the car follow by themselves.</p>')
+  for(const [id,kind,words] of [['jamAhead','jam','Traffic jam'],['worksAhead','works','Road works'],['stopAhead','breakdown','Broken-down vehicle']])on(id,()=>toast(eventAhead(sim,kind,2000)?words+' in 2 km':'Drive on a motorway first'))
+  on('roadFree',()=>{if(sim.site.signs)sim.site.signs.events=[];toast('The road is free')})
+  select('Events on motorways',['Automatic','Only by button'],sim.cfg.roadEvents==='none'?1:0,i=>{sim.cfg.roadEvents=i?'none':'auto';if(i&&sim.site.signs)sim.site.signs.events=[]})
+  select('Radio messages',['Car uses them','Off'],sim.cfg.messages===false?1:0,i=>sim.cfg.messages=!i)
+ }
  const seasons=['spring','summer','autumn','winter']
  select('Season',seasons,seasons.indexOf(w.season),i=>w.season=seasons[i])
  const repeaters=select('Main signals',['Near side','Near + far side'],sim.cfg.repeaters?1:0,i=>{sim.cfg.repeaters=!!i;controller.clear()})
@@ -415,9 +439,9 @@ function weatherPanel(){
  finish.id='orchardSurfaces'
  finish.disabled=!!recording||sim.trip?.status==='driving'
  select('Cabin wiper',['Automatic','Parked','Intermittent','Low','High'],Math.max(0,wiperModes.indexOf(w.wipers)),i=>w.wipers=wiperModes[i])
- fields(w,[['hour','Time of day',0,23.9,.1,' h'],['sun','Sun intensity',0,2,.05],['azimuth','Sun direction offset',-180,180,1,'°'],['exposure','Exposure',.1,3,.05],['bounce','Façade bounce',0,2,.05],['shafts','Light shafts',0,2,.05],['clouds','Cloud cover',0,1,.01],['rain','Rain',0,1,.01],['snow','Snow',0,1,.01],['wind','Wind',0,22,.5,' m/s'],['fog','Fog',0,1,.01]])
+ fields(w,[...(dayPlan?[]:[['hour','Time of day',0,23.9,.1,' h'],['azimuth','Sun direction offset',-180,180,1,'°']]),['sun','Sun intensity',0,2,.05],['exposure','Exposure',.1,3,.05],['bounce','Façade bounce',0,2,.05],['shafts','Light shafts',0,2,.05],...(dayPlan?.weather?[]:[['clouds','Cloud cover',0,1,.01],['rain','Rain',0,1,.01],['snow','Snow',0,1,.01],['wind','Wind',0,22,.5,' m/s'],['fog','Fog',0,1,.01]])])
 }
-const film=realUI({look:name=>name?chooseView(name):view,$,panel,add,fields,select,toast,close,redraw:()=>{invalidateDisplay();render()},restart:real=>{filmMode=false;reset(zone,{...sim.cfg,real})},get:()=>({sim,w,styles:()=>v.stage.looks})})
+const film=realUI({look:name=>name?chooseView(name):view,$,panel,add,fields,select,toast,close,redraw:()=>{invalidateDisplay();render()},restart:real=>{filmMode=false;reset(zone,{...sim.cfg,real})},get:()=>({sim,w,styles:()=>v.stage.looks,light:streetLight})})
 on('film',()=>film.open())
 on('weather',()=>sim.site?.real&&!replay?film.open():weatherPanel())
 function vehiclePicker(){
@@ -1467,6 +1491,47 @@ async function openRos(){
  }
  ros.panel({panel,add,select,on,$})
 }
+// The clock of the day. It runs with the simulation, so a pause stops the sun as well.
+let dayPlan=null
+function daylight(){
+ if(!dayPlan||sim.site?.real&&!w.real?.follow)return
+ if(sim.time<dayPlan.t0)Object.assign(dayPlan,{clock:w.clock??dayPlan.clock,date:w.date??dayPlan.date,t0:sim.time})
+ Object.assign(w,dayAt(dayPlan,sim.time))
+ if(sim.site){sim.site.traffic=trafficAt(w.clock);sim.site.crowd=crowdAt(w.clock)}
+}
+// A filmed street takes light, clouds, rain and lamps from the panel "Weather" and the clock.
+function streetLight(){
+ const R=w.real;if(!sim.site?.real||!R?.follow)return
+ Object.assign(R,ingoLook(w,dayPlan&&w.sunTrue?w.sunTrue:[solarElevation(w.hour),((w.hour-12)*.235+.04)*180/Math.PI+(w.azimuth??0)]))
+}
+// Ingo City: tunnels and open streets lead from the large map to the filmed streets and back (ingo.js).
+let passage=null
+const asked=new Set(),veil=document.createElement('div');veil.id='veil';$('indexing').before(veil)
+const open=()=>!!sim.site&&!recording&&!replay&&!sim.trip&&!sim.cfg.story&&mode<=2&&!sim.site.real?.replay
+function gates(){
+ const on=sim.site.gates=open();if(!on||passage)return
+ const next=sim.tick%30===0?ahead(sim):null,id=next&&isReal(next.site)?next.site.slice(5):null
+ if(id&&!hasReal(id)&&!asked.has(id)){asked.add(id);loadReal(id).catch(()=>{})}
+ const g=leaving(sim);if(g)pass(g)
+}
+async function pass({from,to}){
+ passage={from,to};veil.classList.add('on');const speed=sim.ego.v,wait=ms=>new Promise(go=>setTimeout(go,ms));let place=to
+ try{
+  await wait(320)
+  if(isReal(to.site))await loadReal(to.site.slice(5)).catch(()=>{place=from;toast('The filmed streets of Ingo City are not on this computer · The tunnel leads back',6000)})
+  const real=isReal(place.site),n=real?zones.findIndex(z=>z.site===place.site):zones.findIndex(z=>z.site===place.site&&z.from?.[0]===place.road)
+  const zoneTo=n<0?zones.findIndex(z=>z.site===place.site):n;$('indexing').hidden=false;$('loadProgress').textContent=real?'Ingo City…':'Leaving Ingo City…';$('cancelLoad').hidden=true;await wait(40)
+  const at=arrival(siteWorld(place.site),place,speed);if(!at)throw Error('No street at '+place.site+' '+place.road)
+  const cfg={...sim.cfg,start:{...at,zone:zoneTo}};if(real){cfg.real={replay:false,gate:true};if(!w.real?.follow)w.real={follow:true,auto:true}}
+  filmMode=false;reset(zoneTo,cfg);streetLight();$('place').textContent=real?zones[zoneTo].name:'TaniWorld · '+place.road
+  await opening?.task;if(place===to)toast(real?'Ingo City · Filmed streets':'Back on the large map',3200)
+ }catch(error){$('indexing').hidden=true;$('cancelLoad').hidden=false;toast('Passage closed · '+error.message,6500)}
+ finally{passage=null;veil.classList.remove('on');last=performance.now();accumulator=0}
+}
+function setDay(o){
+ if(!o){dayPlan=null;for(const k of ['clock','date','moon','sunTrue','wet','temp'])delete w[k];if(sim.site){delete sim.site.traffic;delete sim.site.crowd}return}
+ dayPlan={date:w.date??172,clock:w.clock??w.hour,speed:0,weather:false,seed:sim.cfg.seed??42,...dayPlan,...(dayPlan?{date:w.date,clock:w.clock}:{}),t0:sim.time,...o};daylight()
+}
 function advance(n){
  if(calibrating)return
  for(let i=0;i<n;i++){
@@ -1477,11 +1542,16 @@ function advance(n){
    if(sim.trip&&!controller.last){finishTrip(sim,'offline');endTrip();break}
   }
   if(mode===0&&blocked(sim)){setMode(1);toast('A change is in the way of the filmed drive. The pilot drives now and reacts to it.',5200)}
+  if(sim.site)gates();if(passage)break
+  if(sim.tick%6===0){daylight();streetLight()}
   const command=drive()
   if(sim.site?.real?.replay&&(mode===1&&filmMode||mode===0&&(command.throttle>.02||command.brake>.02||Math.abs(command.steer)>.02)))takeWheel(sim)
+  // Rain, snow and wind reach the tyres and the electronic signs. Until 0.119 they stayed in the picture.
+  if(sim.site?.real)sim.site.weather=sim.site.real.replay?{}:streetWeather(w.real)
+  else if(sim.site)sim.site.weather={rain:w.rain??0,snow:w.snow??0,fog:w.fog??0,wind:w.wind??0,...(w.wet!=null?{wet:w.wet}:{})}
   step(sim,command)
   // the reconstructed street ends: say so once
-  if(sim.site?.real&&!sim.site.real.replay&&!sim.site.real.told&&sim.ego.v<2){const q=sim.ego.site,l=q&&sim.world.net?.lanes[q.lane];if(l&&!l.next.length&&l.length-q.m<16){sim.site.real.told=true;toast('Here the reconstructed world ends · Press R to start again',6000)}}
+  if(sim.site?.real&&!sim.site.real.replay&&!sim.site.real.told&&sim.ego.v<2){const q=sim.ego.site,l=q&&sim.world.net?.lanes[q.lane];if(l&&!l.next.length&&l.length-q.m<16&&!(sim.site.gates&&beyond(sim.world.key,l))){sim.site.real.told=true;toast('Here the reconstructed world ends · Press R to start again',6000)}}
   if(sim.site?.real?.over&&sim.site.real.replay){sim.site.real.over=false;pause(true);toast('End of the film · Press P to go on driving from here, or R to watch it again',6000);takeWheel(sim)}
   ros?.after(sim)
   observeJunctionStop(sim,mode===0&&input===0)
@@ -1598,7 +1668,7 @@ function renderHud(state,env){
 }
 function animate(now){
  const elapsed=Math.max(0,Math.min((now-last)/1000,.2));last=now
- if(loadingSession||opening){sound.silence();requestAnimationFrame(animate);return}
+ if(loadingSession||opening||passage){sound.silence();requestAnimationFrame(animate);return}
  // A paused tick stays on the compositor. Keep handling UI events and repaint
  // on an actual change, including late inference, frame decode and seek completion.
  // Never infer pause from speed. A stationary car can still observe moving actors.
@@ -1664,6 +1734,7 @@ if(fixed||location.search.includes("bench"))window.lab={
  get lastStop(){return lastStop},setLimit:(n,partMiB=60)=>{captureLimit=n;clipTarget=partMiB},setRig:r=>{rig=r;camIdx=0;invalidateDisplay()},configure:(weather={},cfg={})=>{invalidateDisplay();w={...skies,...weather};if(!w.coachwork)w.roadFilm=0;drone={...droneDefault,...cfg}},
  setShadowRate:n=>{shadowHz=n},get displayFrames(){return displayFrames},
  get audio(){return sound},get rig(){return rig},get state(){return sim},get controller(){return controller},get clip(){return replay},get studio(){return tools},get view(){return v},get rec(){return recording},
+ setDay,get day(){return dayPlan},get weather(){return w},get busy(){return !!(opening||passage)},follow(){w.real={follow:true};streetLight()},
  shot:c=>{v.update(sim,w);v.resetOptics();return v.sensor(sim,w,c,false,null,.93)},paint:(c,cc,fresh=true)=>{if(fresh)v.update(sim,w);v.paintSensor(sim,w,c,cc)},
  raw:()=>{render();return $('world').toDataURL('image/jpeg',.94)}
 }
