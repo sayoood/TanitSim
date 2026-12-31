@@ -35,7 +35,7 @@ let known=null
 const read=f=>textOf(f)??readFileSync(f,'utf8')
 export function version(){
  if(known)return known
- const seen=new Map(),todo=['sim.js','site.js','story.js','ncap.js','studio.js','rl-env.js','rl-core.js','agent-run.js'].map(f=>join(repo,'src',f))
+ const seen=new Map(),todo=['sim.js','site.js','story.js','ncap.js','studio.js','rl-env.js','rl-core.js','agent-run.js','ops-live.js','ops-study.js','ops-incident.js','ops-proof.js'].map(f=>join(repo,'src',f))
  while(todo.length){
   const f=todo.pop();if(seen.has(f)||textOf(f)===undefined&&!existsSync(f))continue
   const text=read(f);seen.set(f,createHash('sha256').update(text.replace(/\r\n/g,'\n')).digest('hex'))

@@ -217,10 +217,13 @@ function reset(n=zone,cfg=sim.cfg,planned=null){
  if(!cfg.story)tools?.stop()
  tools?.begin(sim)
  ros?.reset(sim)
+ if(zones[n].fleet)startFleet(sim,zones[n].fleet)
  if(sim.site)openSite(sim)
  else{opening=null;v.resetOptics();v.warm(sim,w,rig)}
  last=performance.now();accumulator=0
 }
+// The autonomous fleet of the operation center (docs/agent.md) drives in the town of this simulation.
+function startFleet(target,config){import('./ops-live.js').then(m=>{if(sim===target&&!target.ops)m.opsLive(target,{...config,seed:target.cfg.seed??1})}).catch(e=>toast('Fleet unavailable · '+e.message,6500))}
 // The second world loads its surfaces once, then every start is immediate.
 function openSite(target){
  const token={};$('indexing').hidden=false;$('loadProgress').textContent='Building '+zones[target.zone].name+'…';$('cancelLoad').hidden=true

@@ -1,0 +1,147 @@
+{
+ "E1": {
+  "seconds": [
+   2.9,
+   2.64
+  ],
+  "systems": 100
+ },
+ "E2": {
+  "same": true
+ },
+ "E4": {
+  "all": 34871,
+  "ended": 32249,
+  "reasons": {
+   "Repair after a safe stop": 47,
+   "ended by the guest": 12,
+   "no free system": 1237,
+   "contact": 2,
+   "weather": 1310
+  },
+  "running": 14,
+  "lost": 0
+ },
+ "cases": 14,
+ "duties": 48,
+ "rules": 15,
+ "bot": {
+  "w": 0.575,
+  "l": 0.77,
+  "height": 1.16
+ },
+ "stops": {
+  "taxi": 21,
+  "foot": 21
+ },
+ "incidents": {
+  "weeks": 6,
+  "contacts": 173,
+  "critical": 1440,
+  "library": 500,
+  "reports": 49,
+  "ms": 1.7,
+  "cause": {
+   "system": 87,
+   "rest": 54,
+   "third": 3,
+   "other": 27,
+   "holder": 2
+  },
+  "human": {
+   "yes": 12,
+   "no": 161
+  },
+  "scenarios": {
+   "child": {
+    "name": "Child runs out between parked cars",
+    "n": 3
+   },
+   "turn": {
+    "name": "Cyclist beside the taxi in a right turn",
+    "n": 1
+   },
+   "door": {
+    "name": "Guest opens the door in front of a cyclist",
+    "n": 1
+   },
+   "cutin": {
+    "name": "Car leaves a parking space in front of the taxi",
+    "n": 2
+   },
+   "dark": {
+    "name": "Person crosses a dark or foggy road",
+    "n": 6
+   },
+   "reverse": {
+    "name": "Child behind the reversing taxi",
+    "n": 5
+   },
+   "red": {
+    "name": "Another car drives through a red light",
+    "n": 5
+   },
+   "yard": {
+    "name": "Car leaves a driveway across the pavement",
+    "n": 22
+   },
+   "zebra": {
+    "name": "Turning car does not wait for the bot on the crossing",
+    "n": 11
+   },
+   "phone": {
+    "name": "Person with a phone walks into the bot",
+    "n": 85
+   },
+   "scoot": {
+    "name": "Child on a kick scooter comes round the corner",
+    "n": 19
+   },
+   "step": {
+    "name": "Person steps back into the way of the humanoid",
+    "n": 5
+   },
+   "slip": {
+    "name": "Humanoid slips next to a person",
+    "n": 8
+   }
+  }
+ },
+ "versions": [
+  {
+   "id": "1.0.0",
+   "state": "full",
+   "share": 1
+  },
+  {
+   "id": "1.1.0",
+   "state": "full",
+   "share": 1
+  },
+  {
+   "id": "1.2.0",
+   "state": "full",
+   "share": 1
+  },
+  {
+   "id": "1.3.0",
+   "state": "withdrawn",
+   "share": 0.05
+  },
+  {
+   "id": "1.4.0",
+   "state": "full",
+   "share": 1
+  },
+  {
+   "id": "1.5.0",
+   "state": "full",
+   "share": 1
+  },
+  {
+   "id": "1.6.0",
+   "state": "approval",
+   "share": 0
+  }
+ ]
+}

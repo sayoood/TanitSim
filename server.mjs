@@ -3,12 +3,12 @@ import {readFile} from 'node:fs/promises'
 import {pathToFileURL} from 'node:url'
 import {spawn} from 'node:child_process'
 import {photoPass} from './photo-pass.mjs'
-const types={html:'text/html',js:'text/javascript',css:'text/css',png:'image/png',jpg:'image/jpeg',hdr:'application/octet-stream',svg:'image/svg+xml',woff2:'font/woff2',glb:'model/gltf-binary',wasm:'application/wasm',bin:'application/octet-stream',webm:'video/webm',mp4:'video/mp4',json:'application/json',tsr:'application/octet-stream'}
+const types={html:'text/html',js:'text/javascript',css:'text/css',png:'image/png',jpg:'image/jpeg',webp:'image/webp',hdr:'application/octet-stream',svg:'image/svg+xml',woff2:'font/woff2',glb:'model/gltf-binary',wasm:'application/wasm',bin:'application/octet-stream',webm:'video/webm',mp4:'video/mp4',json:'application/json',tsr:'application/octet-stream'}
 export function serve(port=4173){
  const server=http.createServer(async(req,res)=>{
   const raw=req.url.split('?')[0],path=raw==='/'?'/index.html':raw
   if(req.method==='POST'&&raw==='/photo-pass')return photoPass(req,res)
-  if(req.method!=='GET'||!/^\/(?:index\.html|gym\.html|rig\.html|look\.html|truck\.html|camera\.html|(?:src|public|vendor)\/[A-Za-z0-9_.-]+\.(?:png|jpg|hdr|css|js|svg|woff2|glb|wasm|bin|webm|mp4)|public\/real\/[a-z0-9-]+\/[A-Za-z0-9_-]+\.(?:json|bin|tsr|jpg|png))$/.test(path)){
+  if(req.method!=='GET'||!/^\/(?:index\.html|gym\.html|rig\.html|look\.html|truck\.html|camera\.html|ops\.html|(?:src|public|vendor)\/[A-Za-z0-9_.-]+\.(?:png|jpg|webp|hdr|css|js|svg|woff2|glb|wasm|bin|webm|mp4)|public\/real\/[a-z0-9-]+\/[A-Za-z0-9_-]+\.(?:json|bin|tsr|jpg|png))$/.test(path)){
    res.writeHead(404).end();return
   }
   try{

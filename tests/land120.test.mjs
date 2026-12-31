@@ -15,7 +15,9 @@ test('the large map has no structural error and contains every road of the old o
 test('old starts keep their place in the list, new ones stand behind the filmed streets',()=>{
  const at=n=>siteZones.findIndex(z=>z.name===n);assert.equal(at('Little Germany'),0);assert.equal(at('TanitRLGym'),9)
  for(const n of ['Motorway A 90','Service Area East','Motorway Cross','Southern Motorway','Country Roads'])assert.ok(at(n)>at('TanitRLGym')&&siteZones[at(n)].site==='land',n)
- assert.ok(siteZones.filter(z=>z.site==='ring').length===9)
+ // The nine old starts, and the operation center behind all others.
+ assert.ok(siteZones.filter(z=>z.site==='ring'&&z.name!=='Operation Center').length===9)
+ assert.equal(at('Operation Center'),siteZones.length-1)
 })
 test('lanes join without gap, bend or step',()=>{
  let n=0;for(const l of net.lanes)for(const q of l.next){if(!fresh(l.road)&&!fresh(q.road))continue;n++;const i=l.n-1,t=l.road.name+' > '+q.road.name

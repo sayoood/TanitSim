@@ -7,13 +7,13 @@ import {get,put} from '../store.mjs'
 import {closest} from '../schema.mjs'
 import {convert as convertVideo,isOpen,pictures} from '../page.mjs'
 import {recording} from './library.mjs'
-import {long,stackSchema} from './shared.mjs'
+import {long,stackShort} from './shared.mjs'
 import {join,num,pct} from '../say.mjs'
 const IM=await import('../../src/convert-imagers.js'),P=await import('../../src/convert-setup.js')
 const look={
  name:'look',title:'Look at a run',reads:true,repeatable:true,
  description:'Render 3D pictures (screenshots) of a case, drive or world at given moments. A picture costs about 300 tokens; text answers of the other tools are exact, use this for what numbers do not show.',
- input:{type:'object',additionalProperties:false,required:['id'],properties:{id:{type:'string',description:'A case ("CPNA-25 v=40"), a scenario-, drive- or world- id'},stack:{...stackSchema,default:'assist',description:'For a case: who drives'},t:{type:'array',items:{type:'number',minimum:0,maximum:600},minItems:1,maxItems:4,description:'Seconds, up to 4 moments. Default: the contact, or the middle; a world: now'},view:{type:'string',enum:['drone','front','cabin'],default:'drone'},size:{type:'string',enum:['small','large'],default:'small',description:'640 x 360 or 1280 x 720'},night:{type:'boolean'},rain:{type:'number',minimum:0,maximum:1}}},
+ input:{type:'object',additionalProperties:false,required:['id'],properties:{id:{type:'string',description:'A case ("CPNA-25 v=40"), a scenario-, drive- or world- id'},stack:{...stackShort,default:'assist',description:'For a case: who drives'},t:{type:'array',items:{type:'number',minimum:0,maximum:600},minItems:1,maxItems:4,description:'Seconds, up to 4 moments. Default: the contact, or the middle; a world: now'},view:{type:'string',enum:['drone','front','cabin'],default:'drone'},size:{type:'string',enum:['small','large'],default:'small',description:'640 x 360 or 1280 x 720'},night:{type:'boolean'},rain:{type:'number',minimum:0,maximum:1}}},
  example:{id:'CCFtap v=20',stack:'aeb+elk',t:[3]},
  run:(a,ctx)=>long(ctx,{id:'job-'+fingerprint({t:'look',a,n:get(a.id)?.acts?.length,v:version()}),title:'look at '+a.id,recipe:{tool:'look',...a},work:async c=>{
   if(!isOpen('world'))c?.progress?.(0,1,'starting the 3D page; the first picture on a computer takes one to two minutes, the next ones seconds')

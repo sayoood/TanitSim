@@ -176,7 +176,7 @@
       "string",
       "object"
      ],
-     "description": "Who drives: \"assist\" (what each protocol asks for), functions joined with + from cruise, aeb, acc, elk, lka, isa, \"pilot\", a code-/model- id, \"http://127.0.0.1:<port>/...\", or {\"assist\":\"aeb+elk\",\"params\":{\"aeb.ttc\":1.2}}, {\"code\":\"code-...\",\"base\":\"aeb+elk\",\"params\":{}} (own code on top of built-in functions)",
+     "description": "Who drives: \"assist\", functions like \"aeb+elk\", \"pilot\", a code-/model- id, {\"assist\":\"aeb+elk\",\"params\":{\"aeb.ttc\":1.2}}; all forms: test_stack",
      "default": "assist"
     },
     "ranges": {
@@ -232,7 +232,7 @@
       "string",
       "object"
      ],
-     "description": "Who drives: \"assist\" (what each protocol asks for), functions joined with + from cruise, aeb, acc, elk, lka, isa, \"pilot\", a code-/model- id, \"http://127.0.0.1:<port>/...\", or {\"assist\":\"aeb+elk\",\"params\":{\"aeb.ttc\":1.2}}, {\"code\":\"code-...\",\"base\":\"aeb+elk\",\"params\":{}} (own code on top of built-in functions)",
+     "description": "Who drives: \"assist\", functions like \"aeb+elk\", \"pilot\", a code-/model- id, {\"assist\":\"aeb+elk\",\"params\":{\"aeb.ttc\":1.2}}; all forms: test_stack",
      "default": "assist"
     },
     "scenarios": {
@@ -389,7 +389,7 @@
       "string",
       "object"
      ],
-     "description": "Who drives: \"assist\" (what each protocol asks for), functions joined with + from cruise, aeb, acc, elk, lka, isa, \"pilot\", a code-/model- id, \"http://127.0.0.1:<port>/...\", or {\"assist\":\"aeb+elk\",\"params\":{\"aeb.ttc\":1.2}}, {\"code\":\"code-...\",\"base\":\"aeb+elk\",\"params\":{}} (own code on top of built-in functions)",
+     "description": "Who drives: \"assist\", functions like \"aeb+elk\", \"pilot\", a code-/model- id, {\"assist\":\"aeb+elk\",\"params\":{\"aeb.ttc\":1.2}}; all forms: test_stack",
      "default": "pilot"
     },
     "parking": {
@@ -476,6 +476,10 @@
      "maximum": 999999,
      "default": 1
     },
+    "fleet": {
+     "type": "object",
+     "description": "open: autonomous fleet on, e.g. {\"taxis\":12,\"bots\":10}. act: command as in operate"
+    },
     "seconds": {
      "type": "number",
      "minimum": 0.1,
@@ -535,6 +539,93 @@
    "do": "open",
    "place": "Ring Motorway",
    "traffic": "light"
+  }
+ },
+ {
+  "name": "operate",
+  "title": "Operation center",
+  "description": "Fleet of robotaxis, delivery bots and humanoid robots under technical supervision: weeks in seconds, incident and liability analysis, law check, releases, and how many systems one operator can watch. In 3D: world with \"fleet\". Guide: operations.",
+  "input": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "do"
+   ],
+   "properties": {
+    "do": {
+     "type": "string",
+     "enum": [
+      "run",
+      "act",
+      "report",
+      "capacity",
+      "settings"
+     ],
+     "description": "capacity: largest group for one operator"
+    },
+    "id": {
+     "type": "string",
+     "description": "fleet-... of a run"
+    },
+    "config": {
+     "type": "object",
+     "description": "e.g. {\"taxis\":12,\"operators\":3}; all: do \"settings\""
+    },
+    "hours": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 672,
+     "description": "simulated hours"
+    },
+    "command": {
+     "type": "object",
+     "description": "{\"kind\":\"off\"|\"on\"|\"goal\"|\"inject\",\"sys\":\"T-01\",\"event\"|\"scenario\"} or {\"kind\":\"ground\"|\"unground\",\"version\"}"
+    },
+    "what": {
+     "type": "string",
+     "enum": [
+      "incidents",
+      "incident",
+      "law",
+      "releases",
+      "scenarios",
+      "operators",
+      "systems"
+     ],
+     "default": "incidents"
+    },
+    "case": {
+     "type": "string",
+     "description": "for incident"
+    },
+    "groups": {
+     "type": "array",
+     "items": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "maxItems": 20,
+     "description": "capacity: sizes"
+    },
+    "exposure": {
+     "type": "integer",
+     "minimum": 2000,
+     "maximum": 200000,
+     "default": 30000,
+     "description": "capacity: system hours"
+    }
+   }
+  },
+  "example": {
+   "do": "run",
+   "config": {
+    "taxis": 12,
+    "bots": 10,
+    "humanoids": 4,
+    "operators": 2,
+    "group": 13
+   },
+   "hours": 24
   }
  },
  {

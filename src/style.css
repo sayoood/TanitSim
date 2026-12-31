@@ -349,3 +349,7 @@ main:has(#panel:not([hidden])) #storyCard{display:none}
 #imagerCompare figcaption b{display:block;color:#e9f1f1;font-size:15px}
 #roadNews{position:absolute;left:50%;transform:translateX(-50%);top:72px;z-index:2;display:flex;align-items:center;gap:12px;padding:8px 18px 8px 9px}
 #roadNews[hidden]{display:none}#roadNews canvas{width:46px;height:46px;border-radius:7px}#roadNews strong{display:block;font-size:15px}#roadNews span{font-size:12px;opacity:.72}
+
+/* Eleven buttons in the header: on narrower windows the special areas show their icon only, so that nothing is cut off on the right. */
+@media(max-width:1860px){#scenarios,#rl,#garageLaunch,#runGraph,#gymLaunch{font-size:0;gap:0}}
+@media(max-width:1640px){#convertLaunch,#fleetLaunch{font-size:0;gap:0}}

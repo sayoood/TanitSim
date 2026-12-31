@@ -22,6 +22,7 @@ import {nature} from './nature.js'
 import {streetKit} from './street-kit.js'
 import {backdrop} from './backdrop.js'
 import {hallLive} from './hall-live.js'
+import {opsHall} from './ops-hall.js'
 const {sin,cos,abs,min,max,hypot,floor,ceil,PI,round,sqrt}=Math
 const SIZE=148,clamp=(v,l,h)=>max(l,min(h,v)),smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)}
 const layerOf=t=>LAYER[t]??LAYER.asphalt
@@ -39,7 +40,7 @@ export async function netWorld(scene,A,{illuminance,lightField,trees}){
  const root=new T.Group();root.name='site';scene.add(root)
  let W=null,cells=new Map(),flats=[],canopy=new Map()
  const kitchen={root,ground,paint,wall,glass,metal,plain,illuminance,lightField,adopt,trees,sets,A,get W(){return W}}
- const hall=hallLive(kitchen),inkwell=roadMarks(kitchen),iron=roadIron(kitchen,inkwell),{marks}=inkwell
+ const hall=hallLive(kitchen),ops=opsHall(kitchen),inkwell=roadMarks(kitchen),iron=roadIron(kitchen,inkwell),{marks}=inkwell
  const extra=furniture(kitchen),grass=siteGrass(root,lightField)
  const [nat,street,wood,low]=await Promise.all([nature({illuminance,lightField,adopt,trees:[]}),streetKit({illuminance,adopt}),photoTrees({illuminance,adopt}),photoLow({illuminance,adopt})]);root.add(nat.root)
  const far=backdrop(adopt)
@@ -75,7 +76,7 @@ export async function netWorld(scene,A,{illuminance,lightField,trees}){
   // Terrain covers the bounds, also where nothing else stands.
   const {origin}=net,[x0,y0,x1,y1]=w.land.bounds
   for(let x=origin.x+x0+1;x<origin.x+x1;x+=SIZE/2)for(let z=origin.z-y1+1;z<origin.z-y0;z+=SIZE/2)cell(x,z)
-  extra.load(w);far.load(root,w);flats.push(...far.parts);hall.load(root,w)
+  extra.load(w);far.load(root,w);flats.push(...far.parts);hall.load(root,w);ops.load(root,w)
  }
  // ------------------------------------------------------------------ chunk
  function build(c){
@@ -321,7 +322,7 @@ export async function netWorld(scene,A,{illuminance,lightField,trees}){
   for(const q of [wood,low])q.update({time:sim.time,wind:w.wind,snow:w.snow,wet:w.rain,season:w.season})
   nat.update({eye:e,time:sim.time,wind:w.wind,snow:w.snow,wet:w.rain,season:w.season,photo})
   if(trees)trees.leaves.visible=trees.bark.visible=true
-  stats.chunks=shown;extra.update(sim,photo,day);hall.update(e)
+  stats.chunks=shown;extra.update(sim,photo,day);hall.update(e);ops.update(sim,photo!=null&&photo!==false,day)
  }
- return {root,load,update,hall,nat,thing:a=>storyThing(a,kitchen),hideGround:v=>{for(const f of flats)f.visible=v},stats,materials:{ground,paint,decal,wall,glass,metal,plain},lamps:()=>(W?.lamps??[]).map(l=>{const r={us:2.64,cn:2.14,ncap:1.84}[l.style]??.79;return [l.x+r*sin(l.h),l.y+l.high-.05,l.z-r*cos(l.h),{us:-470,cn:760,ncap:-620,service:-460}[l.style]??190]})}
+ return {root,load,update,hall,ops,nat,thing:a=>storyThing(a,kitchen),hideGround:v=>{for(const f of flats)f.visible=v},stats,materials:{ground,paint,decal,wall,glass,metal,plain},lamps:()=>(W?.lamps??[]).map(l=>{const r={us:2.64,cn:2.14,ncap:1.84}[l.style]??.79;return [l.x+r*sin(l.h),l.y+l.high-.05,l.z-r*cos(l.h),{us:-470,cn:760,ncap:-620,service:-460}[l.style]??190]})}
 }

@@ -1,0 +1,60 @@
+{
+ "seeds": [
+  141,
+  142,
+  143,
+  144,
+  145,
+  146
+ ],
+ "minutes": 60,
+ "fleet": {
+  "taxis": 12,
+  "bots": 10,
+  "humanoids": 4,
+  "taxiDemand": 4.4,
+  "botDemand": 3.6,
+  "walkDemand": 5
+ },
+ "hours": 6,
+ "missions": 642,
+ "done": {
+  "taxi": 318,
+  "bot": 232,
+  "humanoid": 92
+ },
+ "km": 603.2,
+ "trips": 1254,
+ "stuck": 51,
+ "fetched": 1,
+ "overlaps": [],
+ "solids": [],
+ "walkers": 0.00008,
+ "slow": 180.6,
+ "road": 0,
+ "top": 5.4,
+ "ratio": {
+  "taxi": {
+   "n": 588,
+   "median": 1.017,
+   "p10": 0.405,
+   "p90": 2.568,
+   "total": 1.016
+  },
+  "bot": {
+   "n": 472,
+   "median": 1.033,
+   "p10": 0.831,
+   "p90": 1.326,
+   "total": 1.061
+  },
+  "humanoid": {
+   "n": 194,
+   "median": 0.998,
+   "p10": 0.821,
+   "p90": 1.222,
+   "total": 1.03
+  }
+ },
+ "step": 2.31
+}

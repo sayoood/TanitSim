@@ -8,6 +8,7 @@ import {compile,crossSection,drivable} from './net.js'
 import {ring,trailRoads} from './ring.js'
 import {terrain,carve} from './land.js'
 import {decorate} from './decor.js'
+import {opsWorld} from './ops-site.js'
 import {signage} from './signage.js'
 import {clearSight} from './signal-plan.js'
 import {undergrowth,streetPlaces} from './nature-places.js'
@@ -43,7 +44,8 @@ export const siteZones=[
  {name:'Road to Ingo City',site:'land',from:['Ingo-City-Allee',1,12],tag:'Through the tunnel into the filmed city',scenario:true,region:'ring',speed:10},
  {name:'Motorway Cross',site:'land',from:['A 90 east 8',1,60,-2],tag:'Cloverleaf of A 90 and A 91 · Eight ramps',scenario:true,region:'ring',speed:30},
  {name:'Southern Motorway',site:'land',from:['A 91 north 2',1,400,-1],tag:'A 91 · Long bends, two exits, service area',scenario:true,region:'ring',speed:33},
- {name:'Country Roads',site:'land',from:['Seestraße',1,60],tag:'Hills between the exits · Roundabouts',scenario:true,region:'ring',speed:20}
+ {name:'Country Roads',site:'land',from:['Seestraße',1,60],tag:'Hills between the exits · Roundabouts',scenario:true,region:'ring',speed:20},
+ {name:'Operation Center',site:'ring',from:['Waldweg',-1,12],tag:'Robotaxis, delivery bots and humanoid robots in town',scenario:true,region:'de',fleet:{taxis:12,bots:10,humanoids:4,taxiDemand:5,botDemand:4,walkDemand:6}}
 ]
 const worlds=new Map()
 // Compiled worlds are immutable and shared by all simulations of a process.
@@ -71,6 +73,8 @@ export function siteWorld(key,source=null){
  for(const p of [...w.under,...w.street])if(p.solid)w.solids.push(p.solid)
  w.grid=index(w.solids)
  if(!source){w.line=racingLine(net,net.roads.find(r=>r.name==='Tanit Ring'));w.trail=net.byId.get(base.trail.id)}
+ // The operation center is added behind the finished old world: no old lane, tree or random number changes. Not on the large map yet.
+ if(key==='ring'&&opsWorld(w))w.grid=index(w.solids)
  worlds.set(key,w)
  if(worlds.size>4)worlds.delete(worlds.keys().next().value)
  return w
@@ -212,6 +216,7 @@ export function stepSite(sim,cmd,dt){
  sim.story?.before?.(sim,dt)
  moveWalkers(sim,dt);moveCars(sim,dt);loose(sim,dt)
  sim.story?.after?.(sim,dt)
+ sim.ops?.step(sim,dt)
  if(site.real?.replay){replayEgo(sim,dt);locateEgo(sim);sim.contact=false;sim.event='';site.off=false;site.left=0;site.surface='asphalt';return sim}
  const priorV=e.v,priorH=e.h
  const shift=cmd.reverse===undefined?e.gear:cmd.reverse?-1:1

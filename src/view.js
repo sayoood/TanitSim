@@ -8,6 +8,7 @@ import {realStage} from './real-view.js'
 import {actorKit,regionOf} from './actors.js'
 import {clock as siteClock} from './site-materials.js'
 import {ROOM} from './hall-live.js'
+import {opsView} from './ops-view.js'
 import {jpegSurface,jpegURL,rigPool} from './rig-jpeg.js'
 import * as T from 'three'
 import {brakeLights} from './road-response.js'
@@ -162,6 +163,7 @@ export async function makeView(canvas){
    else world.roads.visible=world.ground.visible=true
   }
   if(siteActive&&site?.hall){site.hall.expose(photo?photo.exposure:renderer.toneMappingExposure);site.hall.frame(cam)}
+  if(siteActive&&site?.ops){site.ops.expose(photo?photo.exposure:renderer.toneMappingExposure);site.ops.frame(cam,renderer,scene,width,height)}
   if(street)stage.before(cam,w,width,height,offscreenPicture)
   renderer.toneMapping=street?T.NoToneMapping:photo?T.CustomToneMapping:T.ACESFilmicToneMapping
   if(photo)photoLab.begin(width,height)
@@ -397,7 +399,7 @@ export async function makeView(canvas){
    world.illuminance.update(e,w,day,sim.cars,false)
   }else if(sim.site){
    world.treeKit?.update(sim,w,true)
-   site?.hall?.setQuality(quality)
+   site?.hall?.setQuality(quality);site?.ops?.setQuality(quality)
    site?.update(sim,w,far,day,!!photo)
    world.illuminance.update(e,w,day,sim.cars,false)
   }else{
@@ -451,7 +453,7 @@ export async function makeView(canvas){
    const scan=!!(photo||street)&&(a.kind==='car'||a.kind==='bus'||!!a.rig)&&!a.object
    const key=(alive?'p':scan?'g'+(sim.site?regionOf(sim):'fr'):'')+(sim.site?a.kind+(a.avatar??'')+a.id:a.appearance?a.id+'/'+a.appearance:a.id)+(a.look||a.avatar||a.vehicle||a.model?'|'+[a.kind,a.avatar,a.vehicle,a.model,a.look?.model,a.look?.paint?.join(',')].join():'')
    if(!fleet.has(key)){
-    let m=scan?traffic.make(a,sim.site?regionOf(sim):'fr'):null
+    let m=a.ops==='taxi'||a.ops==='bot'?ops.make(a):scan?traffic.make(a,sim.site?regionOf(sim):'fr'):null
     m??=alive?actors.make(a,sim):a.story&&a.object?site.thing(a):a.object?hazardMesh(A,a):a.role&&!a.appearance?marchWalker(A,a):a.site?crewMesh(A.fleet,a.id):ped?walker(A.fleet,a.id,a.appearance):a.kind==='cyclist'?cyclist(A.fleet):a.kind==='bus'?bus(A.fleet,a.id):a.kind==='truck'?truck(A.fleet,a.id,A.verger,a.look?.paint):vehicle(A.fleet,a.id,false,a.look?.model?Math.max(0,carTable.findIndex(v=>v[0]===a.look.model)):undefined,a.look?.paint)
     if(!alive&&!m.userData.garage){if(ped||a.kind==='cyclist')world.lightWalker(m);maps.mark(m,a.id);lightField.attach(m)}
     if(m.userData.garage&&a.look?.paint)m.userData.paint(new T.Color().setRGB(...a.look.paint,T.LinearSRGBColorSpace),a.realId!=null)
@@ -464,7 +466,9 @@ export async function makeView(canvas){
    const body=o.children[0]
    if(body?.material?.glareSource)body.material=body.material.glareSource
    const g=street&&stage.eased?.(sim,a);o.userData.deck=a.level;o.visible=true;o.position.set(g?g.x:a.x,(street&&a.realId!=null?floorFor(sim.world,g||a,stage.tidy>.5):a.ground)??(ped&&Math.abs(a.d)>10?.165:.018),g?g.z:a.z);o.rotation.set((g?g.pitch:a.pitch)??0,-(g||a).h,0,'YXZ');if(a.stand&&!a.loose){const s=a.stand2&&street&&stage.tidy>.5?a.stand2:a.stand;o.position.y=s[0];o.rotation.set(s[1],-a.h,s[2],'YXZ')}if(a.sides)fit(o,a);if(a.kind!=='bus')patches(o,!(street&&stage.tidy>.5))
-   if(alive)actors.pose(o,a,sim,off(a),1-day)
+   if(a.duckTo)ops.duck(o,a)
+   if(o.userData.ops)ops.pose(o,a,off(a),sim.time,1-day)
+   else if(alive)actors.pose(o,a,sim,off(a),1-day)
    else if(a.object)o.userData.update?.(a)
    else if(ped)o.userData.step(a,footHeight)
    else if(a.kind==='cyclist')body.rotation.z=a.lean??0
@@ -517,8 +521,8 @@ export async function makeView(canvas){
   cam.far=siteActive?9500:1600;cam.aspect=aspect;cam.fov=fov;cam.updateProjectionMatrix()
   driver.inside(inside===true)
  }
- const maps=pixelPipeline(renderer,scene,cam,setup,optics),actors=actorKit({maps,lightField,world}),traffic=trafficKit({maps,lightField}),people=actors.ready
- actors.ready=async()=>{await Promise.all([people(),traffic.ready()])}
+ const maps=pixelPipeline(renderer,scene,cam,setup,optics),actors=actorKit({maps,lightField,world}),traffic=trafficKit({maps,lightField}),people=actors.ready,ops=opsView({maps,lightField,world})
+ actors.ready=async()=>{await Promise.all([people(),traffic.ready(),ops.ready()])}
  for(const {c,id} of world.parked)maps.mark(c,id)
  function raster(sim,c){
   ego.visible=false
