@@ -2,7 +2,7 @@
 // view.js asks once per vehicle for an object and poses it from the state of the simulation in every picture.
 import * as T from 'three'
 import {GLTFLoader} from '../vendor/GLTFLoader.js'
-import {people,ride} from './riders.js'
+import {people,ride,duck} from './riders.js'
 import {castFor,byKey} from './people-cast.js'
 const {sin,cos,abs,max,min,PI,hypot}=Math
 const files=new Map(),load=n=>{if(!files.has(n))files.set(n,new GLTFLoader().loadAsync('public/'+n+'.glb').then(g=>g.scene));return files.get(n)}
@@ -106,5 +106,5 @@ export function opsView({maps,lightField,world}){
    u.ride=a.rideId}
   for(const p of u.guests){p.userData.step({id:a.id,v:0,t:performance.now()/1000,mode:'wait'},0);p.userData.lod(distance)}
  }
- return {make,pose,async ready(){while(waiting.size)await Promise.all([...waiting])},preload:()=>Promise.all(['ops-taxi','ops-bot','ops-taxi-low','ops-bot-low'].map(load))}
+ return {make,pose,duck,async ready(){while(waiting.size)await Promise.all([...waiting])},preload:()=>Promise.all(['ops-taxi','ops-bot','ops-taxi-low','ops-bot-low'].map(load))}
 }

@@ -19,6 +19,8 @@ I give the hall no number. Please choose one. Until then it is called "Operation
 | `src/net-world.js` | import and 4 calls beside those of `hall` | the building |
 | `src/view.js` | import, 6 calls | models of taxi and bot, exposure and mirror floor of the hall |
 | `src/riders.js` | 1 line: `export {pose as ride}` | the operators sit with the same code as the riders |
+| `src/riders.js` | new export `duck` at the end | guests bend at the low door of the taxi; nobody else uses it |
+| `src/view.js` | 1 line before `ops.pose`: `if(a.duckTo)ops.duck(o,a)` | the same; `duckTo` is set only for guests of the fleet |
 | `src/main.js` | 1 line in `reset`, 1 function | the place "Operation Center" starts with a fleet |
 | `index.html` | 1 button | opens `ops.html` |
 | `src/style.css` | 2 rules at the end | the header was already too wide at 1600 px; sound, help and full screen were cut off |

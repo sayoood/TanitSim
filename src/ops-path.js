@@ -123,25 +123,27 @@ export function footPath(F,route,o={}){
 }
 // ------------------------------------------------------------ table of the service area
 export function worldTown(w,area='de'){
- const O=w.ops,F=O.foot,net=w.net,vTaxi=6.4,inArea=r=>r==='de'||area==='all'&&r==='us'
+ const O=w.ops,F=O.foot,inArea=r=>r==='de'||area==='all'&&r==='us'
  // taxi
  const depot={name:'Operation center',bay:O.bays[0],x:O.bays[0].x,z:O.bays[0].z,y:O.bays[0].y,region:'ops'},loop=O.loop.index
  const list=[depot,...O.stops.filter(s=>inArea(s.region)&&laneRoute(w,loop,30,s.lane,s.m)&&laneRoute(w,s.lane,s.m,loop,60)).map(s=>({...s,name:s.label}))]
  const node=s=>s.bay?[loop,60]:[s.lane,s.m]
  const dist=list.map((a,i)=>list.map((b,j)=>i===j?0:Math.round(laneRoute(w,...node(a),...node(b)).cost)))
- const slow=(l,i,j)=>dist[i][j]/vTaxi+22+(list[i].bay||list[j].bay?22:0);void net
- const taxi={stops:list,dist,time:dist.map((r,i)=>r.map((d,j)=>d?slow(null,i,j):0)),depot:0,charge:0}
+ // Median of 500 measured trips in the world mode (seeds 121 to 125): start, stop and lights cost 38 s, then 10 m/s, and 14 s more in the yard.
+ // The spread is large, because some trips meet every red light and a queue.
+ const slow=(i,j)=>dist[i][j]/10+38+(list[i].bay||list[j].bay?14:0)
+ const taxi={stops:list,dist,time:dist.map((r,i)=>r.map((d,j)=>d?slow(i,j):0)),depot:0,charge:0,spread:.48}
  // pavements: 20 places far from each other
  const own=F.edges.at(-1),reach=new Set([F.home]),st=[F.home];while(st.length){const n=st.pop();for(const e of F.nodes[n].links){const q=F.edges[e],b=q.a===n?q.b:q.a;if(!reach.has(b)){reach.add(b);st.push(b)}}}
  const all=F.stops.filter(s=>inArea(s.region)&&reach.has(F.edges[s.edge].a)),pick=[];let next=all[0];const N=min(20,all.length)
  while(next&&pick.length<N){pick.push(next);let best=-1;next=null;for(const s of all){if(pick.includes(s))continue;const d=min(...pick.map(p=>hypot(p.x-s.x,p.z-s.z)));if(d>best){best=d;next=s}}}
  const fd={name:'Operation center',edge:own.i,m:own.length,x:F.nodes[F.home].x,z:F.nodes[F.home].z,y:F.nodes[F.home].y,region:'ops',home:true},fl=[fd,...pick.map(s=>({...s,name:s.label}))]
  const fdist=fl.map((a,i)=>fl.map((b,j)=>i===j?0:Math.round(footRoute(F,a.edge,a.m,b.edge,b.m).cost)))
- return {name:'TaniWorld',taxi,foot:{stops:fl,dist:fdist,time:fdist.map(r=>r.map(d=>d?d/1.22+12:0)),depot:0,charge:0,pace:{bot:.82}}}
+ return {name:'TaniWorld',taxi,foot:{stops:fl,dist:fdist,time:fdist.map(r=>r.map(d=>d?d/1.22+12:0)),depot:0,charge:0,pace:{bot:.82},spread:.14}}
 }
 /** The same as plain data: names, places, distances and seconds. */
 export function tableOf(w){
- const t=worldTown(w),one=q=>({stops:q.stops.map(s=>({name:s.name,x:+s.x.toFixed(1),z:+s.z.toFixed(1),region:s.region})),dist:q.dist,time:q.time.map(r=>r.map(v=>+v.toFixed(1))),depot:q.depot,charge:q.charge,...(q.pace?{pace:q.pace}:{})})
+ const t=worldTown(w),one=q=>({stops:q.stops.map(s=>({name:s.name,x:+s.x.toFixed(1),z:+s.z.toFixed(1),region:s.region})),dist:q.dist,time:q.time.map(r=>r.map(v=>+v.toFixed(1))),depot:q.depot,charge:q.charge,...(q.pace?{pace:q.pace}:{}),spread:q.spread})
  return {name:t.name,taxi:one(t.taxi),foot:one(t.foot)}
 }
 void pointOn;void sign;void floor

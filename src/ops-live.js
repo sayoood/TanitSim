@@ -14,8 +14,9 @@ import {play,cases,point,unit} from './ops-cases.js'
 import {Rng} from './ops-random.js'
 import {Walls,gapOf} from './ops-walls.js'
 export {gapOf}
-import {PLAZA,ROAD} from './ops-plan.js'
+import {PLAZA,ROAD,X0,bays,columns} from './ops-plan.js'
 const {max,min,abs,hypot,sqrt,sin,cos,atan2,PI,floor,sign,round}=Math
+const DOOR=1.71 // free height of the taxi door above the road (tools/ops-taxi.py), 3 cm for the hair
 const clamp=(v,a,b)=>max(a,min(b,v))
 export const ids={taxi:52000,bot:53000,humanoid:54000,guest:55000,actor:56000,parked:57000}
 export const bodies={taxi:{w:TAXIW,l:4.7,height:2.07},bot:{w:.575,l:.77,height:1.16}}
@@ -80,9 +81,12 @@ export class WorldMover{
   if(this.inBay(u)){u.hazard=false;u.own=u.later=true;return}
   u.path=null;u.own=false
  }
+ /** Metres to a stop for a system that is on the road without an order; 0: it stands. */
+ away(s,to){const u=this.units.get(s.id);if(!u||u.at!=='road')return 0;const T=(u.kind==='taxi'?this.town.taxi:this.town.foot).stops[to];return max(5,1.3*hypot(T.x-u.body.x,T.z-u.body.z))}
  /** In the curve between lane and parking bay there is no lane to plan from, and half in a parking space there is no room to turn out again: the taxi first ends this manoeuvre, then it takes the new order. */
  inBay(u){return u.kind==='taxi'&&u.at==='road'&&!!u.path&&(u.part==null||!!u.to?.stop&&u.path.length-u.S<9)}
- stop(s){const u=this.units.get(s.id);if(u)u.hold='stop'}
+ /** A taxi on its way to a parking space does not stop in the lane while the operator reads the next mission. */
+ stop(s){const u=this.units.get(s.id);if(u&&!(u.kind==='taxi'&&u.own&&!s.leg&&!s.event))u.hold='stop'}
  hold(s,why){const u=this.units.get(s.id);if(u){u.hazard=why==='mrc'||why==='contact';if(why==='blocked'&&u.jam){u.hold=null;u.since=u.S}else if(ASIDE.has(why)&&this.aside(u,why)){}else{u.hold=why;u.held=this.time}}}
  /** A taxi that must wait for long does not stay in the lane: it drives to the next free parking space, slowly and with hazard lights, and waits there (state of least risk, § 1d (4) StVG, R185 6.1.4). */
  aside(u,why){
@@ -172,15 +176,15 @@ export class WorldMover{
   // no answer for 40 s or a team is on the way: make the lane free
   if(u.hold&&u.kind==='taxi'&&u.at==='road'&&u.hold!=='contact'&&u.hold!=='stop'&&this.time-(u.held??0)>40){const why=u.hold;u.held=this.time;if(this.aside(u,why))return}
   // The trip ended early and somebody sits inside: first a parking space, then the door
-  if(u.kind==='taxi'){if(s.leg&&s.stage==='trip')u.aboard=s.mission?.party??1;else if(s.stage!=='trip'&&s.mission)u.aboard=0
-   if(u.aboard&&!s.leg&&!s.mission&&u.at==='stop'&&!u.path&&!u.letout)u.letout=this.time;if(u.letout)return}
+  if(u.kind==='taxi'){if(s.leg&&s.stage==='trip')u.aboard=s.mission?.party??1;else if(s.stage!=='trip'&&s.mission)u.aboard=u.seated===s.mission.id?s.mission.party??1:0
+   if(u.aboard&&!s.leg&&!s.mission&&(u.at==='stop'||u.at==='home')&&!u.path&&!u.letout)u.letout=this.time;if(u.letout)return}
   if(u.seek&&s.leg&&u.path&&u.part!=null&&!u.hold&&this.w.net.lanes[u.part].junction==null){u.retry=(u.retry??0)-dt;if(u.retry<=0){u.retry=2;if(this.free(u,s.leg.to)!=null||this.makePlace(s.leg.to)){u.path=null;u.own=false;u.retry=0}}}
   if(s.leg&&!u.path&&!u.hold){u.retry-=dt;if(u.retry<=0){this.plan(u);if(!u.path)u.retry=3}}
   // A taxi without a mission does not stay in the lane: it looks for the next free parking space.
   // The same at a stop that lies in the lane. No free space: back to the hall.
   if(u.kind==='taxi'&&!s.leg&&!u.path&&(u.at==='road'||u.at==='stop'&&this.town.taxi.stops[u.spot]?.kind==='kerb'&&b.door<.02)&&(s.state==='free'||s.state==='parking')){u.retry=(u.retry??0)-dt;if(u.retry<=0){u.retry=3;const k=this.free(u,null);if(k!=null?this.path(u,{stop:this.town.taxi.stops[k]},k):this.path(u,{bay:u.home},null))u.own=true}}
  }
- home(u){const b=u.body;Object.assign(b,{x:u.home.x,z:u.home.z,h:u.home.h,ground:u.home.y+(u.kind==='taxi'?.018:0),v:0,lane:null,path:[],loose:false,hazard:false,pitch:0});this.leave(u);u.path=null;u.leg=null;u.at='home';u.hold=null;u.hazard=false;u.off=0;u.rebirth=true}
+ home(u){const b=u.body;Object.assign(b,{x:u.home.x,z:u.home.z,h:u.home.h,ground:u.home.y+(u.kind==='taxi'?.018:0),v:0,lane:null,path:[],loose:false,hazard:false,pitch:0});this.leave(u);u.path=null;u.leg=null;u.at='home';u.hold=null;u.hazard=false;u.off=0;u.rebirth=true;u.aboard=0}
  leave(u){if(u.spot!=null){if(this.spots.get(u.kind+u.spot)===u)this.spots.delete(u.kind+u.spot);u.spot=null}}
  /** The place of a taxi: the wanted stop, or the nearest free one. */
  free(u,want){
@@ -314,8 +318,10 @@ export class WorldMover{
   if(s.leg&&!u.own&&step>0){this.c.drove(s,step);s.x=b.x;s.z=b.z;if(s.fate<=0&&!s.event&&!u.hold&&p.lane>=0&&!p.rev&&P.length-u.S>12&&net.lanes[p.lane].junction==null&&!(P.gates[u.next]&&P.S[P.gates[u.next].i]-u.S<(b.v*b.v/3+9))){s.fate=.02;this.c.meet(s)}}
   if(u.path===P&&P.length-u.S<.22&&b.v<.35){
    b.v=0;b.indicator=0;u.path=null;u.at=u.to.bay?'home':'stop';b.lane=null;b.path=[];if(this.yard===u)this.yard=null
+   // it parked without an order: the center gets the new place
+   if(u.own&&!s.leg&&(u.to.bay||u.spot!=null)){s.place=u.to.bay?this.town.taxi.depot:u.spot;s.home=!!u.to.bay;s.x=b.x;s.z=b.z}
    if(u.own){u.own=false;if(u.pull){u.hold=u.pull;u.held=this.time+1e9;u.pull=null}return}
-   if(s.leg){this.stats.trips.push([s.leg.dist,this.time-u.began,'taxi',s.leg.time]);this.arrived(u)}
+   if(s.leg){if(s.leg.from!==s.leg.to)this.stats.trips.push([s.leg.dist,this.time-u.began,'taxi',s.leg.time]);this.arrived(u)}
   }
  }
  /** Free way in metres for the exact outline of the taxi (into and out of a parking space, past cars that stand): in a tight curve the front corner swings out further than the corridor round the centre line. */
@@ -371,10 +377,10 @@ export class WorldMover{
  }
  doors(u,dt){
   const s=u.s,b=u.body,st=s.state,left=(s.until??0)-this.c.t,since=this.c.t-s.since;let want=0
-  if(u.at==='stop'&&b.v===0){if(st==='boarding'||st==='leaving')want=since>1.2&&left>4?1:0;const G=this.guests.get(s.id);if(G?.phase==='in'||G?.phase==='out'&&this.time-G.since<25&&G.list.some(a=>boxGap(b.x,b.z,b.h,b.l,b.w,a)<.12))want=1;if(st==='asks'&&s.event&&['belt','door'].includes(s.event.k))want=s.event.k==='door'?.6:0;if(u.letout)want=u.aboard?1:0}
+  if((u.at==='stop'||u.at==='home'&&!u.path)&&b.v===0){if(st==='boarding'||st==='leaving')want=since>1.2&&left>4?1:0;const G=this.guests.get(s.id);if(G?.phase==='in'||G?.phase==='out'&&this.time-G.since<25&&G.list.some(a=>boxGap(b.x,b.z,b.h,b.l,b.w,a)<.12))want=1;if(st==='asks'&&s.event&&['belt','door'].includes(s.event.k))want=s.event.k==='door'?.6:0;if(u.letout)want=u.aboard?1:0}
   if(st==='contact'||st==='team')want=0
   // Exit warning: the door waits for a bicycle or scooter (R185 6.2, rule "door")
-  if(want>b.door&&b.door<.05&&!this.lane(u)&&u.kind==='taxi')want=b.door
+  if(want>b.door&&b.door<.05&&u.at==='stop'&&!this.lane(u)&&u.kind==='taxi')want=b.door
   b.door+=clamp(want-b.door,-dt/2.2,dt/2.2)
  }
  // ------------------------------------------------------------ bots and humanoids
@@ -439,7 +445,7 @@ export class WorldMover{
   if(u.wait>40&&!s.event&&s.leg){u.wait=-60;this.stats.stuck++;(this.stats.where??=[]).push([s.id,b.x|0,(-9000-b.z)|0,'way']);s.resume='travel';u.jam=true;u.tries=abs(u.S-(u.tryS??-99))<6?(u.tries??0)+1:1;u.tryS=u.S;if(u.tries>3){u.tries=0;u.jam=false;this.stats.fetched=(this.stats.fetched??0)+1;this.c.fetch(s,'Stands stuck, brought back by the service team')}else this.c.happen(s,'blocked')}
   const e=P.L[p.i];if(e>=0)u.foot={e,m:null}
   if(s.leg&&step>0){this.c.drove(s,step);s.x=b.x;s.z=b.z;if(s.fate<=0&&!s.event&&!u.hold&&!on&&rest>4){s.fate=.004;this.c.meet(s)}}
-  if(rest<.06&&u.path===P){b.v=0;b.moving=false;u.path=null;u.at=u.goalTo===this.town.foot.depot?'home':'stop';u.foot=u.at==='stop'?{e:u.goal.e,m:proj(this.O.foot.edges[u.goal.e],b.x,b.z).m}:null;if(u.at==='home')b.h=u.home.h;if(s.leg){this.stats.trips.push([s.leg.dist,this.time-u.began,u.kind,s.leg.time]);this.arrived(u)}}
+  if(rest<.06&&u.path===P){b.v=0;b.moving=false;u.path=null;u.at=u.goalTo===this.town.foot.depot?'home':'stop';u.foot=u.at==='stop'?{e:u.goal.e,m:proj(this.O.foot.edges[u.goal.e],b.x,b.z).m}:null;if(u.at==='home')b.h=u.home.h;if(s.leg){if(s.leg.from!==s.leg.to)this.stats.trips.push([s.leg.dist,this.time-u.began,u.kind,s.leg.time]);this.arrived(u)}}
   else if(u.foot){const q=proj(this.O.foot.edges[u.foot.e],b.x,b.z);u.foot.m=q.m}
  }
  /** How far left and right the robot may stand here and on the next metre, so that it gets past all solid things. Worked out for 50 m at a time. */
@@ -566,21 +572,35 @@ export class WorldMover{
    if(this.time>(a.until??1e9)&&!this.seen(a)||this.time>(a.until??1e9)+60){this.actors.splice(i,1);for(const l of [sim.people,sim.cars]){const k=l.indexOf(a);if(k>=0)l.splice(k,1)}}}
   for(const u of this.units.values()){if(u.kind==='humanoid')continue;this.guest(u,dt)}
  }
+ /** The place beside the taxi in its charging bay, and the way from there to the pavement in front of the hall: [x,z] each. */
+ bayStop(u){
+  if(u.bay)return u.bay
+  const o=this.origin,h=u.home.h,side=columns.map(x=>(X0+x-u.home.x+o.x)*cos(h)).find(q=>q>1.2&&q<2.2),w=side?(.98+side-.17)/2:1.7,X=u.home.x+cos(h)*w,Z=u.home.z+sin(h)*w,at=(x,y)=>[o.x+x,o.z-y],x=X-o.x,row=bays.filter(b=>b.row==='B'),way=[[X,Z]]
+  // the row at the south lane: through the nearest gap of the other row, between two chargers
+  let gap=x;if(o.z-u.home.z<1111){gap=row.map(b=>b.x-1.7).filter(q=>!columns.some(c=>abs(X0+c-q)<.7)).reduce((p,q)=>abs(q-x)<abs(p-x)?q:p);way.push(at(x,1109.4),at(gap,1109.4))}
+  way.push(at(gap,1121),at(gap,1128.6))
+  return u.bay={kind:'yard',name:'Operation center',x:u.home.x,z:u.home.z,y:u.home.y,h,w,way,door:k=>[at(X0+(k-1)*.8,1128.9),at(X0+(k-1)*.8,PLAZA.y1-.6)]}
+ }
  nearFoot(a){const q=near(this.O.foot,a.x,a.z),e=this.O.foot.edges[q.e];return onPath(e,q.m)}
  seen(a){return this.focus?hypot(a.x-this.focus.x,a.z-this.focus.z)<70:false}
  /** The person of a mission: waits at the stop, gets in, rides, gets out; for a bot it loads or takes the goods. */
  guest(u,dt){
   const s=u.s,m=s.mission,b=u.body,taxi=u.kind==='taxi',sim=this.sim,st=s.state;let g=this.guests.get(s.id)
+  // where the ride starts or ends: a stop of the town, or the charging bay in the yard for visitors of the operation center
+  const stop=!taxi?null:m&&(s.stage==='trip'?m.to:m.from)===this.town.taxi.depot||!m&&u.at==='home'?this.bayStop(u):u.to?.stop
   const add=(x,z,y,h)=>{const n=max(1,taxi?m?.party??(u.aboard||1):1)
    // the whole group (a row, .75 m from one to the next) stands clear of robots; if no place is clear, the widest one
-   if(st!=='leaving'&&!u.letout){let best=0,far=-1;for(const q of [0,1.4,-1.4,2.6,-2.6,3.8,-3.8]){let D=9;const Q=taxi&&u.to?.stop;for(let k=0;k<min(3,n);k++){const X=x+sin(h)*(q+k*.75-.3),Z=z-cos(h)*(q+k*.75-.3);if(this.walls.gap(X,Z,h,.5,.5,y)<.08||Q&&this.walls.line(X,Z,Q.x+cos(h)*1.45,Q.z+sin(h)*1.45,y)<0)D=0}
+   if(st!=='leaving'&&!u.letout){let best=0,far=-1;for(const q of [0,1.4,-1.4,2.6,-2.6,3.8,-3.8]){let D=9;const Q=taxi&&stop;for(let k=0;k<min(3,n);k++){const X=x+sin(h)*(q+k*.75-.3),Z=z-cos(h)*(q+k*.75-.3);if(this.walls.gap(X,Z,h,.5,.5,y)<.08||Q&&this.walls.line(X,Z,Q.x+cos(h)*1.45,Q.z+sin(h)*1.45,y)<0)D=0}
     for(const o of this.units.values())if(o.kind!=='taxi'&&o.at!=='home')for(let k=0;k<min(3,n);k++)D=min(D,hypot(o.body.x-x-sin(h)*(q+k*.75-.3),o.body.z-z+cos(h)*(q+k*.75-.3)));if(D>far){far=D;best=q}if(D>1.3)break}x+=sin(h)*best;z-=cos(h)*best}
    g={list:[],m:m?.id,phase:'wait'};for(let k=0;k<min(3,n);k++){const a=this.person(ids.guest+(this.guestN=(this.guestN??0)+1)%900);if(taxi&&k===0||!taxi)while((byKey.get(a.avatar)?.age??30)<16){const q=this.person(ids.guest+(this.guestN=(this.guestN+1))%900);Object.assign(a,q)}
     // no twins in one group; the guests who get out are the ones who got in
     for(let i=0;i<9&&g.list.some(q=>q.avatar===a.avatar);i++)Object.assign(a,this.person(ids.guest+(this.guestN=(this.guestN+1))%900));const same=st==='leaving'||u.letout?u.riders?.[k]:null;if(same){const c=byKey.get(same);Object.assign(a,{avatar:c.key,style:c.style,height:c.height})}
     Object.assign(a,{pinned:true,scripted:true,opsTown:true,ghost:true,x:x+cos(h)*.0+sin(h)*(k*.75-.3),z:z-cos(h)*(k*.75-.3),h:wrap(h-PI/2),ground:y,guestOf:s.id});sim.people.push(a);g.list.push(a)}this.guests.set(s.id,g);return g}
-  const drop=()=>{if(!g)return;for(const a of g.list){const i=sim.people.indexOf(a);if(i>=0)sim.people.splice(i,1)}this.guests.delete(s.id);g=null}
-  const walkers=()=>{if(!g)return;for(const a of g.list){const i=sim.people.indexOf(a);if(i<0)continue;const q=near(this.w.net.foot,a.x,a.z),e=this.w.net.foot.edges[q.e];if(!e||e.cross){sim.people.splice(i,1);continue}const dir=draw(sim.site)<.5?1:-1;Object.assign(a,{edge:q.e,m:q.m,dir,off:q.d*dir,scripted:false,pinned:false,guestOf:null,opsTown:false,opsOut:true,ghost:false,goal:a.h})}this.guests.delete(s.id);g=null}
+  const drop=()=>{if(!g)return;for(const a of g.list){a.duckTo=0;const i=sim.people.indexOf(a);if(i>=0)sim.people.splice(i,1)}this.guests.delete(s.id);g=null}
+  const walkers=()=>{if(!g)return
+   // in the yard: along the bays to the door of the hall
+   if(g.stop?.kind==='yard'){const V=u.visitors??=[],w=g.stop.way;g.list.forEach((a,k)=>{if(a.inside)return;a.way=[...a.way?.length===w.length?[]:w,...g.stop.door(k)];a.end=this.time+240;a.ghost=false;a.duckTo=0;a.guestOf=null;V.push(a)});this.guests.delete(s.id);g=null;return}
+   for(const a of g.list){const i=sim.people.indexOf(a);if(i<0)continue;const q=near(this.w.net.foot,a.x,a.z),e=this.w.net.foot.edges[q.e];if(!e||e.cross){sim.people.splice(i,1);continue}const dir=draw(sim.site)<.5?1:-1;Object.assign(a,{edge:q.e,m:q.m,dir,off:q.d*dir,scripted:false,pinned:true,guestOf:null,opsTown:false,opsOut:true,ghost:false,goal:a.h,duckTo:0,leftAt:this.time})}this.guests.delete(s.id);g=null}
   // a shoulder needs room too: no turn into a robot that stands beside the person
   const turn=(a,h)=>{for(const o of this.units.values()){if(o.kind==='taxi'||o.at==='home'||abs(o.body.x-a.x)>1.2||abs(o.body.z-a.z)>1.2)continue;const c=o.body,g=boxGap(c.x,c.z,c.h,c.l,c.w,{...a,h});if(g<.02&&g<boxGap(c.x,c.z,c.h,c.l,c.w,a)-1e-6)return}a.h=h}
   const to=(a,x,z,y,v)=>{const dx=x-a.x,dz=z-a.z,D=hypot(dx,dz);if(D<.06){this.pose(a,a.x,a.z,y,0,dt);return true}turn(a,wrap((a.h??0)+clamp(wrap(atan2(dx,-dz)-(a.h??0)),-5*dt,5*dt)));for(const o of this.units.values()){if(o.kind==='taxi'||o.at==='home')continue;const X=o.body.x-a.x,Z=o.body.z-a.z,f=(X*dx+Z*dz)/D;if(X*X+Z*Z<1.7&&X*X+Z*Z>.3&&f>.05&&abs(X*dz-Z*dx)/D<.75&&f<D+.3){this.pose(a,a.x,a.z,y,0,dt);return false}}
@@ -592,24 +612,33 @@ export class WorldMover{
    for(const o of sim.cars){if(o===b||abs(o.x-X)>7||abs(o.z-Z)>7)continue;const g=boxGap(o.x,o.z,o.h??0,o.l??4.6,o.w??1.9,{...a,x:X,z:Z});if(g<.05&&g<boxGap(o.x,o.z,o.h??0,o.l??4.6,o.w??1.9,a)){this.pose(a,a.x,a.z,y,0,dt);return false}}
    this.pose(a,X,Z,y,v,dt);return false}
   if(taxi){
-   b.seats=g?.phase==='out'?0:u.aboard||0
+   b.seats=g?.phase==='out'?g.list.filter(a=>!a.stoodUp).length:g?.phase==='in'?g.list.filter(a=>a.inside).length:u.aboard||0
    if(u.letout&&this.time-u.letout>60){u.letout=null;u.aboard=0}
-   const pick=m&&s.stage==='toStart'&&(st==='toStart'||st==='boarding'||st==='confirm')&&u.to?.stop
-   if(pick&&g?.phase==='wait'&&g.stop&&g.stop!==u.to.stop)drop()
-   if(pick&&!g){const q=u.to.stop,p=this.w.net.along(this.w.net.lanes[q.lane],q.m-.2,q.d+(q.kind==='kerb'?2.25:2.55));add(p.x,p.z,q.y+.15,p.h).stop=q}
+   const pick=m&&s.stage==='toStart'&&(st==='toStart'||st==='boarding'||st==='confirm')&&stop,yard=stop?.kind==='yard'
+   if(u.letout&&!u.aboard&&b.door<.05)u.letout=null
+   // visitors on their way from the taxi to the door of the hall
+   for(const a of [...u.visitors??[]])if(!a.way.length||this.time>a.end||to(a,...a.way[0],a.ground,1.25)&&(a.way.shift(),!a.way.length)){u.visitors.splice(u.visitors.indexOf(a),1);const i=sim.people.indexOf(a);if(i>=0)sim.people.splice(i,1)}
+   if(pick&&g?.phase==='wait'&&g.stop&&g.stop!==stop)drop()
+   // one group for each mission: who sits inside does not stand at the stop again
+   if(pick&&!g&&u.seated!==m.id&&yard){const p=u.at==='home'&&!u.path?stop.way[0]:stop.way.at(-1);g=add(p[0],p[1],stop.y,u.home.h);g.stop=stop;if(p!==stop.way[0])for(const a of g.list)a.way=stop.way.toReversed()}
+   else if(pick&&!g&&u.seated!==m.id){const q=stop,p=this.w.net.along(this.w.net.lanes[q.lane],q.m-.2,q.d+(q.kind==='kerb'?2.25:2.55));add(p.x,p.z,q.y+.15,p.h).stop=q}
    if(g&&g.m!==m?.id&&g.phase==='wait'){walkers();return}
    if(!g){
-    if((st==='leaving'&&m||u.letout&&u.aboard)&&b.door>.9){const h=b.h;g=add(b.x+cos(h)*.7,b.z+sin(h)*.7,b.ground+.25,h);g.phase='out';g.fresh=true;g.since=this.time;g.at={x:b.x,z:b.z,h,y:b.ground};g.list.forEach((a,k)=>{a.x=b.x+cos(h)*.6;a.z=b.z+sin(h)*.6;a.h=wrap(h+PI/2);a.late=k*1.3})}
+    if((st==='leaving'&&m&&u.gone!==m.id||u.letout&&u.aboard)&&b.door>.9){const h=b.h;g=add(b.x+cos(h)*.7,b.z+sin(h)*.7,b.ground+.25,h);g.phase='out';g.fresh=true;g.since=this.time;g.at={x:b.x,z:b.z,h,y:b.ground};g.list.forEach((a,k)=>{a.x=b.x+cos(h)*.35;a.z=b.z+sin(h)*.35;a.h=wrap(h+PI/2);a.late=(g.list.length-1-k)*1.5;const i=sim.people.indexOf(a);if(i>=0)sim.people.splice(i,1)})}
     return}
-   if(g.phase==='wait'&&st==='boarding'&&b.door>.85){g.phase='in';g.since=this.time}
-   if(g.phase==='in'&&this.time-g.since>30){u.riders=b.riders=g.list.map(a=>a.avatar);drop();return}
-   if(g.phase==='in'){let all=true;g.list.forEach((a,k)=>{if(a.inside)return;all=false;a.late=(a.late??k*1.4)-dt;if(a.late>0)return;const h=b.h,near=hypot(a.x-b.x,a.z-b.z)<1.35;if(!a.gate){if(to(a,b.x+cos(h)*1.45,b.z+sin(h)*1.45,a.ground,1.15))a.gate=true}else if(to(a,b.x+cos(h)*.35,b.z+sin(h)*.35,near?b.ground+.3:a.ground,.8)){a.inside=true;const i=sim.people.indexOf(a);if(i>=0)sim.people.splice(i,1)}});if(all){u.riders=b.riders=g.list.map(a=>a.avatar);drop()}}
+   if(g.phase==='wait'&&st==='boarding'&&b.door>.85){g.phase='in';g.since=this.time;u.riders=b.riders=g.list.map(a=>a.avatar)}
+   if(g.phase==='in'&&this.time-g.since>(yard?90:30)){u.seated=g.m;drop();return}
+   if(g.phase==='in'){let all=true;g.list.forEach((a,k)=>{if(a.inside)return;all=false;a.late=(a.late??k*1.4)-dt;if(a.late>0)return;a.ghost=!a.way?.length;if(a.way?.length){if(to(a,...a.way[0],a.ground,1.3))a.way.shift();return}const h=b.h,near=hypot(a.x-b.x,a.z-b.z)<1.35;if(!a.gate){if(to(a,b.x+cos(h)*1.45,b.z+sin(h)*1.45,a.ground,1.15))a.gate=true}else if(to(a,b.x+cos(h)*.35,b.z+sin(h)*.35,near?b.ground+.3:a.ground,.8)){a.inside=true;a.duckTo=0;const i=sim.people.indexOf(a);if(i>=0)sim.people.splice(i,1)}});if(all){u.seated=g.m;drop()}}
    if(g?.phase==='wait')for(const a of g.list){const d=wrap(atan2(b.x-a.x,-(b.z-a.z))-a.h);if(hypot(b.x-a.x,b.z-a.z)<30)turn(a,wrap(a.h+clamp(d,-1.5*dt,1.5*dt)));a.v=0}
-   if(g?.phase==='out'&&this.time-g.since>45&&!u.letout){walkers();return}
+   // out for good: they walk on, in the yard to the door of the hall
+   const done=()=>{u.aboard=0;u.gone=g.m;walkers()}
+   if(g?.phase==='out'&&this.time-g.since>45&&!u.letout){done();return}
    // the places of the guests who got out belong to the street: the taxi may leave before everybody stands there
-   if(g?.phase==='out'){let all=true;const G=g.at,h=G.h,q=g.stop??=u.to?.stop??{},side=q.kind==='kerb'?2.2:2.6;if(u.shift==null||g.fresh){g.fresh=false;u.shift=0;for(const q of [0,1.3,-1.3,2.4,-2.4]){const X=G.x+cos(h)*side+sin(h)*q,Z=G.z+sin(h)*side-cos(h)*q;if(g.list.some((_,k)=>{const w=q+(k-.6)*.8,A=G.x+cos(h)*side+sin(h)*w,B=G.z+sin(h)*side-cos(h)*w;return this.walls.gap(A,B,h,.5,.5,G.y)<.08||this.walls.line(G.x+cos(h)*1.45,G.z+sin(h)*1.45,A,B,G.y)<0}))continue;if(![...this.units.values()].some(o=>o.kind!=='taxi'&&hypot(o.body.x-X,o.body.z-Z)<1.25)){u.shift=q;break}}}
-    g.list.forEach((a,k)=>{if((a.late-=dt)>0){all=false;return}const w=u.shift+(k-.6)*.8;if(!to(a,G.x+cos(h)*side+sin(h)*w,G.z+sin(h)*side-cos(h)*w,hypot(a.x-G.x,a.z-G.z)<1.4?G.y+.25:(q.y??G.y)+.15,1.05))all=false});if(all&&u.letout){if(u.aboard)u.aboard=0;else if(b.door<.05){u.letout=null;walkers()}}else if(all&&b.door<.1||st!=='leaving'&&all)walkers()}
+   if(g?.phase==='out'){let all=true;const G=g.at,h=G.h,q=g.stop??=stop??{},side=q.kind==='yard'?q.w:q.kind==='kerb'?2.2:2.6;if(u.shift==null||g.fresh){g.fresh=false;u.shift=0;for(const q of [0,1.3,-1.3,2.4,-2.4]){const X=G.x+cos(h)*side+sin(h)*q,Z=G.z+sin(h)*side-cos(h)*q;if(g.list.some((_,k)=>{const w=q+(k-.6)*.8,A=G.x+cos(h)*side+sin(h)*w,B=G.z+sin(h)*side-cos(h)*w;return this.walls.gap(A,B,h,.5,.5,G.y)<.08||this.walls.line(G.x+cos(h)*1.45,G.z+sin(h)*1.45,A,B,G.y)<0}))continue;if(![...this.units.values()].some(o=>o.kind!=='taxi'&&hypot(o.body.x-X,o.body.z-Z)<1.25)){u.shift=q;break}}}
+    g.list.forEach((a,k)=>{if((a.late-=dt)>0){all=false;return}if(!a.stoodUp){a.stoodUp=true;sim.people.push(a)}const w=u.shift+(k-.6)*.8;if(!to(a,G.x+cos(h)*side+sin(h)*w,G.z+sin(h)*side-cos(h)*w,hypot(a.x-G.x,a.z-G.z)<1.4?G.y+.25:(q.y??G.y)+(q.kind==='yard'?0:.15),1.05))all=false});if(all)done()}
    if(g&&(s.locked||st==='workshop')&&g.phase!=='out')drop()
+   // the door is lower than a person: duckTo is the free height above the feet, the picture lets the person duck
+   if(g&&g.phase!=='wait'){const B=g.at??b;for(const a of g.list){const X=a.x-B.x,Z=a.z-B.z,w=abs(X*cos(B.h)+Z*sin(B.h)),l=abs(X*sin(B.h)-Z*cos(B.h)),k=clamp((1.95-w)/.5,0,1)*clamp((1.3-l)/.4,0,1),t=(a.height??1.75)+.04;a.duckTo=k?t+((g.at?B.y:b.ground)+DOOR-(a.ground??b.ground)-t)*k*k*(3-2*k):0}}
   }else{
    if((st==='loading'||st==='handover')&&!g&&m){
     // the guest stands beside the bot, where nobody else stands, and never on the road
@@ -624,6 +653,8 @@ export class WorldMover{
   const cfg=this.c.config,net=this.w.net;this.sim=sim
   this.samples??=net.samples.filter(p=>this.inside(p.x,p.z)&&!p.lane.road.quiet);this.walkEdges??=net.foot.edges.filter(e=>!e.cross&&e.length>8&&this.inside(e.pts[0][0],e.pts[0][1]))
   for(let i=sim.cars.length-1;i>=0;i--){const c=sim.cars[i];if(!c.opsTown||c.opsActor||c.parked)continue;c.stands=(c.v??0)<.15?(c.stands??0)+1:0;if(!this.inside(c.x,c.z,160)||c.stands>150&&!this.seen(c))sim.cars.splice(i,1)}
+  // guests who got out stay a minute, and as long as somebody looks at them; then they are walkers like all others
+  for(const p of sim.people)if(p.opsOut&&p.pinned&&this.time>p.leftAt+60&&!this.seen(p))p.pinned=false
   let n=sim.cars.filter(c=>c.opsTown&&!c.opsActor&&!c.parked).length
   for(let k=0;k<(first?cfg.traffic*6:3)&&n<cfg.traffic;k++){const p=this.samples[floor(draw(sim.site)*this.samples.length)];if(!first&&this.seen(p)||sim.cars.some(c=>!c.parked&&hypot(c.x-p.x,c.z-p.z)<14))continue;if(addCar(sim,p.lane,p.m,{pinned:true,opsTown:true})){
    // no buses and trucks: the town traffic does not know how far they swing out in the narrow corners

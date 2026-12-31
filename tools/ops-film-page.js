@@ -7,7 +7,7 @@ import {analyse,clock} from '/src/ops-incident.js'
 import {SHOTS,RUNS} from '/tools/ops-film-shots.js'
 import {filmList} from '/tools/ops-film-list.js'
 const mint='#3ff0c2',white='#f4faf8',grey='#c3d0cf',soft='#8fa6a2',red='#f2564a',amber='#f0b13c'
-const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),ease=x=>{x=clamp(x);return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t,turn=a=>Math.atan2(Math.sin(a),Math.cos(a))
+const PI=Math.PI,clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),ease=x=>{x=clamp(x);return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t,turn=a=>Math.atan2(Math.sin(a),Math.cos(a))
 let W,H,u,out,g,enc,chunks=[],err,shot,k,fps,time,held,data={},scene,canvas,now=null,list=[]
 const to64=b=>{let s='';for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode(...b.subarray(i,i+32768));return btoa(s)}
 const face="'Segoe UI Variable Display','Segoe UI',sans-serif",font=(w,px)=>w+' '+Math.round(px*u)+'px '+face
@@ -45,11 +45,24 @@ async function world(key,at,cam,{hour=null,labels=null,quality}={}){
 const labelCanvas=document.createElement('canvas')
 /** A way between hall views: keys [{x,y,z,h,tilt,fov}], q 0..1, soft at both ends. */
 const between=(a,b,q)=>{const e=ease(q),o={};for(const n of ['x','y','z','tilt','fov'])o[n]=mix(a[n],b[n],e);o.h=a.h+turn(b.h-a.h)*e;return o}
-/** Camera on a circle round a system. */
-const round=(id,{yaw=0,dist=9,up=2.2,look=1,fov=42,side=0}={})=>s=>{const b=s.unit(id).body,h=b.h+yaw,y0=b.ground??0,x=b.x-Math.sin(h)*dist+Math.cos(h)*side,z=b.z+Math.cos(h)*dist+Math.sin(h)*side,dx=b.x-x,dz=b.z-z,D=Math.hypot(dx,dz);return {x,y:y0+up,z,h:Math.atan2(dx,-dz),tilt:-Math.atan2(up-look,D)*180/Math.PI,fov,focus:{x:b.x,z:b.z}}}
+/** The side with the freest view of a system from second t0 on: no wall, post, tree, car or person between the camera and the system. yaws: the best first. */
+function free(run,id,t0,secs,{dist=4,up=1.4,yaws=[PI-.6,PI+.6,PI-.95,PI+.95,.6,-.6,PI-.25,PI+.25],turn=0}={}){
+ const key='free'+id+t0;if(api.keep[key]!=null)return api.keep[key]
+ const T=data.track[run],W=scene.live.mover.walls,parked=scene.sim.cars.filter(c=>c.parked);let best=yaws[0],low=1e9
+ yaws.forEach((yaw,i)=>{let bad=i*.35;for(let t=0;t<=secs;t+=.5){const q=T[Math.round((t0+t)*2)];if(!q)break;const [x,z,h]=q.u[id],y=scene.unit(id).body.ground??0,a=h+yaw+turn*t,X=x-Math.sin(a)*dist,Z=z+Math.cos(a)*dist,L=dist
+   // distance of a thing from the line of sight; the system itself stands at its end
+   const near=(px,pz,r)=>{const f=((px-X)*(x-X)+(pz-Z)*(z-Z))/L,d=Math.abs((px-X)*(z-Z)-(pz-Z)*(x-X))/L;return f>-r&&f<L-.5&&d<r||Math.hypot(px-X,pz-Z)<r+.5}
+   if(W.gap(X,Z,a,.6,.6,y)<.12)bad+=3;else if(W.line(X,Z,x-(x-X)/L*.7,z-(z-Z)/L*.7,y)<.1)bad+=1
+   for(let k=0;k<q.p.length;k+=2)if((Math.abs(q.p[k]-x)>.3||Math.abs(q.p[k+1]-z)>.3)&&near(q.p[k],q.p[k+1],.55))bad+=1
+   for(let k=0;k<q.c.length;k+=2)if((Math.abs(q.c[k]-x)>.3||Math.abs(q.c[k+1]-z)>.3)&&near(q.c[k],q.c[k+1],1.5))bad+=up>2.6?.4:1
+   for(const c of parked)if(Math.abs(c.x-x)<L+3&&Math.abs(c.z-z)<L+3&&near(c.x,c.z,1.5))bad+=up>2.6?.4:1}
+  if(bad<low){low=bad;best=yaw}})
+ console.log('view',id,t0,'yaw',best.toFixed(2),'blocked',low.toFixed(1));return api.keep[key]=best}
+/** Camera on a circle round a system. aim: turns the camera, so that the system is not in the middle */
+const round=(id,{yaw=0,dist=9,up=2.2,look=1,fov=42,side=0,aim=0}={})=>s=>{const b=s.unit(id).body,h=b.h+yaw,y0=b.ground??0,x=b.x-Math.sin(h)*dist+Math.cos(h)*side,z=b.z+Math.cos(h)*dist+Math.sin(h)*side,dx=b.x-x,dz=b.z-z,D=Math.hypot(dx,dz);return {x,y:y0+up,z,h:Math.atan2(dx,-dz)+aim,tilt:-Math.atan2(up-look,D)*180/Math.PI,fov,focus:{x:b.x,z:b.z}}}
 /** Camera at a fixed place in the world that looks at a system. */
 const stand=(id,x,z,up,{fov=40,look=1}={})=>s=>{const b=s.unit(id).body,y0=b.ground??0,dx=b.x-x,dz=b.z-z,D=Math.hypot(dx,dz);return {x,y:y0+up,z,h:Math.atan2(dx,-dz),tilt:-Math.atan2(up-look,D)*180/Math.PI,fov,focus:{x:b.x,z:b.z}}}
-const api={text,width,wrap,para,box,line,dot,tag,world,between,round,stand,places,ease,mix,clamp,mint,white,grey,soft,red,amber,ink,drawReplay,analyse,clock,get data(){return data},get g(){return g},get u(){return u},get scene(){return scene},full(b,a=1){g.save();g.globalAlpha*=a;g.drawImage(b,0,0);g.restore()},keep:{}}
+const api={free,text,width,wrap,para,box,line,dot,tag,world,between,round,stand,places,ease,mix,clamp,mint,white,grey,soft,red,amber,ink,drawReplay,analyse,clock,get data(){return data},get g(){return g},get u(){return u},get scene(){return scene},full(b,a=1){g.save();g.globalAlpha*=a;g.drawImage(b,0,0);g.restore()},keep:{}}
 async function draw(){
  const s=shot,t=time;g.fillStyle='#070c0c';g.fillRect(0,0,W,H);g.save();await s.draw(t,api,s.secs);g.restore()
  const a=ease((t-.2)/.5)*ease((s.secs-.1-t)/.35);if(s.title&&a>0&&!globalThis.plain){g.save();g.globalAlpha=a;const y=s.over===false?116:930;if(s.over!==false){const q=g.createLinearGradient(0,H*.70,0,H);q.addColorStop(0,'rgba(4,10,9,0)');q.addColorStop(1,'rgba(4,10,9,.92)');g.fillStyle=q;g.fillRect(0,H*.70,W,H*.3)}text(s.title,84,y,56,{w:650,spacing:-.8,fit:1750});if(s.note)para(s.note,84,y+52,29,1740,{c:grey,lead:1.32});g.restore()}
@@ -58,7 +71,7 @@ async function draw(){
 }
 globalThis.film={
  /** The list of moments of a run, for ops-film-shots.js. */
- async list(key,minutes){now=null;const s=await run(key,0),L=filmList(s);watch=L.look;try{await run(key,minutes*60)}finally{watch=null}return L.rows},
+ async list(key,minutes){now=null;const s=await run(key,0),L=filmList(s);watch=L.look;try{await run(key,minutes*60)}finally{watch=null}return {rows:L.rows,track:L.track}},
  async init(w,h,f,d,film='fleet',quality='Ultra'){
   list=SHOTS[film];
   W=w;H=h;u=W/1920;fps=f;data=d;out=new OffscreenCanvas(W,H);g=out.getContext('2d',{alpha:false});canvas=document.createElement('canvas');canvas.style.cssText=`position:fixed;left:0;top:0;width:${W}px;height:${H}px`;document.body.replaceChildren(canvas)

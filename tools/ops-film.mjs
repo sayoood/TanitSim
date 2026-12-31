@@ -22,7 +22,7 @@ try{
  await p.goto(`http://127.0.0.1:${server.address().port}/tools/ops-film.html`);await p.waitForFunction(()=>globalThis.film,null,{timeout:120000})
  const shots=await p.evaluate(a=>film.init(...a),[W,H,fps,JSON.parse(readFileSync(dataFile,'utf8')),film,arg('quality','Ultra')])
  if(arg('plain',''))await p.evaluate(()=>{globalThis.plain=true})
- if(arg('list','')){const D=JSON.parse(readFileSync(dataFile,'utf8'));D.scout={};for(const q of arg('list').split(',')){const [key,min]=q.split(':');D.scout[key]=await p.evaluate(a=>film.list(...a),[key,+min]);console.log(key,D.scout[key].length,'moments')}writeFileSync(dataFile,JSON.stringify(D))}
+ if(arg('list','')){const D=JSON.parse(readFileSync(dataFile,'utf8'));D.scout={};D.track={};for(const q of arg('list').split(',')){const [key,min]=q.split(':');const L=await p.evaluate(a=>film.list(...a),[key,+min]);D.scout[key]=L.rows;D.track[key]=L.track;console.log(key,D.scout[key].length,'moments')}writeFileSync(dataFile,JSON.stringify(D))}
  else for(const s of shots.filter(s=>!only||only.split(',').includes(s.id))){
   const t0=Date.now(),n=Math.round(s.secs*fps);await p.evaluate(id=>film.start(id),s.id)
   if(still){for(const t of still.split('/'))writeFileSync(path.join(out,s.id+'-'+t+'.jpg'),Buffer.from(await p.evaluate(t=>film.still(t),+t*s.secs),'base64'));console.log(s.id,'stills',((Date.now()-t0)/1000).toFixed(0)+' s');continue}

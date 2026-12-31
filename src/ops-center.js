@@ -162,9 +162,10 @@ export class Center{
  }
  stage(s,stage,to){
   const T=kindTown(this.town,s.kind);s.stage=stage;this.set(s,stage)
-  const dist=T.dist[s.place][to],v=this.versions[s.version]
+  // in the world a system can be under way although no order moves it, for example to a parking space: then it first has to come back
+  const dist=T.dist[s.place][to]||(this.mover.away?.(s,to)??0),v=this.versions[s.version]
   if(!dist){this.on_arrive(s,true);return}
-  s.leg={from:s.place,to,dist,done:0,time:T.time[s.place][to]*(T.pace?.[s.kind]??1)*this.slow(s)*this.rng.travel.lognormal(1,.1),start:this.t};this.travel(s);void v
+  s.leg={from:s.place,to,dist,done:0,time:(T.time[s.place][to]||dist/(s.kind==='taxi'?5:1.2))*(T.pace?.[s.kind]??1)*this.slow(s)*this.rng.travel.lognormal(1,T.spread??.1),start:this.t};this.travel(s);void v
  }
  slow(s){const w=this.weather.kind,r=this.versions[s.version].rules;return (w==='rain'?1+(1-r.wet)*.8+.05:w==='snow'?1.45:w==='fog'?1.25:1)*(s.degraded?1.25:1)*this.versions[s.version].pace}
  travel(s){s.moving=1;s.moved=this.t;this.mover.go(s)}

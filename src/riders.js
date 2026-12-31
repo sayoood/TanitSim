@@ -79,6 +79,24 @@ function rigger(p,tmpl){
 }
 const NAMES=['pelvis','spine','spine1','spine2','neck','head','clavL','armL','foreL','handL','thumbL','idxL','fingL','clavR','armR','foreR','handR','thumbR','idxR','fingR','thighL','calfL','footL','toeL','thighR','calfR','footR','toeR']
 export {pose as ride}
+/** A walking person goes under something low: a.duckTo is the free height above the feet (0: nothing there). Hips and knees bend only as much as needed; the feet stay where the walk puts them. */
+export function duck(p,a){
+ const ud=p.userData;ud.duckFor=a;if(ud.duckPost)return
+ const X=new T.Vector3(1,0,0),turn=new T.Quaternion(),was=[],feet={L:new T.Vector3(),R:new T.Vector3()},flat={L:new T.Quaternion(),R:new T.Quaternion()},WQ=[],WP=[],arms={L:new T.Quaternion(),R:new T.Quaternion()},from=new T.Vector3();let ix=null
+ ud.post=ud.duckPost=({list,info,S})=>{
+  const low=ud.duckFor.duckTo;if(!low)return
+  if(!ix){ix={};list.forEach((b,i)=>{ix[b.name]=i;WQ.push(new T.Quaternion());WP.push(new T.Vector3());was.push(new T.Quaternion())})}
+  const par=info.parent,pel=list[ix.pelvis],TOP=.215;fkAll(list,par,WQ,WP);if(WP[ix.head].y+TOP<=low)return
+  list.forEach((b,i)=>was[i].copy(b.quaternion));from.copy(pel.position);for(const s of ['L','R']){feet[s].copy(WP[ix['foot'+s]]);flat[s].copy(WQ[ix['foot'+s]]);arms[s].copy(WQ[ix['arm'+s]])}
+  const local=(b,q)=>{list[b].quaternion.copy(WQ[par[b]]).invert().multiply(q);fkFrom(list,par,WQ,WP,b)},tilt=(n,x)=>{const b=ix[n];turn.setFromAxisAngle(X,x);local(b,turn.multiply(WQ[b]).clone())}
+  const bend=q=>{const lean=1.12*q;list.forEach((b,i)=>b.quaternion.copy(was[i]));pel.position.set(from.x,from.y-.30*S*q,from.z+.20*sin(lean));pel.quaternion.premultiply(turn.setFromAxisAngle(X,-lean*.62));fkAll(list,par,WQ,WP);tilt('spine1',-lean*.38);tilt('neck',lean*.5);return WP[ix.head].y+TOP}
+  let lo=0,hi=1;if(bend(1)<low){for(let i=0;i<7;i++){const q=(lo+hi)/2;if(bend(q)>low)lo=q;else hi=q}bend(hi)}
+  for(const s of ['L','R']){
+   turn.setFromAxisAngle(X,-.25*hi);local(ix['arm'+s],turn.multiply(arms[s]).clone())
+   const th=ix['thigh'+s],ca=ix['calf'+s],fo=ix['foot'+s];twoBone(list,par,WQ,WP,th,ca,fo,feet[s],new T.Vector3(s==='L'?-.12:.12,0,-1),WP[th].distanceTo(WP[ca]),WP[ca].distanceTo(WP[fo]));local(fo,flat[s])
+  }
+ }
+}
 function pose(p,spec){
  // spec: {pelvis:[x,y,z], lean, hands:[L,R], feet:[L,R], kneeOut, headUp}
  const ud=p.userData

@@ -10,6 +10,7 @@ import {heldOut,regressions,release,rulesOf} from '../src/ops-release.js'
 import {halton,Rng} from '../src/ops-random.js'
 import {readConfig} from '../src/ops-config.js'
 import {capacity,curve,fleetFor,shift,shiftsFor} from '../src/ops-study.js'
+import {History,drawCrew} from '../src/ops-board.js'
 const sign={by:'O-1',sign:'ok'}
 const busy=new Center({taxis:30,bots:20,humanoids:10,operators:4,group:15,stress:12,seed:5});busy.advance(busy.t+4*DAY)
 test('same seed, same result; another seed, another result',()=>{
@@ -93,6 +94,12 @@ test('reports: critical events have a first notice and a 30-day report',()=>{
  const p=periodic(busy);assert.ok(p.rows.find(r=>r.kind==='remote').perHour>0)
 })
 test('every rule belongs to a scenario, every scenario has causes on both sides',()=>{const used=new Set(caseIds.flatMap(rulesOf));assert.deepEqual(Object.keys(ruleTable).filter(k=>!used.has(k)),[]);for(const id of caseIds)assert.ok(cases[id].causes.length>=2)})
+test('operator wall: every operator is on it, and the load is a number also in a pause and after a new start',()=>{
+ const said=[],g=new Proxy({},{get:(o,k)=>k==='fillText'?t=>said.push(String(t)):k==='measureText'?t=>({width:String(t).length*8}):k in o?o[k]:()=>({addColorStop(){}}),set:(o,k,v)=>{o[k]=v;return true}}),h=new History()
+ for(const n of [3,8,9,16,24]){const c=new Center({taxis:24,bots:20,humanoids:10,operators:n,group:Math.ceil(54/n),seed:11})
+  for(let k=0;k<3;k++)h.take(c) // three pictures in a pause
+  for(let m=0;m<12;m++){said.length=0;drawCrew(g,1360,800,c,h);for(const o of c.crew)assert(said.includes(o.name),n+' operators: '+o.name+' is missing');assert(!said.some(t=>/NaN|undefined/.test(t)),said.find(t=>/NaN|undefined/.test(t)));c.advance(c.t+60);h.take(c)}}
+})
 test('settings are checked',()=>{assert.throws(()=>readConfig({taxis:999}),/between/);assert.throws(()=>readConfig({nothing:1}),/Unknown/);assert.equal(readConfig({taxis:'7'}).taxis,7)})
 void release;void Rng;void WEEK
 // ------------------------------------------------------------ the study "how many systems for one operator"
