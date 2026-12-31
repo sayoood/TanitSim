@@ -1,0 +1,13 @@
+LIBRARY kernel32.dll
+EXPORTS
+GetCommandLineW
+GetEnvironmentVariableW
+CreateFileW
+WriteFile
+SetFilePointer
+CloseHandle
+CreateProcessW
+WaitForSingleObject
+GetExitCodeProcess
+GetStdHandle
+ExitProcess
