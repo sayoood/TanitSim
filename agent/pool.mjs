@@ -21,14 +21,16 @@ function start(net){
 // A helper that is being stopped gets no more work, although its process lives a moment longer.
 const drop=(w,why)=>{if(why)w.why=why;workers.delete(w);w.child.kill()}
 const watch=w=>{const silent=w.job?.silent??SILENT;clearTimeout(w.timer);w.timer=setTimeout(()=>drop(w,'The simulation did not answer for '+silent/1000+' s and was stopped. A controller with an endless loop does this.'),silent)}
-const rest=w=>{clearTimeout(w.idle);w.idle=setTimeout(()=>drop(w),w.pinned?IDLE*5:IDLE);w.idle.unref()}
+const rest=w=>{w.since=performance.now();clearTimeout(w.idle);w.idle=setTimeout(()=>drop(w),w.pinned?IDLE*5:IDLE);w.idle.unref()}
+// An open world keeps its helper, but it must not stop other work: helpers without a world are counted alone. When there is no room for
+// one more world, the one that rested longest gives up its helper; its next call plays it again from its actions.
 function next(){
  for(let i=0;i<waiting.length;i++){
   const j=waiting[i];let w=j.pin?[...workers].find(w=>w.pinned===j.pin):null
   if(j.pin&&w?.job)continue
   w??=[...workers].find(w=>!w.job&&w.net===!!j.net&&!w.pinned)
-  if(!w&&workers.size<size+(j.pin?2:0))w=start(!!j.net)
-  if(!w){const spare=[...workers].find(w=>!w.job&&!w.pinned);if(!spare||spare.net===!!j.net)continue;drop(spare);w=start(!!j.net)}
+  if(!w&&(j.pin?workers.size<size+2:[...workers].filter(w=>!w.pinned).length<size))w=start(!!j.net)
+  if(!w){const free=[...workers].filter(w=>!w.job),spare=free.find(w=>!w.pinned)??(j.pin?free.sort((a,b)=>a.since-b.since)[0]:null);if(!spare||!spare.pinned&&spare.net===!!j.net)continue;drop(spare);w=start(!!j.net)}
   waiting.splice(i--,1);w.job=j;if(j.pin)w.pinned=j.pin;clearTimeout(w.idle);watch(w);w.child.send({n:j.n,op:j.op,args:j.args})
  }
 }
@@ -46,6 +48,8 @@ export function warm(){if(!workers.size)for(let i=0;i<size;i++)rest(start(false)
 export const holds=pin=>[...workers].some(w=>w.pinned===pin)
 export const release=pin=>{for(const w of workers)if(w.pinned===pin)drop(w)}
 export const poolSize=()=>size
+/** For tests: who holds which helper. */
+export const helpers=()=>[...workers].map(w=>({pinned:w.pinned,busy:!!w.job,net:w.net}))
 export function shut(){for(const w of workers)w.child.kill();waiting.length=0}
 /** Runs many cases in parts on all processes; the rows keep the order of the cases. */
 export async function runCases(cases,stack,options={},{signal,progress,net=!!stack.url}={}){

@@ -74,7 +74,7 @@ If one of these lines is in your way, tell me here and I move it.
 **Tests:** all pass. Two hints:
 
 - `real119` and `tracks119` need the current worlds of the drives. With an old copy in `public/real` eight tests fail. I ran them with `TANI_REAL` on your folder (read only): all pass.
-- `tests/agent.test.mjs`: two tests failed when the computer was busy, because a call answers "Still running" after 50 seconds. Now they wait for the job.
+- `agent/pool.mjs` (this fault is in `main` since the agent server): an open world keeps its helper process for up to 15 minutes, and it counted as a used place. With as many open worlds as places (three on this laptop) every other calculation of an agent waited until a world gave up. Now worlds are counted alone. When there is no room for one more world, the one that rested longest gives up its helper and is played again when it is needed. New test: "open worlds do not block other work".
 
 **Your build 0.120 is in the branch.** I merged `d5828e2` into `ops-center`, so a merge into `main` has no conflicts. Four places needed a hand:
 

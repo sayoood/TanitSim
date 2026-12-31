@@ -13,8 +13,6 @@ let n=0
 const meta=(o={})=>({[keys.version]:'2026-07-28',[keys.client]:{name:'test',version:'1'},[keys.can]:{},...o}),rpc=(method,params={},m={})=>server.handle({jsonrpc:'2.0',id:++n,method,params:{...params,_meta:meta(m)}},{})
 const call=async(name,args={},m)=>{const a=await rpc('tools/call',{name,arguments:args},m);assert.ok(a.result,JSON.stringify(a.error));return a.result},text=async(name,args,m)=>{const r=await call(name,args,m);assert.ok(!r.isError,r.content[0].text);return r.content[0].text},wrong=async(name,args)=>{const r=await call(name,args);assert.ok(r.isError,'an error was expected: '+r.content[0].text);return r.content[0].text}
 
-// On a busy computer a call answers 'Still running' after 50 s: then wait for its job.
-const whole=async(name,args)=>{let t=await text(name,args),j;while(j=/^Still running \[([\w-]+)\]/.exec(t)){const id=j[1];do t=await text('job',{do:'wait',id,seconds:110});while(t.startsWith(id+' · '))}return t}
 test('the protocol of 2026: discover, versions, missing fields, unknown methods',async()=>{
  const d=(await rpc('server/discover')).result;assert.equal(d.resultType,'complete');assert.ok(d.supportedVersions.includes('2026-07-28')&&d.supportedVersions.includes('2025-11-25'));assert.ok(d.capabilities.extensions[keys.tasks]);assert.ok(d.instructions.length<4096)
  const bad=async(m,code)=>{const a=await server.handle(m,{});assert.equal(a.error.code,code,JSON.stringify(a));return a.error}
@@ -59,9 +57,17 @@ test('a world with the fleet of the operation center can be played again',async(
  assert.match(await text('world',{do:'act',id,seconds:1,kmh:20,fleet:{kind:'off',sys:'T-01'}}),/operation center: done/);const {release}=await import('../agent/pool.mjs');release(id);assert.match(await text('world',{do:'act',id,seconds:1,kmh:20}),/1 off/)
  const r=await recording(id),A=await import('../src/agent-run.js');await A.prepare(r.o);const sim=A.repeat(A.begin(r.o),r.commands);assert.equal(sim.ops.center.systems[0].state,'off');assert.match(await wrong('world',{do:'open',place:'Little Germany',fleet:{taxi:1}}),/Did you mean taxis/)
 })
-test('evaluate names its start seeds and takes others',async()=>{const t=await whole('evaluate',{model:'brake-ship',episodes:4,seed:1000000});assert.match(t,/start seeds 1000000 to 1000003/);assert.match(await whole('evaluate',{model:'policy-brake',episodes:4}),/start seeds 2000000/)})
+test('open worlds do not block other work, and one more world than there is room for replaces the one that rested longest',async()=>{
+ // Two helpers and two open worlds: before, everything else waited up to 15 minutes until a world gave up its helper.
+ const {helpers}=await import('../agent/pool.mjs'),ids=[],open=async i=>{const id=/world-\w+/.exec(await text('world',{do:'open',place:'Tanit Ring',traffic:'none',seed:900+i}))[0];ids.push(id);await text('world',{do:'act',id,seconds:1,kmh:20})}
+ await open(1);await open(2);assert.ok(helpers().filter(h=>h.pinned).length>=2);assert.match(await text('evaluate',{model:'brake-ship',episodes:4,seed:1000100}),/start seeds 1000100/)
+ for(const i of [3,4,5])await open(i);const held=helpers().map(h=>h.pinned);assert.ok(held.includes(ids[4])&&!held.includes(ids[0])&&helpers().length<=6,JSON.stringify(helpers()))
+ assert.match(await text('world',{do:'act',id:ids[0],seconds:1}),/t=2 s/);assert.match(await text('evaluate',{model:'brake-ship',episodes:4,seed:1000200}),/start seeds 1000200/)
+ for(const id of ids)await text('world',{do:'close',id})
+})
+test('evaluate names its start seeds and takes others',async()=>{const t=await text('evaluate',{model:'brake-ship',episodes:4,seed:1000000});assert.match(t,/start seeds 1000000 to 1000003/);assert.match(await text('evaluate',{model:'policy-brake',episodes:4}),/start seeds 2000000/)})
 test('held-out cases answer with totals only and are counted',async()=>{
- const t=await whole('test_stack',{stack:'aeb',scenarios:['CPNA-25','CCRs'],split:'held-out'});assert.match(t,/Look \d+ at the held-out cases/);assert.doesNotMatch(t,/→/);{const {select,caseName}=await import('../agent/cases.mjs'),c=select({scenarios:['CPNA-25','CCRs'],set:'grid',split:'held-out'}).danger[0];assert.match(await text('inspect',{id:caseName(c),stack:'aeb'}),/held-out case/);assert.match(await whole('test_stack',{stack:'aeb',scenarios:['CPNA-25','CCRs'],split:'held-out'}),/[1-9] of these cases were already looked at/)}const id=/suite-\w+/.exec(t)[0];assert.match(await text('inspect',{id}),/stay closed/)
+ const t=await text('test_stack',{stack:'aeb',scenarios:['CPNA-25','CCRs'],split:'held-out'});assert.match(t,/Look \d+ at the held-out cases/);assert.doesNotMatch(t,/→/);{const {select,caseName}=await import('../agent/cases.mjs'),c=select({scenarios:['CPNA-25','CCRs'],set:'grid',split:'held-out'}).danger[0];assert.match(await text('inspect',{id:caseName(c),stack:'aeb'}),/held-out case/);assert.match(await text('test_stack',{stack:'aeb',scenarios:['CPNA-25','CCRs'],split:'held-out'}),/[1-9] of these cases were already looked at/)}const id=/suite-\w+/.exec(t)[0];assert.match(await text('inspect',{id}),/stay closed/)
  const {select,splitOf,caseName}=await import('../agent/cases.mjs'),d=select({set:'grid',harmless:true}),h=select({set:'grid',split:'held-out',harmless:true}),names=new Set([...d.danger,...d.calm].map(caseName));for(const c of [...h.danger,...h.calm]){assert.equal(splitOf(c),'held-out');assert.ok(!names.has(caseName(c)))}assert.ok(h.danger.length>200)
 })
 test('braking always does not win: the harmless twins count it',async()=>{
