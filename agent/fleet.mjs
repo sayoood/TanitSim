@@ -3,7 +3,9 @@
 import {src} from './home.mjs'
 const [C,G,I,P,S,K,E]=await Promise.all(['ops-center.js','ops-config.js','ops-incident.js','ops-proof.js','ops-study.js','ops-cases.js','ops-events.js'].map(f=>import(src(f))))
 const {Center,HOUR}=C,{clock}=I,open=new Map(),r1=x=>x==null?null:Math.round(x*10)/10,r3=x=>x==null?null:Math.round(x*1000)/1000
-const act=(c,a)=>{const out=a.command?c.command({...a.command,by:'agent',sign:'agent'}):null;if(a.hours)c.advance(c.t+a.hours*HOUR);return out}
+// A critical moment is not always a contact: say how it ended, before the time goes on.
+const ended=(c,id)=>c.cases.some(q=>q.id===id)?'contact':c.library.some(q=>q.id===id)?'near miss':'avoided'
+const act=(c,a)=>{const out=a.command?c.command({...a.command,by:'agent',sign:'agent'}):null;if(out?.case)out.end=ended(c,out.case);if(a.hours)c.advance(c.t+a.hours*HOUR);return out}
 /** Opens the run or plays it again, then acts. */
 export function run({key,config,acts,next}){
  let w=open.get(key)
@@ -23,7 +25,7 @@ export function report({key,config,acts,what,id}){
  run({key,config,acts});const c=open.get(key).c
  if(what==='incidents')return {total:c.cases.length,list:[...c.cases].sort(I.worst).slice(0,20).map(q=>({id:q.id,t:clock(q.t),sys:q.sys,scenario:q.scenario,name:K.cases[q.scenario].name,kmh:r1(q.kmh),severity:q.severity,critical:!!q.critical,state:q.state,version:c.versions[q.version]?.id??q.version}))}
  if(what==='incident'){
-  const q=c.cases.find(q=>q.id===id)??(id?null:[...c.cases].sort(I.worst)[0]);if(!q)return {unknown:id??'any',known:c.cases.slice(-8).map(q=>q.id)}
+  const q=c.cases.find(q=>q.id===id)??(id?null:[...c.cases].sort(I.worst)[0]);if(!q){const n=c.library.find(q=>q.id===id);return {unknown:id??'any',known:c.cases.slice(-8).map(q=>q.id),near:n?{id:n.id,t:clock(n.t),sys:n.sys,name:K.cases[n.scenario].name,kmh:r1(n.kmh),gap:n.gap,ttc:n.ttc,dec:n.dec}:null}}
   const a=I.analyse(q),short=I.report30(q,a,c);return {id:q.id,t:clock(q.t),sys:q.sys,scenario:q.scenario,p:q.p,severity:q.severity,summary:a.summary,causes:a.causes.map(x=>({side:I.sides[x.side],text:x.text,law:x.law,share:r3(x.share),avoids:x.avoids})),bySide:a.bySide,human:{hit:!!a.human.hit,kmh:r1(a.human.v)},ways:a.ways,rows:a.liability.rows,open:a.liability.open,reserve:a.liability.reserve,class:a.class,measures:a.measures,report:short,disclaimer:a.disclaimer}
  }
  if(what==='law'){const l=P.prove(c);return {total:l.length,ok:l.filter(d=>d.ok===true).length,design:l.filter(d=>d.ok&&d.ok!==true).length,idle:l.filter(d=>d.ok==null).length,open:l.filter(d=>d.ok===false).length,list:l.map(d=>({id:d.id,law:d.src,clause:d.clause,duty:d.duty,ok:d.ok,text:d.text}))}}
