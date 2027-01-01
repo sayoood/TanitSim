@@ -63,11 +63,12 @@ const operate={
   if(w.version!==version())throw new ToolError('The simulator changed since '+w.id+' was made, so it would not play the same. Start a new run.')
   if(a.do==='report'){
    const r=await ask('fleetReport',{key:w.id,config:w.config,acts:w.acts,what:a.what,id:a.case},{signal:ctx.signal,pin:w.id,silent:600000})
+   if(r.near)return {text:join(r.near.id+' was a near miss, not a contact, so there is no damage and nothing to pay.',[r.near.t,r.near.sys,r.near.name].join(' · '),'Smallest gap '+num(r.near.gap)+' m at '+num(r.near.kmh)+' km/h'+(r.near.ttc==null?'':', time to contact '+num(r.near.ttc)+' s')+', hardest braking '+num(r.near.dec)+' m/s²','It is stored for the tests of the next release: {"do":"report","what":"scenarios"}'),refs:[w.id],data:r}
    if(r.unknown)throw new ToolError(r.known.length?'No case '+r.unknown+'. Known: '+r.known.join(', '):'No contact in this run');return {text:join(say[a.what](r)),refs:[w.id],data:r}
   }
   const next={hours:a.hours??(a.command?0:1),...(a.command?{command:checkCommand(a.command)}:{})},r=await ask('fleet',{key:w.id,config:w.config,acts:w.acts,next},{signal:ctx.signal,pin:w.id,silent:600000})
   put('fleet',{config:w.config,acts:[...w.acts,next],version:w.version,head:w.head},w.id)
-  return {text:join(r.did&&(r.did.ok?'Done: '+a.command.kind+(a.command.sys?' '+a.command.sys:'')+(r.did.mission?' → mission '+r.did.mission:'')+(r.did.case?' → contact '+r.did.case:'')+(r.did.count!=null?' → '+r.did.count+' systems stop safely':''):'REFUSED: '+r.did.why),stateText(r)),refs:[w.id],data:r}
+  return {text:join(r.did&&(r.did.ok?'Done: '+a.command.kind+(a.command.sys?' '+a.command.sys:'')+(r.did.mission?' → mission '+r.did.mission:'')+(r.did.case?r.did.end==='avoided'?' → avoided, no contact':' → '+r.did.end+' '+r.did.case:'')+(r.did.count!=null?' → '+r.did.count+' systems stop safely':''):'REFUSED: '+r.did.why+(a.hours?'. The '+a.hours+' h went on all the same':'')),stateText(r)),refs:[w.id],data:r}
  }}
 function study_(a,ctx){
  const config=checkConfig(a.config),operators=config.operators??defaults.operators,mix={taxis:config.taxis??defaults.taxis,bots:config.bots??defaults.bots,humanoids:config.humanoids??defaults.humanoids},grid=[...new Set(a.groups??GRID)].sort((x,y)=>x-y)
@@ -83,7 +84,7 @@ function study_(a,ctx){
   put('capacity',{levels,all,four,head:'capacity '+all.n},id)
   return {text:join('Largest group that keeps all five limits: '+(all.n||'none of the tested sizes')+(all.stop?.length?' ('+(all.n?'the next size breaks ':'broken: ')+all.stop.join(', ')+')':all.n?' (no larger size was tested)':'')+(all.from>grid[0]&&all.n?' · groups below '+all.from+' break a limit too':''),four.n!==all.n&&'Without the limit for hidden faults (L5): '+four.n+(four.stop?.length?', then '+four.stop.join(', '):''),
    num(a.exposure)+' system hours for each size in shifts of 8 h, '+operators+' operators. In brackets the unfavourable end of the 95 % range, which has to keep the limit; L1 and L5 from a curve over all sizes.','n | L1 red ≤ 10 s, goal 95 % | L2 amber ≤ 30 s, goal 95 % | L3 busy, at most 70 % | L4 wrong releases, at most 2 % | L5 hidden faults ≤ 120 s, goal 90 % | breaks',
-   levels.map(l=>'  '+[l.n,low(l.red),low(l.amber),high(l.busy),high(l.wrong),low(l.silent),Object.entries(l.ok).filter(q=>!q[1]).map(q=>q[0]).join(' ')||'–'].join(' | ')),'Red requests are rare. Few system hours give a wide range: use exposure 80000 before you believe L1 or L5.'),refs:[id],data:{all,four,levels}}
+   levels.map(l=>'  '+[l.n,low(l.red),low(l.amber),high(l.busy),high(l.wrong),low(l.silent),Object.entries(l.ok).filter(q=>!q[1]).map(q=>q[0]).join(' ')||'–'].join(' | ')),'Red requests are rare. Few system hours give a wide range: use exposure 80000 before you believe L1 or L5.',levels.length<8&&'Only '+levels.length+' sizes were tested. L1 and L5 come from a curve over the sizes, so with few sizes the range is wider and the answer can be a step too low. Test eight sizes or more around the answer.'),refs:[id],data:{all,four,levels}}
  }})
 }
 export default [operate]

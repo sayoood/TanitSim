@@ -45,12 +45,24 @@ test('single cases, lists of speeds and one number varied',async()=>{
  const v=await text('test_stack',{stack:'aeb',scenarios:['CPNA-25 v=60'],vary:{'aeb.ttc':'1.05:1.1:0.05'}});assert.match(v,/ttc=1\.05\): .*hit[^]*ttc=1\.1\): .*ok/);assert.match(await wrong('test_stack',{scenarios:['CCRs v=1:80:0.01']}),/more than 400|10 to 80/)
 })
 test('touching something beside the road is not braking',async()=>{const [r]=await ask('cases',{cases:[{id:'CBTAns',params:{v:25},twin:{shift:2}}],stack:{assist:'aeb+elk'},options:{}});assert.equal(r.points,1);assert.ok(r.wall>8&&r.brake<5)})
+test('operate: an injected moment is named by its true end: contact, near miss or avoided',async()=>{
+ const {run}=await import('../agent/fleet.mjs'),config={taxis:8,bots:0,humanoids:0,operators:1,group:8,seed:3},t=await text('operate',{do:'run',config,hours:2}),id=/fleet-\w+/.exec(t)[0],seen=new Set()
+ const count=t=>/Critical moments (\d+), near misses (\d+), contacts (\d+)/.exec(t).slice(1).map(Number)
+ let before=count(t);for(const [scenario,p,want] of [['child',{},'near miss'],['child',{d:7,run:3.6,deep:.3,grip:.45},'contact'],['child',{d:30},'avoided'],['red',{},'near miss'],['turn',{},'avoided']]){
+  let s;for(let i=0;i<40&&!(s=(await text('operate',{do:'report',id,what:'systems'})).split('\n').find(l=>/^T-\d+ trip/.test(l)));i++)before=count(await text('operate',{do:'act',id,hours:.1}))// until a taxi drives
+  const a=await text('operate',{do:'act',id,command:{kind:'inject',sys:s.slice(0,4),scenario,p}}),n=count(a),d=n.map((x,i)=>x-before[i]),end=/^Done: inject T-\d+ → (contact|near miss|avoided)/.exec(a)?.[1];assert.equal(end,want,a.split('\n')[0]);seen.add(end)
+  assert.deepEqual(d,[1,+(end==='near miss'),+(end==='contact')],a.split('\n')[0])
+  if(end==='near miss')assert.match(await text('operate',{do:'report',id,what:'incident',case:/C-\d+/.exec(a)[0]}),/was a near miss, not a contact[^]*Smallest gap/);if(end==='contact')assert.match(await text('operate',{do:'report',id,what:'incident',case:/C-\d+/.exec(a)[0]}),/Who pays, first view/)
+  before=count(await text('operate',{do:'act',id,hours:.1}))
+ }
+ assert.equal(seen.size,3,[...seen].join());const free=(await text('operate',{do:'report',id,what:'systems'})).split('\n').find(l=>/^T-\d+ (free|charging)/.test(l));if(free)assert.match(await text('operate',{do:'act',id,command:{kind:'inject',sys:free.slice(0,4),scenario:'child'},hours:.1}),/REFUSED: .*The 0\.1 h went on all the same/)
+})
 test('operate: a fleet runs, takes commands, explains its contacts; the same call gives the same numbers',async()=>{
  const o={do:'run',config:{taxis:6,bots:5,humanoids:2,operators:1,group:13,stress:20},hours:12},t=await text('operate',o),id=/fleet-\w+/.exec(t)[0];assert.match(t,/13 systems/);assert.match(t,/Operators busy/);assert.equal(await text('operate',o),t)
  assert.match(await text('operate',{do:'act',id,command:{kind:'ground'}}),/systems stop safely/);assert.match(await text('operate',{do:'act',id,command:{kind:'on',sys:'T-01'}}),/REFUSED: /)
  const l=await text('operate',{do:'report',id,what:'incidents'}),c=/C-\d+/.exec(l);if(c){const i=await text('operate',{do:'report',id,what:'incident',case:c[0]});assert.match(i,/Who pays, first view/);assert.match(i,/not legal advice/)}
  assert.match(await text('operate',{do:'report',id,what:'law'}),/0 broken|broken \(✗\)/);assert.match(await wrong('operate',{do:'run',config:{taxi:3}}),/Did you mean taxis/);assert.match(await wrong('operate',{do:'act',id:'fleet-none'}),/Start one/)
- assert.match(await text('operate',{do:'capacity',groups:[6,90],exposure:2000,config:{operators:1,rounds:0,selfcheck:true}}),/n \| L1 red[^]*\n {2}6 \| /)
+ assert.match(await text('operate',{do:'capacity',groups:[6,90],exposure:2000,config:{operators:1,rounds:0,selfcheck:true}}),/n \| L1 red[^]*\n {2}6 \| [^]*Only 2 sizes were tested/)
 })
 test('a world with the fleet of the operation center can be played again',async()=>{
  const id=/world-\w+/.exec(await text('world',{do:'open',place:'Operation Center',traffic:'light',fleet:{taxis:4,bots:3,humanoids:1}}))[0],t=await text('world',{do:'act',id,seconds:4,kmh:20});assert.match(t,/Fleet: /)

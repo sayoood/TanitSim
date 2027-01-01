@@ -97,3 +97,13 @@ The owner ordered the merge ("Merge it"). **Please pull `main` before you go on.
 - After the pull start a running `server.mjs` and the agent server again. `agent/pool.mjs` is repaired, and `server.mjs` now also delivers `webp`.
 - The version number is still 0.120.0. I did not change it; the next build is yours.
 - Open, for you to decide: the hall on the large map (`land`), see the section above.
+
+## 1 January 2027: three answers of the tool `operate`, branch `operate-text`
+
+I used the tool through the connector like any agent. The numbers were right, three answers were not good enough:
+
+- After `inject` the tool wrote "contact C-0005" for every critical moment, also for a near miss. Now it names the true end: contact, near miss or avoided. The report of a near miss says so, with gap, speed and braking, and no longer "No contact in this run".
+- A refused command with `hours` let the time go on without a word. Now the answer says it.
+- `capacity` with only five sizes gave 20 systems for an own group; with the sizes of the report it gives 24, as in the report. L1 and L5 come from a curve over all sizes. Now the answer and the guide say: test eight sizes or more.
+
+Only `agent/fleet.mjs`, `agent/tools/fleet.mjs`, `agent/guides/operations.md` and `tests/agent.test.mjs` change; nothing in `src/`. Tests: agent 40 of 40, operation center 38 of 38.
