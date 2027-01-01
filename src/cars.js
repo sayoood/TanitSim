@@ -447,6 +447,7 @@ export function garage(loader){
    lips.clear()
    st.hasMid=hasMid
    for(const [cls,o] of Object.entries(D.far)){if(cls==='paint'&&o.geometry.attributes.color)add(far,o.geometry,'livery',true,o.material);else add(far,o.geometry,'far'+cls,cls!=='glass')}
+   for(const g of [near,mid,far])g.traverse(o=>{if(o.isMesh&&!o.children.length)o.calm=true})   // only groups turn and steer (quick-scene.js)
    lampOverlays()
    u.lod(st.distance)
    if(st.dents)applyDents()

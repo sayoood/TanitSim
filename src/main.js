@@ -354,7 +354,7 @@ on('full',full)
 function weatherPanel(){
  if(replay)return toast('Replay uses recorded weather')
  panel('Weather & time','<div class="split"><button id="clear">Day</button><button id="dusk">Dusk</button><button id="rain">Rain</button><button id="snow">Snow</button></div>')
- for(const [id,p] of Object.entries({clear:{},dusk:{hour:17.8,clouds:.1},rain:{clouds:.89,rain:.84,wind:6,fog:.25,hour:16},snow:{season:'winter',snow:.85,clouds:.8,fog:.3}}))on(id,()=>{dayPlan=null;if(sim.site){delete sim.site.traffic;delete sim.site.crowd}w={...skies,...p,photo:w.photo,sodium:w.sodium,roadWeather:w.roadWeather,tyreSpray:w.tyreSpray,rearOptics:w.rearOptics,roadFilm:w.roadFilm,coachwork:w.coachwork,amberSignals:w.amberSignals,unmarked:w.unmarked,orchardWear:w.orchardWear,streetReflections:w.streetReflections,lensGlare:w.lensGlare,windscreen:w.windscreen,crossLight:w.crossLight,sideLighting:w.sideLighting};weatherPanel()})
+ for(const [id,p] of Object.entries({clear:{},dusk:{hour:17.8,clouds:.1},rain:{clouds:.89,rain:.84,wind:6,fog:.25,hour:16},snow:{season:'winter',snow:.85,clouds:.8,fog:.3}}))on(id,()=>{dayPlan=null;if(sim.site){delete sim.site.traffic;delete sim.site.crowd}w={...skies,...p,photo:w.photo,landLight:w.landLight,sodium:w.sodium,roadWeather:w.roadWeather,tyreSpray:w.tyreSpray,rearOptics:w.rearOptics,roadFilm:w.roadFilm,coachwork:w.coachwork,amberSignals:w.amberSignals,unmarked:w.unmarked,orchardWear:w.orchardWear,streetReflections:w.streetReflections,lensGlare:w.lensGlare,windscreen:w.windscreen,crossLight:w.crossLight,sideLighting:w.sideLighting};weatherPanel()})
  // Clock and calendar
  {
   const words=['Set by hand','Stands still','Real time','10 times as fast','1 minute per second','5 minutes per second','30 minutes per second','1 hour per second']
@@ -409,7 +409,11 @@ function weatherPanel(){
  lamps.id='streetLamps'
  lamps.title='Colour of the street lighting in the photographic image.'
  lamps.disabled=image.disabled||!w.photo
- image.addEventListener('change',()=>lamps.disabled=image.disabled||!w.photo)
+ const land=select('Light outdoors',['Far shadows, clouds, bounced light','As in build 0.120'],w.landLight?0:1,i=>w.landLight=i===0)
+ land.id='landLight'
+ land.title='Shadows up to 190 m, shadows of drifting clouds, and light that the walls of a street throw on each other. Photographic image only.'
+ land.disabled=lamps.disabled
+ image.addEventListener('change',()=>land.disabled=lamps.disabled=image.disabled||!w.photo)
  const roadWeather=select('Rain and snow',['Surface detail','Original'],w.roadWeather?0:1,i=>w.roadWeather=i===0)
  roadWeather.id='roadWeather'
  roadWeather.disabled=!!recording||sim.trip?.status==='driving'
@@ -951,7 +955,7 @@ function startClip(){
   if(mode===2)recording.meta.shadowTargetHz=shadowHz
   recording.meta.driverConvention='actions holds the normalized driver request applied at each 60 Hz tick after the initial state. tick is the resulting state. steer is right-positive. Throttle and brake are 0 to 1. In shadow, result.tick identifies the image, result.arrived is the integration tick at receipt. Shadow results never control the car.'
  }
- Object.assign(recording.meta,{build,quality,photo:w.photo===true,sodium:w.sodium===true,roadWeather:w.roadWeather,tyreSpray:w.tyreSpray,rollingWheels:w.rollingWheels,rearOptics:w.rearOptics,frontOptics:w.frontOptics,fittedTrim:w.fittedTrim,roadFilm:w.coachwork?w.roadFilm:0,coachwork:w.coachwork,amberSignals:w.amberSignals,unmarked:w.unmarked,orchardWear:w.orchardWear,streetReflections:w.streetReflections,lensGlare:w.lensGlare,windscreen:w.windscreen,crossLight:w.crossLight,sideLighting:w.sideLighting,clock:mode===4?'synchronized':'real-time',
+ Object.assign(recording.meta,{build,quality,photo:w.photo===true,landLight:w.landLight===true,sodium:w.sodium===true,roadWeather:w.roadWeather,tyreSpray:w.tyreSpray,rollingWheels:w.rollingWheels,rearOptics:w.rearOptics,frontOptics:w.frontOptics,fittedTrim:w.fittedTrim,roadFilm:w.coachwork?w.roadFilm:0,coachwork:w.coachwork,amberSignals:w.amberSignals,unmarked:w.unmarked,orchardWear:w.orchardWear,streetReflections:w.streetReflections,lensGlare:w.lensGlare,windscreen:w.windscreen,crossLight:w.crossLight,sideLighting:w.sideLighting,clock:mode===4?'synchronized':'real-time',
    ...tools.manifest(),session:session.id,scheduleOrigin:session.origin,part:++session.parts})
 }
 function startRecording(proof=null,launch=false){

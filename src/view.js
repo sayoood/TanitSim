@@ -49,8 +49,11 @@ import {surfaceAssets,landAssets,surfaceUniforms,installSurfaces} from './photo-
 export {skies}
 export const droneDefault={lift:8,back:9.55,height:3.58,side:0,tilt:8.7,fov:57}
 const qualityProfiles={Eco:[.68,180,0],Balanced:[1,300,2048],Ultra:[1.4,440,4096]}
-import {rearOffset,isAudi} from './catalog.js'
+import {rearOffset,isAudi,egoSize} from './catalog.js'
 import {standIns,floorFor} from './real-world.js'
+import {horizon} from './unseen.js'
+import {widen,blockOutlines,NEAR,FAR} from './sun-shadow.js'
+import {setClouds,sunLeft} from './cloud-shadow.js'
 
 import {makeA6} from './a6.js'
 import {makeEgo} from './ego.js'
@@ -97,6 +100,13 @@ export async function makeView(canvas){
  sun.castShadow=true;sun.shadow.bias=-.00015;sun.shadow.normalBias=.055
  Object.assign(sun.shadow.camera,{left:-48,right:48,bottom:-48,top:48,near:1,far:240})
  sun.shadow.camera.updateProjectionMatrix()
+ // Everybody on the road, and in the first town the cars that are parked at the kerb (far away as simple models).
+ const users=function*(){yield* fleet.values();for(const p of parkedByID.values()){yield p.c;if(p.g)yield p.g}},townOutlines=blockOutlines()
+ const suns=widen(sun,scene,function*(){
+  // People and robots are too small for the far map; lorries with trailers and things on the road go as they are.
+  for(const o of users()){const a=o.userData.actorSize;if(a?.sure&&!a.rig&&(o.visible||asleep.has(o)))yield a.small?{o}:{o,l:a.l,w:a.w,h:a.h}}
+  if(ego.visible){const [w,h,l]=egoSize(egoNow);yield {o:ego,l,w,h}}
+ },()=>!siteActive?townOutlines(world.blocks):site?site.rough():[]),asleep=new Set();let egoNow={}
  scene.add(hemi,sun,sun.target)
  const always=new Set(scene.children)
  const world=buildWorld(scene,A),garage=parkingWorld(scene,A,renderer)
@@ -140,10 +150,51 @@ export async function makeView(canvas){
    else if(siteKey!==sim.world){site.load(sim.world);world.illuminance.useSite(site.lamps());siteKey=sim.world}
    if(!siteActive){for(const o of legacy)if(o.visible&&o.parent===scene){hiddenLegacy.set(o,true);o.visible=false}siteActive=true;if(site)world.illuminance.useSite(site.lamps())}
    if(site)site.root.visible=true
+   for(const p of parkedByID.values())if(p.g)p.g.visible=false   // parked in the first town, kilometres away
   }else if(siteActive){
    for(const o of hiddenLegacy.keys())o.visible=true
    hiddenLegacy.clear();siteActive=false;if(site)site.root.visible=false;world.illuminance.useSite(null)
   }
+ }
+ // Behind houses: whatever a camera cannot see is left out of its picture, not out of the shadows (unseen.js).
+ // Three.js lists what it draws first and renders the shadows after that, so everything comes back between the two.
+ // Road users have dozens of parts and joints each. Who is neither in the picture nor in the near shadow map sleeps:
+ // its parts are not even worked out (asleep). Who is in the picture but not in that map is left out of it (dull).
+ const around=horizon(),curtain={on:true,away:[],hidden:0,asked:0,far:true,clouds:true,walls:true},eyeAt=new T.Vector3(),shadowPass=renderer.shadowMap.render,dull=[],ball=new T.Sphere(),seen=new T.Frustum(),both=new T.Matrix4(),lightX=new T.Vector3(),lightY=new T.Vector3(),lightZ=new T.Vector3(),toBall=new T.Vector3()
+ const corner=new T.Vector3(),axes=()=>{both.lookAt(sun.position,sun.target.position,sun.up);both.extractBasis(lightX,lightY,lightZ)}
+ // Does a space reach into a shadow map of this half width? One metre for the steps of the grid.
+ const inMap=half=>b=>{let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let k=0;k<8;k++){corner.set(k&1?b.max.x:b.min.x,k&2?b.max.y:b.min.y,k&4?b.max.z:b.min.z).sub(sun.target.position);const x=corner.dot(lightX),y=corner.dot(lightY);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}return x0<half+1&&x1>-half-1&&y0<half+1&&y1>-half-1}
+ const inNear=inMap(NEAR),inFar=inMap(FAR),ground=()=>curtain.on&&siteActive&&!street&&!egoNow.parking?site:null
+ suns.state.beforeFar=()=>{axes();ground()?.shade('far',inFar)}
+ suns.state.beforeNear=()=>{for(const o of dull)o.visible=false;axes();ground()?.shade('near',inNear)}
+ const lift=()=>{for(const o of curtain.away)o.visible=true;curtain.away.length=0}
+ renderer.shadowMap.render=function(...a){lift();try{return shadowPass.apply(this,a)}finally{for(const o of dull)o.visible=true;ground()?.shade(null)}}
+ /** Upright cylinder around a road user with its lamps, their glow and its contact shadow: [radius, height].
+  *  Measured on 23 kinds: a coach reaches 3.5 m past the half diagonal of its box, a box truck 1.6 m, a car 1.3 m. */
+ const drum=o=>{const u=o.userData;if(u.drum)return u.drum;const a=u.actorSize;return a?.sure?u.drum=a.rig?[20,4.8]:[Math.hypot(a.l,a.w)/2+Math.max(.9,.35*a.l),a.h+.7]:null}
+ function paint(camera){
+  // In the garage the headlamps throw shadows too, and filmed streets have their own order.
+  if(!curtain.on||street||egoNow.parking)return renderer.render(scene,camera)
+  camera.updateMatrixWorld();eyeAt.setFromMatrixPosition(camera.matrixWorld)
+  const houses=siteActive?site?.houses:null,walls=!!houses?.length&&around.look(eyeAt.x,eyeAt.y,eyeAt.z,houses),away=curtain.away,later=[]
+  seen.setFromProjectionMatrix(both.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+  // Axes of the light, as Three.js sets them: the near map reaches 48 m to all sides, and moves by less than one far texel.
+  const shade=renderer.shadowMap.needsUpdate&&sun.castShadow;axes()
+  for(const o of users()){
+   if(!o.visible)continue;const b=drum(o);if(!b)continue
+   ball.center.set(o.position.x,o.position.y+b[1]/2,o.position.z);ball.radius=Math.hypot(b[0],b[1]/2+.3)
+   const shown=seen.intersectsSphere(ball)&&!(walls&&around.hides(o.position.x,o.position.z,b[0],o.position.y+b[1]))
+   toBall.subVectors(ball.center,sun.target.position);const near=shade&&Math.abs(toBall.dot(lightX))<NEAR+1+ball.radius&&Math.abs(toBall.dot(lightY))<NEAR+1+ball.radius
+   if(!shown&&!near){o.visible=false;asleep.add(o)}else if(!shown)later.push(o);else if(!near)dull.push(o)
+  }
+  scene.updateMatrixWorld()
+  for(const o of later){o.visible=false;away.push(o)}
+  if(houses)for(const c of site.cells())if(c.room&&!seen.intersectsBox(c.room)){c.built.visible=false;away.push(c.built)}
+  if(walls)for(const q of site.small())if(q.o.visible&&around.hides(q.x,q.z,q.r,q.top)){q.o.visible=false;away.push(q.o)}
+  curtain.hidden=away.length+asleep.size;curtain.asked=around.count.asked
+  // The places of all objects are up to date. Left to Three.js, hidden ones would be worked out again in the next picture.
+  scene.matrixWorldAutoUpdate=false
+  try{renderer.render(scene,camera)}finally{scene.matrixWorldAutoUpdate=true;lift();for(const o of asleep)o.visible=true;asleep.clear();dull.length=0}
  }
  function draw(w,width,height,target=null){
   const wet=quality==='Eco'||garage.active||street?0:w.rain
@@ -157,7 +208,7 @@ export async function makeView(canvas){
    const plate=photo?wetPlate:mirror
    world.wetUniforms.reflection.value=siteClock.reflection.value=plate.texture
    renderer.setRenderTarget(plate)
-   renderer.render(scene,reflected)
+   paint(reflected)
    renderer.setRenderTarget(null)
    if(siteActive)site?.hideGround(true)
    else world.roads.visible=world.ground.visible=true
@@ -170,11 +221,11 @@ export async function makeView(canvas){
   else if(target)renderer.setRenderTarget(target)
   world.wetUniforms.wet.value=wet
   world.wetUniforms.resolution.value.set(width,height);siteClock.resolution.value.set(width,height)
-  renderer.render(scene,cam)
+  paint(cam)
   if(photo){
    // Keep the scene's draw statistics readable after the screen passes.
    renderer.info.autoReset=false
-   photoLab.finish(cam,{exposure:photo.exposure,glow:photo.glow,balance:photo.balance,lampHue:photo.lampHue,look:photo.look,sunDir:photo.sunWorld,sunColour:photo.sun},target)
+   photoLab.finish(cam,{exposure:photo.exposure,glow:photo.glow,balance:photo.balance,lampHue:photo.lampHue,look:photo.look,sunDir:photo.sunWorld,sunColour:photo.sun.map(v=>v*photo.shine)},target)
    renderer.info.autoReset=true
   }
  }
@@ -254,7 +305,10 @@ export async function makeView(canvas){
  const rideRotation=new T.Quaternion(),offset=new T.Euler(0,0,0,'YXZ')
  const groundParts=new WeakMap()
  // With free-body physics some kerb bays are free and a struck car moves.
+ /** Size of a car of the library, as measured when it was made. */
+ const bodySize=o=>{const [w,h,l]=o.userData.box;return {l,w,h}}
  const parkedByID=new Map(world.parked.map(p=>[p.id,{...p,x:p.c.position.x,y:p.c.position.y,z:p.c.position.z,r:p.c.rotation.y}]))
+ for(const {c} of parkedByID.values())c.userData.actorSize={...bodySize(c),rig:false,sure:true,small:false}
  let kerbMoved=false
  function placeParked(sim){
   if(sim.site)return
@@ -262,7 +316,7 @@ export async function makeView(canvas){
   // Scans replace the static kerb cars near the ego in the photographic image.
   for(const p of parkedByID.values()){
    const near=!!photo&&(p.c.position.x-e.x)**2+(p.c.position.z-e.z)**2<150**2
-   if(near&&p.g===undefined){p.g=traffic.make({id:p.id,kind:'car'},'fr',true);if(p.g){p.g.userData.kerb=true;scene.add(p.g)}}
+   if(near&&p.g===undefined){p.g=traffic.make({id:p.id,kind:'car'},'fr',true);if(p.g){p.g.userData.kerb=true;p.g.userData.actorSize={...bodySize(p.g),rig:false,sure:true,small:false};scene.add(p.g)}}
    if(p.g)p.g.visible=near
    p.c.visible=!(p.g&&near)
    if(sim.aug?.parked?.hide?.includes(p.id)){p.c.visible=false;if(p.g)p.g.visible=false}
@@ -354,7 +408,9 @@ export async function makeView(canvas){
   const toSun=sun.position.clone().sub(sun.target.position)
   drawSky(w,day,dusk,haze,toSun,townGlow)
   const active=photographic(w,e)&&!sim.world?.real
-  photo=photoDome?.update(active,w,toSun,townGlow)??null
+  // The light of 0.121: far shadows, shadows of clouds, bounced light between houses. Older recordings do not have the switch.
+  const land=active&&w.landLight===true;setClouds(w,sim.time,land&&curtain.clouds)
+  photo=photoDome?.update(active,w,toSun,townGlow,land?sunLeft(e.x,(e.body?.y??0)+1.4,e.z,toSun.clone().normalize()):1)??null
   drawSky.dome.visible=!photo
   const range=qualityProfiles[quality][1]
   far=photo?Math.round(range*(1.6-.6*townGlow)):range
@@ -401,11 +457,13 @@ export async function makeView(canvas){
    world.treeKit?.update(sim,w,true)
    site?.hall?.setQuality(quality);site?.ops?.setQuality(quality)
    site?.update(sim,w,far,day,!!photo)
+   if(land)site?.walls.update(e)
    world.illuminance.update(e,w,day,sim.cars,false)
   }else{
   city?.update(sim,w,day,photo)
   world.update(sim,w,far)
   }
+  lightField.streets(land&&curtain.walls&&siteActive&&site&&!street?site.walls:null,e.body?.y??0)
   // After the lamps: this frame's darkness feeds every other material.
   lightField.photo(photo,w,siteActive&&site?8000:far)
   garage.update(e)
@@ -435,7 +493,7 @@ export async function makeView(canvas){
    const x=side<0?-.44:1.923
    bulb.target.position.set(e.x+x*cos(e.h)+22*sin(e.h),pair.aim+lift+dip,e.z+x*sin(e.h)-22*cos(e.h))
   }
-  ego.visible=true
+  ego.visible=true;egoNow=e
   driver.update(e,sim.meters,e.parking?1:1-day,flash(sim.tick),sim,w)
   poseBody(e);patches(ego,!(street&&stage.tidy>.5))
   if(e.damage||ego.userData.dentKey)crumple(ego,e.damage?.dents,o=>groundParts.has(o))
@@ -458,6 +516,9 @@ export async function makeView(canvas){
     if(!alive&&!m.userData.garage){if(ped||a.kind==='cyclist')world.lightWalker(m);maps.mark(m,a.id);lightField.attach(m)}
     if(m.userData.garage&&a.look?.paint)m.userData.paint(new T.Color().setRGB(...a.look.paint,T.LinearSRGBColorSpace),a.realId!=null)
     if(m.userData.garage)traffic.pose(m,a,off(a),sim.time)
+    // In the first town road users bring no size; cars of the library have one.
+    const own=m.userData.garage&&m.userData.box?bodySize(m):null,l=a.l??own?.l,w=a.w??own?.w,h=a.height??own?.h
+    m.userData.actorSize={l:l??2,w:w??1,h:h??2,rig:!!a.rig,sure:!a.object&&!a.story&&l>0&&w>0&&h>0,small:!(l>1.4)}
     scene.add(m);fleet.set(key,m)
    }
    if(a.realId!=null)stood.set(a.realId,fleet.get(key))
@@ -494,6 +555,7 @@ export async function makeView(canvas){
     if(a.kind!=='bus')glare(running,w.lensGlare===true,body)
    }
   }
+  suns.set(land&&curtain.far&&!!photo&&!street,qualityProfiles[quality][2])
   renderer.shadowMap.needsUpdate=true
   precip(e,sim.time,street?w.real?.follow?{...w,rain:w.rain??0,snow:w.snow??0}:{rain:0,snow:0}:w)
   // A filmed street brings its own rain and snow with its look.
@@ -678,7 +740,7 @@ export async function makeView(canvas){
   renderer.setViewport(0,0,canvas.width,canvas.height);ego.visible=true
   warmed.add(key)
  }
- return {set filmView(x){filmView=!!x},stage,screenLook,paintSensor:(sim,w,c,cc)=>drawSensor(sim,w,c,cc),actors,traffic,legacyRoots:legacy,prepareSite,get site(){return site},get gymHall(){return site?.hall},get driver(){return driver},fitSensors,raster,standins,releaseMaps:maps.release,mapBytes:maps.bytes,glossStats:gloss.stats,lightStats:lightField.stats,resize,update,show,sensor,captureRig,releaseRig:staging.clear,renderer,scene,cam,world,warm,resetOptics:optics.reset,resetPreview:optics.resetPreview,sensorIssue:optics.issue,get jpegRetries(){return jpeg.retries},opticsStats:optics.stats,prepareRig:optics.prepare,opticalSupport:optics.supported,draw,setup}
+ return {curtain,set filmView(x){filmView=!!x},stage,screenLook,paintSensor:(sim,w,c,cc)=>drawSensor(sim,w,c,cc),actors,traffic,legacyRoots:legacy,prepareSite,get site(){return site},get gymHall(){return site?.hall},get driver(){return driver},fitSensors,raster,standins,releaseMaps:maps.release,mapBytes:maps.bytes,glossStats:gloss.stats,lightStats:lightField.stats,resize,update,show,sensor,captureRig,releaseRig:staging.clear,renderer,scene,cam,world,warm,resetOptics:optics.reset,resetPreview:optics.resetPreview,sensorIssue:optics.issue,get jpegRetries(){return jpeg.retries},opticsStats:optics.stats,prepareRig:optics.prepare,opticalSupport:optics.supported,draw,setup}
 }
 
 

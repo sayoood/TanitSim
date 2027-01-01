@@ -167,11 +167,12 @@ export function signalScene({root,plain,illuminance,adopt}){
    for(const c of rec.counts){put('count',c.x,c.y,c.z,c.face);counts.push({...c,j:rec.j,arm:rec.arm})}
   }
   const out=new T.Group();out.frustumCulled=false;out.name='signal group'
+  const heads=[]
   const m4=new T.Matrix4(),q=new T.Quaternion(),v=new T.Vector3(),sc=new T.Vector3(),Y=new T.Vector3(0,1,0)
   const matrix=([x,y,z,th,s])=>m4.compose(v.set(x,y,z),q.setFromAxisAngle(Y,th),sc.setScalar(s)).clone()
   for(const [key,list] of insts){
    const geom=key==='count'?(kits.get('count')??(kits.set('count',{geom:countKit()}),kits.get('count'))).geom:key==='button'?(kits.get('button')??(kits.set('button',{geom:buttonKit()}),kits.get('button'))).geom:kit(key.split('/')[0],key.split('/')[1]).geom
-   const im=new T.InstancedMesh(geom,plain,list.length);list.forEach((r,i)=>im.setMatrixAt(i,matrix(r)));im.castShadow=false;im.receiveShadow=true;im.frustumCulled=false;im.name='traffic light head';out.add(im)
+   const im=new T.InstancedMesh(geom,plain,list.length);list.forEach((r,i)=>im.setMatrixAt(i,matrix(r)));im.castShadow=false;im.receiveShadow=true;im.frustumCulled=false;im.name='traffic light head';out.add(im);heads.push({im,all:im.instanceMatrix.array.slice()})
   }
   // lenses: round LED lenses, pedestrian figures, halos
   const groups={led:[],stand:[],walk:[],hand:[]}
@@ -181,7 +182,7 @@ export function signalScene({root,plain,illuminance,adopt}){
   }
   const mats={led:ledLens(),stand:ledLens(pictogram('stand')),walk:ledLens(pictogram('walk')),hand:ledLens(pictogram('hand'))}
   const circle=new T.CircleGeometry(1,36),square=new T.PlaneGeometry(1.8,1.8),haloGeo=new T.PlaneGeometry(1,1)
-  state={groups:[],halos:null,out,mats,counts:null}
+  state={groups:[],halos:null,out,mats,counts:null,heads,around:null,arms:null,told:''}
   for(const key in groups){
    const list=groups[key];if(!list.length)continue
    const im=new T.InstancedMesh(key==='led'?circle:square,mats[key],list.length)
@@ -210,9 +211,19 @@ export function signalScene({root,plain,illuminance,adopt}){
  }
  function dispose(){if(!state)return;state.out.removeFromParent();state.out.traverse(o=>{if(o.isInstancedMesh&&o.geometry&&!o.geometry.userData.shared)o.geometry.dispose();if(o.geometry&&o.isMesh&&!o.isInstancedMesh)o.geometry.dispose()});state=null}
  const c=new T.Color()
+ // The heads of the whole map are 0.6 million triangles. Only those within 600 m are drawn, chosen again every 40 m.
+ function gather(e){
+  const key=Math.floor(e.x/40)+','+Math.floor(e.z/40);if(state.around===key)return;state.around=key
+  const x=(Math.floor(e.x/40)+.5)*40,z=(Math.floor(e.z/40)+.5)*40
+  for(const {im,all} of state.heads){let n=0;const to=im.instanceMatrix.array;for(let i=0;i<all.length;i+=16)if((all[i+12]-x)**2+(all[i+14]-z)**2<630**2){for(let k=0;k<16;k++)to[n*16+k]=all[i+k];n++}im.count=n;im.visible=n>0;im.instanceMatrix.needsUpdate=true}
+ }
  function update(sim,photo,day){
   if(!state)return
+  gather(sim.ego)
   const states=new Map(),dark=photo?1-.8*day:.5
+  // Lamps change every few seconds: without a change their colours on the graphics card are still right.
+  if(!state.arms){const seen=new Map();for(const g of state.groups)for(const r of g.list)seen.set(r.j.id+':'+r.arm,r);state.arms=[...seen]}
+  let now=dark+'';for(const [key,r] of state.arms){const s=signal(r.j,r.arm,sim.time);states.set(key,s);now+=s}
   const on=(r,t)=>{
    const key=r.j.id+':'+r.arm;if(!states.has(key))states.set(key,signal(r.j,r.arm,t))
    const s=states.get(key)
@@ -220,6 +231,7 @@ export function signalScene({root,plain,illuminance,adopt}){
    return r.i===0?(s==='red'||s==='red-amber'?0:-1):r.i===1?(s==='amber'||s==='red-amber'?1:-1):s==='green'?2:-1
   }
   if(state.counts){const k=state.counts;k.list.forEach((c,i)=>{const sg=signal(c.j,c.arm,sim.time);k.num.setX(i,remaining(c.j,c.arm,sim.time));k.im.setColorAt(i,sg==='green'?lit[2]:sg==='amber'?lit[1]:lit[0])});k.num.needsUpdate=true;k.im.instanceColor.needsUpdate=true}
+  if(now===state.told)return;state.told=now
   const light=new Map()
   for(const g of state.groups){
    g.list.forEach((r,i)=>{

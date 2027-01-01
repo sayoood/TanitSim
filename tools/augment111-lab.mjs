@@ -22,8 +22,8 @@ A.record=async function({zone=0,seconds=4,warm=300,seed=3,fps=5,cams=['CAM_F0','
  for(let i=0;i<warm;i++)S.step(sim,S.pilot(sim))
  const all=D.refeRig(),rig=cams.map((n,i)=>({...all.find(c=>c.name===n),fps,maps:i===0}))
  const w={...V.skies},rec=new D.Recording(sim,rig,'Route pilot',v.world.parked)
- const {photo,sodium,rollingWheels,rearOptics,frontOptics,fittedTrim,roadFilm,coachwork,amberSignals,unmarked,windscreen,crossLight,sideLighting,lensGlare,streetReflections,orchardWear,roadWeather,tyreSpray}=w
- Object.assign(rec.meta,{part:1,scheduleOrigin:sim.tick,session:1111,build:'TaniWorld 0.111.0',origin:sim.tick,photo,sodium,rollingWheels,rearOptics,frontOptics,fittedTrim,roadFilm,coachwork,amberSignals,unmarked,windscreen,crossLight,sideLighting,lensGlare,streetReflections,orchardWear,roadWeather,tyreSpray})
+ const {photo,landLight,sodium,rollingWheels,rearOptics,frontOptics,fittedTrim,roadFilm,coachwork,amberSignals,unmarked,windscreen,crossLight,sideLighting,lensGlare,streetReflections,orchardWear,roadWeather,tyreSpray}=w
+ Object.assign(rec.meta,{part:1,scheduleOrigin:sim.tick,session:1111,build:'TaniWorld 0.111.0',origin:sim.tick,photo,landLight,sodium,rollingWheels,rearOptics,frontOptics,fittedTrim,roadFilm,coachwork,amberSignals,unmarked,windscreen,crossLight,sideLighting,lensGlare,streetReflections,orchardWear,roadWeather,tyreSpray})
  v.resetOptics();v.warm(sim,w,rig)
  for(let i=0;i<seconds*60;i++){
   if(i%3===0){

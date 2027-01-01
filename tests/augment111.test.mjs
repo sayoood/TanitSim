@@ -24,8 +24,8 @@ async function simulated(zone=0,{seconds=12,seed=3,warm=300,cfg={},rate=3}={}){
  const s=createSim(zone,{...base,seed,...cfg})
  for(let i=0;i<warm;i++)step(s,pilot(s))
  const rec=new Recording(s,[camera()],'Route pilot',[]),w={...skies}
- const {photo,sodium,rollingWheels,rearOptics,frontOptics,fittedTrim,roadFilm,coachwork,amberSignals,unmarked,windscreen,crossLight,sideLighting,lensGlare,streetReflections,orchardWear,roadWeather,tyreSpray}=w
- Object.assign(rec.meta,{part:1,scheduleOrigin:s.tick,session:1111,build:'TaniWorld 0.111.0',origin:s.tick,photo,sodium,rollingWheels,rearOptics,frontOptics,fittedTrim,roadFilm,coachwork,amberSignals,unmarked,windscreen,crossLight,sideLighting,lensGlare,streetReflections,orchardWear,roadWeather,tyreSpray})
+ const {photo,landLight,sodium,rollingWheels,rearOptics,frontOptics,fittedTrim,roadFilm,coachwork,amberSignals,unmarked,windscreen,crossLight,sideLighting,lensGlare,streetReflections,orchardWear,roadWeather,tyreSpray}=w
+ Object.assign(rec.meta,{part:1,scheduleOrigin:s.tick,session:1111,build:'TaniWorld 0.111.0',origin:s.tick,photo,landLight,sodium,rollingWheels,rearOptics,frontOptics,fittedTrim,roadFilm,coachwork,amberSignals,unmarked,windscreen,crossLight,sideLighting,lensGlare,streetReflections,orchardWear,roadWeather,tyreSpray})
  for(let i=0;i<seconds*60;i++){
   if(i%rate===0)rec.push(s,w,null,due(s.tick,10)?{front:'data:image/jpeg;base64,AQID'}:{})
   step(s,pilot(s))

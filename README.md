@@ -4,6 +4,8 @@
 
 **Compared with other simulators** · [Overview page](docs/competitors112.html) · [Full report with sources and 20 proposals](reports/TaniWorld%20competitor%20analysis.md)
 
+**Build 0.121.0** · [More light for the same time: far shadows, drifting cloud shadows, light between walls](docs/iteration-121.md)
+
 **Build 0.120.0** · [What is new, with all measurements](docs/iteration-120.md) · [Technical report, PDF](reports/TaniWorld%200.120%20technical%20report.pdf)
 
 **Almost four times the motorway, and signs that react.** The second world now has 62 km of motorway carriageway with 33 exits, 33 entries and 5 service areas, 10 roundabouts, an old town, a business park and 8 km of single-track roads. Electronic signs watch traffic and weather, lower the limit before a jam, close lanes, and send the same message to the vehicles.

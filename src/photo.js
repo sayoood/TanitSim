@@ -218,12 +218,13 @@ export function photoSky(renderer,scene,sky){
   state={...light,balance,wall,blend,azimuth,ground,irradiance,hazeSun,hazeAway,environment:next.texture,pano:pano.texture}
   return state
  }
- function update(active,w,sunDirection,urban){
+ // shine: share of the sun that reaches the eye between the clouds.
+ function update(active,w,sunDirection,urban,shine=1){
   dome.visible=active;probe.intensity=active?1:0
   if(!active)return null
   const s=solve(w,sunDirection,urban)
   domeUniforms.sunDir.value.copy(sunDirection).normalize()
-  domeUniforms.sunColour.value.fromArray(s.sun)
+  domeUniforms.sunColour.value.fromArray(s.sun).multiplyScalar(shine);s.shine=shine
   domeUniforms.hazeSun.value.fromArray(s.hazeSun);domeUniforms.hazeAway.value.fromArray(s.hazeAway)
   domeUniforms.rural.value=1-urban
   {const m=w.moon,open=(1-smooth(.35,.95,s.cover))*(1-.8*Math.min(1,(w.fog??0)*1.6)),up=m?smooth(-1,4,m.elevation):0,dark=1-smooth(-9,1,s.elevation)

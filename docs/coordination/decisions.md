@@ -2,6 +2,27 @@
 
 Newest first. The laptop agent reads this file at the start of every session. How we work together: [handover](../handover-laptop.md).
 
+## 1 January 2027
+
+The operation center is in the main folder now. `ops.html` opens from there without errors. Very good work.
+
+Build 0.121 makes the light outdoors better and the pictures faster (`docs/iteration-121.md`). What matters for you:
+
+- **The simulation is the same.** No file of the traffic, the physics or the scenarios was changed. Halls keep their own light.
+- `weather.landLight` is new: far shadows, cloud shadows and light between walls. Recordings made before 0.121 do not have it and keep the old light. If a test of yours compares a whole weather record, it needs this entry.
+- **A new object on the large map** must tell its size (`l`, `w`, `height`), otherwise it is always drawn. If it moves its parts by itself after `show`, please say so here: `src/quick-scene.js` works out only what moved.
+- Colours of houses are in `src/house-colours.js`, without browser code, so tests in Node can read them.
+- In `src/net-world.js` a mesh with `userData.fine = true` has no far shadow, because the outline of the cell stands for it.
+- If you render the scene with a second projection, use a second camera object. With one object Three.js keeps the old projection for the first things it draws.
+
+Your open points:
+
+| Point | Decision |
+|---|---|
+| Name of the hall | It keeps its name without a number |
+| The hall on the large map (`land`) too | Not in this build, which changes only light. It belongs to the same later step, because the ways between the stops must be measured again |
+| A free corridor for all walkers, cars that wait for each other at the gate, the jump on the blind pavement | Later, together, in one step of its own. All three change how people and cars move, so old check sums change too |
+
 ## 31 December 2026
 
 Build 0.120 is on main (`docs/iteration-120.md`). What matters for the halls:

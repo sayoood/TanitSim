@@ -91,8 +91,8 @@ async function part(n,{incidents=2,sodium=true,row=sodium,change}={}){
  const s=createSim(22,{...base,seed:3,incidents})
  if(n===2)run(s,60)
  const rec=new Recording(s,[camera()],'Route pilot',[]),w={...skies,sodium}
- const {photo,rollingWheels,rearOptics,frontOptics,fittedTrim,roadFilm,coachwork,amberSignals,unmarked,windscreen,crossLight,sideLighting,lensGlare,streetReflections,orchardWear,roadWeather,tyreSpray}=skies
- Object.assign(rec.meta,{part:n,scheduleOrigin:0,session:1110,build:'TaniWorld 0.110.0',photo,sodium,rollingWheels,rearOptics,frontOptics,fittedTrim,roadFilm,coachwork,amberSignals,unmarked,windscreen,crossLight,sideLighting,lensGlare,streetReflections,orchardWear,roadWeather,tyreSpray})
+ const {photo,landLight,rollingWheels,rearOptics,frontOptics,fittedTrim,roadFilm,coachwork,amberSignals,unmarked,windscreen,crossLight,sideLighting,lensGlare,streetReflections,orchardWear,roadWeather,tyreSpray}=skies
+ Object.assign(rec.meta,{part:n,scheduleOrigin:0,session:1110,build:'TaniWorld 0.110.0',photo,landLight,sodium,rollingWheels,rearOptics,frontOptics,fittedTrim,roadFilm,coachwork,amberSignals,unmarked,windscreen,crossLight,sideLighting,lensGlare,streetReflections,orchardWear,roadWeather,tyreSpray})
  for(let i=0;i<60;i++){
   if(i%3===0)rec.push(s,{...w,sodium:i===30?row:sodium},null,due(s.tick,10)?{front:'data:image/jpeg;base64,AQID'}:{})
   step(s,pilot(s))
@@ -123,6 +123,13 @@ test('110 • corrupt or inconsistent event data is rejected',async()=>{
  await bad(m=>{m.frames[2].objects.push({object:true,id:8820,kind:'football',variant:'football',x:0,z:0,h:0,s:0,d:0,ground:0,spin:0,v:0,vd:0,vy:0})},/encounter object/)
  await assert.rejects(openTimeline([await part(1),await part(2,{sodium:false})]),/different runs/)
  await assert.rejects(openTimeline([await part(1),await part(2,{row:false})]),/street lamp/)
+})
+test('121 • the switch for the light outdoors is part of a recording, and older ones keep their light',async()=>{
+ const both=async change=>openTimeline([await part(1,{change}),await part(2,{change})])
+ assert.equal((await both()).meta.landLight,true)
+ const old=m=>{delete m.landLight;for(const f of m.frames)delete f.weather.landLight},run=await both(old);assert.equal(run.meta.landLight,undefined)
+ await assert.rejects(both(m=>{m.frames[4].weather.landLight=false}),/outdoor light/);await assert.rejects(both(m=>{old(m);m.build='TaniWorld 0.121.0'}),/outdoor light/)
+ await assert.rejects(openTimeline([await part(1),await part(2,{change:old})]),/different runs/)
 })
 test('110 • labels name stationary, warning and emergency vehicles',()=>{
  const found=new Set()

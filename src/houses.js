@@ -2,10 +2,8 @@
 // Real geometry for reveals, sills, timber, balconies and roofs. Walls use
 // photo scans. Rooms behind the panes come from the glass shader.
 import * as T from 'three'
-import {WALL} from './site-materials.js'
+import {WALL,PLASTERS,BRICKS,SKINS,rng,pick} from './house-colours.js'
 const {sin,cos,abs,min,max,floor,ceil,PI,round,hypot}=Math
-function rng(a){a|=0;return ()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}}
-const pick=(r,a)=>a[floor(r()*a.length)]
 // A wall plane: u to the right as seen from outside, v up, d outward.
 class Face{
  constructor(kit,x,z,y,h,out,width){this.kit=kit;this.x=x;this.z=z;this.y=y;this.o=[sin(h),-cos(h)];this.r=[-cos(h),-sin(h)];this.out=out;this.width=width;this.h=h;this.dist=1}
@@ -99,7 +97,7 @@ export function house(kit,b){({de:german,us:american,cn:chinese,hall,pits:hall,s
 // --------------------------------------------------------------- Germany
 function german(kit,b,r){
  const timbered=r()<.42,F=faces(kit,b),n=b.floors,H=2.95,tall=n*H+.35
- const plaster=pick(r,[[.52,.49,.43],[.55,.47,.33],[.47,.38,.30],[.45,.48,.44],[.56,.55,.51],[.42,.46,.50],[.54,.51,.38],[.50,.46,.45],[.46,.49,.47],[.38,.40,.41],[.60,.57,.48]]),pl=b.seed>>2&1?WALL.plasterB:WALL.plasterA,tint=[...plaster.map(v=>v*(timbered?.98:.92)),pl+(b.seed&1?.25:0)],white=[.58,.56,.50,pl+(b.seed&1?.25:0)]
+ const plaster=pick(r,PLASTERS),pl=b.seed>>2&1?WALL.plasterB:WALL.plasterA,tint=[...plaster.map(v=>v*(timbered?.98:.92)),pl+(b.seed&1?.25:0)],white=[.58,.56,.50,pl+(b.seed&1?.25:0)]
  const beam=[.085,.055,.036,WALL.wood],base=pick(r,[[.30,.29,.28,WALL.sandstone],[.30,.29,.27,WALL.concrete]]),shutter=pick(r,[[.05,.13,.08],[.16,.05,.04],[.09,.11,.16],[.20,.14,.09]])
  F.forEach((f,k)=>{
   const party=k%2===1&&neighbour(b,kit.W,k===1?1:-1),front=k===0,w=f.width,half=w/2,body=timbered?white:tint
@@ -159,6 +157,7 @@ function roof(kit,b,y,type,tint,F,gable,r){
  for(const s of [1,-1]){
   const E=span/2+over,low=-over*pitch,L=len/2+.3,A=P(-L*s,low,s*E),B=P(L*s,low,s*E),C=P(L*s,rise,0),D=P(-L*s,rise,0)
   kit.walls.quad(A,B,C,D,[[0,0],[2*L,0],[2*L,slope],[0,slope]].map(metre=>({metre,tint})))
+  kit.rough?.push(...A,...B,...C,...A,...C,...D,...P(s*len/2,0,-span/2),...P(s*len/2,0,span/2),...P(s*len/2,rise,0))   // for the far shadows
   // Underside of the overhang and the gutter.
   const e=.12;kit.walls.quad(P(L*s,low-e,s*E),P(-L*s,low-e,s*E),P(-L*s,rise-e,0),P(L*s,rise-e,0),[[0,0],[2*L,0],[2*L,slope],[0,slope]].map(metre=>({metre,tint:[.12,.09,.07,WALL.wood]})))
   kit.walls.quad(P(-L*s,low-e,s*E),P(L*s,low-e,s*E),B,A,[[0,0],[2*L,0],[2*L,e],[0,e]].map(metre=>({metre,tint:[.20,.16,.12,WALL.wood]})))
@@ -196,7 +195,7 @@ function roof(kit,b,y,type,tint,F,gable,r){
 }
 // --------------------------------------------------------------- America
 function american(kit,b,r){
- const F=faces(kit,b),n=b.floors,H=3.55,G=4.3,tall=G+(n-1)*H+.9,vary=.85+.3*rng(b.seed+3)(),brick0=pick(r,[[.175,.16,.155,WALL.brick],[.145,.135,.13,WALL.darkBrick],[.30,.285,.265,WALL.tanBrick],[.40,.41,.41,WALL.tanBrick],[.11,.105,.10,WALL.darkBrick],[.36,.33,.28,WALL.block],[.44,.42,.38,WALL.block]]),brick=[brick0[0]*vary,brick0[1]*vary,brick0[2]*vary,brick0[3]],stone=[.46,.43,.37,WALL.concrete],arched=r()<.3
+ const F=faces(kit,b),n=b.floors,H=3.55,G=4.3,tall=G+(n-1)*H+.9,vary=.85+.3*rng(b.seed+3)(),brick0=pick(r,BRICKS),brick=[brick0[0]*vary,brick0[1]*vary,brick0[2]*vary,brick0[3]],stone=[.46,.43,.37,WALL.concrete],arched=r()<.3
  const trim=pick(r,[[.05,.075,.065],[.07,.05,.04],[.045,.055,.08],[.10,.095,.085]])
  F.forEach((f,k)=>{
   const w=f.width,half=w/2,front=k===0,party=k%2===1&&neighbour(b,kit.W,k===1?1:-1)
@@ -258,7 +257,7 @@ function fireEscape(kit,f,u,G,H,n){
 }
 // ----------------------------------------------------------------- China
 function chinese(kit,b,r){
- const F=faces(kit,b),n=b.floors,H=3.05,G=4.6,tall=G+(n-1)*H+1.1,skin0=pick(r,[[.82,.72,.60,WALL.panelCn],[.78,.68,.62,WALL.panelCn],[.60,.62,.66,WALL.panelCn],[.84,.82,.76,WALL.panelCn],[.62,.60,.58,WALL.concreteA],[.80,.76,.62,WALL.tileCn],[.74,.72,.68,WALL.tileCn],[.82,.70,.56,WALL.plasterB]]),skin=[skin0[0],skin0[1],skin0[2],skin0[3]+(b.seed>>1&1?.25:0)],accent=pick(r,[[.20,.18,.17,WALL.brick],[.26,.27,.28,WALL.tile],[.55,.53,.47,WALL.plasterB]]),office=n<10&&r()<.5
+ const F=faces(kit,b),n=b.floors,H=3.05,G=4.6,tall=G+(n-1)*H+1.1,skin0=pick(r,SKINS),skin=[skin0[0],skin0[1],skin0[2],skin0[3]+(b.seed>>1&1?.25:0)],accent=pick(r,[[.20,.18,.17,WALL.brick],[.26,.27,.28,WALL.tile],[.55,.53,.47,WALL.plasterB]]),office=n<10&&r()<.5
  F.forEach((f,k)=>{
   const w=f.width,half=w/2,wideSide=k%2===0,holes=[],bays=max(2,round(w/(office?2.2:3.5))),step=w/bays,balcony=[]
   for(let j=1;j<n;j++)for(let i=0;i<bays;i++){

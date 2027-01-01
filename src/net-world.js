@@ -23,6 +23,9 @@ import {streetKit} from './street-kit.js'
 import {backdrop} from './backdrop.js'
 import {hallLive} from './hall-live.js'
 import {opsHall} from './ops-hall.js'
+import {houseBoxes} from './unseen.js'
+import {streetLight} from './street-light.js'
+import {farCaster} from './sun-shadow.js'
 const {sin,cos,abs,min,max,hypot,floor,ceil,PI,round,sqrt}=Math
 const SIZE=148,clamp=(v,l,h)=>max(l,min(h,v)),smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)}
 const layerOf=t=>LAYER[t]??LAYER.asphalt
@@ -38,7 +41,8 @@ export async function netWorld(scene,A,{illuminance,lightField,trees}){
  const boards=boardMaterials(illuminance);boards.tube=new T.MeshStandardMaterial({color:0x24231f,emissive:0xfff0d6,emissiveIntensity:1,roughness:.5})
  for(const m of [ground,paint,decal,wall,glass,metal,plain,...Object.values(boards)])adopt(m)
  const root=new T.Group();root.name='site';scene.add(root)
- let W=null,cells=new Map(),flats=[],canopy=new Map()
+ let W=null,cells=new Map(),flats=[],canopy=new Map(),houses=null,shown=[],lit=new Set()
+ const walls=streetLight(SIZE),outline=new T.MeshBasicMaterial({side:T.DoubleSide})
  const kitchen={root,ground,paint,wall,glass,metal,plain,illuminance,lightField,adopt,trees,sets,A,get W(){return W}}
  const hall=hallLive(kitchen),ops=opsHall(kitchen),inkwell=roadMarks(kitchen),iron=roadIron(kitchen,inkwell),{marks}=inkwell
  const extra=furniture(kitchen),grass=siteGrass(root,lightField)
@@ -46,8 +50,8 @@ export async function netWorld(scene,A,{illuminance,lightField,trees}){
  const far=backdrop(adopt)
  function load(w){
   if(W===w)return
-  grass.inst.removeFromParent();nat.root.removeFromParent();root.traverse(o=>{if(o.geometry&&!o.geometry.userData.shared)o.geometry.dispose()});root.clear();root.add(nat.root);nat.invalidate();cells=new Map();W=w;flats=[]
-  const cell=(x,z)=>{const i=floor(x/SIZE),j=floor(z/SIZE),k=i+','+j;let c=cells.get(k);if(!c)cells.set(k,c={i,j,x:(i+.5)*SIZE,z:(j+.5)*SIZE,runs:[],junctions:[],built:null,houses:[],trees:[],rails:[],lamps:[],props:[],under:[],street:[]});return c}
+  grass.inst.removeFromParent();nat.root.removeFromParent();root.traverse(o=>{if(o.geometry&&!o.geometry.userData.shared)o.geometry.dispose()});root.clear();root.add(nat.root);nat.invalidate();cells=new Map();W=w;flats=[];shown=[];lit=new Set();houses=houseBoxes(w.buildings);walls.load(w.buildings)
+  const cell=(x,z)=>{const i=floor(x/SIZE),j=floor(z/SIZE),k=i+','+j;let c=cells.get(k);if(!c)cells.set(k,c={n:cells.size,i,j,x:(i+.5)*SIZE,z:(j+.5)*SIZE,runs:[],junctions:[],built:null,houses:[],trees:[],rails:[],lamps:[],props:[],under:[],street:[]});return c}
   const {net}=w
   for(const road of net.roads){
    if(road.junction!=='-1')continue
@@ -81,22 +85,64 @@ export async function netWorld(scene,A,{illuminance,lightField,trees}){
  // ------------------------------------------------------------------ chunk
  function build(c){
   const kit={W,g:new Mesher(groundAttributes),k:new Mesher(paintAttributes),d:new Mesher(decalAttributes),walls:new Mesher(wallAttributes),panes:new Mesher(glassAttributes),steel:new Mesher(plainAttributes),solid:new Mesher(plainAttributes),boards:Object.fromEntries(Object.keys(boards).map(k=>[k,new Mesher({uv:2})]))}
-  const group=c.built=new T.Group()
+  const group=c.built=new T.Group(),rough=kit.rough=[],copy=(m,from)=>{for(let k=from;k<m.i.length;k++){const q=m.i[k]*3;rough.push(m.p[q],m.p[q+1],m.p[q+2])}}
   for(const r of c.runs)road(kit,r)
   for(const j of c.junctions)junction(kit,j)
   terrain(kit,c)
   for(const r of c.rails)extra.rail(kit,r,group)
-  for(const b of c.houses)house(kit,b)
+  // Far shadows need the outline only: closed walls and the roof, not every window sill. Halls, kiosks and bridges go as they are.
+  copy(kit.walls,0);copy(kit.solid,0)
+  for(const b of c.houses){
+   const w0=kit.walls.i.length,s0=kit.solid.i.length;house(kit,b)
+   if(b.style!=='de'&&b.style!=='us'&&b.style!=='cn'){copy(kit.walls,w0);copy(kit.solid,s0);continue}
+   const s=sin(b.h),k=cos(b.h),q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>[b.x+u*b.w/2*k+v*b.l/2*s,b.z+u*b.w/2*s-v*b.l/2*k]),lo=b.y-1,hi=b.y+b.height
+   for(let i=0;i<4;i++){const [x,z]=q[i],[X,Z]=q[(i+1)%4];rough.push(x,lo,z,X,lo,Z,X,hi,Z,x,lo,z,X,hi,Z,x,hi,z)}
+   for(const i of [0,1,2,0,2,3])rough.push(q[i][0],hi,q[i][1])
+  }
   const put=(m,mat,shadow)=>{if(m.empty)return null;const q=m.mesh(mat,{x:c.x,y:0,z:c.z},shadow);group.add(q);return q}
   const base=put(kit.g,ground,false);if(base)flats.push(base)
   const ink=put(kit.k,paint,false);// First of the transparent layers: glass is drawn over it.
   if(ink){ink.renderOrder=-1;ink.customDepthMaterial=cut;flats.push(ink)}
   const lids=put(kit.d,decal,false);if(lids){lids.renderOrder=-2;flats.push(lids)}
-  put(kit.walls,wall,true);put(kit.panes,glass,false);put(kit.steel,metal,true);put(kit.solid,plain,true);for(const k in boards)put(kit.boards[k],boards[k],false)
+  for(const q of [put(kit.walls,wall,true),put(kit.steel,metal,true),put(kit.solid,plain,true)])if(q)q.userData.fine=true;put(kit.panes,glass,false);c.rough=null
+  if(rough.length){const p=new Float32Array(rough);for(let i=0;i<p.length;i+=3){p[i]-=c.x;p[i+2]-=c.z}const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.computeBoundingSphere();const m=c.rough=new T.Mesh(g,outline);m.position.set(c.x,0,c.z);m.updateMatrix();m.matrixAutoUpdate=false;m.castShadow=true;m.visible=false;m.name='far shadow';group.add(m)}
+  for(const k in boards)put(kit.boards[k],boards[k],false)
   extra.lamps(group,c.lamps);wood.plant(group,c.trees);low.scatter(group,W,c.x-SIZE/2,c.z-SIZE/2,SIZE);nat.scatter(group,c.under);street.place(group,c.street);extra.signs(group,c)
   for(const p of c.props){const q=propMesh(p,kitchen);if(q){lightField.attach(q.userData.hall?q.children[0]:q);group.add(q)}}
   root.add(group)
+  // Single things of the cell with the cylinder around them, for unseen.js. Large meshes reach past any house.
+  group.updateMatrixWorld(true);group.still=!c.props.length;c.small=[]
+  for(const o of group.children){
+   if(o===c.rough||o.userData.hall||o.material?.userData?.lidar==='leaf')continue   // leaves move and grow in the shader
+   const b=box.makeEmpty();let sure=true
+   o.traverse(q=>{if(q.isSprite||q.isSkinnedMesh||q.isLight)sure=false;else if(q.isMesh||q.isLine){if(q.isInstancedMesh){q.boundingBox??q.computeBoundingBox();b.union(part.copy(q.boundingBox).applyMatrix4(q.matrixWorld))}else{q.geometry.boundingBox??q.geometry.computeBoundingBox();b.union(part.copy(q.geometry.boundingBox).applyMatrix4(q.matrixWorld))}}})
+   if(!sure||b.isEmpty())continue
+   const r=hypot(b.max.x-b.min.x,b.max.z-b.min.z)/2;if(r<30)c.small.push({o,x:(b.min.x+b.max.x)/2,z:(b.min.z+b.max.z)/2,r:r+.3,top:b.max.y+.2})
+  }
+  sort(c,group)
  }
+ const box=new T.Box3(),part=new T.Box3()
+ // Sorted once when the cell is built: what throws a far shadow (stays in the group), only a near one (c.close) or none (c.plain).
+ // So a shadow pass leaves out whole groups, and a camera whole cells (c.room, the space that the cell takes up).
+ function sort(c,group){
+  const parts=[...group.children];c.close=new T.Group();c.plain=new T.Group();c.ranged=parts.filter(o=>o.userData.range);c.room=new T.Box3()
+  for(const o of parts){
+   let kind=0,sure=true
+   o.traverse(q=>{
+    if(q.isSprite||q.isLight||q.isSkinnedMesh||q.isPoints)sure=false
+    if(!q.isMesh&&!q.isLine)return
+    if(q.isInstancedMesh){q.boundingBox??q.computeBoundingBox();part.copy(q.boundingBox)}else{q.geometry.boundingBox??q.geometry.computeBoundingBox();part.copy(q.geometry.boundingBox)}
+    if(!part.isEmpty())c.room?.union(part.applyMatrix4(q.matrixWorld))
+    if(q.castShadow)kind=max(kind,farCaster(q)?2:1)
+   })
+   if(!sure)c.room=null   // never left out as a whole
+   if(o===c.rough||o.userData.hall||!sure||kind===2)continue
+   (kind?c.close:c.plain).add(o)
+  }
+  group.add(c.close,c.plain);group.updateMatrixWorld(true);c.room?.expandByScalar(6)   // leaves move, lamps glow
+ }
+ /** Before a shadow pass: 'far', 'near', or null for everything. reach: does this space lie in the map? */
+ function shade(which,reach){for(const c of shown){c.close.visible=which!=='far';c.plain.visible=!which;c.built.visible=!which||!c.room||reach(c.room)}}
  const normalOf=p=>{const s=sin(p.h),c=cos(p.h),b=Math.tan(p.bank||0),gx=p.grade*s-b*c,gz=-p.grade*c-b*s,l=hypot(gx,1,gz);return [-gx/l,1/l,-gz/l]}
  const verge=(x,z,cover=none,shade=1)=>({metre:[x,-z],surf:[0,0,LAYER.grass,9],cover,shade})
  // ------------------------------------------------------------------ roads
@@ -303,17 +349,19 @@ export async function netWorld(scene,A,{illuminance,lightField,trees}){
  // ---------------------------------------------------------------- update
  const stats={chunks:0,ms:0,built:0}
  function update(sim,w,range,day,photo){
-  const e=sim.ego,reach=min(range+90,photo?900:420);far.update(e,reach,w);let budget=9,shown=0
+  const e=sim.ego,reach=min(range+90,photo?900:420);far.update(e,reach,w);let budget=9;shown=[]
   clock.siteWet.value=Math.max(w.rain,w.wet??0);clock.siteSnow.value=w.snow;clock.siteTime.value=sim.time;clock.sitePlane.value=e.body?.y??0
-  const order=[...cells.values()].map(c=>[c,hypot(max(0,abs(c.x-e.x)-SIZE/2),max(0,abs(c.z-e.z)-SIZE/2))]).sort((a,b)=>a[1]-b[1])
+  // Only the cells in reach, and those of the last picture that have to go.
+  const order=[],now=new Set();for(let i=floor((e.x-reach)/SIZE);i<=floor((e.x+reach)/SIZE);i++)for(let j=floor((e.z-reach)/SIZE);j<=floor((e.z+reach)/SIZE);j++){const c=cells.get(i+','+j);if(c){const d=hypot(max(0,abs(c.x-e.x)-SIZE/2),max(0,abs(c.z-e.z)-SIZE/2));if(d<reach)order.push([c,d])}}
+  order.sort((a,b)=>a[1]-b[1]||a[0].n-b[0].n)
+  for(const [c] of order)now.add(c);for(const c of lit)if(!now.has(c)&&c.built)c.built.visible=false;lit=now
   for(const [c,d] of order){
-   const show=d<reach
    // Whatever is close must exist before the picture is taken.
-   if(show&&!c.built&&(d<260||budget>0)){const t=performance.now();build(c);const ms=performance.now()-t;budget-=ms;stats.ms+=ms;stats.built++}
+   if(!c.built&&(d<260||budget>0)){const t=performance.now();build(c);const ms=performance.now()-t;budget-=ms;stats.ms+=ms;stats.built++}
    if(!c.built)continue
-   c.built.visible=show;if(!show)continue
-   shown++;const near=hypot(c.x-e.x,c.z-e.z)
-   for(const o of c.built.children)if(o.userData.range)o.visible=near>=o.userData.range[0]&&near<o.userData.range[1]
+   c.built.visible=true
+   shown.push(c);const near=hypot(c.x-e.x,c.z-e.z)
+   for(const o of c.ranged)o.visible=near>=o.userData.range[0]&&near<o.userData.range[1]
   }
   for(const k in boards)boards[k].emissiveIntensity=(1-day)*(photo?.22:.7)+(photo?.02:0)
   boards.tube.emissiveIntensity=photo?1.5:.9
@@ -322,7 +370,7 @@ export async function netWorld(scene,A,{illuminance,lightField,trees}){
   for(const q of [wood,low])q.update({time:sim.time,wind:w.wind,snow:w.snow,wet:w.rain,season:w.season})
   nat.update({eye:e,time:sim.time,wind:w.wind,snow:w.snow,wet:w.rain,season:w.season,photo})
   if(trees)trees.leaves.visible=trees.bark.visible=true
-  stats.chunks=shown;extra.update(sim,photo,day);hall.update(e);ops.update(sim,photo!=null&&photo!==false,day)
+  stats.chunks=shown.length;extra.update(sim,photo,day);hall.update(e);ops.update(sim,photo!=null&&photo!==false,day)
  }
- return {root,load,update,hall,ops,nat,thing:a=>storyThing(a,kitchen),hideGround:v=>{for(const f of flats)f.visible=v},stats,materials:{ground,paint,decal,wall,glass,metal,plain},lamps:()=>(W?.lamps??[]).map(l=>{const r={us:2.64,cn:2.14,ncap:1.84}[l.style]??.79;return [l.x+r*sin(l.h),l.y+l.high-.05,l.z-r*cos(l.h),{us:-470,cn:760,ncap:-620,service:-460}[l.style]??190]})}
+ return {root,load,update,hall,ops,nat,walls,get houses(){return houses},*small(){for(const c of shown)if(c.built.visible)yield* c.small},*cells(){yield* shown},shade,*rough(){for(const c of shown)if(c.rough)yield c.rough},thing:a=>storyThing(a,kitchen),hideGround:v=>{for(const f of flats)f.visible=v},stats,materials:{ground,paint,decal,wall,glass,metal,plain},lamps:()=>(W?.lamps??[]).map(l=>{const r={us:2.64,cn:2.14,ncap:1.84}[l.style]??.79;return [l.x+r*sin(l.h),l.y+l.high-.05,l.z-r*cos(l.h),{us:-470,cn:760,ncap:-620,service:-460}[l.style]??190]})}
 }

@@ -882,7 +882,7 @@ export function buildWorld(scene,A){
  }
  for(const signal of lights)signal.halo=illuminance.signalGlow(signal.mesh,signal.turn)
  const tint={summer:0xffffff,spring:0xdfffad,autumn:0xffab5f,winter:0xc2c5bd}
- return {treeKit:orchard.arbor?{geom,leaves:orchard.arbor.leaves,bark:orchard.arbor.bark,update:orchard.arbor.update}:null,illuminance,meadowStats:grow.stats,courts,displays,lightWalker,crossLight:illuminance.crossLight,streetTrees,lampSources:illuminance.sources,treeImage:A.trees.image,snowStats:snowFilm.stats,vineStats:plots.stats,walls:front.walls,faces,road,roads,ground,wetUniforms,parked,signs,primers,update(sim,weather,far){
+ return {blocks:groups.map(g=>g[1]),treeKit:orchard.arbor?{geom,leaves:orchard.arbor.leaves,bark:orchard.arbor.bark,update:orchard.arbor.update}:null,illuminance,meadowStats:grow.stats,courts,displays,lightWalker,crossLight:illuminance.crossLight,streetTrees,lampSources:illuminance.sources,treeImage:A.trees.image,snowStats:snowFilm.stats,vineStats:plots.stats,walls:front.walls,faces,road,roads,ground,wetUniforms,parked,signs,primers,update(sim,weather,far){
   dockVisibility(sim.cfg?.cycleDocks??sim.cycleDocks??false,sim.ego,!!sim.cfg||sim.cycleProfile===1)
   for(const [inst,current] of decor)inst.visible=(sim.courtyards===true)===current
   for(const inst of legacyEdges)inst.visible=sim.orchardDetails!==true

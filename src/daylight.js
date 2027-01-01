@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {surfaceUniforms,landGLSL} from './photo-surface.js'
 import {fieldWidth,fieldDepth,bakeField} from './factors.js'
+import {nearInAtlas} from './sun-shadow.js'
+import {streetGLSL} from './street-light.js'
 
 function reflectance(m){
  const c=document.createElement('canvas'),s=48,ctx=c.getContext('2d',{willReadFrequently:true})
@@ -26,6 +28,7 @@ const params=`
  uniform vec4 lampField[12];
  uniform vec3 fieldWarm,fieldCold;
  uniform vec2 fieldPower; // darkness, power
+ ${streetGLSL}
  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
   uniform mat4 directionalShadowMatrix[ NUM_DIR_LIGHT_SHADOWS ];
  #endif
@@ -36,16 +39,17 @@ const energy=`
  #if NUM_DIR_LIGHTS > 0 && defined(RE_IndirectDiffuse)
  {
   vec3 p=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz;
+  if(fieldLand.x>.5)streetBounce(p,inverseTransformDirection(normal,viewMatrix),inverseTransformDirection(directionalLights[0].direction,viewMatrix),directionalLights[0].color*sunShare,dayProfile.x,irradiance,iblIrradiance);else{
   vec2 fieldScale=vec2(${fieldWidth}.0,${fieldDepth}.0);
   vec2 xy=p.xz/fieldScale+.5;
   float fade=(1.-smoothstep(.436,.494,max(abs(xy.x-.5),abs(xy.y-.5))))*(1.-smoothstep(2.,11.,p.y));
   if(fade*dayProfile.x>.001){
    vec3 N=inverseTransformDirection(normal,viewMatrix);
    vec3 L=inverseTransformDirection(directionalLights[0].direction,viewMatrix);
-   vec4 a=texture2D(urbanAtlas,.5*xy);
-   vec4 b=texture2D(urbanAtlas,.5*xy+vec2(.5,0.));
-   vec4 c=texture2D(urbanAtlas,.5*xy+vec2(0.,.5));
-   vec4 d=texture2D(urbanAtlas,.5*xy+.5);
+   vec4 a=textureLod(urbanAtlas,.5*xy,0.);
+   vec4 b=textureLod(urbanAtlas,.5*xy+vec2(.5,0.),0.);
+   vec4 c=textureLod(urbanAtlas,.5*xy+vec2(0.,.5),0.);
+   vec4 d=textureLod(urbanAtlas,.5*xy+.5,0.);
    vec4 seen=vec4(a.w,b.w,c.w,d.w)/1.56;
    float coverage=clamp(dot(seen,vec4(1.)),0.,.94);
    // Ground factors are exact for the isolated rectangle. Attenuate them
@@ -61,6 +65,7 @@ const energy=`
    irradiance+=strength*reflected*directionalLights[0].color;
    float spill=dot(seen*seen,normalWeight);
    irradiance+=strength*dayProfile.y*vec3(2.89,1.58,.736)*spill;
+  }
   }
  }
  #endif
@@ -198,7 +203,7 @@ const shafts=`
    vec3 pos=entry.xyz+jitter*ds;
    float lit=0.;
    vec2 pupil=vec2(.352,.774);
-   vec2 pitch=1./directionalLightShadows[0].shadowMapSize;
+   vec2 pitch=1./directionalLightShadows[0].shadowMapSize,atlas=${nearInAtlas};
    for(int i=0;i<24;i++){
     if(float(i)>=steps)break;
     float inside=1.-smoothstep(.437,.497,max(abs(pos.x-.5),abs(pos.y-.5)));
@@ -208,7 +213,7 @@ const shafts=`
     // A small, rotating footprint approximates the finite solar disc
     // and avoids tracing the exact same texel up an entire camera ray.
     float radius=.47+min(2.5,reach*(float(i)+.5)*.064/steps);
-    float shadowZ=unpackRGBAToDepth(texture2D(directionalShadowMap[0],pos.xy+pitch*pupil*radius));
+    float shadowZ=unpackRGBAToDepth(texture2D(directionalShadowMap[0],(pos.xy+pitch*pupil*radius)*atlas));
     pupil=mat2(-.737368879,.675490294,-.675490294,-.737368879)*pupil;
     float openRay=clamp(.5+(shadowZ-pos.z+.000071)/max(.000001,abs(ds.z)),0.,1.);
     lit+=inside*openRay;
@@ -218,7 +223,7 @@ const shafts=`
    float v=1.+g*g-2.*g*min(1.,mu);
    float phase=(1.-g*g)*.07957747/(v*sqrt(v));
    float scattered=1.-exp(-intensity*reach);
-   outgoingLight+=directionalLights[0].color*phase*scattered*lit/steps;
+   outgoingLight+=directionalLights[0].color*phase*scattered*lit/steps*sunLeft(cameraPosition,inverseTransformDirection(directionalLights[0].direction,viewMatrix));
   }
  }
  #endif
@@ -230,7 +235,8 @@ export function daylight(walls,faces,illuminance){
  tex.minFilter=tex.magFilter=T.LinearFilter;tex.needsUpdate=true
  const stats={bakeMs:performance.now()-start,bytes:bytes.byteLength,walls:walls.length,colors}
  const profile=new T.Vector2(),airDepth=new T.Vector2()
- const values={urbanAtlas:{value:tex},dayProfile:{value:profile},airProfile:{value:airDepth},photoAir:{value:new T.Vector4()},photoSun:{value:new T.Vector3()},photoAway:{value:new T.Vector3()},photoAzimuth:{value:new T.Vector2(1,0)},photoVeil:{value:null},
+ const field={atlas:{value:tex},frame:{value:new T.Vector4()},land:{value:new T.Vector2()}}
+ const values={urbanAtlas:field.atlas,fieldFrame:field.frame,fieldLand:field.land,dayProfile:{value:profile},airProfile:{value:airDepth},photoAir:{value:new T.Vector4()},photoSun:{value:new T.Vector3()},photoAway:{value:new T.Vector3()},photoAzimuth:{value:new T.Vector2(1,0)},photoVeil:{value:null},
   lampField:illuminance.sources,fieldWarm:illuminance.uniforms.lampWarm,fieldCold:illuminance.uniforms.lampCold,fieldPower:{value:new T.Vector2()}}
  const seen=new WeakSet()
  // Vehicles that load later were never part of the façade field. They only
@@ -279,5 +285,7 @@ export function daylight(walls,faces,illuminance){
   values.photoSun.value.fromArray(state.hazeSun);values.photoAway.value.fromArray(state.hazeAway)
   values.photoAzimuth.value.set(Math.cos(state.azimuth),Math.sin(state.azimuth))
  }
- return {stats,attach,update,photo}
+ /** The field of the large map (street-light.js), or null for the first town. ground: height of the street. */
+ function streets(walls,ground=0){field.atlas.value=walls?walls.texture:tex;field.land.value.set(walls?1:0,ground);if(walls)field.frame.value.copy(walls.frame)}
+ return {stats,attach,update,photo,streets}
 }

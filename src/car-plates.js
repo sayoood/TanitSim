@@ -139,7 +139,7 @@ const cache=new Map()
 export const plateSize={eu:[.52,.11],fr:[.52,.11],us:[.305,.152],cn:[.44,.14],cng:[.48,.14]}
 export function plateRegion(region,ev){return region==='cn'&&ev?'cng':region}
 export function plateTexture(region,id,ev=false){
- const reg=plateRegion(region,ev),k=reg+'|'+id
+ const reg=plateRegion(region,ev),k=reg+'|'+id+(ev?'|ev':'')   // electric cars have an E on it
  if(cache.has(k))return cache.get(k)
  const dims={eu:[1040,220],fr:[1040,220],us:[612,306],cn:[880,280],cng:[960,280]}[reg]??[1040,220]
  const cv=document.createElement('canvas');cv.width=dims[0];cv.height=dims[1];const c=cv.getContext('2d')

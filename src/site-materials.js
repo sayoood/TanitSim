@@ -5,6 +5,7 @@ import {surfaceUniforms,roadHistory,landGLSL} from './photo-surface.js'
 import {townUniforms} from './paris.js'
 import {glyphTexture} from './road-glyphs.js'
 import {lookGLSL} from './road-look.js'
+import {WALL} from './house-colours.js'
 export const LAYER={asphalt:0,concrete:1,slabs:2,paving:3,cobbles:4,gravel:5,dirt:6,mud:7,sand:8,rock:9,grass:10,racing:11,forest:12,granite:13,straw:14,brick:15}
 const S=1024
 async function strip(name,n){
@@ -365,7 +366,7 @@ export function decalMaterial(sets,illuminance,kind='site'){
 }
 // Walls, roofs and stone. "look" holds layer, tile size and tint strength.
 const wallTiles=[1.25,1.35,1.6,2.4,2.2,3.2,1.5,2.3,1.6,2.4,4,4,2.2,1.5,3.6,2.6]
-export const WALL={brick:0,darkBrick:1,tanBrick:2,plaster:3,sandstone:4,concrete:5,clay:6,slate:7,wood:8,tile:9,plasterA:10,plasterB:11,block:12,tileCn:13,panelCn:14,concreteA:15,stain:20}
+export {WALL}
 export function wallMaterial(sets,illuminance){
  const m=new T.MeshStandardMaterial({roughness:.85})
  m.onBeforeCompile=shader=>{
